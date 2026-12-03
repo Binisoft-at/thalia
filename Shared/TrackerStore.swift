@@ -2089,7 +2089,7 @@ struct TrackerStore {
     /// Stores the week's score as it is now (closing, R11 re-scoring). Returns whether it changed.
     /// v9: a week without items that has archive grades stores their recalculation under today's rules
     /// (`ArchiveWeek.recalculated`); the value "laut Unterlagen" (`recordedScore`) is never touched.
-    /// v10 (§1.2.3): the category week scores go to `score.<week>` with it ("Wochen über 8").
+    /// v10 (§1.2.3): the category week scores go to `score.<week>` with it ("Wochen ab 8").
     @discardableResult
     func storeFinalScore(_ plan: WeekPlan) -> Bool {
         guard let week = plan.week else { return false }

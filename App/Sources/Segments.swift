@@ -33,10 +33,10 @@ enum SegmentTexts {
         "\(title) beginnt mit \(week.label)"
     }
 
-    /// "3/5 über 8" for a category of an earlier segment; "–" without scored weeks.
+    /// "3/5 ab 8" for a category of an earlier segment; "–" without scored weeks.
     static func tallyText(_ tally: GoalTrack.Tally?) -> String {
         guard let tally else { return "–" }
-        return "\(tally.good)/\(tally.scored) über 8"
+        return "\(tally.good)/\(tally.scored) ab 8"
     }
 
     /// The goal's line in an earlier segment's page; "–" without data.
@@ -434,7 +434,7 @@ struct SegmentPageContent: View {
                 if let summary = data?.summary {
                     LabeledContent("Ø Wertung", value: Format.score(summary.average, outOf: false))
                     if summary.categoryWeeksScored > 0 {
-                        LabeledContent("Kategorie-Wochen über 8", value: "\(summary.categoryWeeksGood)/\(summary.categoryWeeksScored)")
+                        LabeledContent("Kategorie-Wochen ab 8", value: "\(summary.categoryWeeksGood)/\(summary.categoryWeeksScored)")
                     }
                     if summary.resultsActive > 0 {
                         LabeledContent("Ergebnisse erreicht", value: "\(summary.resultsReached) von \(summary.resultsActive)")

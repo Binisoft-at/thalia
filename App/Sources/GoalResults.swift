@@ -398,7 +398,7 @@ struct ResultStatusTag: View {
     }
 }
 
-/// "✓ über 8" – a category's week score is above 8 (rounded like on screen, `GoalTrack.isGood`).
+/// "✓ ab 8" – a category's week score is 8,00 or more (rounded like on screen, `GoalTrack.isGood`).
 struct GoodWeekBadge: View {
     var body: some View {
         Text(GoalTrack.badge)
@@ -409,7 +409,7 @@ struct GoodWeekBadge: View {
             .padding(.vertical, 1)
             .foregroundStyle(Color("MarkDoneText"))
             .background(Color("MarkDoneText").opacity(0.12), in: .capsule)
-            .accessibilityLabel("über 8 diese Woche")
+            .accessibilityLabel("ab 8 diese Woche")
     }
 }
 

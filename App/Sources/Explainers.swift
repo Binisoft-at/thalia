@@ -236,7 +236,7 @@ enum FeatureExplainer: String, CaseIterable, Identifiable {
         case .excused: "Krank & Urlaub"
         case .pastWeeks: "Vergangene Wochen"
         case .rangePDF: "PDF-Bericht"
-        case .goalResults: "Ergebnisse und Wochen über 8"
+        case .goalResults: "Ergebnisse und Wochen ab 8"
         case .reading: "Leseliste"
         case .segments: "Abschnitte"
         case .connectedApps: "Verbundene Apps"
@@ -439,7 +439,7 @@ struct FeatureExplainerView: View {
         #endif
     }
 
-    // MARK: v10 – Ergebnisse und Wochen über 8
+    // MARK: v10 – Ergebnisse und Wochen ab 8
 
     private var goalResults: some View {
         Group {
@@ -452,16 +452,16 @@ struct FeatureExplainerView: View {
             Step(number: 3, title: "Eintragen – auch rückwirkend",
                  text: goalEntryText,
                  example: "Jahresziel eintragen · Zählt für Di, 17. Nov.")
-            Step(number: 4, title: "Wochen über 8",
+            Step(number: 4, title: "Wochen ab 8",
                  text: "Eine Kategorie ist in einer Woche gut dabei, wenn ihre Wochennote gerundet mindestens 8,00 ist – 7,99 nicht. Ein Ziel ist gut dabei, wenn jede seiner gewerteten Kategorien es ist. Entschuldigte Wochen zählen nicht mit.",
-                 example: "✓ über 8 · Wochen über 8: 1.1 9/12 · 1.2 7/12")
+                 example: "✓ ab 8 · Wochen ab 8: 1.1 9/12 · 1.2 7/12")
             Step(number: 5, title: "Messwerte im Ziel",
                  text: "Die Zielkarte zeigt bis zu drei Messwerte der Kategorien des Ziels, die Zielseite alle mit Wochenwert und Ziel. Ein Messwert, der ein Ergebnis speist, sagt das in „Wochenziele“ und im Messwert-Editor.",
                  example: "zählt für Ziel 5 · Bücher 3/10")
             VStack(alignment: .leading, spacing: 8) {
                 Label("Wichtig", systemImage: "exclamationmark.circle")
                     .font(.headline)
-                Text("• „Wochen über 8“ zählt die letzten zwölf gewerteten Wochen im aktuellen Abschnitt.")
+                Text("• „Wochen ab 8“ zählt die letzten zwölf gewerteten Wochen im aktuellen Abschnitt.")
                 Text("• Die Planung sieht die Ergebnisse als Information – sie steigert nichts unaufgefordert. Werte aus Apple Health stehen nie darin.")
                 Text("• Ein gelöschtes Ergebnis liegt mit seinen Einträgen 30 Tage unter „Zuletzt gelöscht“.")
             }
@@ -502,7 +502,7 @@ struct FeatureExplainerView: View {
                  text: "Ziele → Jahreskarte → ••• → „Neuen Abschnitt beginnen…“, auch unter Einstellungen → Jahresziele und am Ende der Zielüberprüfung. Startwoche (Standard nächste Woche, auch rückwirkend), Titel und Grund – danach Ziele umbenennen, neue anlegen und Ergebnisse für den neuen Abschnitt setzen.",
                  example: "Abschnitt 2 · seit KW50 · Woche 3")
             Step(number: 2, title: "Fokus auf dem aktuellen Abschnitt",
-                 text: "Die Karten zählen im aktuellen Abschnitt; ältere Werte sind grau, nicht versteckt. Darunter stehen „Frühere Abschnitte“ mit ihren Wochen, Ø Wertung, Kategorie-Wochen über 8 und erreichten Ergebnissen – mit den Zielen, wie sie damals hießen.",
+                 text: "Die Karten zählen im aktuellen Abschnitt; ältere Werte sind grau, nicht versteckt. Darunter stehen „Frühere Abschnitte“ mit ihren Wochen, Ø Wertung, Kategorie-Wochen ab 8 und erreichten Ergebnissen – mit den Zielen, wie sie damals hießen.",
                  example: "Abschnitt 1 · KW23–KW49 · Ø 7,4")
             Step(number: 3, title: "Vergangenes bleibt, wie es war",
                  text: frozenText,

@@ -59,11 +59,11 @@ struct SegmentSummary: Identifiable {
     let resultsActive: Int
     var id: String { span.id }
 
-    /// "KW23–KW49 · Ø 7,4 · 23/40 Kategorie-Wochen über 8 · 2 von 3 Ergebnissen"
+    /// "KW23–KW49 · Ø 7,4 · 23/40 Kategorie-Wochen ab 8 · 2 von 3 Ergebnissen"
     var line: String {
         var parts: [String] = [span.weeksLabel]
         if let average { parts.append("Ø " + Format.score(average)) }
-        if categoryWeeksScored > 0 { parts.append("\(categoryWeeksGood)/\(categoryWeeksScored) Kategorie-Wochen über 8") }
+        if categoryWeeksScored > 0 { parts.append("\(categoryWeeksGood)/\(categoryWeeksScored) Kategorie-Wochen ab 8") }
         if resultsActive > 0 { parts.append("\(resultsReached) von \(resultsActive) Ergebnissen") }
         return parts.joined(separator: " · ")
     }
@@ -693,7 +693,7 @@ extension TrackerStore {
         }
     }
 
-    // MARK: Category week scores – "Wochen über 8" (§1.2.3)
+    // MARK: Category week scores – "Wochen ab 8" (§1.2.3)
 
     /// A closed week's stored category scores (`score.<week>`); nil when none are stored.
     func categoryScores(_ week: WeekKey) -> [String: Double]? {

@@ -328,7 +328,7 @@ struct WeekSheet: View {
             } label: {
                 HStack(spacing: 8) {
                     KeyBadge(key: category.key)
-                    // v11 P6.6: two lines before "✓ über 8" cuts the name off.
+                    // v11 P6.6: two lines before "✓ ab 8" cuts the name off.
                     Text(context.title(of: category))
                         .lineLimit(2)
                         .layoutPriority(1)

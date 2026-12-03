@@ -1042,7 +1042,7 @@ extension WeekContext {
     }
 }
 
-// MARK: v10 – results, "Wochen über 8", segments, reading list, connected apps
+// MARK: v10 – results, "Wochen ab 8", segments, reading list, connected apps
 
 /// The goal year's records of a week's settings, decoded once on first use. A class so `WeekContext`
 /// stays a value that copies cheaply; locked, as a context may be read off the main thread (PDF).
@@ -1226,9 +1226,9 @@ extension WeekContext {
         GoalResult.measures(of: goal.key, categories: data.categories, measures: measures.compactMap(\.record), results: activeResults)
     }
 
-    // MARK: "Wochen über 8" (§1.2.3)
+    // MARK: "Wochen ab 8" (§1.2.3)
 
-    /// The category's score this week is "über 8" (live; rounded like on screen).
+    /// The category's score this week is "ab 8" (live; rounded like on screen).
     func isGood(_ category: TrackCategory) -> Bool {
         GoalTrack.isGood(score.categoryWeek[category.key])
     }
@@ -1244,7 +1244,7 @@ extension WeekContext {
         return storedCategoryWeeks.filter { current.contains($0.week) }
     }
 
-    /// "Wochen über 8: 1.1 9/12 · 1.2 7/12" – the goal's categories over the last 12 closed, scored
+    /// "Wochen ab 8: 1.1 9/12 · 1.2 7/12" – the goal's categories over the last 12 closed, scored
     /// weeks of the current segment; nil without any.
     func goalTrackLine(_ goal: AnnualGoal) -> String? {
         let keys = categories(of: goal).map(\.key)

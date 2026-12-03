@@ -359,7 +359,7 @@ struct GoalCard: View {
 
     private var chips: (shown: [String], more: Int) { GoalResult.chips(measureTitles) }
 
-    /// v10 (§1.2.3): "Wochen über 8: 1.1 9/12 · 1.2 7/12" in the current segment.
+    /// v10 (§1.2.3): "Wochen ab 8: 1.1 9/12 · 1.2 7/12" in the current segment.
     private var trackLine: String? { context.goalTrackLine(goal) }
 
     /// A week without a score yet shows how many categories are scored, with a thin arc (R68).
@@ -414,7 +414,7 @@ struct GoalCard: View {
             ForEach(context.categories(of: goal)) { category in
                 HStack {
                     KeyBadge(key: category.key)
-                    // v11 P6.6: two lines, so "✓ über 8" doesn't cut the name.
+                    // v11 P6.6: two lines, so "✓ ab 8" doesn't cut the name.
                     Text(category.title)
                         .font(.caption)
                         .lineLimit(2)
@@ -702,7 +702,7 @@ struct GoalDetailContent: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if context.goalIsGood(goal) == true {
-                        Label("Diese Woche gut dabei – jede Kategorie über 8", systemImage: "checkmark.seal")
+                        Label("Diese Woche gut dabei – jede Kategorie ab 8", systemImage: "checkmark.seal")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color("MarkDoneText"))
                     }
@@ -791,7 +791,7 @@ struct GoalDetailContent: View {
 
     // MARK: v10 – weeks above 8, measures, earlier segments
 
-    /// "Wochen über 8" (§1.2.3): per category this week's badge and its tally in the current segment.
+    /// "Wochen ab 8" (§1.2.3): per category this week's badge and its tally in the current segment.
     private func weeksAboveEightSection(_ categories: [TrackCategory]) -> some View {
         Section {
             ForEach(categories) { category in
@@ -810,7 +810,7 @@ struct GoalDetailContent: View {
                 }
             }
         } header: {
-            Text("Wochen über 8")
+            Text("Wochen ab 8")
         } footer: {
             Text(weeksFooter(first: categories.first.flatMap { context.tally($0) }))
         }
@@ -1669,6 +1669,6 @@ struct ScorePoint: Identifiable {
 
 extension DayKey {
     static func monthShort(_ month: Int) -> String {
-        ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."][max(0, min(11, month - 1))]
+        ["Jän.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."][max(0, min(11, month - 1))]
     }
 }
