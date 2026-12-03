@@ -60,10 +60,11 @@ struct ExplainerView: View {
                 Text("• Persönliche Null-Regeln (z. B. Schlaf): Nicht erledigt setzt die Kategorie an dem Tag auf 0 – die Messwerte bleiben erhalten.")
                 Text("• Deine eigene Wertung ersetzt die Rechnung, wenn du sie setzt.")
                 Text("• Seit KW42 2026 gleich gewichtet – ältere Wochen sind nicht direkt vergleichbar.")
+                Text("• Rückblick: Gibt es eine Wertung laut Unterlagen, zeigt der Balken sie. Eine steigende Wertung heißt nicht, dass alles besser wurde – Arbeit, Reisen und Erholung waren jede Woche anders.")
                 Text("• Eine Verhaltenswertung belegt kein Jahresergebnis: Eine hohe Finanz-Wertung heißt noch nicht, dass das Vermögensziel erreicht ist.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
             FeatureExplainerLinks()
         }
     }
@@ -90,7 +91,7 @@ struct ExplainerView: View {
                  example: "Menge 2 PH · Wofür „Thema A“ · +")
             Text("Jeder Eintrag braucht einen Bereich und ein „Wofür“ – ohne Beschreibung sichert Thalia keine Power-Hours. Vorschläge kommen aus deinen Einträgen der letzten Monate im selben Bereich. Höchstens zwei aktive Hauptprojekte: stammloop und HAEB.")
                 .font(.subheadline)
-                .card()
+                .thaliaCard()
         }
     }
 
@@ -129,7 +130,7 @@ struct ExplainerView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
-        .card()
+        .thaliaCard()
     }
 
     private func markText(_ mark: Mark) -> String {
@@ -172,7 +173,7 @@ struct ExplainerView: View {
                  example: "Eigene Kategorie-Wertung im Tagesabschluss")
             Text("Apple Health liefert nur Vorschläge. Sie zählen erst, wenn du sie übernimmst; ein eigener Wert hat Vorrang. Sensible Einträge – Rauchen, Alkohol, Finanzen, Sexualität, Beziehungen – sind sachlich, ohne Moral.")
                 .font(.subheadline)
-                .card()
+                .thaliaCard()
         }
     }
 }
@@ -200,7 +201,7 @@ private struct Step: View {
                     .background(Brand.accent.opacity(0.08), in: .rect(cornerRadius: 8))
             }
         }
-        .card()
+        .thaliaCard()
     }
 }
 
@@ -280,7 +281,7 @@ struct FeatureExplainerLinks: View {
             }
         }
         .font(.subheadline)
-        .card()
+        .thaliaCard()
     }
 }
 
@@ -339,7 +340,7 @@ struct FeatureExplainerView: View {
                 Text("• Familientag und Erholungstag sind etwas anderes: Dort entfallen nur Arbeitspunkte, der Rest bleibt fällig.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
         }
     }
 
@@ -383,7 +384,7 @@ struct FeatureExplainerView: View {
                 Text("• Aus Noten macht Thalia nie Haken oder Messwerte; fehlende Einzelhaken, Arbeitszeiten und Messwerte bleiben unbekannt.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
         }
     }
 
@@ -419,7 +420,7 @@ struct FeatureExplainerView: View {
                 Text("• Wochen ohne Punkte (Papier-Wertung oder Archiv) stehen als Zeile in der Übersicht, ohne eigene Seiten; ihre Wertung ist die laut Unterlagen.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
         }
     }
 
@@ -466,7 +467,7 @@ struct FeatureExplainerView: View {
                 Text("• Ein gelöschtes Ergebnis liegt mit seinen Einträgen 30 Tage unter „Zuletzt gelöscht“.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
         }
     }
 
@@ -515,7 +516,7 @@ struct FeatureExplainerView: View {
                 Text("• Rückblick, Zielüberprüfung und PDF-Bericht bieten den Zeitraum „Abschnitt“ bzw. „Aktueller Abschnitt“.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
         }
     }
 
@@ -548,7 +549,7 @@ struct FeatureExplainerView: View {
                 Text("• „Thalia-Katalog bereitstellen“ zeigt anderen Apps nur Namen von Zielen, Kategorien, Messwerten und Ergebnissen – keine Werte.")
             }
             .font(.subheadline)
-            .card()
+            .thaliaCard()
         }
     }
 }

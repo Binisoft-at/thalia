@@ -373,7 +373,7 @@ struct EarlierSegmentsCard: View {
                 .buttonStyle(.plain)
             }
         }
-        .card()
+        .thaliaCard()
         .task(id: loadKey) {
             summaries = app.store.earlierSegments(today: context.today)
         }

@@ -171,9 +171,9 @@ enum RangeWeekState: Equatable {
     static func tint(_ line: WeekLine, state: RangeWeekState) -> Color {
         if line.isOldScoring { return PDFStyle.muted.opacity(0.55) }
         switch state {
-        case .running: return Brand.accent.opacity(0.45)
+        case .running: return PDFStyle.accent.opacity(0.45)
         case .open: return Color.orange
-        default: return Brand.accent
+        default: return PDFStyle.accent
         }
     }
 }
@@ -581,10 +581,10 @@ private struct RangeWeekBars: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
-                LegendSwatch(color: Brand.accent, title: "gleich gewichtet")
+                LegendSwatch(color: PDFStyle.accent, title: "gleich gewichtet")
                 if hasOld { LegendSwatch(color: muted.opacity(0.55), title: "vor KW42") }
                 if has(.open) { LegendSwatch(color: Color.orange, title: "nicht abgeschlossen") }
-                if has(.running) { LegendSwatch(color: Brand.accent.opacity(0.45), title: "laufend") }
+                if has(.running) { LegendSwatch(color: PDFStyle.accent.opacity(0.45), title: "laufend") }
                 if has(.excused) { LegendSwatch(color: PDFStyle.excusedShade, title: "entschuldigt (krank/Urlaub)", dashed: true) }
                 Spacer(minLength: 0)
                 Text("Zahl unter dem Balken: KW")
@@ -671,8 +671,8 @@ struct RangeCoverPage: View {
         let work: Color = GoalPalette.color(goal: "3")
         let reach: Color = GoalPalette.color(goal: "8")
         var list: [(String, String, Color)] = []
-        list.append(("Wochen bewertet", scored, Brand.accent))
-        list.append(("Wochen abgeschlossen", closedWeeks, Brand.accent))
+        list.append(("Wochen bewertet", scored, PDFStyle.accent))
+        list.append(("Wochen abgeschlossen", closedWeeks, PDFStyle.accent))
         list.append(("Power-Hours", RangeCoverPage.powerHoursText(report), work))
         list.append(("Tage abgeschlossen", closedDays, reach))
         list.append(("Wochenziele erreicht", targets, reach))
@@ -936,7 +936,7 @@ private struct RangeTableTotal: View {
             Text("Ø / Σ")
                 .font(.system(size: 9.5, weight: .heavy, design: .rounded))
                 .frame(width: RangeColumns.week, alignment: .leading)
-            RangeScoreChip(score: report.average, tint: Brand.accent)
+            RangeScoreChip(score: report.average, tint: PDFStyle.accent)
                 .frame(width: RangeColumns.score)
             HStack(spacing: RangeColumns.goalGap) {
                 ForEach(data.goals) { goal in

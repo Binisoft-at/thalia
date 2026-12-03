@@ -2,54 +2,226 @@ import SwiftUI
 import BinisoftKit
 import ThaliaCore
 
-// The goal colours themselves live in Shared/GoalPalette.swift (also compiled into the widgets, R83).
+// v12 design system (docs/DESIGN-v12.md §2): calm, clear, built the same everywhere. Colour only with a meaning –
+// goal colour = goal/category, status colour = status (`StatusTint`), accent = action/selection, all else neutral.
+// The goal colours themselves (and `Color.adaptive`, `Color.soft()`) live in Shared/GoalPalette.swift – the
+// widgets and the watch compile them too (R83).
 
-extension TrackCategory {
-    var color: Color { GoalPalette.color(category: key) }
+// MARK: Spacing and radii – a 4-pt grid, radii always `style: .continuous`
 
-    /// "Ernährung und Gewicht" → "Ernährung", "Morgenroutine und Fokus" → "Morgenroutine".
-    var shortTitle: String {
-        let first = title.split(whereSeparator: { $0 == " " || $0 == "&" || $0 == "/" }).first.map(String.init) ?? title
-        return first.count > 13 ? String(first.prefix(12)) + "." : first
+/// Spacing on a 4-pt grid.
+enum Space {
+    /// Only inside badges and pills.
+    static let xxs: CGFloat = 2
+    static let xs: CGFloat = 4
+    /// Inside rows, symbol ↔ text.
+    static let s: CGFloat = 8
+    /// Rows in cards, the padding of tiles.
+    static let m: CGFloat = 12
+    /// The padding of cards, the screen edge, the gap between cards.
+    static let l: CGFloat = 16
+    /// Between sections without a head.
+    static let xl: CGFloat = 24
+    /// Empty states.
+    static let xxl: CGFloat = 32
+}
+
+/// The three corner radii (pills, badges and buttons are capsules).
+enum Radius {
+    /// Week cells, small bars.
+    static let cell: CGFloat = 6
+    /// Mark buttons, tiles, chips, fields.
+    static let control: CGFloat = 10
+    /// Cards, the hero, the category head.
+    static let card: CGFloat = 16
+}
+
+// MARK: Type roles – text styles only (Dynamic Type), nothing below 11 pt (caption2)
+
+extension Font {
+    /// The big number of a hero ("7,8").
+    static var metricHero: Font { .system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit() }
+    /// The value of a tile ("11 PH").
+    static var metricValue: Font { .system(.title3, design: .rounded, weight: .semibold).monospacedDigit() }
+    /// A number in a row or a head ("3 von 4", "75 %").
+    static var metricInline: Font { .system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit() }
+    /// Titles of cards, the hero and heads.
+    static var cardTitle: Font { .headline }
+    /// A section head.
+    static var sectionTitle: Font { .subheadline.weight(.semibold) }
+    /// A row's title (`.weight(.medium)` for items).
+    static var rowTitle: Font { .body }
+    /// A second line, text in cards.
+    static var rowDetail: Font { .subheadline }
+    /// Dates, amounts, "1 von 10".
+    static var rowMeta: Font { .caption }
+    /// Footnotes, legends, axes.
+    static var hint: Font { .footnote }
+    /// Pills, chips, weekday abbreviations.
+    static var badgeLabel: Font { .caption2.weight(.semibold) }
+}
+
+// MARK: Surfaces – only here, so `Color.x` and `.background(.x, in:)` both work (§5.7)
+
+extension ShapeStyle where Self == Color {
+    /// Level 0: the screen (iOS systemGroupedBackground, Mac windowBackgroundColor).
+    static var surfaceBackground: Color { Color.groupedBackground }
+
+    /// Level 1: a card (iOS secondarySystemGroupedBackground, Mac controlBackgroundColor).
+    static var surfaceCard: Color { Color.cardBackground }
+
+    /// Level 2: a surface inside a card – unanswered mark buttons, chips, tiles, fields.
+    static var surfaceInset: Color {
+        #if os(iOS)
+        Color(uiColor: .tertiarySystemFill)
+        #elseif os(macOS)
+        Color(nsColor: .quaternarySystemFill)
+        #else
+        Color.white.opacity(0.12)
+        #endif
     }
+
+    /// A hairline: the Mac's card edge, dividers.
+    static var hairline: Color {
+        #if os(iOS)
+        Color(uiColor: .separator)
+        #elseif os(macOS)
+        Color(nsColor: .separatorColor)
+        #else
+        Color.white.opacity(0.2)
+        #endif
+    }
+
+    /// Text and symbols on a status fill (a chosen mark): white in light mode, black in dark mode.
+    static var onStatusFill: Color { Color.adaptive(light: .white, dark: .black) }
 }
 
-extension AnnualGoal {
-    var color: Color { GoalPalette.color(goal: key) }
-}
+// MARK: Building blocks
 
-/// A rounded card on the screen background, optionally with a coloured edge.
-struct SurfaceCard: ViewModifier {
-    var tint: Color?
+/// The one card: `Space.l` inside, `Radius.card`, `.surfaceCard`; on the Mac a 0.5-pt hairline edge; no shadow.
+/// `accent`: a 3-pt stripe inside on the leading edge.
+struct ThaliaCard: ViewModifier {
+    var padding: CGFloat = Space.l
+    var accent: Color?
 
     func body(content: Content) -> some View {
         content
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardBackground, in: .rect(cornerRadius: 18, style: .continuous))
+            .padding(padding)
+            .background(.surfaceCard, in: .rect(cornerRadius: Radius.card, style: .continuous))
             .overlay(alignment: .leading) {
-                if let tint {
-                    UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, style: .continuous)
-                        .fill(tint)
-                        .frame(width: 5)
+                if let accent {
+                    UnevenRoundedRectangle(topLeadingRadius: Radius.card, bottomLeadingRadius: Radius.card, style: .continuous)
+                        .fill(accent)
+                        .frame(width: 3)
+                        .accessibilityHidden(true)
                 }
             }
+            .overlay { edge }
+    }
+
+    /// The Mac's hairline edge (cards on the window background need one there).
+    @ViewBuilder
+    private var edge: some View {
+        #if os(macOS)
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .strokeBorder(.hairline, lineWidth: 0.5)
+            .accessibilityHidden(true)
+        #else
+        EmptyView()
+        #endif
     }
 }
 
 extension View {
-    func surfaceCard(tint: Color? = nil) -> some View { modifier(SurfaceCard(tint: tint)) }
+    /// The one card of the app (replaces the kit's `.card()` and the old `SurfaceCard`).
+    func thaliaCard(padding: CGFloat = Space.l, accent: Color? = nil) -> some View {
+        modifier(ThaliaCard(padding: padding, accent: accent))
+    }
 
-    /// R44: the kit's primary action (`primaryActionStyle`), filled with `accentFill` so its white
-    /// text stays readable in dark mode. Light mode looks exactly as before.
-    func thaliaPrimaryAction() -> some View {
-        self.buttonStyle(.glassProminent).tint(Color.accentFill)
+    /// The primary action in content – at most one per screen: a filled capsule, large, in `accentFill` (its white
+    /// text stays readable in dark mode, R44). No glass in content (kit rule: glass only for floating controls).
+    /// `size: .small` for the confirming button inside a row or a banner.
+    func thaliaPrimaryAction(size: ControlSize = .large) -> some View {
+        self.buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(size)
+            .tint(Color.accentFill)
+    }
+
+    /// A secondary action: an outlined capsule in the accent.
+    func thaliaSecondaryAction() -> some View {
+        self.buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(Brand.accent)
+    }
+
+    /// A number that changes: tabular digits and a numeric transition.
+    func thaliaNumber() -> some View {
+        self.monospacedDigit()
+            .contentTransition(.numericText())
     }
 
     /// Date and time pickers in German (16.11.26, 23:00) like every other date in the app, also
     /// on a device set to another language.
     func thaliaDateLocale() -> some View {
         environment(\.locale, Locale(identifier: "de_AT"))
+    }
+}
+
+/// The one section head (§2 "Abschnittsköpfe"): sentence case, no symbol, on the right optionally a value or a text
+/// action ("Alle", "Leseliste"). In lists: `Section { … } header: { SectionHeader("Ergebnisse") }`.
+struct SectionHeader: View {
+    let title: String
+    var trailing: String?
+    var action: (title: String, run: @MainActor () -> Void)?
+
+    init(_ title: String, trailing: String? = nil, action: (title: String, run: @MainActor () -> Void)? = nil) {
+        self.title = title
+        self.trailing = trailing
+        self.action = action
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(title)
+                .font(.sectionTitle)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Space.s)
+            if let trailing {
+                Text(trailing)
+                    .font(.metricInline)
+                    .foregroundStyle(.secondary)
+            }
+            if let action {
+                Button(action.title, action: action.run)
+                    .font(.rowDetail)
+                    .buttonStyle(.borderless)
+                    .tint(Brand.accent)
+            }
+        }
+        .textCase(nil)
+    }
+}
+
+/// A status word in a capsule ("im Rückstand", "✓ ab 8", "läuft"): the status colour on its soft surface.
+struct StatusPill: View {
+    let text: String
+    let tint: StatusTint
+
+    init(_ text: String, tint: StatusTint) {
+        self.text = text
+        self.tint = tint
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.badgeLabel)
+            .lineLimit(1)
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xxs)
+            .foregroundStyle(tint.color)
+            .background(tint.color.soft(), in: .capsule)
     }
 }
 
@@ -72,6 +244,7 @@ extension Optional where Wrapped == Mark {
     ///   Teilweise #A85700 – 5.21:1 on white, 4.81:1 on its light tint (opacity 0.1);
     ///   Nicht erledigt #C62828 – 5.62:1 on white, 4.92:1 on its light tint (opacity 0.1).
     /// Dark mode: the system colours #30D158, #FF9F0A, #FF453A – 8.4, 8.3 and 5.0:1 on the dark card.
+    /// v12: also the fill of a chosen mark button, with `.onStatusFill` on it (light 5.2–5.6:1, dark 6.2–10.4:1).
     var textColor: Color {
         switch self {
         case .done?: Color("MarkDoneText")
@@ -136,4 +309,18 @@ struct StatusTint: Equatable {
         case .noValue: Color.secondary
         }
     }
+}
+
+extension TrackCategory {
+    var color: Color { GoalPalette.color(category: key) }
+
+    /// "Ernährung und Gewicht" → "Ernährung", "Morgenroutine und Fokus" → "Morgenroutine".
+    var shortTitle: String {
+        let first = title.split(whereSeparator: { $0 == " " || $0 == "&" || $0 == "/" }).first.map(String.init) ?? title
+        return first.count > 13 ? String(first.prefix(12)) + "." : first
+    }
+}
+
+extension AnnualGoal {
+    var color: Color { GoalPalette.color(goal: key) }
 }

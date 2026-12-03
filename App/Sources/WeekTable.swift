@@ -115,30 +115,22 @@ struct WeekTable: View {
             if id != nil { showsSummarySheet = false }
         }
         .toolbar {
-            // R62: buttons with text; the tooltips name the shortcuts (the arrows' live in "Gehe zu").
+            // R62, v12 (M2): ‹ › as symbols with tooltips naming the shortcuts (they live in "Gehe zu"); "Diese Woche"
+            // is in the title menu (and ⌘T); closing the week is the one button with its name.
             ToolbarItemGroup(placement: .navigation) {
                 Button {
                     app.selectedWeek = context.week.adding(weeks: -1)
                 } label: {
                     Label("Vorige Woche", systemImage: "chevron.left")
                 }
-                .labelStyle(.titleAndIcon)
+                .labelStyle(.iconOnly)
                 .help("Vorige Woche (⇧⌘[)")
-                // v11 P6.15: ⌘T is Gehe zu → "Zu heute" (on Woche the running week) – no second shortcut here.
-                Button {
-                    app.selectedWeek = app.today.week
-                } label: {
-                    Label("Diese Woche", systemImage: "calendar")
-                }
-                .labelStyle(.titleAndIcon)
-                .disabled(context.week == app.today.week)
-                .help("Zur aktuellen Woche (⌘T)")
                 Button {
                     app.selectedWeek = context.week.adding(weeks: 1)
                 } label: {
                     Label("Nächste Woche", systemImage: "chevron.right")
                 }
-                .labelStyle(.titleAndIcon)
+                .labelStyle(.iconOnly)
                 .help("Nächste Woche (⇧⌘])")
             }
             ToolbarItem(placement: .primaryAction) {
@@ -150,12 +142,12 @@ struct WeekTable: View {
                 .labelStyle(.titleAndIcon)
                 .help("Woche abschließen (⇧⌘↩)")
             }
-            // v11 P4.6: ⌥⌘0 lives in Gehe zu → "Wochenübersicht" (it also works with the button in the overflow).
+            // v11 P4.6: ⌥⌘0 lives in Gehe zu → "Wochenübersicht".
             ToolbarItem(placement: .primaryAction) {
                 Button(action: toggleSummary) {
                     Label("Wochenübersicht", systemImage: "sidebar.trailing")
                 }
-                .labelStyle(.titleAndIcon)
+                .labelStyle(.iconOnly)
                 .help(summaryHelp)
             }
             MainToolbar()
@@ -229,11 +221,28 @@ private extension View {
         #if os(macOS)
         navigationTitle(week.label)
             .navigationSubtitle(week.rangeLabel)
+            .toolbarTitleMenu { WeekTableTitleMenu(week: week) }
         #else
         navigationTitle("\(week.label) · \(week.rangeLabel)")
         #endif
     }
 }
+
+#if os(macOS)
+/// v12 (M2): the Mac week's title menu – the running week (⌘T in Gehe zu) and the weeks around it.
+private struct WeekTableTitleMenu: View {
+    let week: WeekKey
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button("Diese Woche", systemImage: "calendar") { app.selectedWeek = app.today.week }
+            .disabled(week == app.today.week)
+        Divider()
+        Button("Vorige Woche", systemImage: "chevron.left") { app.selectedWeek = week.adding(weeks: -1) }
+        Button("Nächste Woche", systemImage: "chevron.right") { app.selectedWeek = week.adding(weeks: 1) }
+    }
+}
+#endif
 
 /// R10: lays a table row out on the shared columns.
 struct WeekTableGrid<Title: View, Cell: View, Total: View>: View {

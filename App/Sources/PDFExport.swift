@@ -370,6 +370,9 @@ enum PDFExport {
 
 /// The PDF's fixed light colours, also for the report over several weeks (RangePDF.swift).
 enum PDFStyle {
+    /// v12 (D14): the accent fixed as the icon's teal #13707F – `Brand.accent` (`Color.accentColor`) resolves to
+    /// the system blue when a page is rendered outside a window.
+    static let accent = Color(red: 0.075, green: 0.439, blue: 0.498)
     static let ink = Color(red: 0.09, green: 0.13, blue: 0.17)
     static let muted = Color(red: 0.42, green: 0.47, blue: 0.52)
     static let paper = Color.white
@@ -515,7 +518,7 @@ struct CoverBand<Leading: View>: View {
 struct StatTile: View {
     let label: String
     let value: String
-    var tint: Color = Brand.accent
+    var tint: Color = PDFStyle.accent
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -734,7 +737,7 @@ private struct WeekCoverPage: View {
         let best: AnnualGoal? = context.goals.max { (goalScore($0, stored: stored) ?? -1) < (goalScore($1, stored: stored) ?? -1) }
         var list: [(String, String, Color)] = [
             ("Fokus", totals.isEmpty ? "–" : totals.shortText, GoalPalette.color(goal: "3")),
-            ("Tage abgeschlossen", context.closedDaysText, Brand.accent),
+            ("Tage abgeschlossen", context.closedDaysText, PDFStyle.accent),
         ]
         if !weekly.isEmpty { list.append(("Wochenziele erreicht", "\(reached)/\(weekly.count)", GoalPalette.color(goal: "8"))) }
         if let best, let score = goalScore(best, stored: stored) {
@@ -809,10 +812,10 @@ private struct DayDot: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(ink)
             ZStack {
-                Circle().stroke(Brand.accent.opacity(0.15), lineWidth: 5)
+                Circle().stroke(PDFStyle.accent.opacity(0.15), lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: CGFloat(progress))
-                    .stroke(closed ? Brand.accent : Brand.accent.opacity(0.45), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(closed ? PDFStyle.accent : PDFStyle.accent.opacity(0.45), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text(text)
                     .font(.system(size: 9, weight: .heavy, design: .rounded))
@@ -824,7 +827,7 @@ private struct DayDot: View {
             .frame(width: 50, height: 50)
             Image(systemName: closed ? "checkmark.seal.fill" : DayTypes.symbol(for: context.dayType(day)))
                 .font(.system(size: 9))
-                .foregroundStyle(closed ? Brand.accent : muted)
+                .foregroundStyle(closed ? PDFStyle.accent : muted)
         }
         .frame(maxWidth: .infinity)
     }

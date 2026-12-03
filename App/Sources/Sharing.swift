@@ -13,7 +13,8 @@ import AppKit
 
 /// A slowly moving mesh gradient in Thalia's colours. Still when "Bewegung reduzieren" is on. v11 P6.11: it pauses
 /// while the scene isn't active (iOS: in the background; Mac: also while the window isn't key or the app isn't in
-/// front) – no 20 frames a second for nobody.
+/// front) – no 20 frames a second for nobody. v12 (F13): it comes to rest after 10 s. In the app it only carries a
+/// celebration (2.3 s); the PDF and share images draw it still.
 struct AuroraBackground: View {
     var palette: [Color] = AuroraBackground.thalia
     var animated = true
@@ -22,13 +23,15 @@ struct AuroraBackground: View {
     #if os(macOS)
     @Environment(\.controlActiveState) private var controlActiveState
     #endif
+    /// F13: true once the gradient has moved for 10 s.
+    @State private var resting = false
 
-    /// The gradient moves only while someone can see it.
+    /// The gradient moves only while someone can see it, and only for its first 10 s.
     private var isLive: Bool {
         #if os(macOS)
-        return scenePhase == .active && (controlActiveState == .key || controlActiveState == .active)
+        return !resting && scenePhase == .active && (controlActiveState == .key || controlActiveState == .active)
         #else
-        return scenePhase == .active
+        return !resting && scenePhase == .active
         #endif
     }
 
@@ -42,6 +45,10 @@ struct AuroraBackground: View {
         if animated && !reduceMotion {
             TimelineView(.animation(minimumInterval: 1 / 20, paused: !isLive)) { timeline in
                 mesh(time: timeline.date.timeIntervalSinceReferenceDate)
+            }
+            .task {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                resting = true
             }
         } else {
             mesh(time: 0)
@@ -60,7 +67,15 @@ struct AuroraBackground: View {
     }
 }
 
-/// The head of an overview: big number, a ring, a title and up to three facts, on the gradient.
+/// v12 (A2): how a hero looks – `.calm` in the app (the card with a breath of the accent), `.aurora` on the gradient
+/// with white text (PDF, share images, and for 2.3 s when a closing celebrates).
+enum HeroStyle {
+    case calm, aurora
+}
+
+/// The head of an overview: big number, a ring, a title and up to three facts. v12 (A2): calm by default – the
+/// same card as everywhere, the ring in the accent, no white on a gradient; a celebration lays the gradient over it
+/// for 2.3 s.
 struct HeroCard: View {
     let title: String
     let subtitle: String
@@ -75,78 +90,159 @@ struct HeroCard: View {
     var animated = true
     /// R55: smaller ring and padding, at most two facts (iPhone week).
     var compact = false
+    var style: HeroStyle = .calm
 
     @State private var shown = false
+    /// v12: the gradient of a celebration, for 2.3 s.
+    @State private var glowing = false
 
     private var ringSize: CGFloat { compact ? 68 : 96 }
     private var ringWidth: CGFloat { compact ? 7 : 9 }
-    private var valueSize: CGFloat { compact ? 20 : 26 }
-    private var cardPadding: CGFloat { compact ? 12 : 18 }
+    private var valueSize: CGFloat { compact ? 22 : 30 }
+    private var cardPadding: CGFloat { compact ? Space.m : Space.l }
     private var maxFacts: Int { compact ? 2 : 3 }
 
+    private var shownStyle: HeroStyle { glowing ? .aurora : style }
+    private var onGradient: Bool { shownStyle == .aurora }
+
+    private var primaryText: Color { onGradient ? Color.white : Color.primary }
+    private var secondaryText: Color { onGradient ? Color.white.opacity(0.85) : Color.secondary }
+    private var ringTrack: Color { onGradient ? Color.white.opacity(0.22) : Color.surfaceInset }
+    private var ringTint: Color { onGradient ? Color.white : Brand.accent }
+
+    private var ringFraction: CGFloat {
+        let value: Double = (shown || !animated) ? min(1, max(0, progress)) : 0
+        return CGFloat(value)
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: compact ? 14 : 18) {
-            ZStack {
-                Circle().stroke(Color.white.opacity(0.22), lineWidth: ringWidth)
-                Circle()
-                    .trim(from: 0, to: (shown || !animated) ? CGFloat(min(1, max(0, progress))) : 0)
-                    .stroke(Color.white, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 0) {
-                    Text(value)
-                        .font(.system(size: valueSize, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                    Text(caption)
-                        .font(.caption2.weight(.semibold))
-                        .opacity(0.85)
-                }
-                .padding(compact ? 7 : 10)
-            }
-            .frame(width: ringSize, height: ringSize)
-            .overlay(alignment: .topTrailing) {
-                // Always there (hidden), so the bounce sees `celebrate` change (R39).
-                Image(systemName: "sparkles")
-                    .font(.title3)
-                    .opacity(celebrate ? 1 : 0)
-                    .symbolEffect(.bounce, value: celebrate)
-                    .offset(x: 8, y: -6)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+        HStack(alignment: .center, spacing: compact ? Space.m : Space.l) {
+            ring
+            VStack(alignment: .leading, spacing: compact ? Space.xxs : Space.xs) {
                 Text(title)
-                    .font(.headline)
+                    .font(.cardTitle)
+                    .foregroundStyle(primaryText)
                 Text(subtitle)
-                    .font(.caption)
-                    .opacity(0.85)
-                ForEach(Array(facts.prefix(maxFacts).enumerated()), id: \.offset) { _, fact in
-                    HStack(spacing: 6) {
-                        Text(fact.0).opacity(0.8)
-                        Text(fact.1).fontWeight(.semibold)
-                    }
-                    .font(.caption)
-                    .monospacedDigit()
-                }
+                    .font(.rowDetail)
+                    .foregroundStyle(secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                factsGrid
+                    .padding(.top, Space.xxs)
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white)
         .padding(cardPadding)
-        .background {
-            AuroraBackground(animated: animated)
-                .clipShape(.rect(cornerRadius: compact ? 20 : 24, style: .continuous))
-        }
+        .background { background }
         .overlay {
             if celebrate { CelebrationView() }
         }
         .onAppear {
             withAnimation(.easeOut(duration: 0.9)) { shown = true }
         }
+        .onChange(of: celebrate) { _, isOn in
+            if isOn { glow() }
+        }
         // Only when a closing turns the celebration on – never just for looking at it again (R72).
         .sensoryFeedback(.success, trigger: celebrate) { _, isOn in isOn }
         .accessibilityElement(children: .combine)
+    }
+
+    private var ring: some View {
+        ZStack {
+            Circle().stroke(ringTrack, lineWidth: ringWidth)
+            Circle()
+                .trim(from: 0, to: ringFraction)
+                .stroke(ringTint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                // Inside the ring the number keeps a size of its own (A8), shrinking rather than overflowing.
+                Text(value)
+                    .font(.system(size: valueSize, weight: .bold, design: .rounded))
+                    .foregroundStyle(primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .thaliaNumber()
+                Text(caption)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(compact ? 7 : 10)
+        }
+        .frame(width: ringSize, height: ringSize)
+        .overlay(alignment: .topTrailing) {
+            // Always there (hidden), so the bounce sees `celebrate` change (R39).
+            Image(systemName: "sparkles")
+                .font(.title3)
+                .foregroundStyle(onGradient ? Color.white : Brand.accent)
+                .opacity(celebrate ? 1 : 0)
+                .symbolEffect(.bounce, value: celebrate)
+                .offset(x: 8, y: -6)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Label and value per fact, in two aligned columns.
+    private var factsGrid: some View {
+        Grid(alignment: .leading, horizontalSpacing: Space.s, verticalSpacing: Space.xxs) {
+            ForEach(Array(facts.prefix(maxFacts).enumerated()), id: \.offset) { _, fact in
+                GridRow(alignment: .firstTextBaseline) {
+                    Text(fact.0)
+                        .font(.rowMeta)
+                        .foregroundStyle(secondaryText)
+                    Text(fact.1)
+                        .font(.metricInline)
+                        .foregroundStyle(primaryText)
+                }
+            }
+        }
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+    }
+
+    /// The calm card's breath of the accent, from the top leading corner.
+    private var accentBreath: LinearGradient {
+        LinearGradient(colors: [Brand.accent.soft(), Color.clear], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    @ViewBuilder
+    private var background: some View {
+        if onGradient {
+            AuroraBackground(animated: animated && style == .calm)
+                .clipShape(shape)
+                .transition(.opacity)
+        } else {
+            shape
+                .fill(.surfaceCard)
+                .overlay { shape.fill(accentBreath) }
+                .overlay { HeroEdge(shape: shape) }
+        }
+    }
+
+    /// v12: a closing that celebrates shows the gradient for 2.3 s, then the calm card again.
+    private func glow() {
+        guard style == .calm else { return }
+        withAnimation(.easeIn(duration: 0.3)) { glowing = true }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_300_000_000)
+            withAnimation(.easeOut(duration: 0.8)) { glowing = false }
+        }
+    }
+}
+
+/// The Mac's hairline around the calm hero (like `thaliaCard()`); nothing on iPhone and iPad.
+private struct HeroEdge: View {
+    let shape: RoundedRectangle
+
+    var body: some View {
+        #if os(macOS)
+        shape.strokeBorder(.hairline, lineWidth: 0.5)
+        #else
+        EmptyView()
+        #endif
     }
 }
 

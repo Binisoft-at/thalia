@@ -101,8 +101,10 @@ struct WeekSheet: View {
 
     /// R55: compact – the week and its arrows sit in the title bar, closing and planning in the bar
     /// and the …-menu, so the first cell shows without scrolling.
+    /// v12 (W1): the calm hero, then one card with the goal bars, the days and the week's context – divided by
+    /// lines instead of three cards of their own.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HeroCard(title: context.week.rangeLabel, subtitle: heroSubtitle,
                      value: Format.score(context.heroScore, outOf: false), caption: "Woche",
                      progress: heroProgress, facts: heroFacts, compact: true)
@@ -110,14 +112,31 @@ struct WeekSheet: View {
                 // v11 P6.14 (3): an iPad in a narrow window – the running week reads Apple Health, which only the
                 // iPhone has (never on the iPhone itself).
                 Label(WeekContext.lacksHealthHint, systemImage: "heart.text.square")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            goalBars
-            dayStrip
-            contextLine
+            weekCard
         }
+    }
+
+    private var weekCard: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            goalBars
+            Divider()
+            dayStrip
+            if hasContextLine {
+                Divider()
+                contextLine
+            }
+        }
+        .thaliaCard(padding: Space.m)
+    }
+
+    /// The week has a title or details to show.
+    private var hasContextLine: Bool {
+        guard let plan = context.plan else { return false }
+        return !(plan.title.isEmpty && plan.details.isEmpty)
     }
 
     /// v8: a week of only sick or holiday days says "Woche zählt nicht (krank/Urlaub)".
@@ -162,7 +181,6 @@ struct WeekSheet: View {
             .foregroundStyle(Brand.accent)
             .accessibilityLabel("Ziele gleich gewichtet – wie wird gerechnet?")
         }
-        .card(padding: 10)
     }
 
     /// R8/R42/R90: Mo–So with status, a tap opens the day in Today.
@@ -203,7 +221,6 @@ struct WeekSheet: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .card(padding: 10)
             .contextMenu {
                 Button("Bearbeiten…", systemImage: "pencil") { app.sheet = .weekInfo(context.week) }
             }
@@ -338,7 +355,8 @@ struct WeekSheet: View {
                     }
                     Spacer()
                     Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
-                        .monospacedDigit()
+                        .font(.metricInline)
+                        .foregroundStyle(.primary)
                     Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -563,7 +581,7 @@ struct WeekDayHeader: View {
     }
 
     private var titleFont: Font {
-        width == nil ? .caption2.weight(.semibold) : .caption.weight(.semibold)
+        width == nil ? .badgeLabel : .caption.weight(.semibold)
     }
 
     private var titleColor: Color {
@@ -575,10 +593,12 @@ struct WeekDayHeader: View {
         width == nil ? .infinity : nil
     }
 
+    /// v12 (W2): today on the accent's soft surface, a sick or holiday day on the inset surface; a closed day shows
+    /// its seal.
     private var cellFill: Color {
-        if isExcused { return Color.secondary.opacity(0.12) }
-        if isClosed { return Brand.accent.opacity(0.12) }
-        return isToday ? Brand.accent.opacity(0.08) : Color.clear
+        if isToday { return Brand.accent.soft() }
+        if isExcused { return Color.surfaceInset }
+        return Color.clear
     }
 
     private var spokenText: String {
@@ -635,23 +655,23 @@ struct WeekDayHeader: View {
                 .font(.caption)
                 .foregroundStyle(symbolColor)
             Text(context.dayStatusText(day))
-                .font(.system(.caption2, design: .rounded))
+                .font(.badgeLabel)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(.secondary)
             if let openCount {
                 Text("\(openCount) offen")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .font(.badgeLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusTint(kind: .behind).color)
             }
         }
         .frame(maxWidth: maxWidth)
         .frame(width: width)
         .padding(.vertical, 5)
-        .background(cellFill, in: .rect(cornerRadius: 9))
+        .background(cellFill, in: .rect(cornerRadius: Radius.control, style: .continuous))
         .overlay(alignment: .topTrailing) {
             if !note.isEmpty {
                 Circle()

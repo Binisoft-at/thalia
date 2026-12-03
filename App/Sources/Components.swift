@@ -327,12 +327,22 @@ struct GoalBars: View {
     }
 }
 
-/// "1.1" in a small capsule.
+/// "1.1" in a small capsule. v12 (A3): the goal's ink on its soft surface; `filled` white on the goal's fill – both
+/// ≥ 4.5:1 in light and dark mode.
 struct KeyBadge: View {
     let key: String
+    var filled = false
     /// R67: the capsule grows with the text; identical at the standard size.
     @ScaledMetric(relativeTo: .caption2) private var horizontalPadding: CGFloat = 6
     @ScaledMetric(relativeTo: .caption2) private var verticalPadding: CGFloat = 2
+
+    init(key: String, filled: Bool = false) {
+        self.key = key
+        self.filled = filled
+    }
+
+    private var textColor: Color { filled ? Color.white : GoalPalette.ink(goal: key) }
+    private var surface: Color { filled ? GoalPalette.fill(goal: key) : GoalPalette.soft(goal: key) }
 
     var body: some View {
         Text(key)
@@ -340,8 +350,8 @@ struct KeyBadge: View {
             .monospacedDigit()
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
-            .background(GoalPalette.color(category: key).opacity(0.16), in: .capsule)
-            .foregroundStyle(GoalPalette.color(category: key))
+            .background(surface, in: .capsule)
+            .foregroundStyle(textColor)
     }
 }
 
@@ -446,31 +456,7 @@ struct ExcusedDayCard: View {
             }
             Spacer(minLength: 0)
         }
-        .card(padding: 12)
-    }
-}
-
-/// A plain section heading with an optional trailing value.
-struct SectionHeading: View {
-    let title: String
-    var symbol: String?
-    var trailing: String?
-
-    var body: some View {
-        HStack {
-            if let symbol {
-                Label(title, systemImage: symbol)
-            } else {
-                Text(title)
-            }
-            Spacer()
-            if let trailing {
-                Text(trailing)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .font(.headline)
+        .thaliaCard(padding: Space.m)
     }
 }
 

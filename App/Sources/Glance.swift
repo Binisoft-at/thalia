@@ -9,7 +9,8 @@ import ThaliaCore
 // Ausgaben and the weekly targets (R50, R51). Fokus lives in Focus.swift, Ausgaben in Expenses.swift.
 
 /// A small tile: a value and what it is (Ausgaben). `valueColor` marks "noch 38 €" green or
-/// "+12 €" red (R45).
+/// "+12 €" red (R45). v12 (S3): on the inset surface like every tile – `tint` is kept for the callers but no
+/// longer colours the surface.
 struct SummaryTile: View {
     let label: String
     let value: String
@@ -29,22 +30,21 @@ struct SummaryTile: View {
     }
 
     private var tile: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             Text(value)
-                .font(.system(.title3, design: .rounded).weight(.bold))
-                .monospacedDigit()
+                .font(.metricValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(valueColor)
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
         }
-        .padding(12)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.12), in: .rect(cornerRadius: 14, style: .continuous))
+        .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
 }
 
@@ -529,16 +529,14 @@ struct GlanceTiles: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            GlanceTile(symbol: "bolt.fill", title: "Fokus", value: focusValue, detail: focusDetail,
-                       tint: GoalPalette.color(goal: "3")) {
+            // v12 (S3, D10): no goal colours without a meaning – the symbols in the accent, the tiles neutral.
+            GlanceTile(symbol: "bolt", title: "Fokus", value: focusValue, detail: focusDetail) {
                 open(.focus)
             }
-            GlanceTile(symbol: "eurosign.circle.fill", title: "Ausgaben", value: expensesValue, detail: expensesDetail,
-                       tint: GoalPalette.color(goal: "8")) {
+            GlanceTile(symbol: "eurosign.circle", title: "Ausgaben", value: expensesValue, detail: expensesDetail) {
                 open(.expenses)
             }
-            GlanceTile(symbol: "chart.bar.fill", title: "Wochenziele", value: targetsValue, detail: targetsDetail,
-                       tint: GoalPalette.color(goal: "2")) {
+            GlanceTile(symbol: "target", title: "Wochenziele", value: targetsValue, detail: targetsDetail) {
                 open(.weeklyGoals)
             }
         }
@@ -583,27 +581,26 @@ private struct GlanceTile: View {
     let title: String
     let value: String
     let detail: String
-    let tint: Color
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 // Icon and text separately, so a long title ("Wochenziele") shrinks instead of
                 // being cut off in a narrow tile.
-                HStack(spacing: 4) {
+                HStack(spacing: Space.xs) {
                     Image(systemName: symbol)
                         .imageScale(.small)
+                        .foregroundStyle(Brand.accent)
                     Text(title)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .foregroundStyle(.secondary)
                 }
-                .font(.caption.weight(.bold))
-                .foregroundStyle(tint)
+                .font(.rowMeta.weight(.semibold))
                 .accessibilityElement(children: .combine)
                 Text(value)
-                    .font(.system(.title3, design: .rounded).weight(.bold))
-                    .monospacedDigit()
+                    .font(.metricValue)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .foregroundStyle(.primary)
@@ -613,9 +610,9 @@ private struct GlanceTile: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .padding(12)
+            .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint.opacity(0.12), in: .rect(cornerRadius: 16, style: .continuous))
+            .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -812,12 +809,11 @@ struct YesterdayBanner: View {
                     .monospacedDigit()
                 HStack(spacing: 8) {
                     Button("Nachtragen", action: catchUp)
-                        .buttonStyle(.bordered)
+                        .thaliaSecondaryAction()
+                        .controlSize(.small)
                     Button("Abschließen", action: close)
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.accentFill)
+                        .thaliaPrimaryAction(size: .small)
                 }
-                .controlSize(.small)
             }
             Spacer(minLength: 4)
             Button(action: hide) {

@@ -58,7 +58,8 @@ struct CloseDayForm: View {
                         }
                     } else {
                         ToolbarItem(placement: .cancellationAction) {
-                            SheetCloseButton(action: finish)
+                            // F3: the × stays next to „Abschließen“ on the Mac.
+                            SheetCloseButton(symbolOnly: true, action: finish)
                         }
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Abschließen") { close(proxy) }
@@ -362,14 +363,24 @@ struct CloseDayForm: View {
 
     // MARK: Hero and closing (R39, R40, R72, R80)
 
+    /// A good day that was just closed celebrates (R72).
+    private func celebrates(_ overall: DayOverall?) -> Bool {
+        let score: Double = overall?.score ?? 0
+        return justClosed && closed && score >= 8
+    }
+
+    /// v12 (A9, S1): the calm hero in a section of its own, so the rows below don't stick to it.
+    @ViewBuilder
     private func heroSection(_ overall: DayOverall?) -> some View {
         Section {
             HeroCard(title: heroTitle, subtitle: heroSubtitle, value: heroValue(overall), caption: closed ? "Tag" : "erfasst",
                      progress: heroProgress(overall), facts: dayFacts(overall),
-                     celebrate: justClosed && closed && (overall?.score ?? 0) >= 8)
+                     celebrate: celebrates(overall))
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .id("hero")
+        }
+        Section {
             if context.isExcused(day) {
                 // v8: the day doesn't count; "Typ ändern" takes it back.
                 ExcusedDayCard(app: app, day: day, type: context.dayType(day))

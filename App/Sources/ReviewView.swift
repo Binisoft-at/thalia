@@ -31,11 +31,11 @@ struct ReviewView: View {
 }
 
 private extension View {
-    /// v11 P6.15 (R62): the Mac's toolbar button with its text, like Today's and the week's.
+    /// v12 (M2): the Mac's toolbar button as a symbol with its tooltip, like Erfassen (was: with its text, P6.15).
     @ViewBuilder
     func reviewToolbarLabelStyle() -> some View {
         #if os(macOS)
-        labelStyle(.titleAndIcon)
+        labelStyle(.iconOnly)
         #else
         self
         #endif
@@ -206,19 +206,22 @@ struct ReviewContent: View {
                         "vor KW42": Color.secondary.opacity(0.45),
                         "gleich gewichtet": Brand.accent,
                         "laufend": Brand.accent.opacity(0.45),
-                        "nicht abgeschlossen": Color.orange,
+                        "nicht abgeschlossen": StatusTint(kind: .behind).color,
                         "entschuldigt": Color.secondary.opacity(0.16), // WeekScore.excusedLabel
                     ])
                     .chartYScale(domain: 0...10)
                     .chartXAxis {
-                        AxisMarks { _ in AxisValueLabel().font(.system(size: 9)) }
+                        AxisMarks { _ in AxisValueLabel().font(.caption2) }
                     }
                     .frame(height: 190)
                     .padding(.vertical, 6)
                 } header: {
-                    SectionHeading(title: "Wochenwertungen", symbol: "chart.bar")
+                    // v12 (R1): one head form; the long reading aid moved into "Wie wird gerechnet?".
+                    SectionHeader("Wochenwertungen", action: (title: "Wie wird gerechnet?", run: showScoring))
                 } footer: {
-                    Text("Grau: vor KW42 (anderes Bewertungsmodell). Orange: nicht abgeschlossen – laufende Wertung. Hellgrau: entschuldigt (krank/Urlaub) – die Woche zählt nicht. Gibt es eine Wertung laut Unterlagen, zeigt der Balken sie. Eine steigende Wertung heißt nicht, dass alles besser wurde – Arbeit, Reisen und Erholung waren jede Woche anders.")
+                    Text("Vor KW42 galt ein anderes Modell; Krank- und Urlaubswochen zählen nicht.")
+                        .font(.hint)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -240,10 +243,10 @@ struct ReviewContent: View {
                     }
                 }
             } header: {
-                SectionHeading(title: "Geparkte Ideen", symbol: "lightbulb")
+                SectionHeader("Geparkte Ideen")
             }
 
-            Section("Wochen") {
+            Section {
                 if weeks.isEmpty {
                     Text("Noch keine Wochen. Importiere einen Wochenplan – oder trage vergangene Wochen nach: abgehakt, mit Krank/Urlaub-Tagen oder nur mit der Wochenwertung.")
                         .foregroundStyle(.secondary)
@@ -293,6 +296,8 @@ struct ReviewContent: View {
                         }
                     }
                 }
+            } header: {
+                SectionHeader("Wochen")
             }
         }
         .sheet(item: $rangeStart) { start in
@@ -300,6 +305,11 @@ struct ReviewContent: View {
                 .environment(app)
                 .toastHost(app)
         }
+    }
+
+    /// v12 (R1): "Wie wird gerechnet?" from the chart's head.
+    private func showScoring() {
+        app.sheet = .explainer(.scoring)
     }
 
     /// "Mo, 2. Nov." for a parked idea (R95).

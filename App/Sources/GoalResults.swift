@@ -401,14 +401,9 @@ struct ResultStatusTag: View {
 /// "✓ ab 8" – a category's week score is 8,00 or more (rounded like on screen, `GoalTrack.isGood`).
 struct GoodWeekBadge: View {
     var body: some View {
-        Text(GoalTrack.badge)
-            .font(.caption2.weight(.bold))
-            .lineLimit(1)
+        // v12 (A7): the one status pill.
+        StatusPill(GoalTrack.badge, tint: StatusTint(kind: .reached))
             .fixedSize()
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .foregroundStyle(Color("MarkDoneText"))
-            .background(Color("MarkDoneText").opacity(0.12), in: .capsule)
             .accessibilityLabel("ab 8 diese Woche")
     }
 }

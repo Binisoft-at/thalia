@@ -440,7 +440,7 @@ struct CurrentlyReadingCard: View {
                 .accessibilityHint("Fortschritt eintragen")
             }
         }
-        .card()
+        .thaliaCard()
         .sheet(item: $sheet) { sheet in
             ReadingSheetContent(sheet: sheet)
                 .thaliaLocalSheet(app)

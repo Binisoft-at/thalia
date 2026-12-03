@@ -248,13 +248,19 @@ struct GoalsContent: View {
         let weekNumber = period.weekNumber(of: context.week)
         let weeksToReview = period.weekNumber(of: period.reviewWeek) - weekNumber
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Woche \(max(1, weekNumber)) von \(period.totalWeeks)")
-                    .font(.title3.weight(.bold))
-                Spacer()
-                Text(verbatim: "\(period.start.day). \(DayKey.monthShort(period.start.month)) \(period.start.year) – \(period.end.day). \(DayKey.monthShort(period.end.month)) \(period.end.year)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            // v12 (Z1): the period as a second line under the title (one line, never broken), "•••" top right.
+            HStack(alignment: .top, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text("Woche \(max(1, weekNumber)) von \(period.totalWeeks)")
+                        .font(.title3.weight(.bold))
+                        .monospacedDigit()
+                    Text(verbatim: periodText)
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: Space.s)
                 yearMenu
             }
             if context.segments.hasSeveral {
@@ -281,15 +287,21 @@ struct GoalsContent: View {
                 } label: {
                     Label("Zielüberprüfung vorbereiten", systemImage: "checklist")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.accentFill)
+                .thaliaPrimaryAction()
             }
             Text(period.motto)
                 .font(.subheadline)
                 .italic()
                 .foregroundStyle(.secondary)
         }
-        .card()
+        .thaliaCard()
+    }
+
+    /// "1. Juni 2026 – 31. Mai 2027".
+    private var periodText: String {
+        let start: String = "\(period.start.day). \(DayKey.monthShort(period.start.month)) \(period.start.year)"
+        let end: String = "\(period.end.day). \(DayKey.monthShort(period.end.month)) \(period.end.year)"
+        return start + " – " + end
     }
 
     private var weightingCard: some View {
@@ -304,7 +316,7 @@ struct GoalsContent: View {
             Button("Wie wird gerechnet?") { app.sheet = .explainer(.scoring) }
                 .font(.subheadline)
         }
-        .card()
+        .thaliaCard()
     }
 
     /// v10: "Neuen Abschnitt beginnen…" (§1.4.2), the capture options for results and reading, the reading
@@ -475,7 +487,7 @@ struct GoalCard: View {
                 GoalScoreSparkline(points: history, tint: goal.color)
             }
         }
-        .card(padding: 14)
+        .thaliaCard(padding: Space.m)
         .contentShape(.rect)
     }
 }

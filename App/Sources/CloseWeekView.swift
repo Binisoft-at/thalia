@@ -74,7 +74,8 @@ struct CloseWeekForm: View {
                         }
                     } else {
                         ToolbarItem(placement: .cancellationAction) {
-                            SheetCloseButton(action: finish)
+                            // F3: the × stays next to „Abschließen“ on the Mac.
+                            SheetCloseButton(symbolOnly: true, action: finish)
                         }
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Abschließen") { close(proxy) }
@@ -371,6 +372,7 @@ struct WeekSummarySections: View {
     }
 
     var body: some View {
+        // v12 (A9, S1): the calm hero in a section of its own, so the rows below don't stick to it.
         Section {
             HeroCard(title: "Woche \(week.label)", subtitle: context.score.coverageText,
                      value: Format.score(heroScore, outOf: false), caption: "Woche",
@@ -378,6 +380,8 @@ struct WeekSummarySections: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .id("hero")
+        }
+        Section {
             if let heroNote {
                 Label(heroNote, systemImage: "heart.text.square")
                     .font(.subheadline)
@@ -390,7 +394,7 @@ struct WeekSummarySections: View {
                 goalRow(goal)
             }
         } header: {
-            Text("Wertung")
+            SectionHeader("Wertung")
         } footer: {
             // v11 P6.3: no fixed share – a goal can be excused or added.
             Text("Jedes Jahresziel zählt gleich viel. Die Wertung misst Verhalten, nicht Ergebnisse. Seit KW42 2026 gleich gewichtet – ältere Wochen sind nicht direkt vergleichbar.")
@@ -458,22 +462,19 @@ struct WeekSummarySections: View {
         return list
     }
 
-    /// A goal in its colour with its week score (v11 P6.1: a frozen closed week's stored one).
+    /// A goal with its week score (v11 P6.1: a frozen closed week's stored one). v12 (S2): the key as a filled
+    /// badge, title and score in primary – the colour stays with the badge and the bars above.
     private func goalRow(_ goal: AnnualGoal) -> some View {
         let score: Double? = context.scoredGoalScore(goal.key)
         return HStack(spacing: 10) {
-            Text(goal.key)
-                .font(.system(.caption, design: .rounded).weight(.heavy))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(goal.color, in: .circle)
+            KeyBadge(key: goal.key, filled: true)
+                .frame(minWidth: 28)
             Text(goal.title)
                 .lineLimit(1)
             Spacer(minLength: 6)
             Text(Format.score(score, outOf: false))
-                .monospacedDigit()
-                .fontWeight(.semibold)
-                .foregroundStyle(score == nil ? Color.secondary : goal.color)
+                .font(.metricInline)
+                .foregroundStyle(score == nil ? Color.secondary : Color.primary)
         }
         .accessibilityElement(children: .combine)
     }

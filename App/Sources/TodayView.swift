@@ -132,10 +132,11 @@ struct TodayContent: View {
                        set: { model.todayPage = $0 })
     }
 
-    /// iPhone/iPad: "Heute" or the weekday (the title menu shows the date); Mac: the date (R60).
+    /// iPhone/iPad: "Heute" or the weekday (the title menu shows the date); Mac: the short date "Di, 24. Nov."
+    /// (v12 §4, instead of R60's long date – "Heute" moves into the subtitle).
     private var title: String {
         #if os(macOS)
-        day.longLabel
+        day.shortLabel
         #else
         day == app.today ? "Heute" : day.weekday.name
         #endif
@@ -172,7 +173,7 @@ struct TodayContent: View {
         }
         .navigationTitle(title)
         .inlineNavigationTitle()
-        .todayTitleMenu(context: context, day: day)
+        .todayTitleMenu(context: context, day: day, today: app.today)
         .toolbar { TodayToolbar(context: context, day: day, usesSplit: usesSplit) }
         .onChange(of: day) { _, _ in app.todayPage = nil }
         .onChange(of: pages.map(\.key)) { _, _ in choosePage() }
@@ -252,13 +253,13 @@ func todayDateLine(_ context: WeekContext, day: DayKey) -> String {
 }
 
 extension View {
-    /// Mac: the day menu on the window title and "KW47 · Arbeitstag" below it (R60). iPhone/iPad
-    /// have their own title menu (R38).
+    /// Mac: the day menu on the window title ("Zu heute" lives there and in Gehe zu, ⌘T) and "Heute · KW47 ·
+    /// Arbeitstag" below it (R60, v12 §4). iPhone/iPad have their own title menu (R38).
     @ViewBuilder
-    func todayTitleMenu(context: WeekContext, day: DayKey) -> some View {
+    func todayTitleMenu(context: WeekContext, day: DayKey, today: DayKey) -> some View {
         #if os(macOS)
         self
-            .navigationSubtitle(macSubtitle(context, day: day))
+            .navigationSubtitle(macSubtitle(context, day: day, today: today))
             .toolbarTitleMenu { TodayDayMenu(context: context, day: day) }
         #else
         self
@@ -267,10 +268,14 @@ extension View {
 }
 
 #if os(macOS)
-/// "KW47 · Arbeitstag".
-private func macSubtitle(_ context: WeekContext, day: DayKey) -> String {
+/// "Heute · KW47 · Arbeitstag" on today, else "KW47 · Arbeitstag".
+private func macSubtitle(_ context: WeekContext, day: DayKey, today: DayKey) -> String {
+    var parts: [String] = []
+    if day == today { parts.append("Heute") }
+    parts.append(day.week.label)
     let type: String = context.dayType(day)
-    return type.isEmpty ? day.week.label : "\(day.week.label) · \(type)"
+    if !type.isEmpty { parts.append(type) }
+    return parts.joined(separator: " · ")
 }
 #endif
 
@@ -686,7 +691,9 @@ private struct CategoryChips: View {
     @ScaledMetric(relativeTo: .caption) private var chipHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .caption) private var gridWidth: CGFloat = 42
     @ScaledMetric(relativeTo: .caption) private var closingWidth: CGFloat = 70
-    @ScaledMetric(relativeTo: .caption) private var closingWord: CGFloat = 9.5
+
+    /// v12 (H3): the closing chip like the others – `accentFill` once chosen, else the inset surface.
+    private var closingFill: Color { page == .day ? Color.accentFill : Color.surfaceInset }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -697,7 +704,7 @@ private struct CategoryChips: View {
                     .font(.subheadline.weight(.semibold))
                     .frame(width: gridWidth, height: chipHeight)
                     .foregroundStyle(Brand.accent)
-                    .background(Brand.accent.opacity(0.12), in: .rect(cornerRadius: 12, style: .continuous))
+                    .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.leading, 16)
@@ -719,12 +726,13 @@ private struct CategoryChips: View {
                                 Image(systemName: "moon.stars.fill")
                                     .font(.subheadline.weight(.semibold))
                                 Text("Abschluss")
-                                    .font(.system(size: closingWord, weight: .semibold))
+                                    .font(.badgeLabel)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                             .frame(width: closingWidth, height: chipHeight)
                             .foregroundStyle(page == .day ? Color.white : Color.primary)
-                            .background(page == .day ? AnyShapeStyle(Color.accentFill.gradient) : AnyShapeStyle(Color.secondary.opacity(0.12)),
-                                        in: .rect(cornerRadius: 12, style: .continuous))
+                            .background(closingFill, in: .rect(cornerRadius: Radius.control, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .id(TodayPage.day)
@@ -747,26 +755,28 @@ private struct CategoryChips: View {
     }
 }
 
-/// Number, short name and fill in the goal's colour (W4).
+/// Number, short name and fill in the goal's colour (W4). v12 (H3): chosen = the goal's fill without a gradient
+/// (white on it ≥ 5:1), else the inset surface with a stroke in the goal's colour; text styles instead of 10/12 pt.
 private struct CategoryChip: View {
     let category: TrackCategory
     let entry: CategoryDay
     let selected: Bool
     let action: () -> Void
     /// R67: grows with the system text size; identical at the standard size.
-    @ScaledMetric(relativeTo: .caption) private var keySize: CGFloat = 12
-    @ScaledMetric(relativeTo: .caption) private var titleSize: CGFloat = 10
-    @ScaledMetric(relativeTo: .caption) private var checkSize: CGFloat = 10
     @ScaledMetric(relativeTo: .caption) private var fillSize: CGFloat = 16
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 44
 
+    private var surface: Color {
+        selected ? GoalPalette.fill(goal: category.key) : Color.surfaceInset
+    }
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 7) {
+            HStack(spacing: Space.s) {
                 ZStack {
                     if entry.due > 0, entry.isComplete {
                         Image(systemName: "checkmark")
-                            .font(.system(size: checkSize, weight: .heavy))
+                            .font(.caption2.weight(.heavy))
                     } else {
                         MiniFill(fill: entry.due > 0 ? entry.fill : 0, inverted: selected, tint: category.color)
                     }
@@ -774,10 +784,10 @@ private struct CategoryChip: View {
                 .frame(width: fillSize, height: fillSize)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(category.key)
-                        .font(.system(size: keySize, weight: .heavy, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.heavy))
                         .monospacedDigit()
                     Text(category.shortTitle)
-                        .font(.system(size: titleSize, weight: .semibold))
+                        .font(.badgeLabel)
                         .lineLimit(1)
                         .opacity(selected ? 0.9 : 0.75)
                 }
@@ -785,10 +795,7 @@ private struct CategoryChip: View {
             .padding(.horizontal, 10)
             .frame(minHeight: height)
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .background {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(GoalPalette.gradient(goal: category.key)) : AnyShapeStyle(category.color.opacity(0.12)))
-            }
+            .background(surface, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .overlay(alignment: .bottom) {
                 if !selected {
                     Capsule().fill(category.color).frame(width: 18, height: 3).padding(.bottom, 3)
@@ -823,17 +830,13 @@ private struct CategoryPicker: View {
                                     dismiss()
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Text(category.key)
-                                            .font(.caption.weight(.heavy))
-                                            .monospacedDigit()
-                                            .foregroundStyle(.white)
-                                            .frame(width: 34, height: 26)
-                                            .background(category.color.gradient, in: .rect(cornerRadius: 8, style: .continuous))
+                                        KeyBadge(key: category.key, filled: true)
+                                            .frame(width: 40)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(category.title)
                                                 .foregroundStyle(.primary)
                                             ProgressView(value: entry.due > 0 ? entry.fill : 0)
-                                                .tint(entry.isComplete ? .green : category.color)
+                                                .tint(entry.isComplete ? StatusTint(kind: .reached).color : category.color)
                                         }
                                         CategoryEntryTrailing(entry: entry)
                                             .frame(width: 56, alignment: .trailing)
@@ -842,8 +845,13 @@ private struct CategoryPicker: View {
                                 .buttonStyle(.plain)
                             }
                         } header: {
-                            Label("\(goal.key) \(goal.title)", systemImage: "circle.fill")
-                                .foregroundStyle(goal.color)
+                            // v12: the dot carries the goal's colour, the words stay readable.
+                            Label {
+                                Text("\(goal.key) \(goal.title)")
+                            } icon: {
+                                Image(systemName: "circle.fill")
+                                    .foregroundStyle(goal.color)
+                            }
                         }
                     }
                 }
@@ -876,13 +884,12 @@ private struct CategoryEntryTrailing: View {
         if entry.due > 0, entry.isComplete, entry.score == nil {
             Image(systemName: "checkmark")
                 .font(.callout.weight(.bold))
-                .foregroundStyle(.green)
+                .foregroundStyle(StatusTint(kind: .reached).color)
                 .help(CategoryEntryTrailing.completeHelp)
                 .accessibilityLabel("alles erfasst")
         } else {
             Text(text)
-                .font(.callout.weight(.semibold))
-                .monospacedDigit()
+                .font(.metricInline)
                 .foregroundStyle(entry.isComplete ? .primary : .secondary)
         }
     }
@@ -921,29 +928,33 @@ private struct CategoryListRow: View {
 
     var body: some View {
         let entry = context.score.category(category.key, on: day)
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             KeyBadge(key: category.key)
+            // v12 (M5): two lines before a name is cut ("Kategorie…").
             Text(category.title)
-                .lineLimit(1)
-            Spacer(minLength: 4)
+                .lineLimit(2)
+            Spacer(minLength: Space.xs)
             if entry.due > 0 {
-                if entry.isComplete, let score = entry.score {
-                    Text(Format.score(score))
-                        .font(.callout.weight(.semibold))
-                        .monospacedDigit()
-                } else if entry.isComplete {
-                    // v11 P5.14: complete without a score – ✓, not "100 %".
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.green)
-                        .help(CategoryEntryTrailing.completeHelp)
-                        .accessibilityLabel("alles erfasst")
-                } else {
-                    Text("\(percent(entry.fill)) %")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                // One form on the right: the score, ✓ or the share, flush in one column.
+                Group {
+                    if entry.isComplete, let score = entry.score {
+                        Text(Format.score(score))
+                            .font(.metricInline)
+                            .foregroundStyle(.primary)
+                    } else if entry.isComplete {
+                        // v11 P5.14: complete without a score – ✓, not "100 %".
+                        Image(systemName: "checkmark")
+                            .font(.metricInline)
+                            .foregroundStyle(StatusTint(kind: .reached).color)
+                            .help(CategoryEntryTrailing.completeHelp)
+                            .accessibilityLabel("alles erfasst")
+                    } else {
+                        Text("\(percent(entry.fill)) %")
+                            .font(.metricInline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .frame(minWidth: 34, alignment: .trailing)
             }
         }
         // R60: long names are cut in the narrow column – the tooltip shows them whole.
@@ -1322,33 +1333,37 @@ struct CategoryPage: View {
         let marked: [PlanItem] = tickable.filter { context.recordedMark($0, on: day) != nil }
         let info: String = infoText
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text("\(category.key)  \(category.title)")
-                    .font(.headline)
+            HStack(spacing: Space.s) {
+                KeyBadge(key: category.key, filled: true)
+                Text(category.title)
+                    .font(.cardTitle)
+                    .foregroundStyle(.primary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.xs)
                 if entry.knockedOut || entry.overridden {
                     Image(systemName: entry.overridden ? "hand.raised.fill" : "exclamationmark.octagon.fill")
                         .font(.caption)
+                        .foregroundStyle(GoalPalette.ink(goal: category.key))
                         .accessibilityLabel(entry.overridden ? "Eigene Wertung" : "Null-Regel")
                 }
                 Text(statusText(entry))
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
+                    .font(.metricInline)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .fixedSize()
                     .accessibilityLabel(spokenStatus(entry))
-                CategoryHeadRing(entry: entry)
+                CategoryHeadRing(entry: entry, tint: category.color)
                 if !info.isEmpty {
                     Button {
                         withAnimation(.snappy) { showsInfo.toggle() }
                     } label: {
                         Image(systemName: showsInfo ? "info.circle.fill" : "info.circle")
                             .font(.body)
+                            .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Details zu \(category.title)")
@@ -1357,11 +1372,12 @@ struct CategoryPage: View {
                     Button(action: goToNextPage) {
                         Text(headNextTitle)
                             .font(.caption.weight(.bold))
+                            .foregroundStyle(Brand.accent)
                             .lineLimit(1)
                             .fixedSize()
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.22), in: .capsule)
+                            .background(.surfaceCard, in: .capsule)
                     }
                     .buttonStyle(.plain)
                 } else if !tickable.isEmpty {
@@ -1372,18 +1388,17 @@ struct CategoryPage: View {
             }
             if showsInfo, !info.isEmpty {
                 Text(info)
-                    .font(.caption)
-                    .opacity(0.9)
+                    .font(.rowMeta)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 48)
-        .background(GoalPalette.gradient(goal: category.key), in: .rect(cornerRadius: 16, style: .continuous))
-        .shadow(color: category.color.opacity(0.25), radius: 6, y: 3)
+        // v12 (H1): the goal's colour as a calm surface – no gradient, no coloured shadow; the text stays primary.
+        .background(GoalPalette.soft(goal: category.key), in: .rect(cornerRadius: Radius.card, style: .continuous))
         .padding(.vertical, 2)
         .contextMenu {
             if !marked.isEmpty {
@@ -1395,24 +1410,26 @@ struct CategoryPage: View {
     }
 }
 
-/// The small ring in a category head (28 pt, R38): white on the goal's colour, a check once
+/// The small ring in a category head (28 pt, R38): v12 (H1) in the goal's colour on the soft head, a check once
 /// everything is recorded.
 private struct CategoryHeadRing: View {
     let entry: CategoryDay
+    var tint: Color = Brand.accent
 
     private var fill: Double { entry.due > 0 ? entry.fill : 0 }
     private var isComplete: Bool { entry.due > 0 && entry.isComplete }
 
     var body: some View {
         ZStack {
-            Circle().stroke(Color.white.opacity(0.3), lineWidth: 3.5)
+            Circle().stroke(tint.opacity(0.25), lineWidth: 3.5)
             Circle()
                 .trim(from: 0, to: CGFloat(fill))
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if isComplete {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 10, weight: .heavy))
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(.primary)
             }
         }
         .frame(width: 28, height: 28)
@@ -1675,7 +1692,8 @@ extension EnvironmentValues {
 
 /// One choice: symbol and word (W2.2 – it says what tapping does). Selected = filled, a
 /// measurement's suggestion = dashed outline, answered rows grey (R36). Tapping the selected one
-/// clears it.
+/// clears it. v12 (A4): no gradients – chosen = the mark's readable colour as a fill with `.onStatusFill` on it
+/// (≥ 5.2:1), unanswered = the inset surface with the symbol in the mark's colour, the word as a text style.
 private struct MarkOptionButton: View {
     let option: Mark
     let selected: Bool
@@ -1686,29 +1704,21 @@ private struct MarkOptionButton: View {
     let action: () -> Void
     @Environment(\.markKeyHints) private var showsKeyHints
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// R67: sizes grow with the system text size, identical at the standard size.
-    @ScaledMetric(relativeTo: .body) private var regularHeight: CGFloat = 46
-    @ScaledMetric(relativeTo: .body) private var regularSymbol: CGFloat = 15
-    @ScaledMetric(relativeTo: .body) private var regularWord: CGFloat = 10.5
+    /// R67: the height grows with the system text size, identical at the standard size.
+    @ScaledMetric(relativeTo: .body) private var regularHeight: CGFloat = 44
     #if os(macOS)
     @ScaledMetric(relativeTo: .body) private var compactHeight: CGFloat = 30
     #else
     @ScaledMetric(relativeTo: .body) private var compactHeight: CGFloat = 34
     #endif
-    @ScaledMetric(relativeTo: .body) private var compactSymbol: CGFloat = 12
-    @ScaledMetric(relativeTo: .body) private var compactWord: CGFloat = 11
 
-    private var tint: Color { Optional(option).color }
-
-    /// R44: the word and symbol in the darker text colour of the mark.
+    /// R44: the mark's readable colour (assets "Mark…Text") – symbol, outline, and the fill once chosen.
     private var textTint: Color { Optional(option).textColor }
 
     /// R36: another button of this row is chosen.
     private var isMuted: Bool { answered && !selected }
 
-    private var cornerRadius: CGFloat { compact ? 9 : 12 }
-
-    /// R61: 34 pt in the wide row (a little flatter on the Mac), else 46 pt.
+    /// R61: 34 pt in the wide row (a little flatter on the Mac), else 44 pt.
     private var height: CGFloat {
         compact ? compactHeight : regularHeight
     }
@@ -1718,15 +1728,21 @@ private struct MarkOptionButton: View {
         typeSize >= .accessibility1 ? 2 : 1
     }
 
-    private var foreground: Color {
-        if selected { return Color.white }
+    /// The symbol: on the fill once chosen, grey in an answered row, else in the mark's colour.
+    private var symbolColor: Color {
+        if selected { return Color.onStatusFill }
         return isMuted ? Color.secondary : textTint
     }
 
-    private var fillStyle: AnyShapeStyle {
-        if selected { return AnyShapeStyle(tint.gradient) }
-        if isMuted { return AnyShapeStyle(Color.secondary.opacity(0.08)) }
-        return AnyShapeStyle(tint.opacity(0.1))
+    /// The word: on the fill once chosen, grey in an answered row, else primary.
+    private var wordColor: Color {
+        if selected { return Color.onStatusFill }
+        return isMuted ? Color.secondary : Color.primary
+    }
+
+    /// Chosen: the mark's colour ("Entfällt" grey); else the inset surface.
+    private var fill: Color {
+        selected ? textTint : Color.surfaceInset
     }
 
     private var hint: String {
@@ -1738,18 +1754,13 @@ private struct MarkOptionButton: View {
         Button(action: action) {
             face
                 .frame(maxWidth: .infinity, minHeight: height)
-                .foregroundStyle(foreground)
-                .background {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(fillStyle)
-                }
+                .background(fill, in: .rect(cornerRadius: Radius.control, style: .continuous))
                 .overlay {
                     if suggested {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(tint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                            .strokeBorder(textTint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     }
                 }
-                .scaleEffect(selected ? 1.0 : 0.97)
                 .animation(.snappy(duration: 0.18), value: selected)
                 .contentShape(.rect)
         }
@@ -1763,26 +1774,30 @@ private struct MarkOptionButton: View {
     @ViewBuilder
     private var face: some View {
         if compact {
-            HStack(spacing: 4) {
+            HStack(spacing: Space.xs) {
                 Image(systemName: symbol)
-                    .font(.system(size: compactSymbol, weight: .bold))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(symbolColor)
                 Text(word)
-                    .font(.system(size: compactWord, weight: .semibold))
+                    .font(.badgeLabel)
+                    .foregroundStyle(wordColor)
                     .lineLimit(wordLines)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.7)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Space.xs)
         } else {
-            VStack(spacing: 2) {
+            VStack(spacing: Space.xxs) {
                 Image(systemName: symbol)
-                    .font(.system(size: regularSymbol, weight: .bold))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(symbolColor)
                 Text(word)
-                    .font(.system(size: regularWord, weight: .semibold))
+                    .font(.badgeLabel)
+                    .foregroundStyle(wordColor)
                     .lineLimit(wordLines)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.7)
                     .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, 2)
+            .padding(.horizontal, Space.xxs)
         }
     }
 
@@ -2003,7 +2018,7 @@ struct MeasureInput: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
                             .foregroundStyle(.white)
-                            .background(Color.accentFill.gradient, in: .capsule)
+                            .background(Color.accentFill, in: .capsule)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Power-Hours für \(measure.title) mit Beschreibung erfassen")
@@ -2021,7 +2036,7 @@ struct MeasureInput: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .foregroundStyle(.white)
-                    .background(GoalPalette.color(goal: "8").gradient, in: .capsule)
+                    .background(Color.accentFill, in: .capsule)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Ausgabe mit Betrag und Zweck erfassen")
@@ -2225,7 +2240,7 @@ struct StepButton: View {
     @ScaledMetric(relativeTo: .footnote) private var minHeight: CGFloat = 34
 
     private var fill: AnyShapeStyle {
-        prominent ? AnyShapeStyle(Color.accentFill.gradient) : AnyShapeStyle(Color.secondary.opacity(0.14))
+        prominent ? AnyShapeStyle(Color.accentFill) : AnyShapeStyle(Color.surfaceInset)
     }
 
     var body: some View {
@@ -2467,8 +2482,7 @@ struct GoalBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.15))
                 Capsule()
-                    .fill(reached ? AnyShapeStyle(Color.green.gradient) : AnyShapeStyle(LinearGradient(colors: [tint.opacity(0.65), tint],
-                                                                                                       startPoint: .leading, endPoint: .trailing)))
+                    .fill(reached ? StatusTint(kind: .reached).color : tint)
                     .frame(width: max(8, geometry.size.width * fraction))
                 if let expected, !reached, expected > 0 {
                     Rectangle()
@@ -2772,7 +2786,7 @@ struct QuickAllMenu: View {
     let scope: String
     /// Shown as a labelled row (day page) instead of the icon (category header).
     var title: String?
-    /// White on a coloured head.
+    /// The small capsule of the category head.
     var onTint = false
     /// The category head keeps "Alle leeren" in its context menu instead (R74).
     var offersClear = true
@@ -2797,12 +2811,12 @@ struct QuickAllMenu: View {
         } label: {
             if onTint {
                 // A small fixed capsule in the one-line category head (R38): the menu label grew to
-                // a tall pill and pushed the category title out (CI run 21).
+                // a tall pill and pushed the category title out (CI run 21). v12: the card's surface on the soft head.
                 Image(systemName: "checklist")
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Brand.accent)
                     .frame(width: 34, height: 28)
-                    .background(Color.white.opacity(0.22), in: .capsule)
+                    .background(.surfaceCard, in: .capsule)
             } else if let title {
                 Label(title, systemImage: "checklist")
             } else {
@@ -2930,9 +2944,7 @@ struct ExpenseInputRow: View {
                         .buttonStyle(.borderless)
                     Button("Sichern", action: save)
                         .font(.callout.weight(.semibold))
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.accentFill)
-                        .controlSize(.small)
+                        .thaliaPrimaryAction(size: .small)
                         .disabled(!canAdd)
                 }
             }
@@ -3237,8 +3249,9 @@ struct NoPlanView: View {
 }
 
 /// Toolbar of Today (R62). iPhone: the date as a title menu and the ring (R38); "+" sits at the
-/// bottom (accessory). iPad: the title, "Heute im Blick" and the menu. Mac: day navigation, closing
-/// the day (with its name), "Erfassen" and the "Heute im Blick" column.
+/// bottom (accessory). iPad: the title, "Heute im Blick" and the menu. Mac (v12 M2): ‹ › as symbols, closing the
+/// day as the one button with its name, "Erfassen" and the "Heute im Blick" column as symbols with a tooltip –
+/// "Zu heute" is in the title menu and Gehe zu (⌘T).
 /// A plain toolbar on purpose: the customizable one (`.toolbar(id:)`) crashed the Mac app inside
 /// AppKit's toolbar layout (NSToolbarItemViewer minSize, 1.6.0 build 47).
 struct TodayToolbar: ToolbarContent {
@@ -3260,16 +3273,12 @@ struct TodayToolbar: ToolbarContent {
         #if os(macOS)
         ToolbarItem(placement: .navigation) {
             Button { app.selectedDay = day.adding(days: -1) } label: { Label("Vorheriger Tag", systemImage: "chevron.left") }
+                .labelStyle(.iconOnly)
                 .help("Vorheriger Tag (⌘[)")
         }
         ToolbarItem(placement: .navigation) {
-            Button("Zu heute") { app.goToToday() }
-                .disabled(day == app.today)
-                // v11 P6.15: one command "Zu heute" ⌘T in "Gehe zu".
-                .help("Zu heute (⌘T)")
-        }
-        ToolbarItem(placement: .navigation) {
             Button { app.selectedDay = day.adding(days: 1) } label: { Label("Nächster Tag", systemImage: "chevron.right") }
+                .labelStyle(.iconOnly)
                 .help("Nächster Tag (⌘])")
         }
         ToolbarItem(placement: .primaryAction) {
@@ -3287,8 +3296,8 @@ struct TodayToolbar: ToolbarContent {
             } label: {
                 Label("Erfassen", systemImage: "plus")
             }
-            // v11 P6.15: with its word, like on Woche, Ziele and Rückblick.
-            .labelStyle(.titleAndIcon)
+            // v12 (M2): a symbol like on Woche, Ziele and Rückblick; VoiceOver still says "Erfassen".
+            .labelStyle(.iconOnly)
             .help("Erfassen (⇧⌘N)")
         }
         ToolbarItem(placement: .primaryAction) {
@@ -3298,6 +3307,7 @@ struct TodayToolbar: ToolbarContent {
             } label: {
                 Label("Heute im Blick", systemImage: "sidebar.trailing")
             }
+            .labelStyle(.iconOnly)
             .help(glanceHelp)
         }
         #else
@@ -3309,15 +3319,15 @@ struct TodayToolbar: ToolbarContent {
                 TodayTitleMenu(context: context, day: day)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            if usesSplit {
+        // v12 (H4, reverses R38): no ring in the iPhone's title bar – the bottom accessory shows the day's ring and
+        // share on every tab and opens "Heute im Blick"; the title bar holds the title menu and "•••".
+        if usesSplit {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     app.showsGlanceInspector.toggle()
                 } label: {
                     Label("Heute im Blick", systemImage: "sidebar.trailing")
                 }
-            } else {
-                TodayRingButton(context: context, day: day)
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -3389,52 +3399,9 @@ private struct TodayTitleMenu: View {
     }
 }
 
-/// R38: the day's ring with "73 %" (the score once closed) – a tap opens "Heute im Blick".
-private struct TodayRingButton: View {
-    let context: WeekContext
-    let day: DayKey
-    @Environment(AppModel.self) private var app
-
-    private var valueText: String {
-        let overall: DayOverall? = context.score.days[day]
-        if context.isExcused(day) { return context.excusedName(day) }
-        if context.isClosed(day) { return Format.score(overall?.score) }
-        return overall?.coverageText ?? "0 %"
-    }
-
-    private var spoken: String {
-        let overall: DayOverall? = context.score.days[day]
-        if context.isExcused(day) { return "\(context.excusedName(day)), der Tag zählt nicht" }
-        if context.isClosed(day) { return "Tag abgeschlossen, Wertung \(Format.score(overall?.score))" }
-        return "\(overall?.coverageText ?? "0 %") erfasst"
-    }
-
-    /// v8: the day type's symbol in the ring on a sick or holiday day.
-    private var excusedSymbol: String? {
-        context.isExcused(day) ? DayTypes.symbol(for: context.dayType(day)) : nil
-    }
-
-    var body: some View {
-        let overall: DayOverall? = context.score.days[day]
-        let shownScore: Double? = context.isClosed(day) ? overall?.score : nil
-        Button {
-            app.sheet = .dayOverview(day)
-        } label: {
-            HStack(spacing: 6) {
-                FillRing(fill: overall?.coverage ?? 0, score: shownScore, size: 22, lineWidth: 3, excusedSymbol: excusedSymbol)
-                Text(valueText)
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-            }
-        }
-        .accessibilityLabel(spoken)
-        .accessibilityHint("Öffnet „Heute im Blick“")
-    }
-}
 #endif
 
-/// Toolbar of Woche, Ziele and Rückblick: on the Mac "+" (iPhone has it at the bottom), on
+/// Toolbar of Woche, Ziele and Rückblick: on the Mac "+" as a symbol (iPhone has it at the bottom), on
 /// iPhone/iPad the menu with import, trash, tour and settings.
 struct MainToolbar: ToolbarContent {
     @Environment(AppModel.self) private var app
@@ -3447,7 +3414,8 @@ struct MainToolbar: ToolbarContent {
             } label: {
                 Label("Erfassen", systemImage: "plus")
             }
-            .labelStyle(.titleAndIcon)
+            // v12 (M2): a symbol with its tooltip – the one button with a word is the closing.
+            .labelStyle(.iconOnly)
             .help("Erfassen (⇧⌘N)")
         }
         #else

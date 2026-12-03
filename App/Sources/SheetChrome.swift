@@ -26,20 +26,37 @@ extension View {
     }
 }
 
-/// × to close a sheet that confirms nothing; VoiceOver says "Schließen" (R73).
+/// × to close a sheet that confirms nothing; VoiceOver says "Schließen" (R73). v12 (F3): the Mac shows the word
+/// „Schließen“ instead of a grey ×, except where it would stand next to „Abschließen“ (closing a day or a week –
+/// `symbolOnly`).
 struct SheetCloseButton: View {
+    var symbolOnly = false
     let action: () -> Void
 
-    init(action: @escaping () -> Void) {
+    init(symbolOnly: Bool = false, action: @escaping () -> Void) {
+        self.symbolOnly = symbolOnly
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
+            label
         }
         .accessibilityLabel("Schließen")
         .help("Schließen")
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        #if os(macOS)
+        if symbolOnly {
+            Image(systemName: "xmark")
+        } else {
+            Text("Schließen")
+        }
+        #else
+        Image(systemName: "xmark")
+        #endif
     }
 }
 

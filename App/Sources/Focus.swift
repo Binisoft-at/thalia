@@ -137,15 +137,17 @@ struct FocusContent: View {
         let areaKeys: [String] = keys(bars: bars, areas: areas)
         let groups: [DayGroup] = dayGroups
         List {
+            // v12 (A9, S1): the calm hero in a section of its own; the scaled target as its footnote.
             Section {
                 HeroCard(title: "Power-Hours", subtitle: heroSubtitle(totals), value: Format.number(totals.powerHours),
                          caption: heroCaption, progress: heroProgress(totals), facts: facts(totals, areas: areas))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+            } footer: {
                 if let hint = context.workTargetHint {
                     // v8: sick and holiday days scale the weekly PH target.
                     Label("Ziel \(hint)", systemImage: "calendar.badge.minus")
-                        .font(.subheadline)
+                        .font(.hint)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -548,9 +550,9 @@ private struct FocusEntryLabel: View {
             Text(Format.number(block.hours))
                 .font(.system(.headline, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: 46, height: 32)
-                .background(tint.gradient, in: .rect(cornerRadius: 9, style: .continuous))
+                .background(tint.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 if task.isEmpty {
                     Text("Beschreibung fehlt")
