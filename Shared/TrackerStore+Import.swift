@@ -665,6 +665,10 @@ extension TrackerStore {
                 if entry.record.key == ExchangeInbox.sourcesKey {
                     value = exchangeSources().merging(ExchangeSourceList(value: value)).value
                 }
+                // v12: the plan basis's change log is joined too – no change made after the backup gets lost.
+                if entry.record.key == SettingKeys.planBasisLog {
+                    value = planBasisLog().merged(with: PlanBasisLog(value: value)).value
+                }
                 // P3.7: a plain setting is only filled in (`filledAt`) – a real value that iCloud brings later wins.
                 let stamp: Date = PlanCSV.plainSettings.contains(entry.record.key) ? filledAt : now
                 writeSetting(entry.record.key, value, now: stamp, change: &change)

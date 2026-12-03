@@ -476,7 +476,8 @@ struct PlanBasisEntryEditor: View {
     private var edited: PlanBasisEntry {
         var copy: PlanBasisEntry = original
         copy.title = title
-        copy.kind = kind
+        // A kind from a newer build (read as "Hinweis") stays as stored unless another one is chosen.
+        if kind != original.kind { copy.kind = kind }
         copy.from = hasFrom ? DayKey(date: from) : nil
         copy.to = hasTo ? DayKey(date: to) : nil
         copy.text = text
