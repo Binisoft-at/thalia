@@ -178,9 +178,10 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
         try container.encode(string)
     }
 
-    static let monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+    /// v12 F11: "Jänner" everywhere (Austrian German), also "Jän." in short.
+    static let monthNames = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
                              "September", "Oktober", "November", "Dezember"]
-    static let monthShort = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."]
+    static let monthShort = ["Jän.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."]
 
     static func isLeap(_ y: Int) -> Bool { (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 }
 
@@ -276,7 +277,7 @@ public struct WeekKey: Hashable, Comparable, Codable, Sendable, CustomStringConv
 
     public func adding(weeks: Int) -> WeekKey { monday.adding(days: weeks * 7).week }
 
-    /// "2.–8. Nov." / "28. Dez. – 3. Jan."
+    /// "2.–8. Nov." / "28. Dez. – 3. Jän."
     public var rangeLabel: String {
         let start = monday
         let end = sunday
@@ -286,7 +287,7 @@ public struct WeekKey: Hashable, Comparable, Codable, Sendable, CustomStringConv
         return "\(start.day). \(DayKey.monthShort[start.month - 1]) – \(end.day). \(DayKey.monthShort[end.month - 1])"
     }
 
-    /// With the year (v11 P1.8): "16.–22. Nov. 2026", "26. Okt. – 1. Nov. 2026", "28. Dez. 2026 – 3. Jan. 2027".
+    /// With the year (v11 P1.8): "16.–22. Nov. 2026", "26. Okt. – 1. Nov. 2026", "28. Dez. 2026 – 3. Jän. 2027".
     public var rangeLabelWithYear: String {
         let start = monday
         let end = sunday

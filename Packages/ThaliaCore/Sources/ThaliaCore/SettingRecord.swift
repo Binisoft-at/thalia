@@ -189,6 +189,9 @@ public protocol SettingRecord: Codable, Sendable {
     var deletedAt: Date? { get set }
     /// Fields this build doesn't know (from a newer build), written back unchanged.
     var unknown: [String: JSONValue] { get set }
+    /// Keys under `prefix` that hold something else (v12: `plan.basis.log` under `plan.basis.`) – never
+    /// decoded as a record of this type.
+    static var reservedKeys: Set<String> { get }
     /// Reads a record from its JSON object; missing or unreadable fields get defaults.
     init(fields: [String: JSONValue])
     /// The known fields as JSON (without `v`).
@@ -199,6 +202,7 @@ public protocol SettingRecord: Codable, Sendable {
 
 extension SettingRecord {
     public static var version: Int { 1 }
+    public static var reservedKeys: Set<String> { [] }
     public var settingKey: String { Self.prefix + id }
     public var isInTrash: Bool { deletedAt != nil }
 
@@ -339,13 +343,26 @@ public enum SettingKeys {
     /// The switch "Thalia-Katalog bereitstellen" (v11 P3.7, also a `record` row).
     public static let catalogSwitch = "exchange.catalog"
 
-    /// Every v10 prefix, for prefix queries and the backup (`record` rows).
-    public static let all: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, inbox, categoryScores]
+    // v12 – the plan basis and period rules (TASKS-v12 §1.1, §1.4): in `all` and `records` (backup, `record` rows,
+    // restore, "Zuletzt gelöscht"); no week's keys (`week(of:)` gives nil); older builds pass them over.
 
-    /// The prefixes of the JSON records (results, entries, segments, list items, progress, rules).
-    public static let records: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule]
+    /// `plan.basis.<id>` – a section of the plan basis (`PlanBasisEntry`).
+    public static let planBasis = "plan.basis."
+    /// `plan.basis.log` – the plan basis's change log (`PlanBasisLog`): under the `planBasis` prefix, so a prefix
+    /// query and the backup carry it, but never read as a section (`PlanBasisEntry.reservedKeys`).
+    public static let planBasisLog = "plan.basis.log"
+    /// `plan.rule.<id>` – a period rule (`PeriodRule`).
+    public static let periodRule = "plan.rule."
 
-    /// A key of v10 (one of `all`).
+    /// Every v10 prefix (and the v12 ones), for prefix queries and the backup (`record` rows).
+    public static let all: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, inbox, categoryScores,
+                                       planBasis, periodRule]
+
+    /// The prefixes of the JSON records (results, entries, segments, list items, progress, rules; v12: plan basis
+    /// sections, the plan basis log, period rules).
+    public static let records: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, planBasis, periodRule]
+
+    /// A key of v10 (one of `all`, v12 keys included) – a key a backup's `record` row may carry.
     public static func isV10(_ key: String) -> Bool { all.contains { key.hasPrefix($0) } }
 
     /// `prefix + day + "." + id` – the key of a dated fact.
@@ -398,7 +415,8 @@ public enum SettingRecords {
     /// one record per id – moving one to another day is a new key, and an older backup can bring the old key
     /// back; the newest `modifiedAt` counts (a tie: the greater key).
     public static func decode<T: SettingRecord>(_ type: T.Type, from settings: [StoredSetting], includeDeleted: Bool = false) -> [T] {
-        var records: [(key: String, record: T)] = newest(settings.filter { $0.key.hasPrefix(T.prefix) }).values
+        let reserved = T.reservedKeys
+        var records: [(key: String, record: T)] = newest(settings.filter { $0.key.hasPrefix(T.prefix) && !reserved.contains($0.key) }).values
             .sorted { $0.key < $1.key }
             .compactMap { setting in T(settingValue: setting.value, key: setting.key).map { (key: setting.key, record: $0) } }
         if T.prefix == SettingKeys.goalEntry || T.prefix == SettingKeys.listProgress {

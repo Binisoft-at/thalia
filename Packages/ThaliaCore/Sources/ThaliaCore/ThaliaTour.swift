@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 11
+    public static let version = 12
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v12: 25 cards in the full tour (welcome, 23 steps, finish) – 24 without `health-share`; the step with
+    /// `since: 12` (Planbasis) makes up "Neu in Thalia" after 1.10.
     /// v11: 24 cards in the full tour (welcome, 22 steps, finish) – 23 without `health-share`; the steps with
     /// `since: 11` (Sicherung, Genauer gerechnet, Health am Mac und auf der Watch) make up "Neu in Thalia"
     /// after 1.9. `healthShare`: the step `health-share` only where sharing Health values is allowed
@@ -112,6 +114,11 @@ public enum ThaliaTour {
                 macBody: "Nach dem Tagesabschluss am Sonntag führt „Weiter: Woche abschließen“ dorthin, ⇧⌘↩ schließt sie ab. Dann „1 · Prompt kopieren“ und „2 · CSV einfügen“; fällt die Planung aus: „Wie KW … wiederholen“."
             ),
             TourStep(
+                id: "plan-basis", since: 12, symbol: "doc.text", title: "Planbasis",
+                body: "Einstellungen → Jahresziele → „Planbasis“: Regeln, Termine und Hinweise einmal hinterlegen, auf Wunsch mit Zeitraum. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – der Wochentext bleibt kurz. Dort stehen auch die Zeitraum-Regeln.",
+                macBody: "Einstellungen (⌘,) → Jahresziele → „Planbasis“: Regeln, Termine und Hinweise einmal hinterlegen, auf Wunsch mit Zeitraum. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – der Wochentext bleibt kurz. Dort stehen auch die Zeitraum-Regeln."
+            ),
+            TourStep(
                 id: "past-weeks", since: 8, symbol: "clock.arrow.circlepath", title: "Vergangene Wochen",
                 body: "Woche → … → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen.",
                 macBody: "Ablage → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen."
@@ -126,9 +133,9 @@ public enum ThaliaTour {
                 body: "Im Ziel-Detail zeigt der Verlauf 12 Wochen, ein Halbjahr oder das ganze Zieljahr – mit Messwerten und Ziellinie. Drei Wochen vor der Zielüberprüfung hilft „Zielüberprüfung vorbereiten“, samt aller geparkten Ideen."
             ),
             TourStep(
-                id: "goal-results", since: 10, symbol: "trophy", title: "Ergebnisse und Wochen über 8",
-                body: "Ziele → ein Ziel → „Ergebnisse“: abhaken, +1 oder einen Wert eintragen – etwa „10 Bücher“ oder „Website online“. Die Zeile zeigt Stand, Ziel und „auf Kurs“ oder „im Rückstand“. Rückwirkend: zum Tag gehen, + → „Jahresziel eintragen“. Eine Kategorie mit einer Wochennote ab 8,00 ist gut dabei: Die Zielkarte zeigt „✓ über 8“ und „Wochen über 8“ der letzten zwölf Wochen, darunter die Messwerte, die im Ziel stecken.",
-                macBody: "Ziele → ein Ziel → „Ergebnisse“: abhaken, +1 oder einen Wert eintragen – etwa „10 Bücher“ oder „Website online“. Die Zeile zeigt Stand, Ziel und „auf Kurs“ oder „im Rückstand“. Rückwirkend: zum Tag gehen, „Erfassen“ (⇧⌘N) → „Jahresziel eintragen“. Eine Kategorie mit einer Wochennote ab 8,00 ist gut dabei: Die Zielkarte zeigt „✓ über 8“ und „Wochen über 8“ der letzten zwölf Wochen, darunter die Messwerte, die im Ziel stecken."
+                id: "goal-results", since: 10, symbol: "trophy", title: "Ergebnisse und Wochen ab 8",
+                body: "Ziele → ein Ziel → „Ergebnisse“: abhaken, +1 oder einen Wert eintragen – etwa „10 Bücher“ oder „Website online“. Die Zeile zeigt Stand, Ziel und „auf Kurs“ oder „im Rückstand“. Rückwirkend: zum Tag gehen, + → „Jahresziel eintragen“. Eine Kategorie mit einer Wochennote ab 8,00 ist gut dabei: Die Zielkarte zeigt „✓ ab 8“ und „Wochen ab 8“ der letzten zwölf Wochen, darunter die Messwerte, die im Ziel stecken.",
+                macBody: "Ziele → ein Ziel → „Ergebnisse“: abhaken, +1 oder einen Wert eintragen – etwa „10 Bücher“ oder „Website online“. Die Zeile zeigt Stand, Ziel und „auf Kurs“ oder „im Rückstand“. Rückwirkend: zum Tag gehen, „Erfassen“ (⇧⌘N) → „Jahresziel eintragen“. Eine Kategorie mit einer Wochennote ab 8,00 ist gut dabei: Die Zielkarte zeigt „✓ ab 8“ und „Wochen ab 8“ der letzten zwölf Wochen, darunter die Messwerte, die im Ziel stecken."
             ),
             TourStep(
                 id: "reading", since: 10, symbol: "books.vertical", title: "Leseliste",

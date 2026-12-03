@@ -21,12 +21,16 @@ public struct WeekReportInput: Sendable {
     public var today: DayKey
     /// v10: the annual goals' results (no Health values) – the block "Jahresziel-Ergebnisse"; empty = no block.
     public var results: [GoalResultLine]
+    /// v12 (§1.4.5): one line per period rule touching the week (`PeriodRuleStatus.reportLine`); empty = none.
+    public var ruleLines: [String]
 
     public init(week: WeekRecord, goals: [GoalRecord], categories: [CategoryRecord], items: [ItemRecord], measures: [MeasureRecord],
                 marks: [MarkRecord], overrides: [ScoreRecord] = [], days: [DayRecord] = [], entries: [EntryRecord] = [],
                 work: [WorkRecord] = [], notes: [NoteRecord] = [], reviews: [ReviewRecord] = [], changes: [PlanChangeRecord] = [],
-                closedDays: Set<DayKey> = [], isClosed: Bool = false, today: DayKey, results: [GoalResultLine] = []) {
+                closedDays: Set<DayKey> = [], isClosed: Bool = false, today: DayKey, results: [GoalResultLine] = [],
+                ruleLines: [String] = []) {
         self.results = results
+        self.ruleLines = ruleLines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         self.week = week
         self.goals = goals
         self.categories = categories
@@ -104,6 +108,8 @@ public enum WeekReport {
             out.append("Krank/Urlaub: \(list.joined(separator: ", ")) – diese Tage zählen nicht; was deshalb von einem Wochenziel fehlt, zählt halb.")
         }
         out.append("Hinweis: Die Wertung misst Verhalten, nicht Ergebnisse. Ein Jahresziel bekommt nur eine Wertung, wenn alle seine Kategorien ausgefüllt sind.")
+        // v12 (§1.4.5): the period rules touching the week – their status over the whole range, one line each.
+        out.append(contentsOf: input.ruleLines)
         out.append("")
 
         out.append("## Jahresziele")
@@ -508,9 +514,53 @@ public struct PeriodReport: Sendable {
     }
 }
 
-/// The prompt for the Sunday planning conversation: it defines Thalia's CSV contract, lists the
-/// current structure (so ids stay stable), the plan changes made in the app, and last week's results.
+/// The prompt for the Sunday planning conversation. v12 (TASKS-v12 §1.2): sections A–F, always about the target
+/// week – A the CSV contract with the precedence and the general principles (§1.3), B the plan basis for the week,
+/// C the structure (ids, measures with their sources, changes made in the app), D the week before (report, results,
+/// trend, the starting plan as CSV), E the period rules (left out without one), F the owner's own statements.
+/// Nothing personal is fixed in here: the owner's own rules live in the plan basis (B).
 public enum PlanPrompt {
+    /// Section B without a plan basis.
+    public static let noBasis = "Noch keine Planbasis hinterlegt – Einstellungen → Jahresziele → Planbasis."
+
+    /// The section headings A–F for `week`, in order (E only appears with period rules).
+    public static func headings(for week: WeekKey) -> [String] {
+        ["## A. CSV-Anweisungen", "## B. Planbasis für \(week.label)", "## C. Struktur, ids und Verknüpfungen", "## D. Vorwoche",
+         "## E. Zeitraum-Regeln", "## F. Meine Angaben für \(week.label)"]
+    }
+
+    /// Which statement wins (§1.2, stated in A).
+    static func precedence(_ week: WeekKey) -> [String] {
+        [
+            "1. Meine ausdrücklichen Angaben für \(week.label) (Abschnitt F).",
+            "2. Die gültige Planbasis (Abschnitt B).",
+            "3. Der Ausgangsplan und die Vorwoche (Abschnitt D).",
+            "Beispiele erklären nur das Format – ihre Inhalte gehören nicht in den Plan. Nichts unaufgefordert steigern: Eine gute Woche ist kein Grund, den Plan zu erhöhen.",
+        ]
+    }
+
+    /// The principles for everyone (§1.3) – general, nothing personal: the owner's own rules belong in the plan basis.
+    static let principles: [String] = [
+        "- Die Jahresziele sind die Grundlage. Pro Kategorie **so viele Punkte wie nötig, um die Wochenziele zu unterstützen – nicht mehr**. Zwei Punkte sind in Ordnung; keine Fülltätigkeiten.",
+        "- Ziele bleiben, wie sie sind: keine neuen Ziele ohne meine ausdrückliche Bitte. Neue Kategorien und Punkte nur über die vorhandenen Zeilenarten (category, measure, item); bestehende ids nie für sachfremde Inhalte.",
+        "- Eine Woche in der Datei ist der vollständige Wochenplan: Was fehlt, entfällt für diese Woche. Frühere Wochen behalten ihre Punkte, Markierungen und Werte.",
+        "- Dauerregeln der Planbasis, die ich nicht nenne, laufen weiter.",
+        "- Schnell abhakbar formulieren: ein Punkt ist eine Ja/Nein-Frage über mein eigenes Verhalten („Training gemacht“, „30 Minuten gelesen“, „An Projekt A gearbeitet“) – nie über das Verhalten anderer. Abhaken statt protokollieren. Sensible Themen sachlich, ohne Moral.",
+        "- Messwerte (measure) nur für Dinge mit einer Zahl: Power-Hours, Anzahlen (z. B. Seiten, Trainingseinheiten), Ausgaben, Gewicht, Schlafdauer, Uhrzeiten.",
+        "- „Offen“ oder eine fehlende Angabe ist keine 0; „0“ ist eine ausdrückliche Menge. Fehlt ein nötiger Wochenwert (z. B. ein Budget), nenne ihn in der description der week-Zeile als „fehlt: …“, statt ihn zu erfinden.",
+        "- Journal: nur ein Punkt „Ins Journal eingetragen“ – keine Fragen.",
+        "- Arbeit in Power-Hours: 1 PH = 50 Fokusminuten. Arbeitsbudgets (Power-Hours je Bereich) setzen meine Angaben für die Woche; ohne Angabe gilt der Ausgangsplan. Wochenziele pro Bereich als measure mit link arbeit:<Kategorie> und period woche.",
+        "- Überlappende Zeiten (dieselbe Stunde für zwei Zwecke) nicht doppelt als Kapazität zählen.",
+        "- **Jedes tagesübergreifende Ziel** (8 PH für Projekt A, 100 Seiten Lesen, 3 Einheiten Sport / Verein …) bekommt immer zwei verknüpfte Zeilen: einen measure mit period woche und target (die Zahl, die ich eintrage oder die aus den Power-Hours kommt) und einen item mit schedule fortschritt und link auf genau diesen measure („An Projekt A gearbeitet“). Den Fortschrittspunkt hake ich nicht ab: Thalia leitet ihn aus dem Messwert ab (Tag mit Wert = gearbeitet) und bewertet am Ende – oder sobald das Ziel erreicht ist – rückwirkend nach dem Wochenergebnis. So zeigt die App für jedes Wochenziel einen Fortschrittsbalken mit „heute +x“.",
+        "- Gewichtung: Was für meine Ziele wirklich zählt, ist wichtig (Standard). Kleinkram, Details und Nice-to-have bekommen in flags „nebensache“: das zählt nur, wenn ich es ausfülle, und die App zeigt es beim schnellen Check-in eingeklappt. Lieber wenige wichtige Punkte als viele gleich laute.",
+        "- Freie Tage: Was nur an Arbeitstagen Sinn ergibt (Fokusarbeit, Business, Lernblöcke fürs Geschäft), bekommt flags „arbeit“; an Familien-, Erholungs- und freien Tagen zählt es dann nicht. Was auch an solchen Tagen geht (Mentales, Familie, Hobby, Lesen, Morgenroutine …), bekommt „frei“ oder bleibt ohne Angabe.",
+        "- Krank und Urlaub: Tage mit dem Tagestyp „Krank“ oder „Urlaub“ zählen nicht in die Wochenwertung. Wochenziele werden für diese Tage anteilig gekürzt, was deshalb fehlt, zählt halb. Den Plan dafür nicht umbauen.",
+        "- Einmalige Umstände der Vorwoche (Krankheit, Abwesenheit, Sondertage) sind keine Vorgaben für die neue Woche; sie bleiben Rückblick.",
+        "- Aktuelle, konkrete Angaben gehen alten, kopierten Sätzen vor. Widersprüche offen auflösen; Annahmen in die description der week-Zeile.",
+        "- Schlaf, Familie und geplante Erholung sind keine Reservezeit für Arbeit. Null Arbeit an einem geplanten freien Tag ist richtig – diese Tage bekommen keine Arbeitspunkte.",
+        "- Alles auf Deutsch mit richtigen Umlauten.",
+    ]
+
     /// - Parameters:
     ///   - currentPlan: the source week's plan as CSV (`PlanCSV.export(document.planOnly(week:))`) – ChatGPT
     ///     takes it over and changes only what the message asks for (R91).
@@ -519,51 +569,44 @@ public enum PlanPrompt {
     ///     left out when empty or when `lastWeekReport` already has it.
     ///   - setDays: v11 P3.4 – the target week's days already set in the app (type, note): "Schon eingetragen
     ///     für KW48: Fr 27.11. Urlaub – so übernehmen." – a plan doesn't turn a set "Urlaub" into "Arbeitstag".
+    ///   - basis: v12, section B – `PlanBasis.section(for:entries:today:)` for this week; nil or empty: `noBasis`.
+    ///   - ruleLines: v12, section E – one line per period rule (`PeriodRuleStatus.promptLine`); empty: no section E.
     public static func text(for week: WeekKey, goals: [GoalRecord], categories: [CategoryRecord], measures: [MeasureRecord],
                             lastWeekReport: String?, changes: [PlanChangeRecord] = [], currentPlan: String? = nil,
                             currentPlanWeek: WeekKey? = nil, trend: [String] = [], results: [GoalResultLine] = [],
-                            setDays: [DayRecord] = []) -> String {
+                            setDays: [DayRecord] = [], basis: String? = nil, ruleLines: [String] = []) -> String {
+        let headings = headings(for: week)
         var out: [String] = []
-        out.append("Du hilfst mir, meinen Wochenplan für \(week.longLabel) (\(week.rangeLabel)) in meine Tracking-App „Thalia“ zu übertragen. Meine Nachricht mit Rückblick, Zusagen, Prioritäten, Zielen und Ausnahmen steht ganz unten.")
+        out.append("Du hilfst mir, meinen Wochenplan für \(week.longLabel) (\(week.rangeLabel)) in meine Tracking-App „Thalia“ zu übertragen. Der Prompt hat die Abschnitte A–F; meine Angaben für diese Woche stehen ganz unten unter F.")
         out.append("")
-        out.append("## Grundsätze")
-        out.append(contentsOf: [
-            "- Fundamentjahr: auftauchen, nützliches Verhalten wiederholen, konsistent werden – ohne unnötigen Druck. Eine gute Woche ist kein Grund, den Plan zu erhöhen; nichts unaufgefordert steigern.",
-            "- Die Jahresziele sind die Grundlage. Pro Kategorie **so viele Punkte wie nötig, um die Wochenziele zu unterstützen – nicht mehr**. Zwei Punkte sind in Ordnung; keine Fülltätigkeiten.",
-            "- Schnell abhakbar formulieren: ein Punkt ist eine Ja/Nein-Frage über mein Verhalten („Protein im Zielbereich“, „Essfenster eingehalten“, „Krafttraining gemacht“).",
-            "- Essen und Training nur abhaken, keine Details: Protein „im Zielbereich (mindestens x g, mehr ist ok)“, Fasten/Essfenster „eingehalten“, Training/Zone 2 „gemacht“. Kein Mahlzeitenprotokoll (das führe ich in einer anderen App), keine Stunden fürs Fasten.",
-            "- Messwerte (measure) nur für Dinge mit einer Zahl: Power-Hours, Anzahlen (z. B. zweite Aufschläge, TEREA, Seiten), Ausgaben, Gewicht, Schlafdauer, Uhrzeiten.",
-            "- Journal: nur ein Punkt „Ins Journal eingetragen“ – keine Fragen.",
-            "- Arbeit in Power-Hours: 1 PH = 50 Fokusminuten, Nachhilfe ebenso (50-min-Stunde = 1 PH, 100 min = 2 PH). Wochenziele pro Bereich als measure mit link arbeit:<Kategorie> und period woche.",
-            "- **Jedes tagesübergreifende Ziel** (8 PH stammloop, 5× Dehnen-Minuten, 100 Seiten, 3 Kontakte …) bekommt immer zwei verknüpfte Zeilen: einen measure mit period woche und target (die Zahl, die ich eintrage oder die aus den Power-Hours kommt) und einen item mit schedule fortschritt und link auf genau diesen measure („An stammloop gearbeitet“). Den Fortschrittspunkt hake ich nicht ab: Thalia leitet ihn aus dem Messwert ab (Tag mit Wert = gearbeitet) und bewertet am Ende – oder sobald das Ziel erreicht ist – rückwirkend nach dem Wochenergebnis. So zeigt die App für jedes Wochenziel einen Fortschrittsbalken mit „heute +x“.",
-            "- Gewichtung: Was für meine Ziele wirklich zählt, ist wichtig (Standard). Kleinkram, Journal-Details, Makros und Nice-to-have bekommen in flags „nebensache“: das zählt nur, wenn ich es ausfülle, und die App zeigt es beim schnellen Check-in eingeklappt. Lieber wenige wichtige Punkte als viele gleich laute.",
-            "- Freie Tage: Was nur an Arbeitstagen Sinn ergibt (Fokusarbeit, Business, Lernblöcke fürs Geschäft), bekommt flags „arbeit“; an Familien-, Erholungs- und freien Tagen zählt es dann nicht. Was auch an solchen Tagen geht (Mentales, Familie, Hobby, Lesen, Morgenroutine, Dehnen …), bekommt „frei“ oder bleibt ohne Angabe.",
-            "- Krank und Urlaub: Tage mit dem Tagestyp „Krank“ oder „Urlaub“ zählen nicht in die Wochenwertung. Wochenziele werden für diese Tage anteilig gekürzt, was deshalb fehlt, zählt halb. Den Plan dafür nicht umbauen.",
-            "- Aktuelle, konkrete Angaben gehen alten, kopierten Sätzen vor. Widersprüche offen auflösen; Annahmen in die description der week-Zeile.",
-            "- Schlaf, Familie und geplante Erholung sind keine Reservezeit für Arbeit. Null Arbeit an einem geplanten freien Tag ist richtig – diese Tage bekommen keine Arbeitspunkte.",
-            "- Höchstens zwei aktive Hauptprojekte: stammloop und HAEB.",
-            "- Familie: nur mein eigenes Verhalten (Aufmerksamkeit, Ton, Zusagen, Hilfe), nie das von anderen. Sensible Themen sachlich, ohne Moral.",
-            "- Alles auf Deutsch mit richtigen Umlauten.",
-        ])
+
+        // A. The CSV contract: precedence, principles, format, example.
+        out.append(headings[0])
         out.append("")
-        out.append("## Ausgabe")
+        out.append("### Vorrang")
+        out.append(contentsOf: precedence(week))
+        out.append("")
+        out.append("### Grundsätze")
+        out.append(contentsOf: principles)
+        out.append("")
+        out.append("### Ausgabe")
         out.append("Antworte mit genau einem ```csv-Codeblock. Die erste Zeile ist exakt:")
         out.append(PlanCSV.header)
         out.append("Komma als Trennzeichen. Werte mit Komma, Anführungszeichen oder Zeilenumbruch in \"doppelte Anführungszeichen\". Leere Spalten leer lassen. Zahlen mit Dezimalpunkt (2.5) und ohne Tausenderpunkt (8000, nicht 8.000). Unter dem Codeblock höchstens fünf Zeilen mit Annahmen und aufgelösten Widersprüchen.")
         out.append("")
         out.append("Reihenfolge: eine week-Zeile, sieben day-Zeilen (Mo–So), die measure-Zeilen, dann die item-Zeilen nach Kategorie. goal- und category-Zeilen nur, wenn sich die Struktur ändert.")
         out.append("")
-        out.append("## Zeilentypen")
+        out.append("### Zeilentypen")
         out.append("| type | id | parent | title | description |")
         out.append("|---|---|---|---|---|")
-        out.append("| week | \(week.string) | | Wochenmotto | Kontext, Prioritäten, Ausnahmen, Annahmen |")
+        out.append("| week | \(week.string) | | Wochenmotto | Kontext, Prioritäten, Ausnahmen, Annahmen, „fehlt: …“ |")
         out.append("| day | Datum, z. B. \(week.monday.string) | | Tagestyp: Arbeitstag, Reisetag, Familientag, Erholungstag, Frei, Krank, Urlaub, Prüfungstag … | Besonderheit, z. B. „Arbeit endet 15:00“ |")
-        out.append("| measure | stabile id, z. B. aufschlaege | Kategorie-id | Name | Hinweis |")
+        out.append("| measure | stabile id, z. B. seiten | Kategorie-id | Name | Hinweis |")
         out.append("| item | <Kategorie>-<Nr>, z. B. 1.1-01 | Kategorie-id | kurzer Titel als Ja/Nein | was als erledigt zählt |")
         out.append("| goal | 1 … 10 | | Jahresziel | Absicht |")
         out.append("| category | z. B. 1.1 | Ziel-id | Kategorie | |")
         out.append("")
-        out.append("## Spalten")
+        out.append("### Spalten")
         out.append(contentsOf: [
             "- days: täglich | Mo-Fr | Mo,Mi,Fr | Sa,So – an welchen Tagen der Punkt gilt (leer = täglich). Nicht geplante Tage zählen nie als verpasst.",
             "- schedule (item): fix = an jedem seiner Tage fällig | woche:3 = 3× pro Woche an beliebigen seiner Tage (Fehlendes zählt am Wochenende als verpasst) | fortschritt = Tagesanteil an einem Wochenziel, link auf den Wochen-Messwert | bedingt = nur wenn die Situation eintritt, sonst N/A | optional = wird erfasst, nie bewertet.",
@@ -575,9 +618,25 @@ public enum PlanPrompt {
             "- date, value, note: für den Plan leer lassen.",
         ])
         out.append("")
+        out.append("### Beispiel (nur das Format – Bezeichnungen und Werte sind erfunden)")
+        out.append("```csv")
+        out.append(exampleCSV(week).trimmingCharacters(in: .newlines))
+        out.append("```")
+        out.append("")
+
+        // B. The plan basis for the target week.
+        out.append(headings[1])
+        let basisText = basis?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        out.append(basisText.isEmpty ? noBasis : basisText)
+        out.append("")
+
+        // C. Structure: ids, measures with their sources, changes made in the app.
+        out.append(headings[2])
+        var hasStructure = false
         let sortedGoals = goals.sortedByNumber()
         if !sortedGoals.isEmpty {
-            out.append("## Meine aktuelle Struktur (ids genau so verwenden)")
+            hasStructure = true
+            out.append("### Meine aktuelle Struktur (ids genau so verwenden)")
             let sortedCategories = categories.sortedByKey()
             for goal in sortedGoals {
                 let list = sortedCategories.filter { $0.goalKey == goal.key }.map { "\($0.key) \($0.title)" }.joined(separator: " · ")
@@ -586,7 +645,9 @@ public enum PlanPrompt {
             out.append("")
         }
         if !measures.isEmpty {
-            out.append("## Messwerte bisher (ids beibehalten, damit Verläufe weiterlaufen)")
+            hasStructure = true
+            out.append("### Messwerte bisher (ids beibehalten, damit Verläufe weiterlaufen)")
+            out.append("Je Messwert: Einheit, Ziel und Zeitraum, dann die Quelle (Spalte link); ohne Quelle = manuell.")
             for measure in measures.sorted(by: { $0.position < $1.position }) {
                 var parts = [measure.unit]
                 if let target = measure.target { parts.append("\(target.raw) \(measure.period.label)") }
@@ -596,44 +657,77 @@ public enum PlanPrompt {
             out.append("")
         }
         if !changes.isEmpty {
-            out.append("## Meine Änderungen in der App (bitte berücksichtigen)")
+            hasStructure = true
+            out.append("### Meine Änderungen in der App (bitte berücksichtigen)")
             out.append(contentsOf: changes.map { "- \($0.line)" })
             out.append("„dauerhaft übernehmen“ heißt: so in den neuen Plan aufnehmen. „nur diese Woche“: nicht übernehmen. „Gewichtung“: kommt der Punkt wieder vor, meine Einschätzung (wichtig/nebensache) verwenden.")
             out.append("")
         }
-        out.append("## Beispiel (Ausschnitt)")
-        out.append("```csv")
-        out.append(exampleCSV(week).trimmingCharacters(in: .newlines))
-        out.append("```")
-        out.append("")
-        if let report = lastWeekReport, !report.isEmpty {
-            out.append("## Ergebnisse der letzten Woche (aus Thalia)")
-            out.append(report.trimmingCharacters(in: .newlines))
+        if !hasStructure {
+            out.append("Noch keine Struktur in der App – Ziele, Kategorien, Messwerte und Punkte über die Zeilenarten aus A anlegen.")
+            out.append("")
+        }
+
+        // D. The week before: report, results, trend, the starting plan.
+        out.append(headings[3])
+        var hasPrevious = false
+        if let report = lastWeekReport?.trimmingCharacters(in: .newlines), !report.isEmpty {
+            hasPrevious = true
+            out.append(contentsOf: demoted(report))
             out.append("")
         }
         if !(lastWeekReport ?? "").contains(GoalResultLine.heading) {
-            out.append(contentsOf: GoalResultLine.block(results))
+            let block = GoalResultLine.block(results)
+            if !block.isEmpty { hasPrevious = true }
+            out.append(contentsOf: block.map { $0.hasPrefix("## ") ? "#" + $0 : $0 })
+        }
+        if !trend.isEmpty {
+            hasPrevious = true
+            out.append("### Tendenz der letzten 4 Wochen")
+            out.append(contentsOf: trend.map { "- \($0)" })
+            out.append("")
         }
         if let plan = currentPlan?.trimmingCharacters(in: .whitespacesAndNewlines), !plan.isEmpty {
-            out.append("## Plan von \(currentPlanWeek?.label ?? "letzter Woche") (Ausgangspunkt)")
+            hasPrevious = true
+            out.append("### Plan von \(currentPlanWeek?.label ?? "letzter Woche") (Ausgangspunkt)")
             out.append("```csv")
             out.append(plan)
             out.append("```")
             out.append("Übernimm diese Zeilen für \(week.label) (Datum in die neue Woche verschieben), ändere nur, was ich unten verlange, und nenne jede Änderung unter dem Codeblock. Verknüpfungen aus dem Ausgangsplan unverändert übernehmen (Spalte link, auch app:… und list:…).")
             out.append("")
         }
-        if !trend.isEmpty {
-            out.append("## Tendenz der letzten 4 Wochen")
-            out.append(contentsOf: trend.map { "- \($0)" })
+        if !hasPrevious {
+            out.append("Keine Vorwoche in der App – den Plan aus Planbasis und meinen Angaben aufbauen.")
             out.append("")
         }
-        if let line = setDaysLine(week, setDays) {
-            out.append(line)
+
+        // E. Period rules – only when there are any.
+        let rules = ruleLines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if !rules.isEmpty {
+            out.append(headings[4])
+            out.append("Berechnet aus allen Tagen des Zeitraums bis heute. Fehlende Angaben sind kein Verstoß. Eine ausgelöste Regel setzt nur die Zeitraum-Wertung der Kategorie auf 0 – Tages- und Wochennoten bleiben. Den Messwert bzw. Punkt des Auslösers im Plan behalten.")
+            out.append(contentsOf: rules.map { $0.hasPrefix("- ") ? $0 : "- \($0)" })
             out.append("")
         }
-        out.append("## Mein Rückblick und Plan für \(week.label):")
+
+        // F. The owner's own statements for the week.
+        out.append(headings[5])
+        if let line = setDaysLine(week, setDays) { out.append(line) }
+        out.append("Darunter folgen meine Angaben für \(week.label) (Termine, Budgets, Ausnahmen). Was ich nicht nenne, läuft nach Planbasis und Ausgangsplan weiter.")
+        out.append("")
+        out.append("### Mein Rückblick und Plan für \(week.label):")
         out.append("")
         return out.joined(separator: "\n")
+    }
+
+    /// A report's headings one level down ("# Wochenbericht" → "### Wochenbericht", "## Tage" → "#### Tage"), so they
+    /// sit under "## D. Vorwoche".
+    static func demoted(_ markdown: String) -> [String] {
+        markdown.components(separatedBy: "\n").map { line in
+            let hashes = line.prefix { $0 == "#" }.count
+            guard hashes > 0, hashes <= 4, line.dropFirst(hashes).first == " " else { return line }
+            return "##" + line
+        }
     }
 
     /// "Schon eingetragen für KW48: Fr 27.11. Urlaub, Sa 28.11. Reisetag („Flug 14:00“) – so übernehmen." – the
@@ -651,7 +745,8 @@ public enum PlanPrompt {
         return "Schon eingetragen für \(week.label): \(parts.joined(separator: ", ")) – so übernehmen."
     }
 
-    /// A few correct rows, written by the real exporter so the example never drifts from the format.
+    /// A few correct rows, written by the real exporter so the example never drifts from the format. Neutral labels
+    /// only (v12 §1.3: "Sport / Verein", "Lesen", "Projekt A") – the owner's own content lives in the plan basis.
     static func exampleCSV(_ week: WeekKey) -> String {
         var doc = PlanCSV.Document()
         doc.weeks = [WeekRecord(week: week, title: "Wiederholen statt steigern", details: "Annahme: Der Feiertag am Mittwoch ersetzt die alte Arbeitsvorgabe für diesen Tag.")]
@@ -660,25 +755,25 @@ public enum PlanPrompt {
             DayRecord(day: week.day(.wednesday), dayType: "Frei", note: "Feiertag – keine Arbeit."),
         ]
         doc.measures = [
-            MeasureRecord(week: week, code: "stammloop_ph", categoryKey: "3.2", position: 1, title: "stammloop", unit: "PH",
+            MeasureRecord(week: week, code: "projekt_a_ph", categoryKey: "3.2", position: 1, title: "Projekt A", unit: "PH",
                           target: Target.parse(">=8"), period: .week, source: .work(category: "3.2")),
-            MeasureRecord(week: week, code: "aufschlaege", categoryKey: "1.2", position: 2, title: "Zweite Aufschläge", unit: "Stück",
+            MeasureRecord(week: week, code: "seiten", categoryKey: "2.2", position: 2, title: "Lesen", unit: "Seiten",
                           target: Target.parse(">=100"), period: .week),
         ]
         doc.items = [
-            ItemRecord(week: week, code: "1.1-01", categoryKey: "1.1", position: 1, title: "Protein im Zielbereich",
-                       details: "Mindestens 150 g – mehr ist in Ordnung."),
-            ItemRecord(week: week, code: "1.2-01", categoryKey: "1.2", position: 1, title: "Zone 2",
-                       details: "Eine Zone-2-Einheit gemacht.", days: DayMask.parse("Di,Do,Sa") ?? .everyDay, schedule: .weekly(2)),
-            ItemRecord(week: week, code: "1.2-02", categoryKey: "1.2", position: 2, title: "Zweite Aufschläge geübt",
-                       details: "Automatisch aus dem Wochenziel 100 Aufschläge.", schedule: .progress, measure: "aufschlaege", dayRule: .always),
-            ItemRecord(week: week, code: "2.2-01", categoryKey: "2.2", position: 1, title: "Ins Journal eingetragen",
+            ItemRecord(week: week, code: "1.1-01", categoryKey: "1.1", position: 1, title: "Spaziergang gemacht",
+                       details: "Mindestens 20 Minuten."),
+            ItemRecord(week: week, code: "1.2-01", categoryKey: "1.2", position: 1, title: "Training im Verein",
+                       details: "Eine Einheit Sport / Verein.", days: DayMask.parse("Di,Do,Sa") ?? .everyDay, schedule: .weekly(2)),
+            ItemRecord(week: week, code: "2.2-01", categoryKey: "2.2", position: 1, title: "Gelesen",
+                       details: "Automatisch aus dem Wochenziel 100 Seiten.", schedule: .progress, measure: "seiten", dayRule: .always),
+            ItemRecord(week: week, code: "2.2-02", categoryKey: "2.2", position: 2, title: "Ins Journal eingetragen",
                        details: "Kurz reicht.", secondary: true, dayRule: .always),
-            ItemRecord(week: week, code: "3.2-01", categoryKey: "3.2", position: 1, title: "An stammloop gearbeitet",
+            ItemRecord(week: week, code: "3.2-01", categoryKey: "3.2", position: 1, title: "An Projekt A gearbeitet",
                        details: "Automatisch aus den PH; zählt am Ende gegen das Wochenziel (8 PH).", days: .workdays, schedule: .progress,
-                       measure: "stammloop_ph", dayRule: .workOnly),
+                       measure: "projekt_a_ph", dayRule: .workOnly),
             ItemRecord(week: week, code: "4-03", categoryKey: "4", position: 3, title: "Kein Bildschirm nach 23:00",
-                       details: "Persönliche Regel: verletzt → Schlaf heute 0.", knockout: true),
+                       details: "Eigene Regel: verletzt → Kategorie an diesem Tag 0.", knockout: true),
         ]
         return PlanCSV.export(doc)
     }

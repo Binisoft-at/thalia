@@ -6,10 +6,10 @@ import Foundation
 // written with the final score; archive weeks (v9) take them from their grades. Excused weeks don't count.
 
 public enum GoalTrack {
-    /// "über 8" – decided: counts from 8,00 (rounded to two places).
+    /// "ab 8" – decided: counts from 8,00 (rounded to two places).
     public static let threshold = 8.0
-    /// The badge on a category row and head.
-    public static let badge = "✓ über 8"
+    /// The badge on a category row and head (v12 F2: "ab 8" – the rule is ≥ 8,00).
+    public static let badge = "✓ ab 8"
     /// How many scored weeks the goal card counts back.
     public static let recentWeeks = 12
 
@@ -111,10 +111,10 @@ public enum GoalTrack {
         }
     }
 
-    /// "Wochen über 8: 1.1 9/12 · 1.2 7/12"; nil without any scored week.
+    /// "Wochen ab 8: 1.1 9/12 · 1.2 7/12"; nil without any scored week (v12 F2: "ab 8").
     public static func line(_ tallies: [Tally]) -> String? {
         guard !tallies.isEmpty else { return nil }
-        return "Wochen über 8: " + tallies.map(\.text).joined(separator: " · ")
+        return "Wochen ab 8: " + tallies.map(\.text).joined(separator: " · ")
     }
 
     /// All category weeks above 8 in `range` ("Kategorie-Wochen über 8" of an earlier segment):
