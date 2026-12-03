@@ -1261,6 +1261,8 @@ enum TourShowcase {
         case "reading": return .readingList
         case "segments": return .beginSegment
         case "connected-apps": return .connectedApps
+        // v12: the Planbasis on the practice data (its demo sections and rule).
+        case "plan-basis": return .planBasis
         default: return nil
         }
     }

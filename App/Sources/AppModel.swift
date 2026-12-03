@@ -90,6 +90,8 @@ enum AppSheet: Identifiable {
     case connectedApps
     /// v11 (§1.8.2): Einstellungen with one of its pages open on top (`-DemoScreen backup`: "Sicherungen").
     case settingsPage(SettingsPage)
+    /// v12 (§1.1.4): the Planbasis as a sheet of its own (the tour's card, `-DemoScreen plan-basis`).
+    case planBasis
 
     var id: String {
         switch self {
@@ -130,6 +132,7 @@ enum AppSheet: Identifiable {
         case .resultEditor(let result, let goalKey): "result-editor-\(result?.id ?? "new")-\(goalKey)"
         case .connectedApps: "connected-apps"
         case .settingsPage(let page): "settings-" + page.rawValue
+        case .planBasis: "plan-basis"
         }
     }
 }
@@ -1597,6 +1600,9 @@ final class AppModel {
         case "connected-apps":
             // v10: the demo's sample source "Demo" from its records – the App Group is never touched.
             sheet = .connectedApps
+        case "plan-basis":
+            // v12 (§1.1.4): the Planbasis with the demo's neutral sections and rule (`DemoData`).
+            sheet = .planBasis
         default:
             break
         }

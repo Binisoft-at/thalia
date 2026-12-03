@@ -543,6 +543,8 @@ private struct SheetContent: View {
             ResultEditor(result: result, goalKey: goalKey)
         case .connectedApps:
             ConnectedAppsSheet()
+        case .planBasis:
+            PlanBasisPageSheet()
         }
     }
 }

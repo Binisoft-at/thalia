@@ -335,9 +335,11 @@ struct TodayWidgetView: View {
                 Text(rectangularTitle)
                     .font(.headline)
                     .lineLimit(1)
+                // v12 F8: the first open item's title is hidden on the locked screen (counts and PH stay).
                 Text(rectangularLine)
                     .font(.caption)
                     .lineLimit(1)
+                    .privacySensitive()
                 Text(moneyAndFocus)
                     .font(.caption)
                     .lineLimit(1)
@@ -580,9 +582,11 @@ private struct OpenLine: View {
                     .strokeBorder(tint, lineWidth: 1.5)
                     .frame(width: 9, height: 9)
             }
+            // v12 F8: item titles are hidden while the device is locked.
             Text(text)
                 .font(.caption)
                 .lineLimit(1)
+                .privacySensitive()
         }
         .contentShape(Rectangle())
     }
@@ -593,10 +597,12 @@ private struct NoteLine: View {
     let text: String
 
     var body: some View {
+        // v12 F8: the day's note is hidden while the device is locked.
         Label(text, systemImage: "info.circle")
             .font(.caption2)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .privacySensitive()
     }
 }
 
@@ -606,9 +612,11 @@ private struct WeeklyLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
+                // v12 F8: titles hidden while locked; the amount and the bar stay.
                 Text(line.title)
                     .font(.caption2.weight(.semibold))
                     .lineLimit(1)
+                    .privacySensitive()
                 Spacer()
                 Text(WidgetText.targetAmount(line))
                     .font(.caption2)
@@ -633,11 +641,13 @@ private struct MeasureChipView: View {
 
     var body: some View {
         let tint: Color = chip.tint
+        // v12 F8: a chip names its measure – hidden while the device is locked like the titles.
         Text(chip.text)
             .font(.caption2.weight(.semibold))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+            .privacySensitive()
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
             .foregroundStyle(tint)

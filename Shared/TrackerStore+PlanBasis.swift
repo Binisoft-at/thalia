@@ -293,6 +293,23 @@ extension TrackerStore {
         return rules.map { periodRuleStatus($0, today: through).reportLine(rule: $0) }
     }
 
+    /// The rule editor's item choices (§1.4.6): the items of the latest week up to `week` that has any (one look per
+    /// planned week, newest first), by category and position.
+    func latestItemRecords(through week: WeekKey) -> [ItemRecord] {
+        let weeks: [WeekKey] = Set(allPlans().filter { $0.deletedAt == nil }.compactMap(\.week)).filter { $0 <= week }.sorted(by: >)
+        for candidate in weeks {
+            let found: [ItemRecord] = items(candidate).latest(by: \.code, modified: \.modifiedAt).values.compactMap(\.record)
+            if !found.isEmpty {
+                return found.sorted { a, b in
+                    let left = CategoryRecord.sortKey(a.categoryKey)
+                    let right = CategoryRecord.sortKey(b.categoryKey)
+                    return left != right ? left.lexicographicallyPrecedes(right) : (a.position, a.code) < (b.position, b.code)
+                }
+            }
+        }
+        return []
+    }
+
     /// Category key → title (the newest copy of each live category).
     func categoryTitles() -> [String: String] {
         var titles: [String: String] = [:]

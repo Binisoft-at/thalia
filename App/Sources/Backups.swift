@@ -6,9 +6,12 @@ import ThaliaCore
 // v11 (TASKS-v11 §1.6, P3.11, P3.13): "Sicherung erstellen…" – one name everywhere – and the weekly automatic
 // backup. The export is the import format (`TrackerStore.exportDocument()` on the main context, `PlanCSV.export`
 // off the main thread); `backup.last` (synced, `BackupStamp`) says when and on which kind of device the last
-// backup by hand was made, on every device; the automatic files lie in Application Support/Sicherungen of this
-// device ("Thalia Sicherung 2026-11-23.csv"), never overwritten. Never shared Health values (they aren't in the
-// export), never from `-Demo`, the tour's practice store or a store that only lives in memory.
+// backup by hand was made, on every device; the automatic files lie in Sicherungen of this device ("Thalia Sicherung
+// 2026-11-23.csv"), never overwritten. Never shared Health values (they aren't in the export), never from `-Demo`, the
+// tour's practice store or a store that only lives in memory.
+// v12 F12: on iPhone and iPad the folder is Documents/Sicherungen – visible in the Files app ("Auf meinem iPhone" →
+// Thalia → Sicherungen, `UIFileSharingEnabled`); the files of Application Support/Sicherungen move there once. The Mac
+// keeps Application Support/Sicherungen.
 
 /// One automatic backup of this device.
 struct BackupFile: Identifiable, Hashable {
@@ -28,8 +31,10 @@ struct BackupFile: Identifiable, Hashable {
 
 @MainActor
 enum BackupWriter {
-    /// The folder in Application Support.
+    /// The folder (iPhone/iPad: in Documents, Mac: in Application Support).
     nonisolated static let folderName = "Sicherungen"
+    /// v12 F12: the backups of Application Support/Sicherungen moved to Documents/Sicherungen (iPhone/iPad, once).
+    nonisolated static let movedToDocumentsKey = "backup.movedToDocuments"
     /// UserDefaults (this device): when the last automatic backup was written.
     nonisolated static let lastAutoKey = "backup.lastAuto"
     /// UserDefaults (this device): the last automatic backup was unusually small, older ones were kept.
@@ -128,10 +133,61 @@ enum BackupWriter {
 
     // MARK: The weekly automatic backup (P3.13 step 2)
 
-    /// Application Support/Sicherungen of this device (made when needed).
+    /// The folder of this device's automatic backups (made when needed). v12 F12: iPhone and iPad Documents/Sicherungen
+    /// – visible in the Files app –, the Mac Application Support/Sicherungen as before.
     static var folder: URL? {
+        #if os(iOS)
+        moveToDocumentsOnce()
+        return documentsFolder
+        #else
+        return legacyFolder
+        #endif
+    }
+
+    /// Application Support/Sicherungen – the folder up to 1.10.0 (the Mac's still).
+    static var legacyFolder: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent(folderName, isDirectory: true)
+    }
+
+    /// Documents/Sicherungen (iPhone, iPad).
+    static var documentsFolder: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent(folderName, isDirectory: true)
+    }
+
+    /// v12 F12 (iPhone, iPad): moves the automatic backups of Application Support/Sicherungen to Documents/Sicherungen,
+    /// once. Only Thalia's own backup files ("Thalia Sicherung <Tag>.csv") move, none over an existing one; nothing is
+    /// deleted – a file that can't move stays where it was. Done once every file moved (or there was none).
+    static func moveToDocumentsOnce() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: movedToDocumentsKey) else { return }
+        guard let source = legacyFolder, let target = documentsFolder else { return }
+        let manager = FileManager.default
+        guard let names = try? manager.contentsOfDirectory(atPath: source.path) else {
+            defaults.set(true, forKey: movedToDocumentsKey)
+            return
+        }
+        let backups: [String] = names.filter { day(fileName: $0) != nil }
+        var left = 0
+        var moved = 0
+        if !backups.isEmpty {
+            try? manager.createDirectory(at: target, withIntermediateDirectories: true)
+        }
+        for name in backups {
+            let destination = target.appendingPathComponent(name)
+            if manager.fileExists(atPath: destination.path) {
+                left += 1
+                continue
+            }
+            if (try? manager.moveItem(at: source.appendingPathComponent(name), to: destination)) != nil {
+                moved += 1
+            } else {
+                left += 1
+            }
+        }
+        if left == 0 { defaults.set(true, forKey: movedToDocumentsKey) }
+        AppLog.info("Backups moved to Documents: \(moved), left in Application Support: \(left)", category: "import")
     }
 
     /// "Thalia Sicherung 2026-11-23.csv"
@@ -385,7 +441,17 @@ struct BackupsPage: View {
 
     private var footer: String {
         "iPhone und Mac legen jede Woche selbst eine Sicherung an. Es bleiben die vier neuesten und je Monat eine für ein halbes Jahr. "
-            + BackupWriter.footnote
+            + BackupsPage.whereText + BackupWriter.footnote
+    }
+
+    /// v12 F12: where the files are ("Auf meinem iPhone → Thalia → Sicherungen").
+    @MainActor
+    static var whereText: String {
+        #if os(iOS)
+        return "Du findest sie auch in der App „Dateien“: Auf meinem \(SyncDeviceKind.current) → \(AppInfo.name) → \(BackupWriter.folderName). "
+        #else
+        return ""
+        #endif
     }
 
     static let emptyText = "iPhone und Mac legen jede Woche selbst eine Sicherung an, sobald iCloud auf diesem Gerät abgeglichen hat."

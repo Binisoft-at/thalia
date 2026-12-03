@@ -180,10 +180,16 @@ struct ImportView: View {
             }
             .thaliaPrimaryAction()
             ChatGPTLink()
+            // v12 (§1.1.4): the plan basis goes into the prompt (section B) – edited from here too.
+            NavigationLink {
+                PlanBasisView()
+            } label: {
+                Label("Planbasis bearbeiten…", systemImage: "doc.text")
+            }
         } header: {
             Text("1 · Prompt kopieren")
         } footer: {
-            Text("Der Prompt enthält das genaue CSV-Format, deine Jahresziele mit Kategorien, die Messwerte mit ihren IDs, den Plan und den Bericht der letzten Woche und deine Änderungen in der App. In ChatGPT einfügen, deine Sonntagsnachricht darunter – zurück kommt eine CSV.")
+            Text("Der Prompt enthält das genaue CSV-Format, deine Planbasis für die Woche, deine Jahresziele mit Kategorien, die Messwerte mit ihren IDs, den Plan und den Bericht der letzten Woche und deine Änderungen in der App. In ChatGPT einfügen, deine Sonntagsnachricht darunter – zurück kommt eine CSV.")
         }
     }
 

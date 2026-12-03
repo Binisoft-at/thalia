@@ -801,6 +801,7 @@ struct GoalYearSettingsView: View {
                 Text(yearFooter)
             }
 
+            planBasisSection
             segmentsSection(resolved)
             goalsSection
             resultsSection(resolved)
@@ -830,6 +831,19 @@ struct GoalYearSettingsView: View {
         .sheet(item: $structureSheet) { sheet in
             GoalStructureSheetContent(sheet: sheet)
                 .thaliaLocalSheet(app)
+        }
+    }
+
+    /// v12 (§1.1.4): "Planbasis" – rules, appointments and notes for every planning prompt, and the period rules.
+    private var planBasisSection: some View {
+        Section {
+            NavigationLink {
+                PlanBasisView()
+            } label: {
+                Label("Planbasis", systemImage: "doc.text")
+            }
+        } footer: {
+            Text("Einmal hinterlegen, was für die Planung gilt – „Prompt kopieren“ nimmt es für die geplante Woche mit. Dort stehen auch die Zeitraum-Regeln.")
         }
     }
 

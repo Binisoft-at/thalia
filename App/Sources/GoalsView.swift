@@ -35,13 +35,24 @@ struct GoalsContent: View {
     @State private var launchGoal: String?
     /// v10 (§1.2.4): the measures of the latest week with definitions, when this week has none.
     @State private var fallbackMeasures: [MeasureRecord] = []
+    /// v12 (§1.4.5): the period rules (`plan.rule.`), live; their status is computed in a task.
+    @Query private var ruleRecords: [AppSetting]
+    @State private var ruleLines: [PeriodRuleLine] = []
+
+    init(context: WeekContext) {
+        self.context = context
+        let prefix = SettingKeys.periodRule
+        _ruleRecords = Query(filter: #Predicate<AppSetting> { $0.key.starts(with: prefix) })
+    }
 
     var body: some View {
         let excused: Set<WeekKey> = excusedWeeks
         let scores: [String: [WeekScorePoint]] = goalScores
+        let rules: [PeriodRule] = PeriodRuleBoard.rules(ruleRecords, week: context.week)
         ResultSeriesReader(results: context.activeResults, context: context) { table in
             page(table, excused: excused, scores: scores)
         }
+        .task(id: PeriodRuleBoard.key(rules, context: context, tick: app.syncTick)) { loadRuleLines(rules) }
         .background(Color.groupedBackground)
         .navigationDestination(isPresented: $showsReadingList) { ReadingListView() }
         .navigationDestination(isPresented: $showsGoalSettings) { GoalYearSettingsView() }
@@ -114,11 +125,22 @@ struct GoalsContent: View {
                 } label: {
                     GoalCard(goal: goal, context: context, history: history(for: goal.key, excused: excused, closed: scores[goal.key] ?? []),
                              recentAverage: recentAverage(for: goal.key, closed: scores[goal.key] ?? []), resultLine: table.cardLine(goal),
-                             measureTitles: measureTitles(goal))
+                             measureTitles: measureTitles(goal), ruleLines: goalRuleLines(goal))
                 }
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    /// v12 (§1.4.5): the period rules of the goal's categories.
+    private func goalRuleLines(_ goal: AnnualGoal) -> [PeriodRuleLine] {
+        guard !ruleLines.isEmpty else { return [] }
+        return PeriodRuleBoard.lines(ruleLines, categories: context.categories(of: goal).map(\.key))
+    }
+
+    /// v12 (§1.4.5): status and period score of the rules touching this week, from the stored category week scores.
+    private func loadRuleLines(_ rules: [PeriodRule]) {
+        ruleLines = app.store.periodRuleLines(rules, today: context.today, categoryWeeks: context.storedCategoryWeeks)
     }
 
     /// v10 (§1.2.4): "Gewicht · Protein · Schritte" – the goal's measures (this week's, else the latest week's).
@@ -356,6 +378,8 @@ struct GoalCard: View {
     var resultLine: String? = nil
     /// v10 (§1.2.4): the goal's measures – up to three chips, "+2".
     var measureTitles: [String] = []
+    /// v12 (§1.4.5): the period rules of its categories touching this week – badge and period score.
+    var ruleLines: [PeriodRuleLine] = []
 
     private var chips: (shown: [String], more: Int) { GoalResult.chips(measureTitles) }
 
@@ -428,6 +452,9 @@ struct GoalCard: View {
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                 }
+            }
+            ForEach(ruleLines) { line in
+                PeriodRuleCardLine(line: line)
             }
             if let trackLine {
                 Text(trackLine)
@@ -613,6 +640,16 @@ struct GoalDetailContent: View {
     @State private var fallbackMeasures: [MeasureRecord] = []
     /// v10 (§1.4.3): the goal in each earlier segment.
     @State private var earlier: [SegmentPageData.GoalHistoryLine] = []
+    /// v12 (§1.4.5): the period rules (`plan.rule.`), live; status and period score computed in a task.
+    @Query private var ruleRecords: [AppSetting]
+    @State private var ruleLines: [PeriodRuleLine] = []
+
+    init(goal: AnnualGoal, context: WeekContext) {
+        self.goal = goal
+        self.context = context
+        let prefix = SettingKeys.periodRule
+        _ruleRecords = Query(filter: #Predicate<AppSetting> { $0.key.starts(with: prefix) })
+    }
 
     /// v10 (§1.2.4): this week's measures of the goal – those of its categories, then those feeding one of
     /// its results.
@@ -624,11 +661,14 @@ struct GoalDetailContent: View {
     var body: some View {
         let categories: [TrackCategory] = context.categories(of: goal)
         let measures: [MeasureDefinition] = goalMeasures
+        let rules: [PeriodRule] = PeriodRuleBoard.rules(ruleRecords, week: context.week)
+            .filter { rule in categories.contains { $0.key == rule.categoryKey } }
         ResultSeriesReader(results: context.results(of: goal), context: context) { table in
             List {
                 headerSection
                 // v10 (§1.2.6): results with anlegen, abhaken, +1, Wert and their dated entries.
                 GoalResultsSection(goal: goal, context: context, table: table) { sheet in resultSheet = sheet }
+                periodRulesSection
                 weeksAboveEightSection(categories)
                 measuresSection(measures, table: table)
                 historySection(measures)
@@ -645,6 +685,9 @@ struct GoalDetailContent: View {
         }
         .task(id: earlierKey) {
             earlier = SegmentPageData.goalHistory(goal.key, context: context, store: app.store)
+        }
+        .task(id: PeriodRuleBoard.key(rules, context: context, tick: app.syncTick)) {
+            ruleLines = app.store.periodRuleLines(rules, today: context.today, categoryWeeks: context.storedCategoryWeeks)
         }
         .sheet(item: $resultSheet) { sheet in
             ResultSheetContent(sheet: sheet)
@@ -785,6 +828,24 @@ struct GoalDetailContent: View {
                 }
                 Spacer()
                 Text(Format.score(context.score.categoryWeek[category.key], outOf: false)).monospacedDigit()
+            }
+        }
+    }
+
+    // MARK: v12 – period rules (§1.4.5)
+
+    /// "Zeitraum-Regeln": the rules of the goal's categories touching this week – badge, period score, status.
+    @ViewBuilder
+    private var periodRulesSection: some View {
+        if !ruleLines.isEmpty {
+            Section {
+                ForEach(ruleLines) { line in
+                    PeriodRuleDetailRow(line: line)
+                }
+            } header: {
+                Text("Zeitraum-Regeln")
+            } footer: {
+                Text("Eine ausgelöste Regel setzt nur die Zeitraum-Wertung der Kategorie auf 0 – Tages- und Wochennoten bleiben. Bearbeiten: Einstellungen → Jahresziele → Planbasis.")
             }
         }
     }
@@ -970,6 +1031,8 @@ struct GoalReviewView: View {
     /// iPhone); on the Mac a hidden value says where it is (`WeekContext.healthElsewhereHint`).
     @State private var screenResults: [GoalResultLine] = []
     @State private var showsSegmentWizard = false
+    /// v12 (§1.4.5): the period rules touching the reviewed span, with status and period score.
+    @State private var ruleLines: [PeriodRuleLine] = []
 
     init() {}
 
@@ -1031,6 +1094,11 @@ struct GoalReviewView: View {
         let showsHealth: Bool = HealthDevice.readsHealth || store.healthShareCovers(app.today.week, today: app.today)
         screenResults = store.resultLines(today: app.today, hidesHealth: !showsHealth,
                                           hiddenText: showsHealth ? nil : WeekContext.healthElsewhereHint)
+        if let loaded = report, loaded.start <= loaded.end {
+            ruleLines = store.periodRuleLines(touching: loaded.start...loaded.end, today: app.today)
+        } else {
+            ruleLines = []
+        }
         copied = false
     }
 
@@ -1040,7 +1108,10 @@ struct GoalReviewView: View {
         // HEALTHSHARE: the copy is for the goal-review conversation – without the values another device shares (§1.4.7).
         let shown: PeriodReport = store.readHealthShareState == nil ? loaded
             : store.periodReport(period: store.goalPeriod, through: app.today.week, from: segment?.startWeek, sharedHealth: false)
-        Clipboard.copy(shown.markdown(period: store.goalPeriod, segment: segment, results: results))
+        // v12 (§1.4.5): the period rules of the span, with their period score.
+        let rules: String = PeriodRuleBoard.markdown(ruleLines)
+        let text: String = shown.markdown(period: store.goalPeriod, segment: segment, results: results)
+        Clipboard.copy(rules.isEmpty ? text : text + "\n\n" + rules)
         copied = true
     }
 
@@ -1061,6 +1132,7 @@ struct GoalReviewView: View {
             }
 
             resultsSection
+            periodRulesSection
 
             Section {
                 if report.goals.isEmpty {
@@ -1173,6 +1245,22 @@ struct GoalReviewView: View {
                 }
             } header: {
                 Text("Ergebnisse")
+            }
+        }
+    }
+
+    /// v12 (§1.4.5): the period rules touching the reviewed span – badge, period score ("Ø 8,4 → 0 …"), status.
+    @ViewBuilder
+    private var periodRulesSection: some View {
+        if !ruleLines.isEmpty {
+            Section {
+                ForEach(ruleLines) { line in
+                    PeriodRuleDetailRow(line: line)
+                }
+            } header: {
+                Text("Zeitraum-Regeln")
+            } footer: {
+                Text("Die Zeitraum-Wertung ist der Ø der Wochennoten der Kategorie im Zeitraum – 0, sobald die Regel ausgelöst ist.")
             }
         }
     }
