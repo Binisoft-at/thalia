@@ -440,13 +440,18 @@ struct ReportView: View {
     @State private var showsRangePDF = false
     /// v10 (§1.2.5): the block "Jahresziel-Ergebnisse", read once when the sheet opens.
     @State private var resultLines: [GoalResultLine] = []
+    /// v12 (§1.4.5): one line per period rule touching the week, read once when the sheet opens.
+    @State private var ruleLines: [String] = []
 
     var body: some View {
         NavigationStack {
             WeekReader(week: week, today: app.today) { context in
                 content(context)
             }
-            .task { resultLines = app.store.resultLines(today: app.today) }
+            .task {
+                resultLines = app.store.resultLines(today: app.today)
+                ruleLines = app.store.periodRuleReportLines(for: week, today: app.today)
+            }
             .navigationTitle("Wochenbericht \(week.label)")
             .inlineNavigationTitle()
             .sheet(item: $sharing) { request in
@@ -469,7 +474,7 @@ struct ReportView: View {
     }
 
     private func content(_ context: WeekContext) -> some View {
-        let text: String = WeekReport.markdown(context.reportInput(results: resultLines))
+        let text: String = WeekReport.markdown(context.reportInput(results: resultLines, ruleLines: ruleLines))
         return Form {
             WeekSummarySections(context: context)
             Section {

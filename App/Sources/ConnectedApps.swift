@@ -1229,6 +1229,18 @@ enum TrashRecordTexts {
         return TrashLine(title: title, subtitle: parts.joined(separator: " · "))
     }
 
+    /// v12: "Sport" / "Regel · ab 15.01.2027"
+    static func planBasis(_ entry: PlanBasisEntry) -> TrashLine {
+        let title: String = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TrashLine(title: title.isEmpty ? "Abschnitt der Planbasis" : title, subtitle: "\(entry.kind.label) · \(entry.rangeText)")
+    }
+
+    /// v12: "Zeitraum-Regel" / "Kategorie 1.3 · 01.01.–31.03.2027"
+    static func periodRule(_ rule: PeriodRule) -> TrashLine {
+        let title: String = rule.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TrashLine(title: title.isEmpty ? "Zeitraum-Regel" : title, subtitle: "Kategorie \(rule.categoryKey) · \(rule.rangeText)")
+    }
+
     /// "Abschnitt 2" / "ab KW50 · Grund"
     static func segment(_ segment: GoalSegment) -> TrashLine {
         var parts: [String] = ["ab \(segment.startWeek.label)"]

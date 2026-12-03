@@ -405,8 +405,10 @@ struct ImportView: View {
             Button("Wochenbericht \(app.selectedWeek.label) kopieren", systemImage: "doc.on.doc") {
                 let store: TrackerStore = app.store
                 // v10 (§1.2.5): with the block "Jahresziel-Ergebnisse".
+                // v12 (§1.4.5): a line per period rule touching the week.
+                let rules: [String] = store.periodRuleReportLines(for: app.selectedWeek, today: app.today)
                 let input: WeekReportInput = store.weekContext(for: app.selectedWeek, today: app.today)
-                    .reportInput(results: store.resultLines(today: app.today))
+                    .reportInput(results: store.resultLines(today: app.today), ruleLines: rules)
                 Clipboard.copy(WeekReport.markdown(input))
                 app.toasts.show("Wochenbericht kopiert", symbol: "doc.on.doc")
             }

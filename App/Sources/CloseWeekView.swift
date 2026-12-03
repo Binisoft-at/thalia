@@ -286,7 +286,10 @@ struct CloseWeekForm: View {
         saveAnswers()
         let store: TrackerStore = app.store
         // v10 (§1.2.5): with the block "Jahresziel-Ergebnisse".
-        let input: WeekReportInput = store.weekContext(for: week, today: context.today).reportInput(results: store.resultLines(today: context.today))
+        // v12 (§1.4.5): a line per period rule touching the week.
+        let rules: [String] = store.periodRuleReportLines(for: week, today: context.today)
+        let input: WeekReportInput = store.weekContext(for: week, today: context.today)
+            .reportInput(results: store.resultLines(today: context.today), ruleLines: rules)
         Clipboard.copy(WeekReport.markdown(input))
         copiedReport = true
     }

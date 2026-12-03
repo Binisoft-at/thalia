@@ -567,7 +567,7 @@ enum ThaliaDataFacts {
         // v11 P3.14: what a backup holds and what the trash keeps, as they are.
         DataSection("Sichern und Löschen", [
             DataFact("externaldrive", "Sicherung", "Einstellungen → Deine Daten → „Sicherung erstellen…“: Pläne, Einträge, Ergebnisse, Leseliste, Zieljahr und die Daten verbundener Apps im Importformat. Nicht darin: das Archiv ersetzter Wochen, übernommene Health-Werte und Einstellungen dieses Geräts."),
-            DataFact("trash", "Löschen", "Gelöschte Punkte, Messwerte, Einträge, Power-Hours, Notizen, Ergebnisse, Bücher und Abschnitte bleiben 30 Tage in „Zuletzt gelöscht“; einzelne Jahresziel-Einträge und Lesestände lassen sich direkt danach im Hinweis widerrufen. Ganz löschen: App auf allen Geräten löschen, dann in Einstellungen → dein Name → iCloud → Speicher verwalten die Daten von Thalia entfernen."),
+            DataFact("trash", "Löschen", "Gelöschte Punkte, Messwerte, Einträge, Power-Hours, Notizen, Ergebnisse, Bücher, Abschnitte, Planbasis und Zeitraum-Regeln bleiben 30 Tage in „Zuletzt gelöscht“; einzelne Jahresziel-Einträge und Lesestände lassen sich direkt danach im Hinweis widerrufen. Ganz löschen: App auf allen Geräten löschen, dann in Einstellungen → dein Name → iCloud → Speicher verwalten die Daten von Thalia entfernen."),
         ]),
     ]
 
@@ -1284,6 +1284,30 @@ struct TrashView: View {
                 ForEach(trash.segments, id: \.id) { segment in
                     row(TrashRecordTexts.segment(segment), deletedAt: segment.deletedAt, purge: TrackerStore.Trash(segments: [segment])) {
                         _ = app.store.restore(segment)
+                    }
+                }
+            }
+        }
+        planBasisSections
+    }
+
+    /// v12 (§1.1.2): sections of the plan basis and period rules.
+    @ViewBuilder
+    private var planBasisSections: some View {
+        if !trash.planBasis.isEmpty {
+            Section("Planbasis") {
+                ForEach(trash.planBasis, id: \.id) { entry in
+                    row(TrashRecordTexts.planBasis(entry), deletedAt: entry.deletedAt, purge: TrackerStore.Trash(planBasis: [entry])) {
+                        _ = app.store.restore(entry)
+                    }
+                }
+            }
+        }
+        if !trash.periodRules.isEmpty {
+            Section("Zeitraum-Regeln") {
+                ForEach(trash.periodRules, id: \.id) { rule in
+                    row(TrashRecordTexts.periodRule(rule), deletedAt: rule.deletedAt, purge: TrackerStore.Trash(periodRules: [rule])) {
+                        _ = app.store.restore(rule)
                     }
                 }
             }

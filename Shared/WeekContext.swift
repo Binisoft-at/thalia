@@ -537,7 +537,9 @@ struct WeekContext {
     /// and ✓ derived from a connected app where there is none).
     /// `sharedHealth` false (prompts, the goal review's copy): without the Health values another device shares – on Mac,
     /// watch and iPad a prompt keeps hiding Health values as before (§1.4.7); no change where nothing is shared.
-    func reportInput(results: [GoalResultLine] = [], sharedHealth: Bool = true) -> WeekReportInput {
+    /// v12 (§1.4.5): `ruleLines` – one line per period rule touching the week (`TrackerStore.periodRuleReportLines`); the
+    /// context can't compute them itself (a rule reads every week of its range).
+    func reportInput(results: [GoalResultLine] = [], sharedHealth: Bool = true, ruleLines: [String] = []) -> WeekReportInput {
         let weekRecord = plan?.record ?? WeekRecord(week: week)
         // HEALTHSHARE: the shared values out (`sharedHealthKeys`).
         let entries: [EntryRecord] = sharedHealth ? entryRecords : entryRecords.filter { !sharedHealthKeys.contains($0.key) }
@@ -547,7 +549,8 @@ struct WeekContext {
             overrides: overrides.values.compactMap(\.record), days: days.values.compactMap(\.record),
             entries: entries, work: workRecords, notes: notes.compactMap(\.record),
             reviews: reflections.values.map(\.record), changes: changes.compactMap(\.record),
-            closedDays: Set(week.days.filter { isClosed($0) }), isClosed: isClosed, today: today, results: results
+            closedDays: Set(week.days.filter { isClosed($0) }), isClosed: isClosed, today: today, results: results,
+            ruleLines: ruleLines
         )
     }
 

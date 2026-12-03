@@ -352,11 +352,16 @@ struct TrackerStore {
         let setDays: [DayRecord] = structure.days.values.compactMap(\.record)
             .filter { !$0.dayType.trimmingCharacters(in: .whitespaces).isEmpty || !$0.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .sorted { $0.day < $1.day }
+        // v12 (§1.1.3, §1.4): section B – the plan basis for the target week (never the export date); section E – the
+        // period rules touching it, their status up to today from every day of the range. The source week's report
+        // above leaves its own rule lines out: section E has them in full.
+        let basis: String? = planBasisSection(for: target, today: today)
+        let ruleLines: [String] = periodRulePromptLines(for: target, today: today)
         AppLog.info("Planning prompt built for \(target.string)", category: "import")
         // v10 (§1.2.5): where the goals' results stand – for information, without Health values.
         return PlanPrompt.text(for: target, goals: goals, categories: categories, measures: measures, lastWeekReport: report,
                                changes: changes, currentPlan: currentPlan, currentPlanWeek: source, trend: trend,
-                               results: resultLines(today: today), setDays: setDays)
+                               results: resultLines(today: today), setDays: setDays, basis: basis, ruleLines: ruleLines)
     }
 
     /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–").
@@ -1827,10 +1832,13 @@ struct TrackerStore {
         var results: [GoalResult] = []
         var listItems: [ListItem] = []
         var segments: [GoalSegment] = []
+        /// v12 (§1.1.2): sections of the plan basis and period rules.
+        var planBasis: [PlanBasisEntry] = []
+        var periodRules: [PeriodRule] = []
         var isEmpty: Bool { items.isEmpty && work.isEmpty && notes.isEmpty && entries.isEmpty && measures.isEmpty && recordCount == 0 }
         var count: Int { items.count + work.count + notes.count + entries.count + measures.count + recordCount }
-        /// The v10 records among them.
-        var recordCount: Int { results.count + listItems.count + segments.count }
+        /// The v10 records among them (v12: the plan basis's sections and the period rules too).
+        var recordCount: Int { results.count + listItems.count + segments.count + planBasis.count + periodRules.count }
     }
 
     /// Everything in "Zuletzt gelöscht", each list newest first (R19).
@@ -1848,7 +1856,9 @@ struct TrackerStore {
                 .sorted { newestFirst($0.deletedAt, $1.deletedAt) },
             measures: fetch(FetchDescriptor<MeasureDefinition>(predicate: #Predicate<MeasureDefinition> { $0.deletedAt != nil }))
                 .sorted { newestFirst($0.deletedAt, $1.deletedAt) },
-            results: records.results, listItems: records.listItems, segments: records.segments
+            results: records.results, listItems: records.listItems, segments: records.segments,
+            planBasis: planBasisEntries(includeDeleted: true).filter(\.isInTrash).sorted { newestFirst($0.deletedAt, $1.deletedAt) },
+            periodRules: periodRules(includeDeleted: true).filter(\.isInTrash).sorted { newestFirst($0.deletedAt, $1.deletedAt) }
         )
     }
 
@@ -1859,6 +1869,10 @@ struct TrackerStore {
         for entry in trash.entries { context.delete(entry) }
         for measure in trash.measures { context.delete(measure) }
         purgeRecords(results: trash.results, listItems: trash.listItems, segments: trash.segments)
+        // v12: sections and rules in the trash go for good (the log keeps its "entfernt" line).
+        var ignored = RecordChange()
+        let keys: [String] = trash.planBasis.filter(\.isInTrash).map(\.settingKey) + trash.periodRules.filter(\.isInTrash).map(\.settingKey)
+        for key in Set(keys).sorted() { writeSetting(key, nil, now: Date(), change: &ignored) }
         save()
     }
 
