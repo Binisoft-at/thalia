@@ -661,8 +661,7 @@ struct GoalDetailContent: View {
     var body: some View {
         let categories: [TrackCategory] = context.categories(of: goal)
         let measures: [MeasureDefinition] = goalMeasures
-        let rules: [PeriodRule] = PeriodRuleBoard.rules(ruleRecords, week: context.week)
-            .filter { rule in categories.contains { $0.key == rule.categoryKey } }
+        let rules: [PeriodRule] = PeriodRuleBoard.rules(ruleRecords, week: context.week, categories: categories.map(\.key))
         ResultSeriesReader(results: context.results(of: goal), context: context) { table in
             List {
                 headerSection

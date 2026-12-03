@@ -221,32 +221,54 @@ extension TrackerStore {
         }
         var data = PeriodRuleData()
         if let itemCode = rule.itemCode {
-            let items: [PlanItem] = fetch(FetchDescriptor<PlanItem>(predicate: #Predicate<PlanItem> {
-                weekKeys.contains($0.weekKey) && $0.code == itemCode && $0.deletedAt == nil
-            }))
-            data.items = items.latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
-            let marks: [ItemMark] = fetch(FetchDescriptor<ItemMark>(predicate: #Predicate<ItemMark> {
-                weekKeys.contains($0.weekKey) && $0.itemCode == itemCode
-            }))
-            data.marks = marks.latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
+            data.items = ruleItems(code: itemCode, weekKeys: weekKeys)
+            data.marks = ruleMarks(itemCode: itemCode, weekKeys: weekKeys)
         }
         if let measureCode = rule.measureCode {
-            let measures: [MeasureDefinition] = fetch(FetchDescriptor<MeasureDefinition>(predicate: #Predicate<MeasureDefinition> {
-                weekKeys.contains($0.weekKey) && $0.code == measureCode && $0.deletedAt == nil
-            }))
-            data.measures = measures.latest(by: \.weekKey, modified: \.modifiedAt).values.compactMap(\.record)
-            var first: DayKey = rule.start
-            while first <= last {
-                let end: DayKey = min(last, first.adding(days: Self.ruleChunkDays - 1))
-                let dayKeys: [String] = (0...(end.ordinal - first.ordinal)).map { first.adding(days: $0).string }
-                let entries: [MeasureEntry] = fetch(FetchDescriptor<MeasureEntry>(predicate: #Predicate<MeasureEntry> {
-                    dayKeys.contains($0.dayKey) && $0.code == measureCode && $0.deletedAt == nil
-                }))
-                data.entries += entries.compactMap(\.record)
-                first = end.adding(days: 1)
-            }
+            data.measures = ruleMeasures(code: measureCode, weekKeys: weekKeys)
+            data.entries = ruleEntries(code: measureCode, from: rule.start, through: last)
         }
         return data
+    }
+
+    /// The item `code` in each of the weeks (the newest copy per week).
+    private func ruleItems(code: String, weekKeys: [String]) -> [ItemRecord] {
+        let items: [PlanItem] = fetch(FetchDescriptor<PlanItem>(predicate: #Predicate<PlanItem> {
+            weekKeys.contains($0.weekKey) && $0.code == code && $0.deletedAt == nil
+        }))
+        return items.latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
+    }
+
+    /// The own marks of item `itemCode` in the weeks (the newest copy per item and day).
+    private func ruleMarks(itemCode: String, weekKeys: [String]) -> [MarkRecord] {
+        let marks: [ItemMark] = fetch(FetchDescriptor<ItemMark>(predicate: #Predicate<ItemMark> {
+            weekKeys.contains($0.weekKey) && $0.itemCode == itemCode
+        }))
+        return marks.latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
+    }
+
+    /// The measure `code` in each of the weeks (the newest copy per week).
+    private func ruleMeasures(code: String, weekKeys: [String]) -> [MeasureRecord] {
+        let measures: [MeasureDefinition] = fetch(FetchDescriptor<MeasureDefinition>(predicate: #Predicate<MeasureDefinition> {
+            weekKeys.contains($0.weekKey) && $0.code == code && $0.deletedAt == nil
+        }))
+        return measures.latest(by: \.weekKey, modified: \.modifiedAt).values.compactMap(\.record)
+    }
+
+    /// The own entries of measure `code` from `start` through `end` (IN queries on the days, 62 at a time).
+    private func ruleEntries(code: String, from start: DayKey, through end: DayKey) -> [EntryRecord] {
+        var result: [EntryRecord] = []
+        var first: DayKey = start
+        while first <= end {
+            let last: DayKey = min(end, first.adding(days: Self.ruleChunkDays - 1))
+            let dayKeys: [String] = (0...(last.ordinal - first.ordinal)).map { first.adding(days: $0).string }
+            let entries: [MeasureEntry] = fetch(FetchDescriptor<MeasureEntry>(predicate: #Predicate<MeasureEntry> {
+                dayKeys.contains($0.dayKey) && $0.code == code && $0.deletedAt == nil
+            }))
+            result += entries.compactMap(\.record)
+            first = last.adding(days: 1)
+        }
+        return result
     }
 
     /// The status of `rule` on `today`, from every day of its range up to today – never stored.

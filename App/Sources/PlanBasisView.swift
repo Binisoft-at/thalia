@@ -1140,6 +1140,11 @@ enum PeriodRuleBoard {
         PeriodRule.touching(week, rules: SettingRecords.decode(PeriodRule.self, from: settings.map(\.stored)))
     }
 
+    /// The live rules of the categories `keys` whose range touches `week`.
+    static func rules(_ settings: [AppSetting], week: WeekKey, categories keys: [String]) -> [PeriodRule] {
+        rules(settings, week: week).filter { keys.contains($0.categoryKey) }
+    }
+
     /// What the status depends on: the rules as stored, the day, the last sync and – in the shown week – the marks of
     /// the rules' items and the entries of their measures (a ✗ or a value changes it at once).
     static func key(_ rules: [PeriodRule], context: WeekContext, tick: Int) -> String {
