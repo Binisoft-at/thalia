@@ -299,7 +299,8 @@ struct V10GoalTrackTests {
         weeks.append(GoalTrack.Week(week: base.adding(weeks: 14), scores: ["1.1": 9, "1.2": 9], isExcused: true))
         let tallies = GoalTrack.tallies(weeks, categories: ["1.1", "1.2", "5"])
         #expect(tallies.map(\.text) == ["1.1 6/12", "1.2 12/12"], "the last 12 scored weeks; the excused one and 5 (never scored) left out")
-        #expect(GoalTrack.line(tallies) == "Wochen über 8: 1.1 6/12 · 1.2 12/12")
+        // v12 F2: "ab 8" – the rule stays ≥ 8,00.
+        #expect(GoalTrack.line(tallies) == "Wochen ab 8: 1.1 6/12 · 1.2 12/12")
         let range = base.adding(weeks: 10)...base.adding(weeks: 20)
         #expect(GoalTrack.tallies(weeks, categories: ["1.1"], range: range).first?.text == "1.1 2/4")
         #expect(GoalTrack.total(weeks, range: range) == (good: 6, scored: 8))
@@ -972,7 +973,7 @@ struct V10ContentTests {
     @Test func tourCardsNameTheNewThings() throws {
         let steps = Dictionary(uniqueKeysWithValues: ThaliaTour.catalog.allSteps.map { ($0.id, $0) })
         let expected: [String: [String]] = [
-            "goal-results": ["„Ergebnisse“", "„✓ über 8“", "„Wochen über 8“", "„Jahresziel eintragen“"],
+            "goal-results": ["„Ergebnisse“", "„✓ ab 8“", "„Wochen ab 8“", "„Jahresziel eintragen“"],
             "reading": ["„Gerade dabei“", "„bis Seite“", "„+ Buch“", "„Leseliste“"],
             "segments": ["„Neuen Abschnitt beginnen…“", "„Frühere Abschnitte“", "Einstellungen → Jahresziele"],
             "connected-apps": ["„Verbundene Apps“", "„Übernehmen“", "„⇄ George · Push“", "„Ohne Zuordnung“", "Apple Health"],

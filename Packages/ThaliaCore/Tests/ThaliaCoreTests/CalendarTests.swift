@@ -39,7 +39,7 @@ struct CalendarTests {
         #expect(DayKey(year: 2027, month: 1, day: 4).week == WeekKey(year: 2027, week: 1))
         #expect(DayKey(year: 2025, month: 12, day: 29).week == WeekKey(year: 2026, week: 1))
         #expect(WeekKey(year: 2026, week: 53).adding(weeks: 1) == WeekKey(year: 2027, week: 1))
-        #expect(WeekKey(year: 2026, week: 53).rangeLabel == "28. Dez. – 3. Jan.")
+        #expect(WeekKey(year: 2026, week: 53).rangeLabel == "28. Dez. – 3. Jän.")
         #expect(WeekKey("2027-W53") == nil)
     }
 

@@ -337,8 +337,9 @@ struct V11UnitTests {
 @Suite("v11 C7 calendar")
 struct V11CalendarTests {
     @Test func rangeWithYear() {
-        #expect(WeekKey(year: 2026, week: 53).rangeLabelWithYear == "28. Dez. 2026 – 3. Jan. 2027")
-        #expect(WeekKey(year: 2027, week: 1).rangeLabelWithYear == "4.–10. Jan. 2027")
+        // v12 F11: "Jän."
+        #expect(WeekKey(year: 2026, week: 53).rangeLabelWithYear == "28. Dez. 2026 – 3. Jän. 2027")
+        #expect(WeekKey(year: 2027, week: 1).rangeLabelWithYear == "4.–10. Jän. 2027")
         #expect(WeekKey(year: 2026, week: 47).rangeLabelWithYear == "16.–22. Nov. 2026")
         #expect(WeekKey(year: 2026, week: 44).rangeLabelWithYear == "26. Okt. – 1. Nov. 2026")
         let review = PeriodReport(weeks: [], goalScores: [:], ideas: []).markdown(period: .foundationYear)
@@ -1126,11 +1127,12 @@ struct V11TourTests {
     @Test func tourElevenWithAndWithoutSharing() throws {
         let plain = ThaliaTour.catalog(healthShare: false)
         let shared = ThaliaTour.catalog(healthShare: true)
-        #expect(plain.problems().isEmpty && shared.problems().isEmpty && ThaliaTour.version == 11)
+        // v12: tour 12 adds "Planbasis" (V12Tests); the v11 cards stay.
+        #expect(plain.problems().isEmpty && shared.problems().isEmpty && ThaliaTour.version == 12)
         #expect(ThaliaTour.catalog.allSteps.map(\.id) == plain.allSteps.map(\.id))
-        #expect(plain.allSteps.count == 23 && shared.allSteps.count == 24)
-        #expect(plain.steps(newerThan: 10).map(\.id) == ["whats-new", "backup", "rules-11", "finish"])
-        #expect(shared.steps(newerThan: 10).map(\.id) == ["whats-new", "backup", "rules-11", "health-share", "finish"])
+        #expect(plain.allSteps.count == 24 && shared.allSteps.count == 25)
+        #expect(plain.steps(newerThan: 10).map(\.id) == ["whats-new", "plan-basis", "backup", "rules-11", "finish"])
+        #expect(shared.steps(newerThan: 10).map(\.id) == ["whats-new", "plan-basis", "backup", "rules-11", "health-share", "finish"])
         let steps = Dictionary(uniqueKeysWithValues: shared.allSteps.map { ($0.id, $0) })
         let backup = try #require(steps["backup"])
         #expect(backup.symbol == "externaldrive" && backup.title == "Sicherung" && backup.body.contains("„Sicherung erstellen…“"))
