@@ -35,7 +35,7 @@ Packages/ThaliaCore   all rules, Foundation only, Swift Testing on Linux:
                        suggestions 3 days, entries/covers/expired – removed before the App Store (TASKS-v11 §1.4.12)
   GoalResults          v10: GoalResult (check / count / value, target per segment, ResultSource entries | list | measure: | app:),
                        GoalEntry, ResultProgress (state, pace target, status, share per segment), GoalResultLine (prompt/report block)
-  GoalTrack            v10: category week scores `score.<week>` ("1.1=8.2;1.2=6.5"), "Wochen über 8" (rounded ≥ 8,00)
+  GoalTrack            v10: category week scores `score.<week>` ("1.1=8.2;1.2=6.5"), "Wochen ab 8" (rounded ≥ 8,00; v12 F2 „✓ ab 8“)
   Lists                v10: ListItem, ListProgress, ListStatus, ListMath (amount per day = increase over the highest earlier reading)
   Segments             v10: GoalSegment (snapshot of goals + categories), Segments.resolve (gapless per goal year), isFrozen, SegmentSpan
   ExchangeFormat       v10: Binisoft exchange format v1 – Foundation only, copied verbatim by the other apps (docs/CONNECTED_APPS.md)
@@ -45,6 +45,12 @@ Packages/ThaliaCore   all rules, Foundation only, Swift Testing on Linux:
                        catalog field `results[].source`, AppSource.resultOnlyKinds / requiresRef (format v1, additions only)
   WeekExtras           v10: one call for WeekContext – merged entries, own + derived work and marks, hidden measures for direct links
   DemoV10              v10 demo: two segments, results, three books, category week scores, inbox of the source "Demo"
+  PlanBasis            v12: PlanBasisEntry (`plan.basis.<id>`: title, text, kind regel/termin/progression/hinweis, from/to,
+                       order), PlanBasisLog (`plan.basis.log`, the last 100 changes, merged across devices),
+                       PlanBasis.section(for:entries:today:) – prompt section B for the target week ("gilt ab …", "Demnächst")
+  PeriodRule           v12: PeriodRule (`plan.rule.<id>`: category, from/to, trigger measure + threshold and/or item ✗),
+                       PeriodRuleStatus (computed from every day of the range up to today, never stored: events, gap days,
+                       badge, summary, report and prompt lines), PeriodRuleScore (the category's period score → 0 once triggered)
 Shared/                compiled into the app, the Mac app and the watch app:
   Models               SwiftData models (CloudKit rules: defaults, no relationships – keys; HealthValue device-only)
   TrackerStore(+Import, +Range)  every change: marks, entries, work (power-hours), notes, reflections, overrides, items,
@@ -62,6 +68,10 @@ Shared/                compiled into the app, the Mac app and the watch app:
                        RecordChange (undo), trash cascade, results + entries, reading list + readings, segments (beginSegment =
                        one undo group), freeze rule (Grundregel 2) + recompute, score.<week> + backfill, mappings, inbox
                        (storeInbox drops origin health before it syncs), "Verbundene Apps", adoptWork, catalog
+  TrackerStore+PlanBasis  v12: the plan basis's sections and period rules – live reads, save / trash / restore with the
+                       change log (every copy joined, `RecordChange` for Widerrufen), the rules' status (`periodRuleData`:
+                       IN predicates on the range's weeks and days, only own entries and marks count), PeriodRuleLine,
+                       prompt hooks (`planBasisSection`, `periodRulePromptLines`) and the week report's lines
   ExchangeInboxReader  v10, not on watchOS: ExchangeFolders (scan <Group>/*/exchange, write Thalia/exchange/catalog.json),
                        ExchangeMonitor (start, foreground, 5 min, own CloudKit import, day change, Darwin notification
                        at.binisoft.exchange.changed), Mac App Group entitlement check; real store only
@@ -112,8 +122,14 @@ App/Sources            iOS + macOS app (German UI):
                        HealthService (HealthKit, read-only; v11 `readValues(days:measures:)` for the sharing)
   Intents              App Shortcuts: Power-Hour erfassen, Messwert eintragen, Stand des Tages, Tag abschließen
   Backups              v11: BackupWriter („Sicherung erstellen…“ off the main thread, `backup.last`, the weekly automatic
-                       file in Application Support/Sicherungen – 4 newest + one per month for 6 months, never after a
-                       suspiciously small file), BackupExportButton, BackupsPage („Sicherungen“)
+                       file – 4 newest + one per month for 6 months, never after a suspiciously small file), BackupExportButton,
+                       BackupsPage („Sicherungen“); v12 F12: iPhone/iPad Documents/Sicherungen (visible in Dateien,
+                       `UIFileSharingEnabled`, moved once from Application Support), the Mac Application Support/Sicherungen
+  PlanBasisView        v12: Einstellungen → Jahresziele → „Planbasis“ (also „Planbasis bearbeiten…“ under „Prompt kopieren“,
+                       the tour card, `-DemoScreen plan-basis`): sections by kind, editor, „Text einfügen“, „Aus Datei
+                       übernehmen…“ (text, Markdown, PDF via PDFKit with a page range) as drafts, „Vorschau im Prompt“,
+                       „Änderungsprotokoll“, „Zeitraum-Regeln“ with editor and live status; PeriodRuleBoard / PeriodRuleBadge
+                       / rows for the Ziele page, the goal page and the goal review
   BackgroundGrace      v11, iOS: background time until the CloudKit export after a Shortcut, Siri or widget ✓ (up to
                        20 s) and for `afterSync`; empty on macOS (Intents.swift is built for the Mac too)
   HealthShareSettings  v11, HEALTHSHARE: the switch „Health-Werte mit Mac und Watch teilen“ (HealthShareController,
@@ -173,6 +189,11 @@ Vendor/BinisoftKit     shared kit (synced from the handbook, v1)
   `backup.lastAutoSmall`, `sync.lastSent`, `sync.lastReceived`, `sync.lastChange`, `week.summary` (now read through
   `AppModel.showsWeekSummary`), and for the sharing `thalia.health.shareGate`, `thalia.health.share`,
   `thalia.health.shareEndedElsewhere`, `thalia.health.shareCleaned`.
+- **v12 keys without a schema change** (in `SettingKeys.all` and `records`: backup, `record` rows, restore, trash):
+  `plan.basis.<id>` (sections), `plan.basis.log` (the change log under the same prefix – `PlanBasisEntry.reservedKeys`
+  keeps it out of the sections; written as the join of every copy) and `plan.rule.<id>` (period rules). None of them is
+  a week's key (`SettingKeys.week(of:)` nil): saving one scores no week. A rule's status and period score are computed on
+  every read and never stored. Device-only UserDefaults: `backup.movedToDocuments` (F12, iPhone/iPad).
 
 ## Launch arguments (screenshots in CI)
 
@@ -180,6 +201,7 @@ Vendor/BinisoftKit     shared kit (synced from the handbook, v1)
 `-DemoScreen today|week|goals|review|close-day|close-week|import|past-import|range-pdf|create|work|report|explainer|settings`,
 v10 also `goal-detail|reading|connected-apps` (and more, see `AppModel.applyLaunchOptions`), v11 `backup`
 (Einstellungen → Sicherungen) and – HEALTHSHARE, iOS – `health` (Einstellungen → Apple Health with the TestFlight
-switch), both through `SettingsView(initialPage:)`; `-Tour`, `-TourStep <id>`, `-ResetTour`. Debug builds only (v11):
+switch), both through `SettingsView(initialPage:)`; v12 `plan-basis` (the Planbasis with the demo's neutral sections and
+one period rule, `DemoData`); `-Tour`, `-TourStep <id>`, `-ResetTour`. Debug builds only (v11):
 `-FakeSyncProblem local|memory|quota` (the sync line) and `-HealthShareGate allowed|denied|unknown` (the TestFlight
 gate). Screens CI captures: `Config/ci.env`.

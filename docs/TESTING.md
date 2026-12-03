@@ -65,6 +65,51 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v12 (ab Version 1.11.0)
+
+Plan und Regeln: [TASKS-v12.md](TASKS-v12.md). Sicherung und `record`-Zeilen: [IMPORT.md](IMPORT.md). Tour:
+[TOUR.md](TOUR.md). Ziel: die Planbasis einmal hinterlegen, „Prompt kopieren“ in Abschnitten A–F, Zeitraum-Regeln.
+Ohne CloudKit-Schemaänderung. Neuere Versionen stehen hier oben, ältere darunter.
+
+**Nach dem Update**
+- [ ] Einstellungen → Version zeigt 1.11.0. Die Tour bietet „Neu in Thalia“ mit einer Karte an: „Planbasis“. „Ansehen“ öffnet die Planbasis mit Beispielabschnitten der Übung (nicht deine).
+- [ ] Ziele: Abzeichen „✓ ab 8“ (statt „über 8“), „Wochen ab 8“; eine Kategorie mit genau 8,00 hat das Abzeichen, 7,99 nicht. Monatsnamen „Jän.“.
+
+**Planbasis anlegen (§1.1)**
+- [ ] Einstellungen → Jahresziele → „Planbasis“. Kopf: „Noch keine Änderungen“. „Abschnitt hinzufügen“ → Titel, Art „Regel“, Text → „Sichern“ → Hinweis „Abschnitt angelegt“, der Abschnitt steht unter „Regeln“ mit „gilt immer“ und der ersten Textzeile; der Kopf zeigt „Stand <heute> · 1 Änderung“.
+- [ ] App ganz beenden und neu starten → die Abschnitte sind noch da; am Mac (nach dem Abgleich) ebenso.
+- [ ] Zwei Abschnitte für die Zielwoche 11.–17.01.2027: einer „Bis“ 14.01.2027, einer „Ab“ 15.01.2027. „Vorschau im Prompt“ → Woche KW2 2027 wählen → beide stehen da, mit „gilt bis Do 14.01.“ bzw. „gilt ab Fr 15.01.“. KW1 2027: nur der erste, der zweite unter „Demnächst“.
+- [ ] Ein „Termin“ mit „Am“-Datum in drei Wochen steht in der Vorschau der aktuellen Woche unter „Demnächst“; eine „Progression“ mit Zeitraum zeigt „Woche 3 von 13 dieses Zeitraums“ (passend zur gewählten Woche).
+- [ ] Abschnitt öffnen, ändern, „Sichern“ → „Änderungsprotokoll“ zeigt „<Datum> · iPhone · geändert: <Titel>“ (Gerät-Art, nie der Gerätename).
+- [ ] Abschnitt löschen (Wischen, Kontextmenü oder im Abschnitt „Abschnitt löschen“) → Hinweis mit „Widerrufen“ → Widerrufen holt ihn genau zurück. Noch einmal löschen → Einstellungen → Deine Daten → „Zuletzt gelöscht“ → Abschnitt „Planbasis“ → „Wiederherstellen“ (Protokoll: „neu“); „Endgültig löschen“ fragt vorher.
+- [ ] „Text einfügen“: Text in die Zwischenablage kopieren, tippen → ein Entwurf öffnet sich („Entwurf · Aus der Zwischenablage – bitte prüfen, dann sichern.“), Titel aus der ersten Zeile; „Abbrechen“ legt nichts an. Leere Zwischenablage → Hinweis „Die Zwischenablage enthält keinen Text.“
+- [ ] „Aus Datei übernehmen…“: eine .txt- oder .md-Datei → Entwurf. Ein PDF mit mehreren Seiten → „PDF übernehmen“ mit „Von Seite“ / „Bis Seite“ und Vorschau; „Von Seite 2“ → der Entwurf enthält Seite 1 nicht („Aus „….pdf“, Seiten 2–5“). Ein gescanntes PDF ohne Text → Hinweis, kein Entwurf.
+- [ ] Wochenplan importieren (Woche → … → Wochenplan importieren): unter „1 · Prompt kopieren“ steht „Planbasis bearbeiten…“ und öffnet dieselbe Seite.
+
+**Prompt A–F (§1.2)**
+- [ ] „Planungs-Prompt kopieren“ → in einen Texteditor einfügen: Abschnitte „## A. CSV-Anweisungen“, „## B. Planbasis für KWnn“ (vollständig, wie in der Vorschau), „## C. …“, „## D. Vorwoche“, „## E. Zeitraum-Regeln“ (nur mit einer Regel), „## F. Meine Angaben für KWnn“ ganz unten. Ohne Planbasis steht unter B „Noch keine Planbasis hinterlegt – Einstellungen → Jahresziele → Planbasis.“
+- [ ] Die CSV-Kopfzeile im Prompt ist unverändert (15 Spalten).
+- [ ] Eine Woche importieren, in der ein alter Punkt fehlt → der Punkt ist in dieser Woche weg (Papierkorb), in früheren Wochen bleibt er mit seinen Markierungen.
+
+**Zeitraum-Regel (§1.4)**
+- [ ] Planbasis → „Regel hinzufügen“: Kategorie wählen, Zeitraum (Vorschlag: das laufende Quartal), Auslöser „Punkt mit ✗“ (aus den Punkten der Kategorie) und/oder „Messwert“ mit Schwelle „> 0“ → „Sichern“. Die Zeile zeigt „läuft · ohne Verstoß“ und „Kein bestätigter Verstoß bis … · 3 Tage ohne Angabe“ (oder „alle geplanten Tage belegt“).
+- [ ] An einem Tag im Zeitraum den Punkt auf ✗ setzen (oder einen Wert > 0 eintragen) → Ziele: die Karte des Ziels zeigt bei der Kategorie das rote „Regel ausgelöst“ und „Ø … → 0 (Regel ausgelöst am TT.MM.)“; die Zielseite hat den Abschnitt „Zeitraum-Regeln“. Tages- und Wochennoten bleiben unverändert.
+- [ ] Das ✗ wieder entfernen (oder den Wert auf 0) → der Status ist sofort wieder „läuft · ohne Verstoß“ (nichts gespeichert).
+- [ ] Fehlende Werte oder leere Punkte lösen nicht aus; sie zählen nur unter „Tage ohne Angabe“. Ein ✗ vor dem Beginn des Zeitraums zählt nicht.
+- [ ] Ein Ereignis in einer älteren Woche des Zeitraums steht auch im Prompt der nächsten Wochen unter „E. Zeitraum-Regeln“ („ausgelöst: ja – erstes bestätigtes Ereignis …“).
+- [ ] Wochenbericht einer Woche im Zeitraum (Rückblick → Woche → Bericht, „Text kopieren“): eine Zeile „Zeitraum-Regel „…“ (…): …“.
+- [ ] Ziele → „Zielüberprüfung vorbereiten“: Abschnitt „Zeitraum-Regeln“ mit Abzeichen und Zeitraum-Wertung; „Bericht kopieren“ endet mit „## Zeitraum-Regeln“.
+- [ ] Regel löschen → „Widerrufen“; danach in „Zuletzt gelöscht“ unter „Zeitraum-Regeln“.
+
+**Sicherung und Sync**
+- [ ] „Sicherung erstellen…“ → die Datei enthält `record`-Zeilen `plan.basis.…`, `plan.basis.log` und `plan.rule.…`. Auf einem zweiten Gerät (oder nach Löschen eines Abschnitts) einlesen → Abschnitte und Regel sind zurück, das Protokoll enthält die Änderungen beider Seiten.
+- [ ] Zwei Geräte ändern offline je einen Abschnitt → nach dem Abgleich zeigt das Protokoll beide Änderungen.
+
+**Widgets und Dateien (F8, F12)**
+- [ ] Sperrbildschirm (gesperrt): das rechteckige „Heute“-Widget und die Widgets im Heute-Bildschirm zeigen Punkte-Titel, die Tagesnotiz, Wochenziel-Titel und Messwert-Chips verdeckt; Ring, Anzahl offen und PH bleiben sichtbar. Entsperrt ist alles lesbar.
+- [ ] iPhone: App „Dateien“ → Auf meinem iPhone → Thalia → Sicherungen: die wöchentlichen Sicherungen liegen dort (auch die älteren aus 1.10.0 – sie wurden einmal verschoben). Einstellungen → Deine Daten → Sicherungen nennt den Ort. Mac: unverändert (Application Support).
+- [ ] Eine CSV aus „Dateien“ mit „Öffnen in Thalia“ öffnen → der Import liest sie wie bisher.
+
 ## v3 (ab Version 1.2.0)
 - [ ] Kategorie mit Wochenziel (stammloop, Aufschläge …): oben „Wochenziele“ mit Balken, „x von y“, „heute +x“, Tempo-Strich; Wert direkt eintragen → „An … gearbeitet“ wird **automatisch** ✓ (nicht abhakbar), Text erklärt, wie es zählt.
 - [ ] PH-Kachel: − / Zahl tippen / +; + halten = 0,25–2 PH. Abziehen funktioniert (verkleinert den letzten Eintrag).

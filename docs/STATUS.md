@@ -1,6 +1,56 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-11-24 · Arbeitsliste: [TASKS-v11.md](TASKS-v11.md) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand v12 (Version 1.11.0, Tour-Version 12)
+- Anlass (1. Dez. 2026): 1.10.0 (58) auf TestFlight. Die Jahres- und Quartalsgrundlagen sollen **einmal** in der App
+  liegen und jeden Planungs-Prompt von selbst begleiten; dazu eine Null-Regel über einen Zeitraum und ein ruhigeres
+  Design. Plan: [TASKS-v12.md](TASKS-v12.md), Design-Prüfung: [DESIGN-v12.md](DESIGN-v12.md).
+- **Keine CloudKit-Schemaänderung** (`Shared/Models.swift` unverändert): neue JSON-Datensätze in `AppSetting` –
+  `plan.basis.<id>` (Abschnitte), `plan.basis.log` (Änderungsprotokoll, unter demselben Präfix, nie als Abschnitt
+  gelesen) und `plan.rule.<id>` (Zeitraum-Regeln), alle in `SettingKeys.all`/`records` (Sicherung, `record`-Zeilen,
+  Wiederherstellen, „Zuletzt gelöscht“). CSV bleibt bei 15 Spalten. 1.10.0 übergeht die neuen Schlüssel.
+- **Q1 Core (fertig, Tests grün):** `PlanBasis.swift` (Abschnitte, Protokoll, Abschnitt B nach Zielwoche mit
+  „gilt ab/bis“, „Demnächst“, „Woche 3 von 13“), `PeriodRule.swift` (Regel, Status aus allen Tagen des Zeitraums –
+  nie gespeichert –, Lücken ≠ Verstoß, Zeitraum-Wertung → 0), Prompt A–F mit allgemeinen Grundsätzen (persönliche
+  Sätze sind aus dem Code), Berichtszeile, Tour 12 (Karte „Planbasis“), F2 „✓ ab 8“, F11 „Jänner“; `V12Tests.swift`.
+- **Q2 Shared + App (dieser Stand):**
+  - `Shared/TrackerStore+PlanBasis.swift`: Abschnitte und Regeln lesen (Präfix-Abfragen), sichern, löschen,
+    wiederherstellen – jede Änderung mit Protokollzeile (alle Kopien zusammengeführt, Gerät-Art) und `RecordChange`
+    für „Widerrufen“; Regelstatus aus IN-Abfragen über die Wochen und Tage des Zeitraums (nur eigene Einträge und
+    Markierungen zählen – übernommene Health-Werte, Power-Hours und Werte verbundener Apps lösen nicht aus);
+    Prompt-Abschnitte B und E (`planningPrompt`), Berichtszeilen (`reportInput(ruleLines:)` – Stand bis zum Sonntag
+    der Woche). Papierkorb listet und leert Abschnitte und Regeln; das Protokoll einer Sicherung wird beim Einspielen
+    zusammengeführt.
+  - `App/Sources/PlanBasisView.swift`: Einstellungen → Jahresziele → „Planbasis“ (auch „Planbasis bearbeiten…“ unter
+    „1 · Prompt kopieren“): Kopf „Stand … · n Änderungen“, Abschnitte nach Art, Editor (Titel, Art, „Ab“/„Bis“ bzw.
+    „Am“, Text, Reihenfolge), Löschen mit „Widerrufen“, „Text einfügen“ und „Aus Datei übernehmen…“ (Text, Markdown,
+    PDF über PDFKit mit Seitenwahl) als Entwurf zum Prüfen, „Vorschau im Prompt“ (Woche wählbar, kopierbar),
+    „Änderungsprotokoll“, „Zeitraum-Regeln“ mit Editor (Kategorie, Zeitraum – Vorschlag Quartal –, Messwert mit
+    Schwelle „> 0“, Punkt mit ✗, Beschreibung) und Live-Status.
+  - Anzeige der Regel: Zielkarte (Kategorie, Abzeichen rot „Regel ausgelöst“ / „läuft · ohne Verstoß“, „Ø 8,4 → 0
+    (Regel ausgelöst am 12.12.)“), Zielseite (Abschnitt „Zeitraum-Regeln“), Zielüberprüfung (Abschnitt und
+    „Bericht kopieren“), Wochenbericht (eine Zeile). Status in `.task`, nie im Body berechnet.
+  - Tour-Karte „Planbasis“ mit „Ansehen“ (Planbasis auf den Übungsdaten); `-DemoScreen plan-basis` (iPhone und Mac,
+    in `Config/ci.env`); neutrale Beispiel-Abschnitte und eine Beispielregel nur in `-Demo` und der Übung
+    (`Shared/DemoData.swift`).
+  - F8: Widgets verbergen Punkte-Titel, offene Zeilen, Tagesnotiz, Wochenziel-Titel und Messwert-Chips im gesperrten
+    Zustand (`.privacySensitive()`); Ring, Anzahl und PH bleiben. F12: automatische Sicherungen am iPhone/iPad in
+    Documents/Sicherungen (App „Dateien“, `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` = YES), einmal aus
+    Application Support verschoben (nur Thalias Sicherungsdateien, nichts gelöscht); Mac unverändert.
+  - Version 1.11.0; Doku: IMPORT (neue `record`-Schlüssel, Sicherungsort), ARCHITECTURE, TOUR (Tour 12), TESTING („v12“).
+- **Entscheidungen §1.6:** F1 iPad wertet wie der Mac (seit 1.10.0 so) · F2 „✓ ab 8“ (umgesetzt, Regel ≥ 8,00
+  unverändert) · F3 Mac „Schließen“ statt × – offen, geht mit dem Design-Paket Q3 · F4 Sprung zur Kategorie reicht
+  (keine Änderung) · F5, F7 nicht in v12 · F6 beobachten · F8 umgesetzt · F9, F10 bleiben · F11 „Jänner“ (Core und
+  Monatsliste der Ziele) · F12 umgesetzt · F13 Verlauf nach 10 s ruhig – offen, Q3 · A: eigene Health-Werte des
+  iPhones bleiben im Prompt (keine Änderung) · B: Einspielen einer 1.9.0-Sicherung ohne iCloud wie in 1.10.0.
+- **Noch nicht gebaut:** das Design-Paket **Q3** (Gestaltungsregeln aus den CI-Bildern, `Style.swift`-Größen, Karten,
+  Kopfbereiche, Mac-Heute-Breite, F3, F13; die neuen Ansichten nutzen bis dahin die vorhandenen Bausteine).
+- **CI und TestFlight ausstehend:** Der Push nach GitHub war in dieser Sitzung blockiert – der echte Mac-Build
+  (Typprüfung mit Xcode) und die CI-Bilder fehlen noch. Lokal geprüft: Core-Tests (307 grün), `swiftc -parse` für App,
+  Shared, Watch, Widgets und WatchWidgets, dazu eine Typprüfung unter Linux mit nachgebauten SwiftUI-/SwiftData-/
+  PDFKit-Schnittstellen für `TrackerStore+PlanBasis.swift`, `PlanBasisView.swift`, `DemoData.swift`, die neuen Zeilen
+  in GoalsView/Settings/Import und die Sicherungs-Verschiebung. Erst nach grünem CI auf TestFlight.
 
 ## Stand v11 (Version 1.10.0, Tour-Version 11)
 - Anlass: Gesamtprüfung nach 1.9.0 (57) am 23. Nov. 2026 (Code, CI-Screenshots von Lauf 37, Startprotokolle) – 136

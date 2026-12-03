@@ -398,6 +398,9 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
 | `goal.start`, `goal.end` | since 1.10.0: the goal year, plain text `2026-06-01` |
 | `goal.review`, `goal.motto` | since 1.10.0: the review week (`2027-W22`) and the motto, plain text |
 | `exchange.catalog` | since 1.10.0: „Thalia-Katalog bereitstellen“, `an` / `aus` |
+| `plan.basis.<id>` | since 1.11.0: a section of the plan basis (title, text, kind `regel` / `termin` / `progression` / `hinweis`, optional `from` / `to`, order) |
+| `plan.basis.log` | since 1.11.0: the plan basis's change log (the last 100 changes: day, kind of device, `neu` / `geändert` / `entfernt`, title) – never read as a section |
+| `plan.rule.<id>` | since 1.11.0: a period rule (title, category, `from` / `to`, trigger measure with threshold and/or item, note) |
 
 - **Reading:** only keys with these prefixes (and the five plain settings); anything else is skipped ("Zeile 12:
   Datensatz “rescore.2026-W47” wird nicht gelesen (unbekannter Schlüssel)") – never a request to score a week again
@@ -427,6 +430,13 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
   export for ChatGPT and the planning prompt have no `record` rows.
 - Versions before 1.9.0 skip the rows ("unbekannter Typ"); 1.9.0 skips the five plain settings ("unbekannter
   Schlüssel").
+- **Plan basis and period rules (since 1.11.0, TASKS-v12 §1.1.6):** `plan.basis.<id>`, `plan.basis.log` and
+  `plan.rule.<id>` are ordinary `record` rows – written with every backup, read like the others (newer `modifiedAt`
+  wins, fields this version doesn't know are kept). The change log is joined with the app's own when it is written,
+  so no change made after the backup gets lost. A section or rule in „Zuletzt gelöscht“ goes out with its `deletedAt`.
+  Their contents are the owner's: they live in the app (iCloud) and in the backup only. 1.10.0 and earlier skip them
+  ("unbekannter Schlüssel"). The plan basis never changes a week, a plan or a score; a period rule's status is never
+  stored – both only feed the planning prompt (sections B and E) and the screens.
 
 ## Export
 
@@ -556,8 +566,10 @@ record,goal.start,,,,,,,,,,,,,2026-06-01,
   Sicherung". The week's closing reminds only when **no** device has made a backup by hand for 30 days ("Letzte
   Sicherung vor 34 Tagen – jetzt sichern?").
 - **Weekly file:** iPhone and Mac write a backup themselves at most every 7 days when Thalia goes to the background –
-  "Thalia Sicherung 2026-11-23.csv" in Application Support/Sicherungen of the device (device backup or Time Machine
-  include it), written atomically and never over an existing file. Only with iCloud (after the device's first sync) or
+  "Thalia Sicherung 2026-11-23.csv", written atomically and never over an existing file. Since 1.11.0 (F12) iPhone and
+  iPad keep them in Documents/Sicherungen – visible in the Files app („Auf meinem iPhone → Thalia → Sicherungen“) and in
+  the device backup; the files of Application Support/Sicherungen move there once (only Thalia's own backup files, never
+  over an existing one; nothing is deleted). The Mac keeps Application Support/Sicherungen (Time Machine includes it). Only with iCloud (after the device's first sync) or
   local storage – never in `-Demo`, the tour's practice page or a store that only lives in memory. Kept: the 4 newest
   and one per month for 6 months; after an unusually small file (less than half the largest kept one) nothing is
   removed and Einstellungen says "Letzte automatische Sicherung auffällig klein – ältere bleiben". Einstellungen → Deine
