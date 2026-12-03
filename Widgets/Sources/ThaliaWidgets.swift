@@ -263,11 +263,15 @@ struct WidgetRing: View {
                 .trim(from: 0, to: CGFloat(progress))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+            // v12 (X1, X2): tabular digits; the number takes the accent in tinted and clear modes.
             Text(WidgetText.ringLabel(summary))
                 .font(.system(.callout, design: .rounded).weight(.bold))
+                .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .padding(lineWidth)
+                .widgetAccentable()
         }
     }
 }
@@ -284,9 +288,12 @@ struct WeekRing: View {
                 .trim(from: 0, to: CGFloat((score ?? 0) / 10))
                 .stroke(accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .widgetAccentable()
             Text(Format.score(score, outOf: false))
                 .font(.system(.title3, design: .rounded).weight(.bold))
+                .monospacedDigit()
                 .minimumScaleFactor(0.6)
+                .widgetAccentable()
         }
     }
 }
@@ -306,10 +313,17 @@ struct TodayWidget: Widget {
     }
 }
 
-/// A soft tint behind the home-screen widgets (the system draws its own on the Lock Screen).
+/// A soft tint behind the home-screen widgets (the system draws its own on the Lock Screen). v12 (X2): only in full
+/// colour – tinted and clear widgets get no gradient.
 struct WidgetBackground: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     var body: some View {
-        LinearGradient(colors: [accent.opacity(0.16), accent.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        if renderingMode == .fullColor {
+            LinearGradient(colors: [accent.opacity(0.16), accent.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        } else {
+            Color.clear
+        }
     }
 }
 
@@ -575,7 +589,7 @@ private struct OpenLine: View {
         HStack(spacing: 6) {
             if isButton {
                 Image(systemName: "circle")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(tint)
             } else {
                 Circle()
@@ -685,7 +699,7 @@ private struct FocusChip: View {
                     WidgetBar(fraction: WidgetText.focusFraction(summary), tint: tint)
                         .frame(width: 56, height: 4)
                     Text(week)
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -709,7 +723,9 @@ private struct WidgetTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label(title, systemImage: symbol)
-                .font(.system(size: 10, weight: .bold))
+                .font(.caption2.weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(tint)
             Text(value)
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
@@ -722,7 +738,7 @@ private struct WidgetTile: View {
                         .frame(width: 24, height: 4)
                 }
                 Text(detail)
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -775,7 +791,11 @@ struct WeekWidgetView: View {
                                 .frame(height: (family == .systemLarge ? 110 : 34) * CGFloat((score ?? 0) / 10))
                         }
                         .frame(height: family == .systemLarge ? 110 : 34)
-                        Text("\(index + 1)").font(.system(size: 9, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+                        Text("\(index + 1)")
+                            .font(.system(.caption2, design: .rounded).weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

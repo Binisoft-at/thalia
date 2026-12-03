@@ -155,7 +155,8 @@ enum WatchPages {
         return pages.compactMap { (category: TrackCategory) -> WatchOpenGroup? in
             let count = open.filter { $0.categoryKey == category.key }.count
             guard count > 0 else { return nil }
-            return WatchOpenGroup(key: category.key, title: "\(category.key) \(shortTitle(category.title))", count: count)
+            let name: String = shortTitle(category.title)
+            return WatchOpenGroup(key: category.key, title: "\(category.key) \(name)", count: count, name: name)
         }
     }
 
@@ -170,6 +171,8 @@ struct WatchOpenGroup: Identifiable {
     let key: String
     let title: String
     let count: Int
+    /// v12 (U1): the short title alone ("Ernährung"), shown next to the key.
+    var name: String = ""
     var id: String { key }
 }
 
@@ -224,9 +227,21 @@ private struct WatchTodayPage: View {
                         Button {
                             onOpen(group.key)
                         } label: {
-                            Text("\(group.title) · \(group.count)")
-                                .font(.footnote)
-                                .lineLimit(2)
+                            // v12 (U1): key in the goal's ink, the short title, the count on the right.
+                            HStack(spacing: 6) {
+                                Text(group.key)
+                                    .font(.system(.footnote, design: .rounded).weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(GoalPalette.ink(goal: group.key))
+                                Text(group.name)
+                                    .font(.footnote)
+                                    .lineLimit(2)
+                                Spacer(minLength: 4)
+                                Text("\(group.count)")
+                                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .accessibilityLabel("\(group.title), \(group.count) offen")
                         .accessibilityHint("Öffnet die Seite der Kategorie")
@@ -272,6 +287,7 @@ private struct WatchDayStatus: View {
                 Text(closed ? "Tag" : "%")
             } currentValueLabel: {
                 Text(label)
+                    .monospacedDigit()
             }
             .gaugeStyle(.accessoryCircular)
             .tint(tint)
