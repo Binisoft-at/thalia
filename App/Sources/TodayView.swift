@@ -3230,7 +3230,7 @@ struct NoPlanView: View {
                 } label: {
                     Label("Wie \(sourceWeek.label) wiederholen", systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.bordered)
+                .thaliaSecondaryAction()
             }
             if week < app.today.week {
                 // v8: a week that is over – enter it afterwards (plan, documents or just the score).
@@ -3239,7 +3239,7 @@ struct NoPlanView: View {
                 } label: {
                     Label("Vergangene Woche nachtragen", systemImage: "clock.arrow.circlepath")
                 }
-                .buttonStyle(.bordered)
+                .thaliaSecondaryAction()
             }
         }
         .padding(.vertical, 6)
