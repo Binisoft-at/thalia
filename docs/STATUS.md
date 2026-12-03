@@ -73,8 +73,11 @@ Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
     „Zu heute“-Knopf entfällt; ‹ ›, „Erfassen“ und Spalte nur als Symbol mit `.help` (VoiceOver liest den Namen);
     „Tag abschließen“ einziger Wort-Knopf. Woche ebenso („Diese Woche“ im Titelmenü), Ziele/Rückblick „Erfassen“ und
     „PDF-Bericht“ als Symbol. Seitenleisten-Fuß mit Textstilen statt 9,5-pt-Versalien. `idealWidth` an der Heute-Spalte
-    bewusst **nicht** gesetzt (Lauf 44 ohne Wirkung); die Diagnosen (`layout at 8 s`, `detail check`) sind unverändert –
-    der nächste CI-Lauf zeigt, ob die kürzere Leiste die 95 pt Überbreite behebt.
+    bewusst **nicht** gesetzt (Lauf 44 ohne Wirkung). **Ergebnis CI-Lauf 49:** die kürzere Leiste ändert nichts –
+    Heute hält bei 1024 pt weiter 889 pt Detail (Liste 250 + Seite 638), „detail check“ −95. Damit sind Symbolleiste,
+    Wunschbreite, Fensterbreite und Spalte „Heute im Blick“ als Ursache ausgeschlossen; verdächtig bleibt die
+    Mac-`List` der Kategorie-Seite (NSTableView hält ihre Spaltenbreite). Offen für v13; ab etwa 1130 pt Fensterbreite
+    passt Heute ganz.
   - **PDF:** fester Akzent `PDFStyle.accent` (#13707F) statt `Brand.accent` (war beim Rendern Systemblau).
   - **Watch/Widgets:** „Offen“-Zeilen mit Schlüssel in `ink`, Kurztitel, Anzahl rechts; Widgets in Textstilen statt
     9/10/13 pt, Ring und Zahl `.widgetAccentable()`, kein Verlauf außerhalb von „Vollfarbe“.
@@ -91,11 +94,11 @@ Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
     `GoalPalette.swift`, `HeroCard`/`AuroraBackground`, `SheetCloseButton`, `KeyBadge`, `GoodWeekBadge`,
     `MarkOptionButton`, `CategoryChip`, `MiniFill`, `CategoryHeadRing`, `MarkCell`, `GoalBars`, `SummaryTile`,
     `GlanceTile`; die übrigen Änderungen nur `swiftc -parse` – der echte Mac-/iOS-Build folgt in CI.
-- **CI und TestFlight ausstehend:** Der Push nach GitHub war in dieser Sitzung blockiert – der echte Mac-Build
-  (Typprüfung mit Xcode) und die CI-Bilder fehlen noch. Lokal geprüft: Core-Tests (307 grün), `swiftc -parse` für App,
-  Shared, Watch, Widgets und WatchWidgets, dazu eine Typprüfung unter Linux mit nachgebauten SwiftUI-/SwiftData-/
-  PDFKit-Schnittstellen für `TrackerStore+PlanBasis.swift`, `PlanBasisView.swift`, `DemoData.swift`, die neuen Zeilen
-  in GoalsView/Settings/Import und die Sicherungs-Verschiebung. Erst nach grünem CI auf TestFlight.
+- **CI:** Lauf 48 (Funktionsteil, `ad76780`) und Lauf 49 (Design, `22d2649`, mit Bildschirmfotos) grün – macOS, iOS
+  und watchOS gebaut, 307 Core-Tests. Bilder angesehen: ruhige Kopfkarten, lesbare Zielfarben, Planbasis-Seite
+  (`plan-basis`, iPhone und Mac), „Regel ausgelöst“ mit Zeitraum-Wertung auf den Zielen, Mac-Fenster mit „Schließen“;
+  kein leeres Bild. Kein CloudKit-Schema-Lauf nötig (`Shared/Models.swift` unverändert).
+- **TestFlight:** 1.11.0 (59) wird hochgeladen (`testflight-diagnose.yml`, Build 59). Nächste Build-Nr.: 60.
 
 ## Stand v11 (Version 1.10.0, Tour-Version 11)
 - Anlass: Gesamtprüfung nach 1.9.0 (57) am 23. Nov. 2026 (Code, CI-Screenshots von Lauf 37, Startprotokolle) – 136
