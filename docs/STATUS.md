@@ -98,7 +98,9 @@ Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
   und watchOS gebaut, 307 Core-Tests. Bilder angesehen: ruhige Kopfkarten, lesbare Zielfarben, Planbasis-Seite
   (`plan-basis`, iPhone und Mac), „Regel ausgelöst“ mit Zeitraum-Wertung auf den Zielen, Mac-Fenster mit „Schließen“;
   kein leeres Bild. Kein CloudKit-Schema-Lauf nötig (`Shared/Models.swift` unverändert).
-- **TestFlight:** 1.11.0 (59) wird hochgeladen (`testflight-diagnose.yml`, Build 59). Nächste Build-Nr.: 60.
+- **TestFlight:** **1.11.0 (59)** hochgeladen (iOS + watchOS + macOS, `testflight-diagnose.yml` Lauf 9, Commit `22d2649`);
+  laut `asc-probe` am 3. Dez. 2026 21:51 UTC iOS und macOS verarbeitet und `IN_BETA_TESTING`. Nächste Build-Nr.: 60.
+  Enthält weiter das Health-Teilen (HEALTHSHARE) – nur interne Tester, vor dem App Store TASKS-v11 §1.4.12.
 
 ## Stand v11 (Version 1.10.0, Tour-Version 11)
 - Anlass: Gesamtprüfung nach 1.9.0 (57) am 23. Nov. 2026 (Code, CI-Screenshots von Lauf 37, Startprotokolle) – 136
