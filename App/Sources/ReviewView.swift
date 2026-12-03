@@ -375,9 +375,9 @@ struct WeekHistoryRow: View {
     }
 
     /// "3/9 Ziele bewertet" – orange for a planned week; for an archive week a plain fact about its grades.
-    private var goalsColor: Color { isArchive ? Color.secondary : Color.orange }
+    private var goalsColor: Color { isArchive ? Color.secondary : StatusTint(kind: .behind).color }
 
-    private var ringTint: Color { isUnclosed ? Color.orange : Brand.accent }
+    private var ringTint: Color { isUnclosed ? StatusTint(kind: .behind).color : Brand.accent }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -385,20 +385,16 @@ struct WeekHistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(week.longLabel).font(.headline)
+                    // v12 (R3): the status words as pills of one form.
                     if isCurrent {
-                        Text("läuft").font(.caption2.weight(.bold)).foregroundStyle(Brand.accent)
+                        StatusPill("läuft", tint: StatusTint(kind: .onPlan))
                     } else if plan.isClosed {
                         Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Brand.accent)
                     } else if isUnclosed {
-                        Text("nicht abgeschlossen")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.orange)
-                            .padding(.horizontal, 5)
-                            .background(Color.orange.opacity(0.14), in: .capsule)
+                        StatusPill("nicht abgeschlossen", tint: StatusTint(kind: .behind))
                     }
                     if plan.isOldScoring {
-                        Text("vor KW42").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                            .padding(.horizontal, 5).background(Color.secondary.opacity(0.12), in: .capsule)
+                        StatusPill("vor KW42", tint: StatusTint(kind: .noValue))
                     }
                     if isArchive {
                         ArchiveTag()

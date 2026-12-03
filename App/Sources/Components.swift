@@ -506,13 +506,14 @@ struct KindBadge: View {
 
     var body: some View {
         if let text, !text.isEmpty {
+            // v12 (A7): a neutral pill of the same form as `StatusPill`.
             Text(text)
-                .font(.caption2.weight(.semibold))
+                .font(.badgeLabel)
                 .lineLimit(1)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
+                .padding(.horizontal, Space.s)
+                .padding(.vertical, Space.xxs)
                 .foregroundStyle(.secondary)
-                .background(Color.secondary.opacity(0.12), in: .capsule)
+                .background(.surfaceInset, in: .capsule)
         }
     }
 }

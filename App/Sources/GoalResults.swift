@@ -383,17 +383,11 @@ struct ResultStatusTag: View {
     var isLimit = false
 
     private var text: String { status.label(isLimit: isLimit) }
-    private var color: Color { StatusTint(status).color }
 
     var body: some View {
         if !text.isEmpty {
-            Text(text)
-                .font(.caption2.weight(.bold))
-                .lineLimit(1)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
-                .foregroundStyle(color)
-                .background(color.opacity(0.12), in: .capsule)
+            // v12 (A7): the one status pill ("im Rückstand", "erreicht").
+            StatusPill(text, tint: StatusTint(status))
         }
     }
 }

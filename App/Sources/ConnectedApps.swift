@@ -763,7 +763,7 @@ struct ReadingMeasureInput: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .foregroundStyle(.white)
-                    .background(Color.accentFill.gradient, in: .capsule)
+                    .background(Color.accentFill, in: .capsule)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Lesestand für \(measure.title) eintragen")

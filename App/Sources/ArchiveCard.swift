@@ -59,11 +59,8 @@ enum ArchiveFormat {
 /// A small "Archiv" capsule (preview rows of the past-week import, Rückblick).
 struct ArchiveTag: View {
     var body: some View {
-        Text("Archiv")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 5)
-            .background(Color.secondary.opacity(0.12), in: .capsule)
+        // v12 (A7, R3): a neutral pill like every status word.
+        StatusPill("Archiv", tint: StatusTint(kind: .noValue))
             .accessibilityLabel("Archiv-Woche")
     }
 }
