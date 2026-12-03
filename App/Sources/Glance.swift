@@ -979,12 +979,13 @@ private struct SidebarGlanceText: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             SidebarLink(help: glanceHelp, action: toggleGlance) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("HEUTE · \(day.shortLabel.uppercased())")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .tracking(0.6)
+                    // v12 (M4): a head in the section style instead of 9.5-pt capitals.
+                    Text("Heute · \(day.shortLabel)")
+                        .font(.sectionTitle)
+                        .foregroundStyle(.primary)
                     Text(dayLine)
                         .monospacedDigit()
                     if !dayNote.isEmpty {
@@ -1012,9 +1013,9 @@ private struct SidebarGlanceText: View {
                 app.selectedWeek = day.week
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("WOCHE · \(context.week.label)")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .tracking(0.6)
+                    Text("Woche · \(context.week.label)")
+                        .font(.sectionTitle)
+                        .foregroundStyle(.primary)
                     Text(GlanceText.weekLine(context.score))
                     ForEach(context.weeklyTargets.prefix(3)) { target in
                         Text(GlanceText.targetLine(target))
@@ -1023,10 +1024,10 @@ private struct SidebarGlanceText: View {
                 }
             }
         }
-        .font(.system(size: 11))
+        .font(.rowDetail)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Space.s)
         .padding(.vertical, 10)
     }
 }

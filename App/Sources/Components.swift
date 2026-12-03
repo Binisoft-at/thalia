@@ -97,10 +97,22 @@ struct MarkCell: View {
         return index + 1 < options.count ? options[index + 1] : nil
     }
 
+    /// v12 (W4): hairlines instead of grey frames; today in the accent.
     private var borderColor: Color {
         if isToday { return Brand.accent }
         if hovering { return Brand.accent.opacity(0.6) }
-        return Color.secondary.opacity(applies ? 0.25 : 0.1)
+        return Color.hairline
+    }
+
+    /// v12 (W4): today on the accent's soft surface, planned days on the card, unplanned ones clear.
+    private var cellFill: Color {
+        guard applies else { return Color.clear }
+        return isToday ? Brand.accent.soft() : Color.cardBackground
+    }
+
+    /// Nothing planned and nothing recorded: one small dot instead of a dashed frame.
+    private var showsUnplannedDot: Bool {
+        !applies && mark == nil && dimmedMark == nil && suggestion == nil
     }
 
     private var borderWidth: CGFloat {
@@ -166,10 +178,18 @@ struct MarkCell: View {
     private var face: some View {
         ZStack(alignment: .topTrailing) {
             ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(applies ? Color.cardBackground : Color.clear)
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(borderColor, style: StrokeStyle(lineWidth: borderWidth, dash: applies ? [] : [2, 3]))
+                RoundedRectangle(cornerRadius: Radius.cell, style: .continuous)
+                    .fill(cellFill)
+                if applies || hovering || isToday {
+                    RoundedRectangle(cornerRadius: Radius.cell, style: .continuous)
+                        .strokeBorder(borderColor, lineWidth: borderWidth)
+                }
+                if showsUnplannedDot {
+                    Circle()
+                        .fill(Color.secondary.opacity(0.4))
+                        .frame(width: 3, height: 3)
+                        .accessibilityHidden(true)
+                }
                 if let dimmedMark {
                     // v8: recorded before the day became sick / holiday – it doesn't count.
                     Text(dimmedMark.symbol)
@@ -317,7 +337,9 @@ struct GoalBars: View {
                     }
                     .frame(height: height)
                     Text(label(at: index))
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(.caption2, design: .rounded).weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -762,6 +784,8 @@ struct WeeklyTargetRow: View {
         }
     }
 
+    /// v12 (S4): the title alone on its line, below it "0 von 86 Stk." and the status as a pill – nothing breaks
+    /// into a right-aligned second line any more.
     private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -772,16 +796,18 @@ struct WeeklyTargetRow: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                 Spacer(minLength: 6)
-                Text(status)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(statusColor)
                 if onOpen != nil {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(target.amountsText())
+                    .font(.metricInline)
+                    .foregroundStyle(.primary)
+                StatusPill(target.shownStatus.label, tint: StatusTint(target.shownStatus))
+                Spacer(minLength: 0)
             }
             bar
             if let hint = target.scaledHint {

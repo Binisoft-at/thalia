@@ -729,7 +729,7 @@ struct WeekValueCell: View {
             app.sheet = MarkCell.valueSheet(for: measure, context: context, day: day)
         } label: {
             Text(WeekValues.text(value, measure: measure))
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .font(.system(.caption2, design: .rounded).weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -797,13 +797,15 @@ struct DayHeaderRow: View {
                     if context.isExcused(day) {
                         // v8: sick / holiday – the column doesn't count.
                         Image(systemName: DayTypes.symbol(for: context.dayType(day)))
-                            .font(.system(size: 9))
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                     } else {
                         Text(entry.score.map { Format.score($0) } ?? "·")
-                            .font(.system(size: 10, design: .rounded))
+                            .font(.system(.caption2, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(entry.knockedOut ? Color.orange : Color.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(entry.knockedOut ? StatusTint(kind: .behind).color : Color.secondary)
                     }
                 }
                 .frame(width: 30)

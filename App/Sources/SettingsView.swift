@@ -173,7 +173,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // v12 (S5, E1): inline and centred like every sheet.
         .navigationTitle("Einstellungen")
+        .inlineNavigationTitle()
         .toolbar {
             if !inSettingsWindow {
                 ToolbarItem(placement: .cancellationAction) {
@@ -642,6 +644,7 @@ struct RemindersSettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Erinnerungen")
+        .inlineNavigationTitle()
         .onChange(of: settings) { _, new in
             ReminderScheduler.save(new)
             // Switching a reminder on here may ask for permission (R80).
@@ -715,6 +718,7 @@ struct HealthSettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Apple Health")
+        .inlineNavigationTitle()
     }
 }
 #endif
@@ -809,6 +813,7 @@ struct GoalYearSettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Jahresziele")
+        .inlineNavigationTitle()
         .onAppear {
             guard !loaded else { return }
             period = app.store.goalPeriod
@@ -1503,6 +1508,7 @@ struct ArchiveView: View {
             Text("Was die Woche jetzt hat, kommt dafür ins Archiv.")
         }
         .navigationTitle("Archiv")
+        .inlineNavigationTitle()
     }
 
     /// "24 Punkte · 96 Markierungen · archiviert …"; v9: a week without items "ohne Punkte · …".
@@ -1553,5 +1559,6 @@ struct PlanChangesView: View {
             }
         }
         .navigationTitle("Änderungen \(week.label)")
+        .inlineNavigationTitle()
     }
 }

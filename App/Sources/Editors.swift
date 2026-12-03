@@ -1878,33 +1878,34 @@ struct ThaliaCreateSheet: View {
     /// The four tiles (Power-Hours, Ausgabe, Messwert eintragen, Notiz), then the list – v11 P5.10: what is entered
     /// often first (Lesen, Tag abschließen, Jahresziel eintragen), creating and importing after, "Fokus ansehen"
     /// (only a view) last.
+    /// v12 (S6): every option in the accent – colour only with a meaning, no rainbow.
     private func options(day: DayKey) -> [CreateOption] {
         let app: AppModel = self.app
         return [
             CreateOption(id: "ph", title: "Power-Hours", subtitle: "Bereich, Menge, Wofür – Nachhilfe inklusive",
                          symbol: "bolt.fill") { app.sheet = .work(WorkDraft(day: day)) },
             CreateOption(id: "expense", title: "Ausgabe", subtitle: "Betrag und wofür – Tag und Woche im Blick",
-                         symbol: "eurosign.circle.fill", tint: .green) { app.sheet = .expenses(day) },
+                         symbol: "eurosign.circle.fill") { app.sheet = .expenses(day) },
             CreateOption(id: "measure", title: "Messwert eintragen", subtitle: "Gewicht, Aufschläge, Schlaf, TEREA …",
-                         symbol: "ruler.fill", tint: .teal) { app.sheet = .measure(code: "", day: day) },
+                         symbol: "ruler.fill") { app.sheet = .measure(code: "", day: day) },
             CreateOption(id: "note", title: "Notiz", subtitle: NoteKind.listText,
-                         symbol: "note.text", tint: .indigo) { app.sheet = .note(nil, day) },
+                         symbol: "note.text") { app.sheet = .note(nil, day) },
             CreateOption(id: "reading", title: "Lesen", subtitle: "Bis Seite oder + Seiten – für das laufende Buch",
-                         symbol: "book", tint: .brown, isFeatured: false) { app.sheet = .reading(day, itemID: nil) },
+                         symbol: "book", isFeatured: false) { app.sheet = .reading(day, itemID: nil) },
             CreateOption(id: "close", title: "Tag abschließen", subtitle: "Offenes ergänzen, Journal abhaken, Wertung sehen",
-                         symbol: "moon.stars.fill", tint: .purple, isFeatured: false) { app.sheet = .closeDay(app.dayToClose(showing: day)) },
+                         symbol: "moon.stars.fill", isFeatured: false) { app.sheet = .closeDay(app.dayToClose(showing: day)) },
             // v10 (§1.2.6, §1.3): on the day shown – also back in time. v11 P7.9: results have the trophy, the flag
             // stays with closing the week.
             CreateOption(id: "goal-entry", title: "Jahresziel eintragen", subtitle: "Abhaken, +1 oder Wert – auch rückwirkend",
-                         symbol: "trophy", tint: .orange, isFeatured: false) { app.sheet = .goalEntry(day, resultID: nil) },
+                         symbol: "trophy", isFeatured: false) { app.sheet = .goalEntry(day, resultID: nil) },
             CreateOption(id: "item", title: "Punkt anlegen", subtitle: "Ein bewerteter Punkt für diese Woche",
-                         symbol: "checklist", tint: .green, isFeatured: false) { app.sheet = .newItem(day.week, categoryKey: nil) },
+                         symbol: "checklist", isFeatured: false) { app.sheet = .newItem(day.week, categoryKey: nil) },
             CreateOption(id: "new-measure", title: "Messwert anlegen", subtitle: "Neuer Wert mit Ziel – auch für die nächsten Wochen",
-                         symbol: "plus.forwardslash.minus", tint: .mint, isFeatured: false) { app.sheet = .editMeasure(nil, day.week, categoryKey: nil) },
+                         symbol: "plus.forwardslash.minus", isFeatured: false) { app.sheet = .editMeasure(nil, day.week, categoryKey: nil) },
             CreateOption(id: "import", title: "Wochenplan importieren", subtitle: "Planungs-Prompt kopieren, CSV aus ChatGPT einfügen, Vorschau",
-                         symbol: "square.and.arrow.down", tint: .pink, isFeatured: false) { app.sheet = .importPlan(prompt: true) },
+                         symbol: "square.and.arrow.down", isFeatured: false) { app.sheet = .importPlan(prompt: true) },
             CreateOption(id: "focus", title: "Fokus ansehen", subtitle: "Power-Hours an diesem Tag und in der Woche, je Bereich",
-                         symbol: "chart.bar.fill", tint: .orange, isFeatured: false) { app.sheet = .focus(day) },
+                         symbol: "bolt", isFeatured: false) { app.sheet = .focus(day) },
         ]
     }
 }

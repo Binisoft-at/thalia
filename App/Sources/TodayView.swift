@@ -1200,17 +1200,25 @@ struct CategoryPage: View {
             }
         }
 
+        // v12 (H5): "Weiter: 1.2 …" as the secondary action across the width, "Neu in 1.1" as a text action –
+        // no card behind either.
         Section {
             Button {
                 goToNextPage()
             } label: {
-                HStack {
+                HStack(spacing: Space.xs) {
                     Text(bottomNextTitle)
-                    Spacer()
+                        .lineLimit(1)
                     Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
                 }
                 .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
             }
+            .thaliaSecondaryAction()
+            .controlSize(.large)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
             Menu {
                 Button("Punkt anlegen", systemImage: "checklist") {
                     app.sheet = .newItem(day.week, categoryKey: category.key)
@@ -1227,6 +1235,11 @@ struct CategoryPage: View {
                 Label("Neu in \(category.key)", systemImage: "plus")
                     .font(.subheadline)
             }
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
+            .menuIndicator(.hidden)
+            .tint(Brand.accent)
+            .listRowBackground(Color.clear)
         }
     }
 

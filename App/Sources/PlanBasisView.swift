@@ -62,7 +62,7 @@ struct PlanBasisView: View {
                 Section {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusTint(kind: .behind).color)
                 }
             }
             ForEach(PlanBasisEntry.Kind.allCases, id: \.self) { kind in
@@ -91,10 +91,10 @@ struct PlanBasisView: View {
     private func headerSection(_ log: PlanBasisLog) -> some View {
         Section {
             Text(log.headline())
-                .font(.subheadline.weight(.semibold))
+                .font(.cardTitle)
                 .monospacedDigit()
             Text("Was für die Planung dauerhaft gilt, einmal hinterlegen: Regeln, Termine, Progressionen, Hinweise. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – dein Wochentext bleibt kurz.")
-                .font(.subheadline)
+                .font(.rowDetail)
                 .foregroundStyle(.secondary)
         } footer: {
             Text("Ohne Datum gilt ein Abschnitt immer. Die Planbasis ändert keinen Plan und keine Wertung; eine einmalige Ausnahme gehört in den Wochentext.")
@@ -121,7 +121,7 @@ struct PlanBasisView: View {
                     }
                 }
             } header: {
-                Text(PlanBasisPage.sectionTitle(kind))
+                SectionHeader(PlanBasisPage.sectionTitle(kind), trailing: "\(entries.count)")
             }
         }
     }
@@ -145,7 +145,7 @@ struct PlanBasisView: View {
             }
             Button("Regel hinzufügen", systemImage: "plus") { sheet = .rule(nil) }
         } header: {
-            Text("Zeitraum-Regeln")
+            SectionHeader("Zeitraum-Regeln")
         } footer: {
             Text("Für einen Zeitraum wie ein Quartal: Ein bestätigter Verstoß – ein Messwert über der Schwelle oder ✗ am Punkt – setzt die Zeitraum-Wertung der Kategorie auf 0. Fehlende Angaben sind kein Verstoß. Tages- und Wochennoten bleiben.")
         }
@@ -310,12 +310,12 @@ struct PlanBasisEntryRow: View {
             Text(PlanBasisPage.title(entry))
                 .foregroundStyle(.primary)
             Text(PlanBasisPage.rangeLine(entry, week: week))
-                .font(.caption)
+                .font(.rowMeta)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
             if !firstLine.isEmpty {
                 Text(firstLine)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -373,17 +373,10 @@ struct PeriodRuleBadge: View {
     let status: PeriodRuleStatus
 
     var body: some View {
-        Text(status.badge)
-            .font(.caption2.weight(.bold))
-            .lineLimit(1)
+        // v12 (A7): the one status pill.
+        StatusPill(status.badge, tint: StatusTint(kind: PeriodRuleBadge.kind(status)))
             .fixedSize()
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .foregroundStyle(tint)
-            .background(tint.opacity(0.12), in: .capsule)
     }
-
-    private var tint: Color { StatusTint(kind: PeriodRuleBadge.kind(status)).color }
 
     static func kind(_ status: PeriodRuleStatus) -> StatusTint.Kind {
         if status.isTriggered { return .missed }
@@ -566,7 +559,7 @@ struct PlanBasisEntryEditor: View {
             if rangeIsBackwards {
                 Label("Das Ende liegt vor dem Beginn.", systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusTint(kind: .behind).color)
             }
         } header: {
             Text("Zeitraum")
@@ -777,7 +770,7 @@ struct PeriodRuleEditor: View {
             if rangeIsBackwards {
                 Label("Das Ende liegt vor dem Beginn.", systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusTint(kind: .behind).color)
             }
         } footer: {
             Text("Tage vor „Von“ zählen nie. Die Regel wirkt nur auf die Zeitraum-Wertung der Kategorie.")
@@ -797,7 +790,7 @@ struct PeriodRuleEditor: View {
                 if !thresholdIsValid {
                     Label("Schwelle wie „> 0“ oder „>= 2“ eingeben.", systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusTint(kind: .behind).color)
                 }
             }
             Picker("Punkt mit ✗", selection: $itemCode) {
@@ -1186,7 +1179,7 @@ struct PeriodRuleCardLine: View {
             KeyBadge(key: line.rule.categoryKey)
             PeriodRuleBadge(status: line.status)
             Text(line.score.text)
-                .font(.caption2)
+                .font(.rowMeta)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

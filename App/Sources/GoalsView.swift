@@ -414,11 +414,12 @@ struct GoalCard: View {
                     ScoreRing(score: score?.score, size: 58, lineWidth: 6, tint: goal.color)
                 }
                 VStack(alignment: .leading, spacing: 2) {
+                    // v12 (A3, Z2): the goal's ink – readable in both modes, the ring keeps the full colour.
                     Text("Ziel \(goal.key)")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(goal.color)
+                        .foregroundStyle(GoalPalette.ink(goal: goal.key))
                     Text(goal.title)
-                        .font(.headline)
+                        .font(.cardTitle)
                     Text(goal.details)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -439,7 +440,7 @@ struct GoalCard: View {
                         Text("Ø 4 Wo. \(Format.score(recentAverage))")
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
-                            .foregroundStyle(goal.color)
+                            .foregroundStyle(GoalPalette.ink(goal: goal.key))
                     }
                 }
                 Spacer(minLength: 0)
@@ -461,8 +462,7 @@ struct GoalCard: View {
                     }
                     Spacer()
                     Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
+                        .font(.metricInline)
                 }
             }
             ForEach(ruleLines) { line in
@@ -478,7 +478,7 @@ struct GoalCard: View {
                 Label(resultLine, systemImage: "trophy")
                     .font(.caption.weight(.medium))
                     .lineLimit(2)
-                    .foregroundStyle(goal.color)
+                    .foregroundStyle(GoalPalette.ink(goal: goal.key))
             }
             if !chips.shown.isEmpty {
                 MeasureChips(titles: chips.shown, more: chips.more)

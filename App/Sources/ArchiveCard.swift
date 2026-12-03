@@ -537,7 +537,7 @@ private struct ArchiveDayLabel: View {
                 .foregroundStyle(.secondary)
             if context.isExcused(day) {
                 Image(systemName: DayTypes.symbol(for: context.dayType(day)))
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
