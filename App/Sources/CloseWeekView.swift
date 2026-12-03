@@ -263,10 +263,16 @@ struct CloseWeekForm: View {
                           systemImage: copiedPrompt ? "checkmark" : "sparkles")
                 }
             }
+            // v12 (§1.1.4): the plan basis goes into the prompt (section B) – edited from here too.
+            NavigationLink {
+                PlanBasisView()
+            } label: {
+                Label("Planbasis bearbeiten…", systemImage: "doc.text")
+            }
         } header: {
             Text("Nächste Woche · \(next.label)")
         } footer: {
-            Text("Der Prompt enthält das CSV-Format, deine Struktur, den Plan und den Bericht dieser Woche. In ChatGPT einfügen, deine Sonntagsnachricht anhängen und die Antwort unter „2 · CSV einfügen“ einsetzen.")
+            Text("Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. In ChatGPT einfügen, deine Sonntagsnachricht anhängen und die Antwort unter „2 · CSV einfügen“ einsetzen.")
         }
     }
 
