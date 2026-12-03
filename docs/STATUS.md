@@ -40,12 +40,57 @@ Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
     Application Support verschoben (nur Thalias Sicherungsdateien, nichts gelöscht); Mac unverändert.
   - Version 1.11.0; Doku: IMPORT (neue `record`-Schlüssel, Sicherungsort), ARCHITECTURE, TOUR (Tour 12), TESTING („v12“).
 - **Entscheidungen §1.6:** F1 iPad wertet wie der Mac (seit 1.10.0 so) · F2 „✓ ab 8“ (umgesetzt, Regel ≥ 8,00
-  unverändert) · F3 Mac „Schließen“ statt × – offen, geht mit dem Design-Paket Q3 · F4 Sprung zur Kategorie reicht
+  unverändert) · F3 Mac „Schließen“ statt × (umgesetzt in Q3) · F4 Sprung zur Kategorie reicht
   (keine Änderung) · F5, F7 nicht in v12 · F6 beobachten · F8 umgesetzt · F9, F10 bleiben · F11 „Jänner“ (Core und
-  Monatsliste der Ziele) · F12 umgesetzt · F13 Verlauf nach 10 s ruhig – offen, Q3 · A: eigene Health-Werte des
+  Monatsliste der Ziele) · F12 umgesetzt · F13 Verlauf nach 10 s ruhig (umgesetzt in Q3) · A: eigene Health-Werte des
   iPhones bleiben im Prompt (keine Änderung) · B: Einspielen einer 1.9.0-Sicherung ohne iCloud wie in 1.10.0.
-- **Noch nicht gebaut:** das Design-Paket **Q3** (Gestaltungsregeln aus den CI-Bildern, `Style.swift`-Größen, Karten,
-  Kopfbereiche, Mac-Heute-Breite, F3, F13; die neuen Ansichten nutzen bis dahin die vorhandenen Bausteine).
+- **Q3 Design (dieser Stand, nach [DESIGN-v12.md](DESIGN-v12.md)):** alle P1-Punkte außer W5, dazu die sicheren P2-Punkte.
+  - **Gestaltungssystem** in `App/Sources/Style.swift`: `Space` (4/8/12/16/24/32), `Radius` (Zelle 6, Steuerelement 10,
+    Karte 16), Schriftrollen (`metricHero`, `metricValue`, `metricInline`, `cardTitle`, `sectionTitle`, `rowTitle`,
+    `rowDetail`, `rowMeta`, `hint`, `badgeLabel`), Flächen (`surfaceBackground`, `surfaceCard`, `surfaceInset`, `hairline`,
+    `onStatusFill`), eine Karte `thaliaCard()` (Mac mit Haarlinie; Kit-`.card()` und `SurfaceCard` nicht mehr benutzt bzw.
+    gelöscht), `thaliaPrimaryAction()` ohne Glas (gefüllte Kapsel, groß; `size: .small` in Zeilen),
+    `thaliaSecondaryAction()`, `thaliaNumber()`, `SectionHeader` (ersetzt `SectionHeading`), `StatusPill`.
+    `Shared/GoalPalette.swift`: Zielfarben als RGB, `ink` (Text, ≥ 4,5 : 1 hell und dunkel), `fill` (hinter Weiß),
+    `soft`; `Color.adaptive(light:dark:)` und `Color.soft()` (Watch immer dunkel).
+  - **Ruhiger Kopf** (`HeroCard` in Sharing.swift): Karte mit Teal-Hauch, Ring in Teal, Zahl in `.primary`, Fakten als
+    Raster; der Verlauf nur noch für PDF/Teilen (`style: .aurora`) und 2,3 s bei einem gefeierten Abschluss. **F13:**
+    `AuroraBackground` steht nach 10 s still. Tag/Woche abschließen und Fokus: Kopf in eigener Sektion (A9).
+  - **Heute:** Kategorie-Kopf als zarte Zielfarb-Fläche mit gefülltem Schlüssel und Ring in Zielfarbe (kein Verlauf,
+    kein Schatten); Markierungsknöpfe ohne Verlauf (gewählt = Markierungsfarbe mit `onStatusFill`, Wort in `badgeLabel`,
+    44 pt); Chips ohne Verlauf (gewählt `GoalPalette.fill`); „Weiter: …“ als Sekundärknopf, „Neu in …“ als Textknopf;
+    Erfassen-/Ausgabe-Knöpfe und Schritt-Knöpfe ohne Verlauf.
+  - **Woche:** ein Kopf + **eine** Karte (Zielbalken, Tage, Kontext); Tagesstreifen in Textstilen, heute zart teal,
+    „n offen“ in Statusfarbe; Zellen mit Haarlinie, heute weich hinterlegt, „nicht geplant“ als Punkt (auch Mac-Tabelle).
+  - **Ziele:** Jahreskarte mit Zeitraum als zweiter Zeile, „Zielüberprüfung vorbereiten“ als Primärknopf; „Ziel 1“,
+    „Ø 4 Wo.“ und Ergebniszeile in `ink`. **Rückblick:** Köpfe gleich, Fußnote zwei Zeilen (der Rest steht in „Wie
+    wird gerechnet?“), Statuswörter als Pillen. **Heute im Blick / Ausgaben:** neutrale Kacheln, Symbol in Teal.
+    **Wochenziele:** Titel, darunter Menge + Statuspille (der Krank-Hinweis bleibt je Zeile, weil „86 statt 100“ je
+    Ziel verschieden ist). Woche abschließen: Zielzeilen mit gefülltem Schlüssel, Zahl in `.primary`.
+  - **Blätter:** Einstellungen und Unterseiten mit kleinem Titel; Erfassen-Optionen alle in Teal; **F3:** am Mac
+    „Schließen“ als Wort (`SheetCloseButton`), in Tag/Woche abschließen bleibt das × (`symbolOnly`).
+  - **Mac:** Heute-Titel „Di, 24. Nov.“, Untertitel „Heute · KW48 · Arbeitstag“, Titelmenü mit „Zu heute“ (⌘T bleibt);
+    „Zu heute“-Knopf entfällt; ‹ ›, „Erfassen“ und Spalte nur als Symbol mit `.help` (VoiceOver liest den Namen);
+    „Tag abschließen“ einziger Wort-Knopf. Woche ebenso („Diese Woche“ im Titelmenü), Ziele/Rückblick „Erfassen“ und
+    „PDF-Bericht“ als Symbol. Seitenleisten-Fuß mit Textstilen statt 9,5-pt-Versalien. `idealWidth` an der Heute-Spalte
+    bewusst **nicht** gesetzt (Lauf 44 ohne Wirkung); die Diagnosen (`layout at 8 s`, `detail check`) sind unverändert –
+    der nächste CI-Lauf zeigt, ob die kürzere Leiste die 95 pt Überbreite behebt.
+  - **PDF:** fester Akzent `PDFStyle.accent` (#13707F) statt `Brand.accent` (war beim Rendern Systemblau).
+  - **Watch/Widgets:** „Offen“-Zeilen mit Schlüssel in `ink`, Kurztitel, Anzahl rechts; Widgets in Textstilen statt
+    9/10/13 pt, Ring und Zahl `.widgetAccentable()`, kein Verlauf außerhalb von „Vollfarbe“.
+  - **Umgekehrte frühere Entscheidungen** (DESIGN-v12 §3.11): **v11 P6.15** „Erfassen“ am Mac mit Wort → nur Symbol
+    (auch Wochenübersicht und PDF-Bericht); **R60** langer Mac-Titel „Dienstag, 24. November 2026“ → „Di, 24. Nov.“ (das
+    lange Datum steckt im Titelmenü und in VoiceOver); **R38** Ring in der iPhone-Titelzeile → entfällt, die
+    Zubehörleiste zeigt ihn auf allen Tabs; **v4/V12 „lebendige Köpfe“** → ruhiger Kopf, Verlauf nur noch Teilen/PDF/
+    Feiermoment.
+  - **Offen aus Q3:** W5 (leeres `iphone-week-light` – liegt an der Aufnahme in `scripts/ci`), K1 (Kopfzeilen von Ziele/
+    Rückblick mit Untertitel), Z3/R2 (Diagrammfarben, Achsen- und Balkenbeschriftungen noch 8–9 pt), M6
+    (Zeilenstreifen der Mac-Tabelle), Kontrast-Test der Zielfarben im Core (Linux-Test, P2), A11 (Fußnoten kürzen).
+    Geprüft: `swiftc -parse` aller Dateien, Core-Tests, dazu eine Typprüfung unter Linux mit nachgebauten
+    SwiftUI-/UIKit-/AppKit-Schnittstellen (je ein Lauf für iOS-, Mac- und Watch-Zweig) für `Style.swift`,
+    `GoalPalette.swift`, `HeroCard`/`AuroraBackground`, `SheetCloseButton`, `KeyBadge`, `GoodWeekBadge`,
+    `MarkOptionButton`, `CategoryChip`, `MiniFill`, `CategoryHeadRing`, `MarkCell`, `GoalBars`, `SummaryTile`,
+    `GlanceTile`; die übrigen Änderungen nur `swiftc -parse` – der echte Mac-/iOS-Build folgt in CI.
 - **CI und TestFlight ausstehend:** Der Push nach GitHub war in dieser Sitzung blockiert – der echte Mac-Build
   (Typprüfung mit Xcode) und die CI-Bilder fehlen noch. Lokal geprüft: Core-Tests (307 grün), `swiftc -parse` für App,
   Shared, Watch, Widgets und WatchWidgets, dazu eine Typprüfung unter Linux mit nachgebauten SwiftUI-/SwiftData-/

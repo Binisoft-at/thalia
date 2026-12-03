@@ -110,6 +110,27 @@ Ohne CloudKit-Schemaänderung. Neuere Versionen stehen hier oben, ältere darunt
 - [ ] iPhone: App „Dateien“ → Auf meinem iPhone → Thalia → Sicherungen: die wöchentlichen Sicherungen liegen dort (auch die älteren aus 1.10.0 – sie wurden einmal verschoben). Einstellungen → Deine Daten → Sicherungen nennt den Ort. Mac: unverändert (Application Support).
 - [ ] Eine CSV aus „Dateien“ mit „Öffnen in Thalia“ öffnen → der Import liest sie wie bisher.
 
+**Design (Q3, [DESIGN-v12.md](DESIGN-v12.md))** – hell und dunkel ansehen
+- [ ] Heute (iPhone): die Titelzeile zeigt nur „Heute ▾“ mit Datum und „•••“ – kein Ring mehr oben; die Leiste unten zeigt „Heute 78 %“ und öffnet „Heute im Blick“. Der Kategorie-Kopf ist eine zarte Fläche in der Zielfarbe mit gefülltem Schlüssel („1.1“), Titel in normaler Schrift, „3 von 4“ und Ring in der Zielfarbe – kein Verlauf, kein farbiger Schatten.
+- [ ] Markierungsknöpfe: unbeantwortet grau mit Symbol in der Markierungsfarbe und Wort in normaler Schrift; gewählt eine volle Fläche (grün/orange/rot, „Entfällt“ grau) mit weißer (dunkel: schwarzer) Schrift; die anderen Knöpfe der Zeile werden grau. Kein Verlauf. Bei sehr großer Schrift (Bedienungshilfen) 2 × 2, kein Wort abgeschnitten.
+- [ ] Kategorie-Chips: gewählt eine volle Zielfarbe ohne Verlauf, sonst grau mit farbigem Strich; „Abschluss“ gleich gebaut (gewählt Teal).
+- [ ] Unten auf einer Kategorie: „Weiter: 1.2 …“ als umrandeter Knopf über die Breite, „Neu in 1.1“ als Textknopf.
+- [ ] Woche (iPhone): der Kopf ist eine ruhige Karte (Ring in Teal, Zahl in normaler Schrift), darunter **eine** Karte mit Zielbalken, Tagen und Wochenkontext. Heute ist im Tagesstreifen zart teal hinterlegt; „n offen“ orange und lesbar. Zellen ohne Plan zeigen nur einen Punkt statt eines gestrichelten Rahmens.
+- [ ] Tag abschließen, Woche abschließen, Fokus: der Kopf steht frei über den Zeilen (klebt nicht an der nächsten Karte); bei einem Abschluss ab 8 kommt kurz (2–3 s) der farbige Verlauf mit Konfetti, danach wieder die ruhige Karte. Woche abschließen: Zielzeilen mit gefülltem Schlüssel, Zahl in normaler Schrift.
+- [ ] F13: kein Verlauf bewegt sich länger als etwa 10 s (auch nicht bei offenem Fenster am Mac).
+- [ ] „Heute im Blick“: Fokus, Ausgaben, Wochenziele als graue Kacheln mit Teal-Symbol (keine Zielfarben). Wochenziele: Titel oben, darunter „0 von 86 Stk.“ und der Stand als Pille („hinter dem Plan“).
+- [ ] Ziele: die Jahreskarte zeigt „Woche n von N“ und darunter den Zeitraum in einer Zeile; „Zielüberprüfung vorbereiten“ (in den drei Wochen davor) ist ein gefüllter Knopf. „Ziel 1“ und Schlüssel sind auch dunkel gut lesbar.
+- [ ] Rückblick: Köpfe „Wochenwertungen“ (rechts „Wie wird gerechnet?“), „Geparkte Ideen“, „Wochen“ gleich gebaut; die Fußnote ist höchstens zwei Zeilen; „läuft“, „nicht abgeschlossen“, „vor KW42“, „Archiv“ als Pillen.
+- [ ] Einstellungen und Apple Health: Titel klein und mittig (wie die anderen Blätter).
+- [ ] Erfassen: alle Optionen in Teal (kein Regenbogen).
+- [ ] PDF (Woche und mehrere Wochen): Balken, Kachelkanten und Legende in Teal, nicht Blau.
+- [ ] Mac – Heute: Titel „Di, 24. Nov.“ mit „Heute · KW48 · Arbeitstag“ darunter; ein Klick auf den Titel öffnet das Tagesmenü mit „Zu heute“ (auch ⌘T). In der Leiste ‹ › als Symbole, „Tag abschließen“ als einziger Knopf mit Wort, „Erfassen“ (+) und die Spalte als Symbole – der Tooltip nennt Name und Kürzel, VoiceOver liest „Erfassen“. Bei 1024 pt kein » in der Leiste; Seitenleiste und Kategorie-Kopf ganz sichtbar (sonst Startprotokoll „detail check“ melden).
+- [ ] Mac – Woche: ‹ › als Symbole, „Diese Woche“ im Titelmenü (Klick auf „KW48“) und ⌘T, „Woche abschließen“ mit Wort, „Wochenübersicht“ und „Erfassen“ als Symbole. Ziele/Rückblick: „Erfassen“ und „PDF-Bericht“ als Symbole mit Tooltip.
+- [ ] Mac – Blätter: oben „Schließen“ als Wort statt grauem ×; nur „Tag abschließen“ und „Woche abschließen“ behalten das × neben „Abschließen“.
+- [ ] Mac – Seitenleiste unten: „Heute · Di, 24. Nov.“ und „Woche · KW48“ als normale Köpfe (keine kleinen Großbuchstaben).
+- [ ] Watch: „Offen“-Zeilen mit farbigem Schlüssel, Kurztitel und Anzahl rechts.
+- [ ] Widgets: in „Getönt“/„Klar“ (Home-Bildschirm bearbeiten → Anpassen) kein Verlauf im Hintergrund, Ring und Zahl in der Akzentfarbe.
+
 ## v3 (ab Version 1.2.0)
 - [ ] Kategorie mit Wochenziel (stammloop, Aufschläge …): oben „Wochenziele“ mit Balken, „x von y“, „heute +x“, Tempo-Strich; Wert direkt eintragen → „An … gearbeitet“ wird **automatisch** ✓ (nicht abhakbar), Text erklärt, wie es zählt.
 - [ ] PH-Kachel: − / Zahl tippen / +; + halten = 0,25–2 PH. Abziehen funktioniert (verkleinert den letzten Eintrag).
