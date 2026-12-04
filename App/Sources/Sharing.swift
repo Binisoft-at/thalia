@@ -173,20 +173,50 @@ struct HeroCard: View {
         }
     }
 
-    /// Label and value per fact, in two aligned columns.
+    private var shownFacts: [(String, String)] { Array(facts.prefix(maxFacts)) }
+
+    /// v13: a value never breaks inside ("3/6 ·⏎1 krank", CI run 60). Label and value in two aligned columns where
+    /// every line fits; else each fact as a small label over its value, side by side; else one under the other.
     private var factsGrid: some View {
-        Grid(alignment: .leading, horizontalSpacing: Space.s, verticalSpacing: Space.xxs) {
-            ForEach(Array(facts.prefix(maxFacts).enumerated()), id: \.offset) { _, fact in
-                GridRow(alignment: .firstTextBaseline) {
-                    Text(fact.0)
-                        .font(.rowMeta)
-                        .foregroundStyle(secondaryText)
-                    Text(fact.1)
-                        .font(.metricInline)
-                        .foregroundStyle(primaryText)
+        ViewThatFits(in: .horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: Space.s, verticalSpacing: Space.xxs) {
+                ForEach(Array(shownFacts.enumerated()), id: \.offset) { _, fact in
+                    GridRow(alignment: .firstTextBaseline) {
+                        factLabel(fact.0)
+                        factValue(fact.1)
+                    }
+                }
+            }
+            HStack(alignment: .top, spacing: Space.l) {
+                ForEach(Array(shownFacts.enumerated()), id: \.offset) { _, fact in
+                    factStack(fact)
+                }
+            }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                ForEach(Array(shownFacts.enumerated()), id: \.offset) { _, fact in
+                    factStack(fact)
                 }
             }
         }
+    }
+
+    private func factStack(_ fact: (String, String)) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            factLabel(fact.0)
+            factValue(fact.1)
+        }
+    }
+
+    private func factLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.rowMeta)
+            .foregroundStyle(secondaryText)
+    }
+
+    private func factValue(_ text: String) -> some View {
+        Text(text)
+            .font(.metricInline)
+            .foregroundStyle(primaryText)
     }
 
     private var shape: RoundedRectangle {

@@ -339,45 +339,49 @@ struct InfoNote: View {
         self.symbol = symbol
     }
 
-    /// The detail starts with the summary (the original text kept whole): opened, it replaces the summary instead of
-    /// repeating its first sentence.
-    private var detailRepeatsSummary: Bool {
-        guard let detail else { return false }
-        return detail.hasPrefix(summary)
+    private var hasMore: Bool { !(detail ?? "").isEmpty }
+
+    /// Closed: the summary. Open: the whole text – the detail alone where it starts with the summary (the original
+    /// text kept whole), else summary and detail as two paragraphs.
+    private var shownText: String {
+        guard expanded, let detail, !detail.isEmpty else { return summary }
+        return detail.hasPrefix(summary) ? detail : summary + "\n" + detail
     }
 
-    private var headline: String {
-        guard expanded, detailRepeatsSummary, let detail else { return summary }
-        return detail
+    /// CI run 60: "Mehr" / "Weniger" ends the text in the accent (as in the App Store) instead of standing alone on
+    /// a line of its own; the whole note is the button.
+    private var note: Text {
+        let main: Text = Text(shownText).foregroundStyle(.secondary)
+        guard hasMore else { return main }
+        let toggle: Text = Text(expanded ? "Weniger" : "Mehr").fontWeight(.semibold).foregroundStyle(Brand.accent)
+        return Text("\(main) \(toggle)")
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Brand.accent)
-                    .accessibilityHidden(true)
-                Text(headline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let detail, !detail.isEmpty {
-                if expanded, !detailRepeatsSummary {
-                    Text(detail)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-                Button(expanded ? "Weniger" : "Mehr") {
-                    withAnimation(Motion.page) { expanded.toggle() }
-                }
-                .buttonStyle(.borderless)
-                .tint(Brand.accent)
-                .accessibilityLabel(expanded ? "Erklärung zuklappen" : "Ganze Erklärung zeigen")
-            }
+    private var content: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Image(systemName: symbol)
+                .foregroundStyle(Brand.accent)
+                .accessibilityHidden(true)
+            note
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.hint)
         .textCase(nil)
+    }
+
+    var body: some View {
+        if hasMore {
+            Button {
+                withAnimation(Motion.page) { expanded.toggle() }
+            } label: {
+                content.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Erklärung zuklappen" : "Ganze Erklärung zeigen")
+        } else {
+            content
+        }
     }
 }
 

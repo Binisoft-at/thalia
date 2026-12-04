@@ -73,8 +73,11 @@ einmal mit „Bewegung reduzieren“ (Bedienungshilfen) und einmal mit sehr gro�
 **Überall**
 - [ ] Ringe sehen überall gleich aus: zarte Spur in der Farbe, Bogen mit Verlauf von hell nach voll, runde Enden; sie
   füllen sich beim Erscheinen. Mit „Bewegung reduzieren“ stehen sie sofort da, nichts federt.
-- [ ] Erklärungen über zwei Zeilen sind gefaltet: eine Zeile mit ⓘ und „Mehr“; „Mehr“ zeigt den ganzen Text (ohne den
-  ersten Satz zu wiederholen), „Weniger“ klappt zu. VoiceOver liest „Ganze Erklärung zeigen“.
+- [ ] Erklärungen über zwei Zeilen sind gefaltet: eine Zeile mit ⓘ, am Ende „Mehr“ in Teal (nicht allein in einer
+  eigenen Zeile). Antippen irgendwo auf dem Hinweis zeigt den ganzen Text, ohne den ersten Satz zu wiederholen; am
+  Ende steht dann „Weniger“. VoiceOver liest den Hinweis als Taste mit „Ganze Erklärung zeigen“.
+- [ ] Köpfe mit Ring (Woche, Woche abschließen, Tag abschließen): kein Wert bricht in sich um (kein „3/6 ·⏎1 krank“);
+  wo es eng wird, steht die Bezeichnung klein über dem Wert.
 
 **Heute**
 - [ ] Kategorienleiste: jede Kategorie ist eine Kachel mit kleinem Ring in der Zielfarbe, Schlüssel und Titel ohne
@@ -94,6 +97,16 @@ einmal mit „Bewegung reduzieren“ (Bedienungshilfen) und einmal mit sehr gro�
 - [ ] Zellen: eine gesetzte Markierung wechselt ihr Symbol weich („½“ ist jetzt ein halb gefüllter Kreis).
 - [ ] Wochenziele mit Kranktag: der Hinweis „Ziele angepasst – 1 Tag krank“ steht einmal über der Liste, nicht in
   jeder Zeile.
+
+**Ziele und Rückblick**
+- [ ] Jahreskarte: „Woche 27 von 53“ groß, darunter der Zeitraum; der Jahresbalken ist eine Kapsel mit kleinen Lücken
+  an jedem Abschnittsbeginn; „Zielüberprüfung vorbereiten“ ist der einzige gefüllte Knopf.
+- [ ] Zielkarten: Ring links in der Zielfarbe, „Ziel 1“ über dem Titel, je Kategorie ein kurzer Balken und die Note.
+- [ ] Zielseite: Kopf mit großem Ring und Titel; „Diese Woche gut dabei – jede Kategorie ab 8“ bricht um statt mit
+  „…“ zu enden. Ergebnisse als Zeilen mit Balken und Status-Pille.
+- [ ] Rückblick: Wochenwertungen als abgerundete Säulen mit Verlauf, laufende Woche heller; darunter eine ruhige
+  Legende mit Punkten. Wochenliste: Ring links, „KW49 2026“, Zeitraum, Pillen („läuft“, „Archiv“).
+- [ ] Leseliste: oben „Gelesen in Abschnitt 2“ mit großer Zahl; laufende Bücher mit Balken.
 
 **Blätter**
 - [ ] Erfassen: Kacheln mit Teal-Symbol auf zartem Teal, Titel und eine Zeile darunter; die Liste darunter ohne lange

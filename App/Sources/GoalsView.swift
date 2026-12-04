@@ -923,6 +923,8 @@ struct GoalDetailContent: View {
                 Label("Diese Woche gut dabei – jede Kategorie ab 8", systemImage: "checkmark.seal")
                     .font(.rowMeta.weight(.semibold))
                     .foregroundStyle(Color("MarkDoneText"))
+                    // CI run 60: wraps instead of ending in "jed…".
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.xxs)
             }
         }
