@@ -9,13 +9,13 @@ import BinisoftKitCore
 // Facts with `origin: health` are never used (guideline 5.1.3(ii)).
 
 /// A measure's (or result's) connected-app source: `app:<source>:<kind|metric>[=<ref>]`
-/// ("app:george:workout=tpl-1", "app:theo:task", "app:nina:kcal", "app:finn:spending").
+/// ("app:george:workout=tpl-1", "app:george:cardio=tpl-1", "app:theo:task", "app:nina:kcal", "app:finn:spending").
 public struct AppSource: Equatable, Hashable, Sendable {
     public static let prefix = "app:"
 
     /// "george"
     public var source: String
-    /// "workout", "task", "habit", "ph", "spending" or a metric ("kcal", "net_worth").
+    /// "workout", "cardio", "task", "habit", "ph", "spending" or a metric ("kcal", "net_worth").
     public var kind: String
     /// A stable id in the source ("tpl-1"): only facts with this `ref` count.
     public var ref: String?
@@ -46,7 +46,7 @@ public struct AppSource: Equatable, Hashable, Sendable {
         self.init(source: source, kind: kind, ref: ref)
     }
 
-    /// "task.done" → "task", "Workout" → "workout".
+    /// "task.done" → "task", "cardio.done" → "cardio", "Workout" → "workout".
     static func normalizedKind(_ kind: String) -> String {
         let lower = kind.trimmingCharacters(in: .whitespaces).lowercased()
         return lower.hasSuffix(".done") ? String(lower.dropLast(5)) : lower
@@ -60,6 +60,8 @@ public struct AppSource: Equatable, Hashable, Sendable {
         switch kind {
         case "task": return .taskDone
         case "workout": return .workoutDone
+        // A workout's cardio part (George): its own count, the strength part stays "workout".
+        case "cardio": return .cardioDone
         case "habit": return .habitDone
         default: return nil
         }
@@ -83,11 +85,12 @@ public struct AppSource: Equatable, Hashable, Sendable {
     /// "George"
     public var sourceName: String { ExchangeSourceInfo.displayName(source) }
 
-    /// "Workouts", "Aufgaben", "Power-Hours", "Ausgaben", "Kalorien" …
+    /// "Workouts", "Cardio-Einheiten", "Aufgaben", "Power-Hours", "Ausgaben", "Kalorien" …
     public var kindTitle: String {
         switch kind {
         case "task": return "Aufgaben"
         case "workout": return "Workouts"
+        case "cardio": return "Cardio-Einheiten"
         case "habit": return "Gewohnheiten"
         case "ph": return "Power-Hours"
         case "spending": return "Ausgaben"
@@ -106,8 +109,9 @@ public struct AppSource: Equatable, Hashable, Sendable {
     }
 
     /// The kinds a measure can read from a connected app (Messwert-Editor "Verbundene App → Art", §1.5.4):
-    /// counted, summed, then the metrics of `ExchangeMetric.table`.
-    public static let kindChoices: [String] = ["workout", "task", "habit", "ph", "spending"] + ExchangeMetric.table.map(\.id)
+    /// counted, summed, then the metrics of `ExchangeMetric.table`. "cardio" came later and goes after the first five,
+    /// so their order stays as it was.
+    public static let kindChoices: [String] = ["workout", "task", "habit", "ph", "spending", "cardio"] + ExchangeMetric.table.map(\.id)
 
     /// The kinds that feed a result (v11 §1.5.4, Art "Zielwert", latest value) and not a measure: net worth,
     /// savings rate, account balances – a measure in € counts as spending (`isExpense`). Thalia's own list
@@ -118,7 +122,8 @@ public struct AppSource: Equatable, Hashable, Sendable {
     /// nothing): `account_balance`.
     public var requiresRef: Bool { kind == "account_balance" }
 
-    /// The refs of `source.json` that fit this kind ("Eintrag aus refs"): workouts for `workout`, groups
+    /// The refs of `source.json` that fit this kind ("Eintrag aus refs"): workouts for `workout` and `cardio`
+    /// (a cardio part's `ref` is its workout's template – no ref kind of its own), groups
     /// for tasks, power-hours and spending, habits for `habit`, accounts and account groups for
     /// `account_balance` (v11). A ref without a kind fits every kind. Another metric ("kcal", "net_worth")
     /// has none: a value fact's `ref` is the metric itself, so another metric's ref would match nothing and
@@ -126,7 +131,7 @@ public struct AppSource: Equatable, Hashable, Sendable {
     public func refChoices(_ refs: [ExchangeRef]) -> [ExchangeRef] {
         let fitting: Set<String>
         switch kind {
-        case "workout": fitting = ["workout", "template"]
+        case "workout", "cardio": fitting = ["workout", "template"]
         case "task", "ph", "spending": fitting = ["group"]
         case "habit": fitting = ["habit"]
         case "account_balance": fitting = ["account"]
@@ -961,7 +966,7 @@ public struct ExchangeArrival: Equatable, Sendable {
     public var source: String
     /// "Rechnung schreiben"
     public var title: String
-    /// "Aufgabe · Arbeit/Kunden → 3.2", "1,5 PH · ohne Zuordnung", "Workout · Push", "Kalorien 2.100 kcal",
+    /// "Aufgabe · Arbeit/Kunden → 3.2", "1,5 PH · ohne Zuordnung", "Workout · Push", "Cardio · Push", "Kalorien 2.100 kcal",
     /// "Ausgabe 23,40 € · Lebensmittel", "aus Apple Health – nicht verwendet", "nicht verwendet".
     public var detail: String
     /// Thalia uses it (app origin, known kind).
@@ -1009,6 +1014,7 @@ extension ExchangeOverview {
                 switch kind {
                 case .taskDone: detail = "Aufgabe\(group)" + (category.map { " → \($0)" } ?? " · ohne Zuordnung")
                 case .workoutDone: detail = "Workout\(group)"
+                case .cardioDone: detail = "Cardio\(group)"
                 case .habitDone: detail = "Gewohnheit\(group)"
                 case .powerHours:
                     // v11 P1.4: minutes as power-hours – "55 min = 1,1 PH".

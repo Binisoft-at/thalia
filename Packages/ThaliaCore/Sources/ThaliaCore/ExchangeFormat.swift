@@ -32,7 +32,8 @@ import Foundation
 // "health" = from Apple Health – never used by Thalia, App Review guideline 5.1.3(ii)), `thalia?`
 // (`category`, `categoryTitle`, `measure`, `result` – chosen in the source from Thalia's catalog).
 // Dates: ISO 8601 with time zone, written without fractions (read with or without).
-// Kinds v1: task.done, workout.done, habit.done, ph (power-hours), value (a day's figure with `metric`),
+// Kinds v1: task.done, workout.done, cardio.done (a workout's cardio part – added later, older readers keep it
+// as unknown), habit.done, ph (power-hours), value (a day's figure with `metric`),
 // spending (a group's day total, `value` + `currency`). Unknown kinds and metrics are kept but not used.
 
 /// Constants and file helpers of the exchange.
@@ -154,6 +155,9 @@ public enum ExchangeOrigin: String, Sendable, CaseIterable {
 public enum ExchangeKind: String, Sendable, CaseIterable {
     case taskDone = "task.done"
     case workoutDone = "workout.done"
+    /// The cardio part of a workout with a strength and a cardio part (George); `ref` = the workout's template.
+    /// The strength part stays `workout.done`, so a template's existing links keep counting it.
+    case cardioDone = "cardio.done"
     case habitDone = "habit.done"
     /// Power-hours (`value` in PH, 1 PH = 50 focused minutes).
     case powerHours = "ph"
@@ -239,7 +243,7 @@ public struct ExchangeThaliaHint: Codable, Equatable, Sendable {
 public struct ExchangeFact: Codable, Equatable, Sendable {
     /// Stable and the same on every device ("task-6F1A2C").
     public var id: String
-    /// "task.done", "workout.done", "habit.done", "ph", "value", "spending" – or a newer one (kept, not used).
+    /// "task.done", "workout.done", "cardio.done", "habit.done", "ph", "value", "spending" – or a newer one (kept, not used).
     public var kind: String
     /// Stable id in the source (a group, a workout template).
     public var ref: String

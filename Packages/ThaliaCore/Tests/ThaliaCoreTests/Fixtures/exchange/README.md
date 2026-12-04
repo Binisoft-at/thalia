@@ -7,7 +7,9 @@ Test files for every app that writes or reads the exchange – laid out like the
 (`V10Tests.swift`, `V11Tests.swift`); neutral example data only.
 
 - `Theo` – `task.done` and `ph` with a category chosen from Thalia's catalog, one without.
-- `George` – `workout.done` (ref = the workout template), one fact with `origin: health` (never used).
+- `George` – `workout.done` (ref = the workout template), one fact with `origin: health` (never used);
+  `2026-11-21.json`: one appointment with a strength and a cardio part – `workout.done` (`wo-<UUID>`) plus
+  `cardio.done` (`cardio-<UUID>`, no `value`), both with the template's UUID as `ref` (`CardioExchangeTests.swift`).
 - `Nina` – `value` facts (`kcal`, `protein_g`), a fraction-second date, an unknown metric, one from Health.
 - `Finn` (v11, TASKS-v11 §1.5) – `source.json` with groups and accounts (`"kind": "account"`, an account and an
   account group); per day file the facts of each row switched on in Finn: `spending` per group (EUR), net worth
