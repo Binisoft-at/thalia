@@ -575,7 +575,7 @@ record,goal.start,,,,,,,,,,,,,2026-06-01,
   and one per month for 6 months; after an unusually small file (less than half the largest kept one) nothing is
   removed and Einstellungen says "Letzte automatische Sicherung auffällig klein – ältere bleiben". Einstellungen → Deine
   Daten → Sicherungen lists them (date, size, "Teilen…"). Per device: UserDefaults `backup.lastAuto`. A backup by hand
-  is suggested as "Thalia Sicherung 2026-11-23 von Hand.csv" (since 1.11.1) – the clean-up only ever touches files named
+  is suggested as "Thalia Sicherung 2026-11-23 von Hand.csv" (since build 60) – the clean-up only ever touches files named
   exactly like the automatic ones, so one saved into the same folder stays.
 
 **Older versions** (1.9.0 and earlier) list the `sicherung`, `wertung` and `change` rows and the five plain `record`

@@ -106,6 +106,38 @@ Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
   Vorlagen aus Georges `source.json`), „Was kommt an“ „Cardio · <Vorlage>“, Planungs-Prompt, Erklärseite, Doku
   ([CONNECTED_APPS.md](CONNECTED_APPS.md), IMPORT); `CardioExchangeTests.swift` (315 Core-Tests). Keine Schemaänderung,
   Format bleibt v1; ältere Builds behalten die Tatsachen als „nicht verwendet“.
+- **Nach 1.11.0 (59), Teil 2 – Design-Rest und Audit v12 (4. Dez. 2026), für Build 60:**
+  - **Design P2** (`bb1a338`): K1 (Ziele/Rückblick mit Untertitel „Woche n von N · Abschnitt“), Z3/R2 (Diagramm-Achsen
+    und -Werte in Textstilen, KW-Achse nur mit der Zahl, Beschriftungen bleiben im Diagramm), M6 (Mac-Tabelle: Streifen
+    und Hover in `surfaceInset`/Akzent-Hauch), Statuspillen in den Ergebniszeilen, Kontrast der Zielfarben als Core-Test
+    (`GoalColors` in ThaliaCore, `GoalPalette` rechnet damit; `GoalColorsTests`). Offen aus Q3 bleiben **W5** (liegt in
+    `scripts/ci`) und **A11** (Fußnoten kürzen).
+  - **Audit** (fünf Prüfberichte – Core-Import, Core-Wertung/Berichte, Shared, Bildschirme, Design/Kontrast –, rund 45
+    Befunde, jeder am Code nachgeprüft). **Core** (`f0820d4`, `AuditV12ImportTests`, `AuditV12LogicTests`): verrutschte
+    Spalten („72,5“ ohne Anführungszeichen) und offene Anführungszeichen werden gemeldet statt still falsch gelesen;
+    eine Woche ohne einen lesbaren Punkt ersetzt keinen Plan; abgelehnte Punkte gelten nicht als „entfernt“; Dateien in
+    UTF-16 ohne BOM und Windows-1252 (`PlanCSV.decodeFile`); Versionsfelder nie aus riesigen Zahlen; unberührte „Weitere“
+    und reine Arbeitsfrei-Pflichten zählen nicht als Fehlbetrag bzw. verfehlte Zusage; offene Wochen zählen Lücken nur
+    bis heute; „noch keine Woche ausgewertet“; Wertergebnis-Start aus dem letzten Wert vor dem Zeitraum; deutsche
+    Tausenderpunkte; Tour-Vergleich ohne Uhrzeiten. **App** (`0cda3ec`): Mac-Heute-Breite (siehe unten); Erinnerungen,
+    Widgets und Kurzbefehle ersetzen kein Blatt mit ungesicherter Eingabe mehr (Meldung statt Verlust); Schlaf und
+    Achtsamkeit aus Apple Health ohne doppelt gezählte Überlappung (`TimeIntervals.coveredSeconds`, Test); Erinnerungen
+    planen nacheinander; Sicherung von Hand heißt „… von Hand“ und wird nie weggeräumt; Power-Hour-Kurzbefehl fragt
+    bei 0 nach; „Heute im Blick“ eines anderen Tages öffnet die gewählte Seite, ⌘0 für einen anderen Tag springt dorthin;
+    Widget-Schnappschuss ohne Health-Werte; „Heute im Blick“ listet genau die Seiten von Heute; „KW48 als CSV“;
+    Ausgaben-Bearbeitung und Auswahl enden beim Tageswechsel; ein Vorschau-Lauf je eingefügtem Text; abgelaufene
+    eigene Kategorie-Wertungen im Papierkorb werden gelöscht; Kontrast: „Entfällt“ deckend, Statuswörter in den
+    Markierungsfarben statt Systemgrün/-orange, Zieltext in `ink`, Tageszellen skalieren. 340 Core-Tests.
+  - **Mac-Heute-Breite – Ursache gefunden** (CI-Lauf 52, „wide views“): AppKit rechnet die schwebende Seitenleiste
+    (238 pt) **zweimal** zur kleinsten Breite des Inhalts – einmal im Split von „Heute im Blick“, einmal im Fenster.
+    Heute: Liste 250 + Seite 400 = 651 → 889 → 1127 pt (Fenster 1024 pt, daher −95); Woche: 510 → 748 → 986 pt (passt);
+    Lauf 45 mit fester Seitenbreite: 774 → 1012 → ~1257 pt. Der Heute-Stapel meldet jetzt keine eigene Mindestbreite
+    (`.frame(minWidth: 0, …)`), das Fenster behält seine 900 pt; „Heute im Blick“ als Spalte wieder ab 980 pt Platz
+    (statt 1150).
+  - **Bewusst verschoben** (selten oder größerer Umbau): Punkt-Codes zweier Geräte, die gleichzeitig denselben neuen
+    Punkt anlegen (Codeformat betrifft Prompt und CSV); Wiederherstellen einer Sicherung löscht das Änderungsprotokoll
+    (`PlanChange`); Import-Geschwindigkeit sehr großer Dateien; `weekContext` im Body von Ziele/Rückblick; doppelte
+    Hilfsfunktionen; Diagramme mit „KW45“ ohne Jahr als x-Wert (nur bei mehr als 52 Wochen sichtbar); W5; A11.
 
 ## Stand v11 (Version 1.10.0, Tour-Version 11)
 - Anlass: Gesamtprüfung nach 1.9.0 (57) am 23. Nov. 2026 (Code, CI-Screenshots von Lauf 37, Startprotokolle) – 136

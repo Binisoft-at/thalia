@@ -131,6 +131,17 @@ Ohne CloudKit-Schemaänderung. Neuere Versionen stehen hier oben, ältere darunt
 - [ ] Watch: „Offen“-Zeilen mit farbigem Schlüssel, Kurztitel und Anzahl rechts.
 - [ ] Widgets: in „Getönt“/„Klar“ (Home-Bildschirm bearbeiten → Anpassen) kein Verlauf im Hintergrund, Ring und Zahl in der Akzentfarbe.
 
+### Audit v12 (ab Build 60)
+
+- [ ] Mac bei 1024 pt Fensterbreite: Heute zeigt Seitenleiste, Kategorienliste und Seite ganz (nichts links oder rechts angeschnitten); „Heute im Blick“ als Spalte ab etwa 1240 pt Fensterbreite, darunter als Blatt.
+- [ ] Ein Blatt mit ungesicherter Eingabe offen (z. B. Erfassen mit Text) → Erinnerung, Widget oder Kurzbefehl antippen: das Blatt bleibt, kurze Meldung „Erst sichern oder verwerfen …“.
+- [ ] Apple Health mit Watch **und** iPhone (oder einer Schlaf-App): der Schlaf-Vorschlag ist die Nacht (z. B. 7,5 h), nicht die Summe beider Quellen; Achtsamkeit ebenso.
+- [ ] Einstellungen → „Sicherung erstellen…“: vorgeschlagener Name „Thalia Sicherung JJJJ-MM-TT von Hand“; in Sicherungen abgelegt bleibt sie, auch wenn die wöchentliche Sicherung aufräumt.
+- [ ] Kurzbefehl „Power-Hours erfassen“ mit 0 → Siri fragt nach der Menge (keine Viertelstunde eingetragen).
+- [ ] Heute im Blick eines anderen Tages → Kategorie antippen: Heute springt auf den Tag **und** zeigt diese Kategorie.
+- [ ] „Entfällt“ gewählt: graue Fläche, Zeichen gut lesbar (hell und dunkel). Erreichtes Wochenziel: „erreicht“ auf grüner Pille, dunkel schwarze Schrift.
+- [ ] Import → „KW48 als CSV“ nennt die Woche, die Woche zeigt (nicht immer „Diese Woche“).
+
 ## v3 (ab Version 1.2.0)
 - [ ] Kategorie mit Wochenziel (stammloop, Aufschläge …): oben „Wochenziele“ mit Balken, „x von y“, „heute +x“, Tempo-Strich; Wert direkt eintragen → „An … gearbeitet“ wird **automatisch** ✓ (nicht abhakbar), Text erklärt, wie es zählt.
 - [ ] PH-Kachel: − / Zahl tippen / +; + halten = 0,25–2 PH. Abziehen funktioniert (verkleinert den letzten Eintrag).
