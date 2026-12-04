@@ -134,6 +134,14 @@ Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
     Lauf 45 mit fester Seitenbreite: 774 → 1012 → ~1257 pt. Der Heute-Stapel meldet jetzt keine eigene Mindestbreite
     (`.frame(minWidth: 0, …)`), das Fenster behält seine 900 pt; „Heute im Blick“ als Spalte wieder ab 980 pt Platz
     (statt 1150).
+  - **Bestätigt in CI-Lauf 56** (`0cda3ec`, macOS + iOS grün): bei 1024 pt Fenster „detail check … = 8“ auf Heute,
+    Ziele, Rückblick und den übrigen Mac-Bildschirmen (vorher −95). Die Woche meldet weiter −224, wie schon vor der
+    Änderung – im Screenshot passt die Tabelle ganz (vermutlich zählt die Messung dort die Fläche unter der schwebenden
+    Leiste mit).
+  - **TestFlight 1.11.0 (60)** am 4. Dez. 2026 hochgeladen, iOS und macOS (Diagnose-Lauf 10, Commit `720b11d`).
+  - **Nach Build 60** (`c37e6f2`, aus den Screenshots von Lauf 56): der Abschnittsname einer Trennlinie bleibt im
+    Diagramm – im Rückblick war „Abschnitt 2“ oben abgeschnitten, auf der Zielseite lief er in den Titel
+    „Wochenwertung“; die Trennlinie unter „Tag abschließen“ beginnt am Rand der Zeile statt mitten darin (Mac).
   - **Bewusst verschoben** (selten oder größerer Umbau): Punkt-Codes zweier Geräte, die gleichzeitig denselben neuen
     Punkt anlegen (Codeformat betrifft Prompt und CSV); Wiederherstellen einer Sicherung löscht das Änderungsprotokoll
     (`PlanChange`); Import-Geschwindigkeit sehr großer Dateien; `weekContext` im Body von Ziele/Rückblick; doppelte
