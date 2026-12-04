@@ -70,6 +70,7 @@ struct ReviewContent: View {
     }
 
     /// The week scores as bars; v10: a dashed line with its name where a later segment begins.
+    /// CI run 56: the name stays inside the chart – above it, it was cut off at the chart's top edge.
     private static func scoreChart(_ points: [ScorePoint], starts: [ReviewSegmentStart]) -> some View {
         Chart {
             ForEach(points) { point in
@@ -87,7 +88,7 @@ struct ReviewContent: View {
                     .foregroundStyle(Color.secondary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     .annotation(position: .top, alignment: .leading, spacing: 2,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text(start.title)
                             .font(.caption2)
                             .foregroundStyle(.secondary)

@@ -1541,12 +1541,13 @@ struct GoalHistoryCharts: View {
                             .symbolSize(16)
                             .foregroundStyle(goal.color)
                     }
+                    // CI run 56: the segment's name stays inside the chart – above it, it ran into the "Wochenwertung" title.
                     ForEach(boundaries) { boundary in
                         RuleMark(x: .value("Woche", boundary.date))
                             .foregroundStyle(Color.secondary.opacity(0.6))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
                             .annotation(position: .top, alignment: .leading, spacing: 2,
-                                        overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                                 Text(boundary.title)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)

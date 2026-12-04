@@ -2592,6 +2592,8 @@ struct DayPageSections: View {
                     .thaliaPrimaryAction()
                 }
                 .padding(.vertical, 4)
+                // CI run 56: the row's separator began at the button's title (mid-row on the Mac) – it starts at the row's edge.
+                .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
                 if !waiting.isEmpty {
                     Button {
                         app.sheet = .conditionals(day)
