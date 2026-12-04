@@ -499,7 +499,7 @@ private struct WeekTableRow: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 3)
-        .background(rowBackground, in: .rect(cornerRadius: 6))
+        .background(rowBackground, in: .rect(cornerRadius: Radius.cell))
         .onHover { hovering = $0 }
         .contextMenu {
             WeekItemMenu(app: app, item: item, detailDay: detailDay, confirmsDelete: $confirmsDelete)
@@ -507,9 +507,11 @@ private struct WeekTableRow: View {
         .weekItemDeleteDialog(item, isPresented: $confirmsDelete, app: app)
     }
 
+    /// v12 (M6): stripes on the design system's inset surface at half strength (reads the same in light and dark),
+    /// the hovered row in the accent's soft tint.
     private var rowBackground: Color {
-        if hovering { return Brand.accent.opacity(0.08) }
-        return striped ? Color.secondary.opacity(0.05) : Color.clear
+        if hovering { return Brand.accent.soft() }
+        return striped ? Color.surfaceInset.opacity(0.5) : Color.clear
     }
 
     /// "2/3×" for weekly quotas, "62 %" for progress items.

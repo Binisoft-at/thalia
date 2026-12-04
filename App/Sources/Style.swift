@@ -324,3 +324,21 @@ extension TrackCategory {
 extension AnnualGoal {
     var color: Color { GoalPalette.color(goal: key) }
 }
+
+// MARK: Screen titles (K1)
+
+extension View {
+    /// v12 (K1): the second title line of a main screen – under the window title on the Mac, under the inline title
+    /// on iPhone and iPad (Ziele and Rückblick, like the title menus of Heute and Woche).
+    @ViewBuilder
+    func screenSubtitle(_ text: String) -> some View {
+        #if os(macOS)
+        navigationSubtitle(text)
+        #elseif os(iOS)
+        navigationSubtitle(text)
+            .toolbarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+}

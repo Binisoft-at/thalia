@@ -77,7 +77,8 @@ struct ReviewContent: View {
                     .foregroundStyle(by: .value("Modell", point.series))
                     .annotation(position: .top) {
                         Text(ReviewContent.barLabel(point))
-                            .font(.system(size: 8, design: .rounded))
+                            .font(.system(.caption2, design: .rounded))
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
             }
@@ -85,7 +86,8 @@ struct ReviewContent: View {
                 RuleMark(x: .value("Woche", start.label))
                     .foregroundStyle(Color.secondary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                    .annotation(position: .top, alignment: .leading) {
+                    .annotation(position: .top, alignment: .leading, spacing: 2,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         Text(start.title)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -211,7 +213,13 @@ struct ReviewContent: View {
                     ])
                     .chartYScale(domain: 0...10)
                     .chartXAxis {
-                        AxisMarks { _ in AxisValueLabel().font(.caption2) }
+                        // v12 (R2): "45" instead of "KW45", so 16 weeks fit an iPhone without overlapping.
+                        AxisMarks { value in
+                            AxisValueLabel {
+                                if let label = value.as(String.self) { Text(GoalScoreSparkline.axisWeek(label)) }
+                            }
+                            .font(.caption2)
+                        }
                     }
                     .frame(height: 190)
                     .padding(.vertical, 6)
@@ -300,11 +308,19 @@ struct ReviewContent: View {
                 SectionHeader("Wochen")
             }
         }
+        .screenSubtitle(ReviewContent.subtitle(current))
         .sheet(item: $rangeStart) { start in
             RangePDFSheet(from: start.week)
                 .environment(app)
                 .toastHost(app)
         }
+    }
+
+    /// v12 (K1): the title's second line – "Abschnitt 2 · seit KW50", with one segment "Zieljahr · Woche 5 von 53".
+    static func subtitle(_ context: WeekContext) -> String {
+        if context.segments.hasSeveral, let segment = context.currentSegment { return segment.label }
+        let period: GoalPeriod = context.goalPeriod
+        return "Zieljahr · Woche \(max(1, period.weekNumber(of: context.week))) von \(period.totalWeeks)"
     }
 
     /// v12 (R1): "Wie wird gerechnet?" from the chart's head.

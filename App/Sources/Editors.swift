@@ -615,7 +615,13 @@ struct MeasureForm: View {
                         }
                     }
                     .chartXAxis {
-                        AxisMarks { _ in AxisValueLabel().font(.system(size: 8)) }
+                        // v12 (R2): the day of the month in a text style ("3." of "Mo 3."), so 14 days fit.
+                        AxisMarks { value in
+                            AxisValueLabel {
+                                if let label = value.as(String.self) { Text(label.split(separator: " ").last.map(String.init) ?? label) }
+                            }
+                            .font(.caption2)
+                        }
                     }
                     .frame(height: 150)
                 }

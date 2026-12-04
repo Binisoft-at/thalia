@@ -54,6 +54,7 @@ struct GoalsContent: View {
         }
         .task(id: PeriodRuleBoard.key(rules, context: context, tick: app.syncTick)) { loadRuleLines(rules) }
         .background(Color.groupedBackground)
+        .screenSubtitle(GoalsContent.subtitle(context))
         .navigationDestination(isPresented: $showsReadingList) { ReadingListView() }
         .navigationDestination(isPresented: $showsGoalSettings) { GoalYearSettingsView() }
         .navigationDestination(item: $launchGoal) { key in GoalDetailView(goalKey: key) }
@@ -64,6 +65,14 @@ struct GoalsContent: View {
         .task(id: context.measures.isEmpty) { loadFallbackMeasures() }
         // v11 P7.12: the CI screens open a moment after the page is there (an immediate push was lost on the Mac).
         .task { await openLaunchScreenSoon() }
+    }
+
+    /// v12 (K1): the title's second line – "Woche 5 von 53", with several segments "Woche 5 von 53 · Abschnitt 2".
+    static func subtitle(_ context: WeekContext) -> String {
+        let period: GoalPeriod = context.goalPeriod
+        let week: String = "Woche \(max(1, period.weekNumber(of: context.week))) von \(period.totalWeeks)"
+        guard context.segments.hasSeveral, let segment = context.currentSegment else { return week }
+        return "\(week) · \(segment.title)"
     }
 
     /// v11 P7.10: the closed weeks' goal scores, once per body from the observed plans (newest copy per week, up to
@@ -582,10 +591,21 @@ struct GoalScoreSparkline: View {
         .chartYScale(domain: 0...10)
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks { _ in AxisValueLabel().font(.system(size: 8)) }
+            // v12 (Z3): week numbers in a text style – "45" instead of "KW45" at 8 pt, so up to 12 weeks fit a card.
+            AxisMarks { value in
+                AxisValueLabel {
+                    if let label = value.as(String.self) { Text(GoalScoreSparkline.axisWeek(label)) }
+                }
+                .font(.caption2)
+            }
         }
-        .frame(height: 54)
+        .frame(height: 58)
         .accessibilityLabel(spokenText)
+    }
+
+    /// The axis label of a week: "KW45" → "45" (the chart's title says the axis is weeks; VoiceOver keeps "KW45").
+    static func axisWeek(_ label: String) -> String {
+        label.hasPrefix("KW") ? String(label.dropFirst(2)) : label
     }
 
     /// "KW45 7,2, KW46 entschuldigt, KW47 laufend 6,8".
@@ -1283,9 +1303,8 @@ struct GoalReviewView: View {
                 Text("\(line.goalKey) · \(line.title)")
                     .font(.subheadline.weight(.semibold))
                 Spacer(minLength: 6)
-                Text(line.status)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(StatusTint(line.statusKind).color)
+                // v12 (Z3): the status word as a pill, like the review rows and the archive.
+                StatusPill(line.status, tint: StatusTint(line.statusKind))
             }
             Text(line.text)
                 .font(.caption)
@@ -1528,7 +1547,8 @@ struct GoalHistoryCharts: View {
                         RuleMark(x: .value("Woche", boundary.date))
                             .foregroundStyle(Color.secondary.opacity(0.6))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                            .annotation(position: .top, alignment: .leading) {
+                            .annotation(position: .top, alignment: .leading, spacing: 2,
+                                        overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                                 Text(boundary.title)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
