@@ -458,7 +458,7 @@ private struct WeekTableCategoryDay: View {
         Text(text)
             .font(.system(.caption, design: .rounded).weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(entry.knockedOut ? Color.orange : Color.secondary)
+            .foregroundStyle(entry.knockedOut ? Color.statusOrange : Color.secondary)
             .frame(width: WeekTableColumns.day)
     }
 }
@@ -530,7 +530,7 @@ private struct WeekTableRow: View {
             HStack(spacing: 4) {
                 if item.isKnockout {
                     Image(systemName: "exclamationmark.octagon")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
                 KindBadge(text: kind)
                 if let half {
@@ -680,7 +680,7 @@ private struct WeekSummaryPanel: View {
     /// v9: an archive week isn't a gap either.
     private var coverageColor: Color {
         if context.score.isComplete || context.score.isExcused || context.isArchiveWeek { return .secondary }
-        return .orange
+        return Color.statusOrange
     }
 
     /// v9: "KW45 · Wertung laut Unterlagen" for a week without items.
@@ -788,7 +788,7 @@ private struct GoalScoreLine: View {
                 Text(scoreText)
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(score == nil ? Color.secondary : tint)
+                    .foregroundStyle(score == nil ? Color.secondary : GoalPalette.ink(goal: goal.key))
             }
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {

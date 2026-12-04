@@ -30,7 +30,6 @@ struct RootView: View {
                     app.drainWidgetActions()
                     app.scheduleReminders()
                     app.clearRemindersOfClosedDays()
-                    app.recordDeviceSeen()
                 case .background, .inactive:
                     app.publishWidgetNow()
                 @unknown default:

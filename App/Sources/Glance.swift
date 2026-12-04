@@ -126,6 +126,7 @@ struct GlanceSheet: View {
     /// A category or the day's last page: Today shows it and the sheet closes.
     private func open(_ page: TodayPage) {
         if app.selectedDay != day {
+            app.todayPageDay = day
             app.selectedDay = day
             app.selectedWeek = day.week
         }
@@ -266,20 +267,10 @@ struct GlanceList: View {
         return { model.sheet = .closeDay(target) }
     }
 
-    /// Categories with something to mark, enter or show that day, in plan order.
+    /// Categories with something to mark, enter or show that day, in plan order. Audit v12: exactly Today's pages
+    /// (power-hours from another app included) – a category listed here always opens its page.
     private var dayCategories: [TrackCategory] {
-        let work: [WorkBlock] = context.work(on: day)
-        return context.categories.filter { category in
-            hasItems(category.key) || hasMeasures(category.key) || work.contains { $0.categoryKey == category.key }
-        }
-    }
-
-    private func hasItems(_ key: String) -> Bool {
-        context.items.contains { $0.categoryKey == key && context.applies($0, on: day) }
-    }
-
-    private func hasMeasures(_ key: String) -> Bool {
-        context.measures.contains { $0.categoryKey == key && context.applies($0, on: day) }
+        context.todayCategories(day)
     }
 
     /// The day's values (not work and spending – they have their tiles): measured, from Health on
@@ -414,7 +405,7 @@ private struct GlanceValueRow: View {
         switch line.kind {
         case .value: return .primary
         case .health: return .secondary
-        case .missing: return .orange
+        case .missing: return Color.statusOrange
         }
     }
 
@@ -639,7 +630,7 @@ struct OpenToDoSection: View {
                     .foregroundStyle(.secondary)
             } else if open.isEmpty {
                 Label("Alles Wichtige ist erfasst.", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.statusGreen)
                 if let onClose {
                     Button(action: onClose) {
                         Label("Tag abschließen", systemImage: "moon.stars")
@@ -802,7 +793,7 @@ struct YesterdayBanner: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "moon.zzz.fill")
                 .font(.title3)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.statusOrange)
             VStack(alignment: .leading, spacing: 8) {
                 Text(text)
                     .font(.subheadline.weight(.semibold))

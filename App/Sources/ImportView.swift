@@ -23,6 +23,9 @@ struct ImportView: View {
     @State private var text = ""
     /// The text the current preview was made from (R20).
     @State private var previewText = ""
+    /// Audit v12: the text a preview is being read for – a pasted or loaded text isn't read a second time by the
+    /// typing delay (`task(id: text)`).
+    @State private var requestedText: String?
     @State private var preview: ImportPreview?
     @State private var showFilePicker = false
     @State private var exportFile: CSVFile?
@@ -86,7 +89,7 @@ struct ImportView: View {
                 previewSection(preview)
             }
             if let problem {
-                Section { Text(problem).foregroundStyle(.red) }
+                Section { Text(problem).foregroundStyle(Color.statusRed) }
             }
             exportSection
         }
@@ -113,7 +116,7 @@ struct ImportView: View {
         }
         // The preview follows the text 0.6 s after the last keystroke (R20).
         .task(id: text) {
-            guard text != previewText else { return }
+            guard text != previewText, text != requestedText else { return }
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
             runPreview(text)
@@ -166,7 +169,7 @@ struct ImportView: View {
                 Label("\(source.label) ist noch nicht abgeschlossen – erst danach kennt der Prompt verfehlte Ziele.",
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
                 Button("Erst Woche abschließen", systemImage: "checkmark.seal") {
                     app.sheet = .closeWeek(source)
                 }
@@ -264,13 +267,13 @@ struct ImportView: View {
             ForEach(preview.replacements, id: \.week) { replacement in
                 Label(replacement.text, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             // v11: what to know before reading it in (P3.2, P3.15, P3.6, P3.4, P3.7) – orange.
             ForEach(cautionLines(preview), id: \.self) { line in
                 Label(line, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             ForEach(otherLines(preview), id: \.self) { line in
                 Text(line).font(.subheadline)
@@ -391,7 +394,8 @@ struct ImportView: View {
 
     private var exportSection: some View {
         Section {
-            Button("Diese Woche als CSV", systemImage: "square.and.arrow.up") {
+            // Audit v12: the week the button exports is the one Woche shows – not necessarily this week.
+            Button("\(app.selectedWeek.label) als CSV", systemImage: "square.and.arrow.up") {
                 let week = app.selectedWeek
                 exportName = "Thalia \(week.string)"
                 exportIsBackup = false
@@ -469,6 +473,7 @@ struct ImportView: View {
         problem = nil
         let token = UUID()
         readToken = token
+        requestedText = loaded == nil ? content : nil
         guard !Self.isBlank(content) else {
             preview = nil
             previewText = content
@@ -691,7 +696,7 @@ struct ImportPreviewDetails: View {
                 ForEach(warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
             }
         }
@@ -700,7 +705,7 @@ struct ImportPreviewDetails: View {
                 ForEach(preview.document.skipped, id: \.self) { reason in
                     Label(reason, systemImage: "xmark.octagon")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.statusRed)
                 }
             }
         }

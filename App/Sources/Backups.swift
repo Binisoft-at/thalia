@@ -63,8 +63,9 @@ enum BackupWriter {
         }.value
     }
 
-    /// "Thalia Sicherung 2026-11-23" – the name the save panel suggests.
-    static func exportName(today: DayKey) -> String { "Thalia Sicherung \(today.string)" }
+    /// "Thalia Sicherung 2026-11-23 von Hand" – the name the save panel suggests. Audit v12: never the name of an
+    /// automatic backup – saved into Sicherungen (Files app, iPhone), the weekly clean-up would have deleted it.
+    static func exportName(today: DayKey) -> String { "Thalia Sicherung \(today.string) von Hand" }
 
     // MARK: "Letzte Sicherung" for all devices (P3.13, KR2-2)
 

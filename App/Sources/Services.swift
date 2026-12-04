@@ -63,6 +63,23 @@ enum ReminderScheduler {
     @MainActor
     static func apply(_ settings: ReminderSettings, authorize: Bool,
                       isClosed: @escaping (DayKey) -> Bool = { _ in false }) async -> String {
+        // Audit v12: one run at a time. Two runs (Settings' .task and a quick toggle, or a sync) interleaved their
+        // remove and add steps – the older settings could be planned last and stay.
+        let previous: Task<String, Never>? = running
+        let task = Task { @MainActor in
+            _ = await previous?.value
+            return await applyNow(settings, authorize: authorize, isClosed: isClosed)
+        }
+        running = task
+        return await task.value
+    }
+
+    /// The run `apply` waits for before it starts its own.
+    @MainActor private static var running: Task<String, Never>?
+
+    @MainActor
+    private static func applyNow(_ settings: ReminderSettings, authorize: Bool,
+                                 isClosed: @escaping (DayKey) -> Bool) async -> String {
         let center = UNUserNotificationCenter.current()
         let skips: ((DayKey) -> Bool)? = skipsDay
         let weekClosed: ((WeekKey) -> Bool)? = isWeekClosed
@@ -293,8 +310,9 @@ final class HealthService {
         case .steps:
             return try await sum(.stepCount, unit: .count(), start: start, end: end)
         case .mindful:
+            // Audit v12: sessions from several apps overlap and may begin the evening before – counted once, inside the day.
             let samples = try await categorySamples(.mindfulSession, start: start, end: end)
-            let minutes = samples.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 }
+            let minutes = TimeIntervals.coveredSeconds(samples.map { (start: $0.startDate, end: $0.endDate) }, within: (start: start, end: end)) / 60
             return minutes > 0 ? minutes.rounded() : nil
         case .sleep, .bedtime:
             // The night that ends on this day: from 18:00 the evening before until noon.
@@ -304,10 +322,15 @@ final class HealthService {
             let asleep = samples.filter { HKCategoryValueSleepAnalysis.allAsleepValues.contains(HKCategoryValueSleepAnalysis(rawValue: $0.value) ?? .awake) }
             guard !asleep.isEmpty else { return nil }
             if kind == .sleep {
-                let hours = asleep.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) } / 3600
+                // Audit v12: Watch and iPhone (or a sleep app) record the same night – the overlap counts once.
+                let seconds = TimeIntervals.coveredSeconds(asleep.map { (start: $0.startDate, end: $0.endDate) },
+                                                           within: (start: nightStart, end: nightEnd))
+                let hours = seconds / 3600
+                guard hours > 0 else { return nil }
                 return (hours * 10).rounded() / 10
             }
-            guard let first = asleep.map(\.startDate).min() else { return nil }
+            guard let earliest = asleep.map(\.startDate).min() else { return nil }
+            let first: Date = max(earliest, nightStart)
             let parts = Calendar.current.dateComponents([.hour, .minute], from: first)
             return Double((parts.hour ?? 0) * 60 + (parts.minute ?? 0))
         }

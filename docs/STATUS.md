@@ -203,7 +203,7 @@ Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
   Speicherung und zählt als Wartung: das iPhone wertet die abgeschlossenen Wochen, die er ändert (auch Archiv-Noten),
   Mac, Watch und iPad fragen nur das iPhone (`rescore.<Woche>`); die `wertung`-Zeilen behalten die gespeicherten Noten,
   das Zieljahr füllt nur auf (mit sehr altem Zeitstempel – ein später über iCloud ankommendes echtes Zieljahr gilt). „Widerrufen“ gibt es auch nach „Vergangene Woche nachtragen“ (abgeschlossene Wochen,
-  deren Tage oder PH zurückgehen, werden neu gewertet). „Diese Woche als CSV“ und der Planungs-Prompt lesen nur diese
+  deren Tage oder PH zurückgehen, werden neu gewertet). „KW… als CSV“ und der Planungs-Prompt lesen nur diese
   Woche; Dateien über 200 KB stehen im Import als eine Zeile, die Vorschau entsteht abseits des Hauptthreads.
 - **Health teilen (nur TestFlight):** Am iPhone (oder iPad) schaltet Einstellungen → Apple Health → „Health-Werte mit
   Mac und Watch teilen“ das Teilen ein (Standard aus, je Gerät, nur sichtbar, wenn das Tor `.allowed` ist: Debug oder

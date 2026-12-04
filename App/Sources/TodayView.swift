@@ -175,7 +175,10 @@ struct TodayContent: View {
         .inlineNavigationTitle()
         .todayTitleMenu(context: context, day: day, today: app.today)
         .toolbar { TodayToolbar(context: context, day: day, usesSplit: usesSplit) }
-        .onChange(of: day) { _, _ in app.todayPage = nil }
+        .onChange(of: day) { _, new in
+            if app.todayPageDay != new { app.todayPage = nil }
+            app.todayPageDay = nil
+        }
         .onChange(of: pages.map(\.key)) { _, _ in choosePage() }
         .task(id: day) {
             choosePage()
@@ -360,6 +363,12 @@ private struct TodaySplit: View {
                 .frame(minWidth: AppModel.todayPageMinWidth, maxWidth: .infinity)
                 .diagWidth("today page")
         }
+        // CI run 52: AppKit adds the floating sidebar (238 pt) to the least width the content asks for – once in
+        // the split view of "Heute im Blick", once in the window's – so list 250 + page 400 held the detail at
+        // 889 pt and the window at 1127 pt, past 1024 pt (the week: 510 → 748 → 986 pt, which fits). The stack
+        // now asks for no least width of its own; the window keeps its 900 pt (MacRoot), which leaves list and
+        // page their room.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         #else
         HStack(spacing: 0) {
             list
@@ -671,7 +680,7 @@ struct FillRing: View {
             if score == nil, fill >= 1 {
                 Image(systemName: "checkmark")
                     .font(.system(size: size * 0.32, weight: .bold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.statusGreen)
             }
         }
     }
@@ -1047,6 +1056,12 @@ struct CategoryPage: View {
             handleKey(press.characters)
         }
         .environment(\.markKeyHints, selectable)
+        // Audit v12: the page stays for another day (Mac and iPad keep it by category) – a spending being changed
+        // and the selected item belong to the day they were picked on.
+        .onChange(of: day) { _, _ in
+            editingExpense = nil
+            selectedItemCode = nil
+        }
         // v11 P5.12: ⌘1, ⌥⌘↓ / ⌥⌘↑, "Weiter" and the main window becoming key ask the page's list to take the keys.
         .onAppear(perform: takeFocusIfAsked)
         .onChange(of: app.focusTodayPage) { _, _ in takeFocusIfAsked() }
@@ -1541,7 +1556,7 @@ struct ItemMarkRow: View {
                 if item.isKnockout {
                     Image(systemName: "exclamationmark.octagon")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                         .accessibilityLabel("Null-Regel")
                 }
                 Spacer(minLength: 4)
@@ -1627,7 +1642,7 @@ struct ItemMarkRow: View {
                 if let quota {
                     Text(quotaLine(quota))
                         .font(.caption2)
-                        .foregroundStyle(quota.done >= quota.target ? .green : .secondary)
+                        .foregroundStyle(quota.done >= quota.target ? Color.statusGreen : .secondary)
                 }
                 if let progress {
                     ProgressView(value: min(1, progress))
@@ -1636,7 +1651,7 @@ struct ItemMarkRow: View {
                     Text("Wochenziel \(percent(progress)) %")
                         .font(.caption2)
                         .monospacedDigit()
-                        .foregroundStyle(progress >= 1 ? .green : .secondary)
+                        .foregroundStyle(progress >= 1 ? Color.statusGreen : .secondary)
                 }
             }
         }
@@ -1755,7 +1770,11 @@ private struct MarkOptionButton: View {
 
     /// Chosen: the mark's colour ("Entfällt" grey); else the inset surface.
     private var fill: Color {
-        selected ? textTint : Color.surfaceInset
+        guard selected else { return Color.surfaceInset }
+        // Audit v12: "Entfällt" in an opaque grey – `.secondary` is translucent, and white on it fell to about 3:1
+        // (#6E6E73: white 5.1:1; dark #AEAEB2: black 9.5:1).
+        if option == .notApplicable { return Color.notApplicableFill }
+        return textTint
     }
 
     private var hint: String {
@@ -1881,7 +1900,7 @@ struct MeasureRow: View {
                 if let met = record.flatMap({ Measures.isMet($0, value: isWeekly ? context.weekValue(measure) : value) }) {
                     Image(systemName: met ? "checkmark.circle.fill" : "circle")
                         .font(.caption)
-                        .foregroundStyle(met ? .green : .secondary)
+                        .foregroundStyle(met ? Color.statusGreen : .secondary)
                         .accessibilityLabel(met ? "Ziel erreicht" : "Ziel noch nicht erreicht")
                 }
                 Spacer(minLength: 4)
@@ -2367,7 +2386,7 @@ struct WeeklyGoalRow: View {
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .foregroundStyle(reached ? Color.white : tint)
+                .foregroundStyle(reached ? Color.onStatusFill : tint)
                 .background(reached ? tint : tint.opacity(0.14), in: .capsule)
         }
         .buttonStyle(.borderless)
@@ -2691,7 +2710,7 @@ struct InlineWorkRow: View {
                     if block.task.isEmpty {
                         Label("Beschreibung fehlt", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.statusOrange)
                     }
                 }
             }
@@ -3062,7 +3081,7 @@ struct ExpenseEntryRow: View {
                 .foregroundStyle(GoalPalette.color(goal: "8"))
             VStack(alignment: .leading, spacing: 1) {
                 Text(purpose)
-                    .foregroundStyle(entry.note.isEmpty ? Color.orange : Color.primary)
+                    .foregroundStyle(entry.note.isEmpty ? Color.statusOrange : Color.primary)
                 Text(entry.recordedAt, format: .dateTime.hour().minute())
                     .font(.caption2)
                     .foregroundStyle(.secondary)

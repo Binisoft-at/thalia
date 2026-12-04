@@ -204,6 +204,9 @@ final class AppModel {
     var selectedDay: DayKey = .today()
     /// The page Today shows (nil: the first category with something open).
     var todayPage: TodayPage?
+    /// Audit v12: the day `todayPage` was picked for together with a change of day ("Heute im Blick" of another
+    /// day) – Today keeps that page instead of starting the new day at its first open page.
+    @ObservationIgnored var todayPageDay: DayKey?
     /// The week the Week screen shows.
     var selectedWeek: WeekKey = DayKey.today().week
     /// The practice page's model while the tour is open: menu commands act there.
@@ -348,12 +351,12 @@ final class AppModel {
     /// v11 P4.1 (Mac): Today's category list beside the page, and the page's least width.
     static let todayListWidth: CGFloat = 250
     static let todayPageMinWidth: CGFloat = 400
-    /// v11 P4.1: the detail width each inspector needs – Today: list 250 + page 400 + column 260 = 910, but the
-    /// Mac lays Today out wider (CI runs 41–46: 889 pt without the column, the column 260 pt more); week: the
-    /// table as the Mac lays it out (CI runs 38/39: 748 pt with the demo week, more than
-    /// `WeekTableColumns.minWidth` + 40) + column 240 – and the margin on either side of it. Below that the
-    /// column opens as a sheet.
-    static let glanceInspectorWidth: CGFloat = 1150
+    /// v11 P4.1: the detail width each inspector needs – Today: list 250 + page 400 + column 300 and the
+    /// dividers (CI runs 41–52 showed 889 pt without the column: AppKit had added the sidebar to the stack's
+    /// least width, which the stack no longer asks for); week: the table as the Mac lays it out (CI runs 38/39:
+    /// 748 pt with the demo week, more than `WeekTableColumns.minWidth` + 40) + column 240 – and the margin on
+    /// either side of it. Below that the column opens as a sheet.
+    static let glanceInspectorWidth: CGFloat = 980
     static let weekSummaryWidth: CGFloat = 1000
     static let inspectorMargin: CGFloat = 20
     /// When an inspector last came or went (P4.1): a jump of the width right after it doesn't switch it back.
@@ -543,7 +546,14 @@ final class AppModel {
     func showDayOverview(_ day: DayKey) {
         #if os(macOS)
         if fitsGlanceInspector {
-            let shown: Bool = (sidebar ?? .today) == .today && showsGlanceInspector
+            // Audit v12: the column shows the day Today shows – another day (the sidebar card is always today's)
+            // switches Today to it and shows the column instead of hiding it.
+            let sameDay: Bool = selectedDay == day
+            let shown: Bool = (sidebar ?? .today) == .today && sameDay && showsGlanceInspector
+            if !sameDay {
+                selectedDay = day
+                selectedWeek = day.week
+            }
             sidebar = .today
             tab = .today
             showsGlanceInspector = !shown
@@ -1453,6 +1463,16 @@ final class AppModel {
         let parts: [String] = destination.split(separator: ":", maxSplits: 1).map(String.init)
         let name: String = parts.first ?? destination
         let argument: String? = parts.count > 1 ? parts[1] : nil
+        // Audit v12: a reminder, widget, control or Shortcut never throws away an open sheet with unsaved input
+        // (the menu commands already wait, R14) – the sheet stays, a note says why.
+        var opensSheet: Bool = !AppModel.routesWithoutSheet.contains(name)
+        #if os(macOS)
+        if name == "glance", fitsGlanceInspector { opensSheet = false }
+        #endif
+        if opensSheet, blocksSheetCommands {
+            toasts.show("Erst sichern oder verwerfen – dann öffnet Thalia das Ziel.", symbol: "square.and.pencil")
+            return
+        }
         switch name {
         case "close-day":
             let day: DayKey = argument.flatMap { DayKey($0) } ?? dayToClose()
@@ -1522,6 +1542,9 @@ final class AppModel {
             selectedDay = today
         }
     }
+
+    /// Routes that only switch the tab and open no sheet.
+    static let routesWithoutSheet: Set<String> = ["week", "goals", "today", ""]
 
     // MARK: Launch arguments (screenshots in CI)
 

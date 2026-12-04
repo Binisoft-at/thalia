@@ -1887,9 +1887,14 @@ struct TrackerStore {
         expired.measures = all.measures.filter { trashPolicy.isExpired(deletedAt: $0.deletedAt, now: now) }
         // v10: results, list entries, segments – and single entries, readings and mappings – after 30 days too.
         let records = purgeExpiredRecords(now: now)
-        guard !expired.isEmpty || records > 0 else { return }
-        AppLog.info("Emptied \(expired.count + records) record(s) from the trash", category: "store")
+        // Audit v12: an own category score taken back (`setOverride(… nil …)`) went to the trash – which never shows
+        // it – and stayed there for good; after 30 days it goes like everything else.
+        let overrides: [ScoreOverride] = fetch(FetchDescriptor<ScoreOverride>(predicate: #Predicate<ScoreOverride> { $0.deletedAt != nil }))
+            .filter { trashPolicy.isExpired(deletedAt: $0.deletedAt, now: now) }
+        guard !expired.isEmpty || records > 0 || !overrides.isEmpty else { return }
+        AppLog.info("Emptied \(expired.count + records + overrides.count) record(s) from the trash", category: "store")
         noteMaintenanceRemoval()
+        for score in overrides { context.delete(score) }
         purge(expired)
     }
 

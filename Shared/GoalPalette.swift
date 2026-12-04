@@ -38,13 +38,6 @@ enum GoalPalette {
 
     /// A calm surface in a goal's colour (category head, chips, badges).
     static func soft(goal key: String) -> Color { color(goal: key).soft() }
-
-    /// A two-tone gradient in a goal's colour – v12: only for the PDF and share images, never in the app's content.
-    static func gradient(goal key: String) -> LinearGradient {
-        let base = color(goal: key)
-        let deeper = base.mix(with: .black, by: 0.18)
-        return LinearGradient(colors: [base, deeper], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
 }
 
 extension Color {

@@ -675,6 +675,8 @@ struct GoalDetailContent: View {
     /// v12 (§1.4.5): the period rules (`plan.rule.`), live; status and period score computed in a task.
     @Query private var ruleRecords: [AppSetting]
     @State private var ruleLines: [PeriodRuleLine] = []
+    /// Audit v12: the week's day cells grow with the text size (13 pt at the standard size).
+    @ScaledMetric(relativeTo: .caption) private var dayCellWidth: CGFloat = 13
 
     init(goal: AnnualGoal, context: WeekContext) {
         self.goal = goal
@@ -998,8 +1000,8 @@ struct GoalDetailContent: View {
                 ForEach(context.week.days, id: \.self) { day in
                     Text(day.weekday.letter)
                         .font(.system(.caption2, design: .rounded).weight(day == context.today ? .heavy : .semibold))
-                        .foregroundStyle(day == context.today ? goal.color : Color.secondary)
-                        .frame(width: 13)
+                        .foregroundStyle(day == context.today ? GoalPalette.ink(goal: goal.key) : Color.secondary)
+                        .frame(width: dayCellWidth)
                         .background(todayBackground(day), in: .rect(cornerRadius: 3))
                 }
             }
@@ -1012,7 +1014,7 @@ struct GoalDetailContent: View {
         return Text(cellSymbol(mark, item: item, day: day))
             .font(.system(.caption, design: .rounded).weight(.bold))
             .foregroundStyle(mark.textColor)
-            .frame(width: 13)
+            .frame(width: dayCellWidth)
             .background(todayBackground(day), in: .rect(cornerRadius: 3))
             .accessibilityLabel(cellDescription(mark, item: item, day: day))
     }
@@ -1333,13 +1335,9 @@ struct GoalReviewView: View {
     }
 
     private func goalRow(_ line: PeriodReport.GoalLine) -> some View {
-        let color: Color = GoalPalette.color(goal: line.key)
+        // Audit v12: white on the light goal colours (gold, sky) fell below 3:1 – the key badge and the goal's ink.
         return HStack(spacing: 10) {
-            Text(line.key)
-                .font(.system(.caption, design: .rounded).weight(.heavy))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(color, in: .circle)
+            KeyBadge(key: line.key, filled: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.title)
                     .lineLimit(1)
@@ -1352,7 +1350,7 @@ struct GoalReviewView: View {
             Text(Format.score(line.average, outOf: false))
                 .font(.headline)
                 .monospacedDigit()
-                .foregroundStyle(color)
+                .foregroundStyle(GoalPalette.ink(goal: line.key))
             Image(systemName: GoalReviewView.trendSymbol(line))
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(GoalReviewView.trendWord(line))

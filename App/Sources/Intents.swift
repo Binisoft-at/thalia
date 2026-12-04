@@ -92,6 +92,10 @@ struct LogPowerHourIntent: AppIntent {
         guard !what.isEmpty else {
             return .result(dialog: "Woran hast du gearbeitet? Ohne Beschreibung trage ich keine Power-Hours ein.")
         }
+        // Audit v12: 0 or less (or no number) was entered as a quarter hour – now Siri asks again.
+        guard count.isFinite, count > 0 else {
+            throw $count.needsValueError("Wie viele Power-Hours? Eine Zahl über 0, z. B. 1 oder 0,5.")
+        }
         guard let category = store.liveCategories().latest(by: \.key, modified: \.modifiedAt)[area.id] else {
             return .result(dialog: "Den Bereich „\(area.id) \(area.title)“ gibt es nicht mehr.")
         }

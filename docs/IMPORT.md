@@ -427,7 +427,7 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
   facts with `origin` `app`, and a day stored twice (two devices before they synced) goes out as the copy the weeks
   read; since 1.10.0 an entry or reading stored under two days goes out once (its newest copy), and the goal year and
   the catalog switch go out first. The rows come last, sorted by
-  key, and only when there are any, so every other file stays exactly as before. *Diese Woche als CSV*, the week
+  key, and only when there are any, so every other file stays exactly as before. *KW45 als CSV* (the week Woche shows), the week
   export for ChatGPT and the planning prompt have no `record` rows.
 - Versions before 1.9.0 skip the rows ("unbekannter Typ"); 1.9.0 skips the five plain settings ("unbekannter
   Schlüssel").
@@ -441,7 +441,7 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
 
 ## Export
 
-*Diese Woche als CSV* and *Sicherung erstellen (alles als CSV)* write this format with results; editing the
+*KW45 als CSV* and *Sicherung erstellen (alles als CSV)* write this format with results; editing the
 file and importing it again updates. Since 1.9.0 the backup also ends with the `record` rows (results, reading
 list, segments, mappings, the connected apps' inbox, category week scores – see „Datensätze“). Since 1.10.0 the
 backup has one name everywhere – *Sicherung erstellen…* in Einstellungen → Deine Daten and in the Mac's Ablage menu,
@@ -574,7 +574,9 @@ record,goal.start,,,,,,,,,,,,,2026-06-01,
   local storage – never in `-Demo`, the tour's practice page or a store that only lives in memory. Kept: the 4 newest
   and one per month for 6 months; after an unusually small file (less than half the largest kept one) nothing is
   removed and Einstellungen says "Letzte automatische Sicherung auffällig klein – ältere bleiben". Einstellungen → Deine
-  Daten → Sicherungen lists them (date, size, "Teilen…"). Per device: UserDefaults `backup.lastAuto`.
+  Daten → Sicherungen lists them (date, size, "Teilen…"). Per device: UserDefaults `backup.lastAuto`. A backup by hand
+  is suggested as "Thalia Sicherung 2026-11-23 von Hand.csv" (since 1.11.1) – the clean-up only ever touches files named
+  exactly like the automatic ones, so one saved into the same folder stays.
 
 **Older versions** (1.9.0 and earlier) list the `sicherung`, `wertung` and `change` rows and the five plain `record`
 rows under „Nicht gelesen“ and import the rest as before; they ignore the time of a single value and read `1.1250`

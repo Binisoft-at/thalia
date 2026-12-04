@@ -703,7 +703,7 @@ enum WeekValues {
     static func color(_ value: Double?, measure: MeasureDefinition) -> Color {
         guard value != nil else { return .secondary }
         guard let record = measure.record, let met = Measures.isMet(record, value: value) else { return .primary }
-        return met ? .green : .red
+        return met ? Color.statusGreen : Color.statusRed
     }
 
     static func spoken(_ value: Double?, measure: MeasureDefinition) -> String {
@@ -869,17 +869,17 @@ struct WeekItemRow: View {
         if item.isKnockout || kind != nil || quota != nil || progress != nil {
             HStack(spacing: 4) {
                 if item.isKnockout {
-                    Image(systemName: "exclamationmark.octagon").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.octagon").foregroundStyle(Color.statusOrange)
                 }
                 KindBadge(text: kind)
                 if let quota {
                     Text(quotaLabel)
                         .monospacedDigit()
-                        .foregroundStyle(quota.done >= quota.target ? Color.green : Color.secondary)
+                        .foregroundStyle(quota.done >= quota.target ? Color.statusGreen : Color.secondary)
                 } else if let progress {
                     Text("\(percent(progress)) %")
                         .monospacedDigit()
-                        .foregroundStyle(progress >= 1 ? Color.green : Color.secondary)
+                        .foregroundStyle(progress >= 1 ? Color.statusGreen : Color.secondary)
                 }
             }
             .font(.caption2)

@@ -121,7 +121,7 @@ struct CloseWeekForm: View {
                             HStack(spacing: 8) {
                                 Label("Am anderen Gerät geändert", systemImage: "arrow.triangle.2.circlepath")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Color.statusOrange)
                                 Spacer(minLength: 6)
                                 Button("Übernehmen") { takeOver(question.id, text: other) }
                                     .font(.caption.weight(.semibold))
@@ -155,7 +155,7 @@ struct CloseWeekForm: View {
                         // v11 P4.16: a Saturday closing stays possible.
                         Label("Diese Woche läuft noch bis Sonntag.", systemImage: "calendar")
                             .font(.subheadline)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.statusOrange)
                     }
                     Button {
                         close(proxy)
@@ -258,7 +258,7 @@ struct CloseWeekForm: View {
             } else {
                 Label("Erst abschließen – dann kennt der Prompt verfehlte Ziele.", systemImage: "exclamationmark.circle")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
                 Button(action: copyPrompt) {
                     Label(copiedPrompt ? "Planungs-Prompt kopiert" : "Planungs-Prompt für \(next.label) kopieren",
                           systemImage: copiedPrompt ? "checkmark" : "sparkles")
@@ -374,7 +374,7 @@ struct WeekSummarySections: View {
     var body: some View {
         // v12 (A9, S1): the calm hero in a section of its own, so the rows below don't stick to it.
         Section {
-            HeroCard(title: "Woche \(week.label)", subtitle: context.score.coverageText,
+            HeroCard(title: week.label, subtitle: context.score.coverageText,
                      value: Format.score(heroScore, outOf: false), caption: "Woche",
                      progress: heroProgress, facts: facts, celebrate: celebrate)
                 .listRowInsets(EdgeInsets())
@@ -415,7 +415,7 @@ struct WeekSummarySections: View {
             }
             if !openDays.isEmpty {
                 Label(openDaysText, systemImage: "moon")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             let missed: [MissedMark] = missedMarks
             if !missed.isEmpty {

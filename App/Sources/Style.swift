@@ -94,6 +94,18 @@ extension ShapeStyle where Self == Color {
 
     /// Text and symbols on a status fill (a chosen mark): white in light mode, black in dark mode.
     static var onStatusFill: Color { Color.adaptive(light: .white, dark: .black) }
+
+    /// Audit v12: status words and symbols in the marks' readable colours (R44, assets "Mark…Text") – the system
+    /// green and orange reach only 2.2–2.4:1 on white. Fills and bars keep their own colours.
+    static var statusGreen: Color { Color("MarkDoneText") }
+    static var statusOrange: Color { Color("MarkPartialText") }
+    static var statusRed: Color { Color("MarkMissedText") }
+
+    /// Audit v12: the fill of a chosen "Entfällt" – opaque, so `.onStatusFill` reads on it in both modes.
+    static var notApplicableFill: Color {
+        Color.adaptive(light: Color(red: 0x6E / 255, green: 0x6E / 255, blue: 0x73 / 255),
+                       dark: Color(red: 0xAE / 255, green: 0xAE / 255, blue: 0xB2 / 255))
+    }
 }
 
 // MARK: Building blocks

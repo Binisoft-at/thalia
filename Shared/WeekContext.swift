@@ -576,8 +576,10 @@ struct WeekContext {
         let totals = workTotals(on: today)
         // v11 P8.12: the day's counters without Apple Health first (the large widget shows them as chips),
         // then the other daily measures with a target.
+        // Audit v12 (privacy): never a value from Apple Health – the snapshot lies in the App Group every Binisoft app
+        // can read, and Health values never go into the exchange.
         let daily: [MeasureDefinition] = measures.filter { measure in
-            guard let record = self.record(measure) else { return false }
+            guard let record = self.record(measure), !record.isHealth else { return false }
             return record.period == .day && record.target != nil
         }
         let counters: [MeasureDefinition] = daily.filter { isDayCounter($0) }
@@ -608,7 +610,7 @@ struct WeekContext {
             summary.openCount = open.count
             summary.dueCount = overall?.due ?? 0
             // v11 P2.15: the progress item's title, as the app and the PDF name a weekly target.
-            summary.weekly = weeklyTargets.prefix(4).map { target in
+            summary.weekly = weeklyTargets.filter { self.record($0.measure)?.isHealth != true }.prefix(4).map { target in
                 TodaySummary.GoalLine(title: target.item?.title ?? target.measure.title, value: target.value,
                                       target: target.target.scaleMax, unit: target.unit, categoryKey: target.measure.categoryKey)
             }
