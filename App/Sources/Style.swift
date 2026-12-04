@@ -339,18 +339,30 @@ struct InfoNote: View {
         self.symbol = symbol
     }
 
+    /// The detail starts with the summary (the original text kept whole): opened, it replaces the summary instead of
+    /// repeating its first sentence.
+    private var detailRepeatsSummary: Bool {
+        guard let detail else { return false }
+        return detail.hasPrefix(summary)
+    }
+
+    private var headline: String {
+        guard expanded, detailRepeatsSummary, let detail else { return summary }
+        return detail
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Image(systemName: symbol)
                     .foregroundStyle(Brand.accent)
                     .accessibilityHidden(true)
-                Text(summary)
+                Text(headline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let detail, !detail.isEmpty {
-                if expanded {
+                if expanded, !detailRepeatsSummary {
                     Text(detail)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
