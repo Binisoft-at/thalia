@@ -106,6 +106,10 @@ private struct PhoneRoot: View {
 /// closing the day, and "Zu heute" when another day is shown.
 private struct TodayAccessory: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// v13: the bar's numbers roll to their new value – not with "Bewegung reduzieren".
+    private var numberAnimation: Animation? { reduceMotion ? nil : Motion.tap }
 
     var body: some View {
         let day: DayKey = app.selectedDay
@@ -133,8 +137,10 @@ private struct TodayAccessory: View {
                 Button {
                     app.sheet = .closeDay(app.dayToClose(showing: app.selectedDay))
                 } label: {
+                    // v13: the moon turns into the seal once the day is closed.
                     Image(systemName: context.isClosed(day) ? "checkmark.seal.fill" : "moon.stars")
                         .font(.title3)
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 40, height: 40)
                         .foregroundStyle(Brand.accent)
                 }
@@ -163,23 +169,29 @@ private struct TodayAccessory: View {
         let overall: DayOverall? = context.score.days[day]
         let closed: Bool = context.isClosed(day)
         let shownScore: Double? = closed ? overall?.score : nil
+        let heading: String = title(context, day: day)
         let detail: String = subtitle(context, day: day)
         return Button {
             app.sheet = .dayOverview(day)
         } label: {
             HStack(spacing: 10) {
+                // v13: `FillRing` draws the signature `ProgressRing`.
                 FillRing(fill: overall?.coverage ?? 0, score: shownScore, size: 28, lineWidth: 3.5,
                          excusedSymbol: excusedSymbol(context, day: day))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title(context, day: day))
+                    // v13: "Heute 73 %" and "11 offen" roll to their new value.
+                    Text(heading)
                         .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
                         .lineLimit(1)
+                        .thaliaNumber()
+                        .animation(numberAnimation, value: heading)
                     if !detail.isEmpty {
                         Text(detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .thaliaNumber()
+                            .animation(numberAnimation, value: detail)
                     }
                 }
             }

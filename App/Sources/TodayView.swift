@@ -493,6 +493,9 @@ struct TodayFillButton: View {
     let day: DayKey
     var opensColumn = false
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var numberAnimation: Animation? { reduceMotion ? nil : Motion.tap }
 
     private var caption: String {
         let overall: DayOverall? = context.score.days[day]
@@ -523,6 +526,7 @@ struct TodayFillButton: View {
         let overall: DayOverall? = context.score.days[day]
         let closed: Bool = context.isClosed(day)
         let shownScore: Double? = closed ? overall?.score : nil
+        let text: String = caption
         Button {
             if opensColumn {
                 app.showDayOverview(day)
@@ -532,10 +536,12 @@ struct TodayFillButton: View {
         } label: {
             HStack(spacing: 10) {
                 FillRing(fill: overall?.coverage ?? 0, score: shownScore, size: 34, lineWidth: 4, excusedSymbol: excusedSymbol)
-                Text(caption)
+                // v13: the share rolls to its new value.
+                Text(text)
                     .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
                     .lineLimit(1)
+                    .thaliaNumber()
+                    .animation(numberAnimation, value: text)
                 Spacer(minLength: 0)
             }
             .contentShape(.rect)
@@ -556,18 +562,25 @@ struct TodayHeader: View {
     let day: DayKey
     var showsOverviewButton = true
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var numberAnimation: Animation? { reduceMotion ? nil : Motion.tap }
 
     var body: some View {
-        let overall = context.score.days[day]
-        let closed = context.isClosed(day)
+        let overall: DayOverall? = context.score.days[day]
+        let closed: Bool = context.isClosed(day)
+        let shownScore: Double? = closed ? overall?.score : nil
+        let value: String = statusValue(closed: closed, overall: overall)
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Menu {
                     TodayDayMenu(context: context, day: day)
                 } label: {
                     HStack(spacing: 4) {
+                        // v13: the head's date rounded and bold – the compact display form (like the compact hero), as
+                        // the 270-pt list column has no room for title2 beside the value and the ring.
                         Text(day.shortLabel)
-                            .font(.headline)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
                         Image(systemName: "chevron.down")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -597,14 +610,15 @@ struct TodayHeader: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(statusCaption(closed: closed))
-                            .font(.caption)
+                            .font(.eyebrow)
                             .foregroundStyle(.secondary)
-                        Text(statusValue(closed: closed, overall: overall))
-                            .font(.system(.title3, design: .rounded).weight(.bold))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
+                        // v13: a metric role and a value that rolls when it changes.
+                        Text(value)
+                            .font(.metricValue)
+                            .thaliaNumber()
+                            .animation(numberAnimation, value: value)
                     }
-                    FillRing(fill: overall?.coverage ?? 0, score: closed ? overall?.score : nil, size: 44,
+                    FillRing(fill: overall?.coverage ?? 0, score: shownScore, size: 44,
                              excusedSymbol: excusedSymbol)
                     if showsOverviewButton {
                         Image(systemName: "info.circle")
@@ -645,6 +659,8 @@ struct TodayHeader: View {
 }
 
 /// How much is filled in (0…1) as a ring; with a score (closed day) the ring shows the score.
+/// v13 (H5): drawn by the signature `ProgressRing` – the accent, the reached green with a check once everything is
+/// recorded; it fills on appear and moves with a spring.
 struct FillRing: View {
     let fill: Double
     var score: Double?
@@ -652,168 +668,287 @@ struct FillRing: View {
     var lineWidth: CGFloat = 5
     /// v8: a sick or holiday day – an empty grey ring with the day type's symbol ("zählt nicht").
     var excusedSymbol: String?
+    /// v13 (H4): the value in the middle ("73 %" erfasst, "7,5" Wertung) – the big ring of "Abschluss & Notizen".
+    var showsValue = false
+
+    /// v13: everything recorded, no score yet.
+    private var isComplete: Bool { excusedSymbol == nil && score == nil && fill >= 1 }
+
+    private var progress: Double {
+        if excusedSymbol != nil { return 0 }
+        if let score { return score / 10 }
+        return fill
+    }
+
+    private var tint: Color {
+        isComplete ? StatusTint(kind: .reached).color : Brand.accent
+    }
+
+    /// v13: the excused ring stays a grey track.
+    private var track: Color? {
+        excusedSymbol == nil ? nil : Color.secondary.opacity(0.15)
+    }
+
+    private var valueText: String {
+        if let score { return Format.score(score) }
+        return "\(percent(fill)) %"
+    }
+
+    private var captionText: String { score == nil ? "erfasst" : "Wertung" }
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.15), lineWidth: lineWidth)
-            if let excusedSymbol {
-                Image(systemName: excusedSymbol)
-                    .font(.system(size: size * 0.36, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            } else {
-                progress
-            }
+        ProgressRing(progress: progress, tint: tint, lineWidth: lineWidth, track: track) {
+            center
         }
         .frame(width: size, height: size)
-        .animation(.snappy, value: fill)
         .accessibilityHidden(true)
     }
 
     @ViewBuilder
-    private var progress: some View {
-        ZStack {
-            Circle()
-                .trim(from: 0, to: CGFloat(score.map { $0 / 10 } ?? fill))
-                .stroke(score == nil ? (fill >= 1 ? Color.green : Brand.accent) : Brand.accent,
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            if score == nil, fill >= 1 {
-                Image(systemName: "checkmark")
-                    .font(.system(size: size * 0.32, weight: .bold))
-                    .foregroundStyle(Color.statusGreen)
-            }
+    private var center: some View {
+        if let excusedSymbol {
+            Image(systemName: excusedSymbol)
+                .font(.system(size: size * 0.36, weight: .semibold))
+                .foregroundStyle(.secondary)
+        } else if showsValue {
+            valueLabel
+        } else {
+            // v13: always there (hidden), so the bounce sees the day become complete.
+            Image(systemName: "checkmark")
+                .font(.system(size: size * 0.32, weight: .bold))
+                .foregroundStyle(Color.statusGreen)
+                .opacity(isComplete ? 1 : 0)
+                .symbolEffect(.bounce, value: isComplete)
         }
+    }
+
+    /// v13: inside the ring the number keeps a size of its own and shrinks rather than overflowing (like `ScoreRing`).
+    private var valueLabel: some View {
+        VStack(spacing: 0) {
+            Text(valueText)
+                .font(.system(size: size * 0.26, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .thaliaNumber()
+            Text(captionText)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, lineWidth + 2)
     }
 }
 
 // MARK: Category navigation
 
-/// The categories of the day as chips; the selected one is filled, a finished one gets a check.
+/// The categories of the day as tiles; the selected one is filled, a finished one gets a check.
+/// v13 (H1): every tile carries a small signature ring in its goal's colour; the chosen fill glides from tile to tile
+/// (`matchedGeometryEffect`) and a change of page answers with the selection tick.
 private struct CategoryChips: View {
     let context: WeekContext
     let day: DayKey
     let pages: [TrackCategory]
     @Binding var page: TodayPage
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsPicker = false
+    /// v13 (H1): the one chosen fill, shared by all tiles.
+    @Namespace private var selection
     /// R67: grows with the system text size; identical at the standard size.
     @ScaledMetric(relativeTo: .caption) private var chipHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .caption) private var gridWidth: CGFloat = 42
-    @ScaledMetric(relativeTo: .caption) private var closingWidth: CGFloat = 70
 
-    /// v12 (H3): the closing chip like the others – `accentFill` once chosen, else the inset surface.
-    private var closingFill: Color { page == .day ? Color.accentFill : Color.surfaceInset }
+    private var tapAnimation: Animation? { reduceMotion ? nil : Motion.tap }
+    private var scrollAnimation: Animation? { reduceMotion ? nil : Motion.page }
+
+    private var isClosed: Bool { context.isClosed(day) }
+
+    /// v13: the closing tile's ring – the day's share (full once closed, empty on a day that doesn't count).
+    private var closingProgress: Double {
+        if isClosed { return 1 }
+        if context.isExcused(day) { return 0 }
+        return context.score.days[day]?.coverage ?? 0
+    }
+
+    private var closingValue: String {
+        if isClosed { return "Tag abgeschlossen" }
+        if context.isExcused(day) { return "\(context.excusedName(day)), der Tag zählt nicht" }
+        return "\(context.score.days[day]?.coverageText ?? "0 %") erfasst"
+    }
+
+    private func select(_ target: TodayPage) {
+        withAnimation(tapAnimation) { page = target }
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            Button {
-                showsPicker = true
-            } label: {
-                Image(systemName: "square.grid.2x2.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: gridWidth, height: chipHeight)
-                    .foregroundStyle(Brand.accent)
-                    .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .padding(.leading, 16)
-            .accessibilityLabel("Alle Kategorien zeigen")
+            gridButton
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(pages) { category in
                             CategoryChip(category: category, entry: context.score.category(category.key, on: day),
-                                         selected: page == .category(category.key)) {
-                                withAnimation(.snappy) { page = .category(category.key) }
+                                         selected: page == .category(category.key), namespace: selection) {
+                                select(.category(category.key))
                             }
                             .id(TodayPage.category(category.key))
                         }
-                        Button {
-                            withAnimation(.snappy) { page = .day }
-                        } label: {
-                            VStack(spacing: 1) {
-                                Image(systemName: "moon.stars.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                Text("Abschluss")
-                                    .font(.badgeLabel)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                            }
-                            .frame(width: closingWidth, height: chipHeight)
-                            .foregroundStyle(page == .day ? Color.white : Color.primary)
-                            .background(closingFill, in: .rect(cornerRadius: Radius.control, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .id(TodayPage.day)
-                        .accessibilityLabel("Abschluss & Notizen")
+                        closingChip
+                            .id(TodayPage.day)
                     }
                     .padding(.horizontal, 8)
                     .padding(.trailing, 8)
+                    // v13 (H1): a swipe moves the fill too, not only a tap.
+                    .animation(tapAnimation, value: page)
                 }
                 .onChange(of: page) { _, value in
-                    withAnimation(.snappy) { proxy.scrollTo(value, anchor: .center) }
+                    withAnimation(scrollAnimation) { proxy.scrollTo(value, anchor: .center) }
                 }
                 .onAppear { proxy.scrollTo(page, anchor: .center) }
             }
         }
+        .sensoryFeedback(.selection, trigger: page)
         .sheet(isPresented: $showsPicker) {
             CategoryPicker(context: context, day: day, pages: pages, page: $page)
                 .toastHost(app)
                 .presentationDetents([.medium, .large])
         }
     }
+
+    private var gridButton: some View {
+        Button {
+            showsPicker = true
+        } label: {
+            Image(systemName: "square.grid.2x2.fill")
+                .font(.subheadline.weight(.semibold))
+                .frame(width: gridWidth, height: chipHeight)
+                .foregroundStyle(Brand.accent)
+                .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 16)
+        .accessibilityLabel("Alle Kategorien zeigen")
+    }
+
+    /// v13 (H1): "Abschluss" built like the category tiles – the day's ring in the accent (a check once closed), the
+    /// moon where the key stands; chosen = `accentFill`.
+    private var closingChip: some View {
+        Button {
+            select(.day)
+        } label: {
+            ChipTile(top: Text(Image(systemName: "moon.stars.fill")), title: "Abschluss", progress: closingProgress,
+                     tint: Brand.accent, ink: Brand.accent, complete: isClosed, selected: page == .day,
+                     selectedFill: Color.accentFill, namespace: selection)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Abschluss & Notizen")
+        .accessibilityValue(closingValue)
+        .accessibilityAddTraits(page == .day ? .isSelected : [])
+    }
 }
 
 /// Number, short name and fill in the goal's colour (W4). v12 (H3): chosen = the goal's fill without a gradient
-/// (white on it ≥ 5:1), else the inset surface with a stroke in the goal's colour; text styles instead of 10/12 pt.
+/// (white on it ≥ 5:1), else the inset surface; text styles instead of 10/12 pt. v13 (H1): a tile with the ring.
 private struct CategoryChip: View {
     let category: TrackCategory
     let entry: CategoryDay
     let selected: Bool
+    let namespace: Namespace.ID
     let action: () -> Void
-    /// R67: grows with the system text size; identical at the standard size.
-    @ScaledMetric(relativeTo: .caption) private var fillSize: CGFloat = 16
-    @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 44
 
-    private var surface: Color {
-        selected ? GoalPalette.fill(goal: category.key) : Color.surfaceInset
-    }
+    private var isComplete: Bool { entry.due > 0 && entry.isComplete }
+    private var progress: Double { entry.due > 0 ? entry.fill : 0 }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Space.s) {
-                ZStack {
-                    if entry.due > 0, entry.isComplete {
-                        Image(systemName: "checkmark")
-                            .font(.caption2.weight(.heavy))
-                    } else {
-                        MiniFill(fill: entry.due > 0 ? entry.fill : 0, inverted: selected, tint: category.color)
-                    }
-                }
-                .frame(width: fillSize, height: fillSize)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(category.key)
-                        .font(.system(.caption, design: .rounded).weight(.heavy))
-                        .monospacedDigit()
-                    Text(category.shortTitle)
-                        .font(.badgeLabel)
-                        .lineLimit(1)
-                        .opacity(selected ? 0.9 : 0.75)
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: height)
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(surface, in: .rect(cornerRadius: Radius.control, style: .continuous))
-            .overlay(alignment: .bottom) {
-                if !selected {
-                    Capsule().fill(category.color).frame(width: 18, height: 3).padding(.bottom, 3)
-                }
-            }
+            ChipTile(top: Text(category.key), title: chipTitle(category), progress: progress, tint: category.color,
+                     ink: GoalPalette.ink(goal: category.key), complete: isComplete, selected: selected,
+                     selectedFill: GoalPalette.fill(goal: category.key), namespace: namespace)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(category.key) \(category.title), \(percent(entry.fill)) Prozent erfasst")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// v13 (H1): the chip's name – the whole first word ("Finanzverhalten", "Ernährung"), never cut with a dot; a very
+/// short first word takes the next one along. (`TrackCategory.shortTitle` cuts at 12 letters plus ".".)
+private func chipTitle(_ category: TrackCategory) -> String {
+    let words: [Substring] = category.title.split(whereSeparator: { $0 == " " || $0 == "&" || $0 == "/" })
+    guard let first = words.first else { return category.title }
+    var name: String = String(first)
+    if name.count < 4, words.count > 1 {
+        name += " " + String(words[1])
+    }
+    while let last = name.last, ",.:;–-".contains(last) {
+        name.removeLast()
+    }
+    return name.isEmpty ? category.title : name
+}
+
+/// v13 (H1): one tile of the category bar – a small ring (a check inside once complete, with a bounce), the key (or a
+/// symbol) above the name. Chosen: a full fill that glides between the tiles with white on it; else the inset surface.
+private struct ChipTile: View {
+    let top: Text
+    let title: String
+    let progress: Double
+    /// The ring on the inset surface (the goal's colour, the accent for "Abschluss").
+    let tint: Color
+    /// The check on the inset surface – the readable variant of `tint`.
+    let ink: Color
+    let complete: Bool
+    let selected: Bool
+    /// Behind white text (≥ 5:1): `GoalPalette.fill`, `accentFill`.
+    let selectedFill: Color
+    let namespace: Namespace.ID
+    /// R67: grows with the system text size; identical at the standard size.
+    @ScaledMetric(relativeTo: .caption) private var ringSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 44
+
+    static let selectionID = "today.chip.selection"
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+    }
+
+    private var textColor: Color { selected ? Color.white : Color.primary }
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            MiniFill(fill: progress, inverted: selected, tint: tint, size: ringSize, lineWidth: 3,
+                     complete: complete, checkColor: ink)
+            VStack(alignment: .leading, spacing: 0) {
+                top
+                    .font(.system(.caption, design: .rounded).weight(.heavy))
+                    .monospacedDigit()
+                // v13: full white on the fill – 90 % white could fall under 4.5:1 for 11-pt text.
+                Text(title)
+                    .font(.badgeLabel)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .opacity(selected ? 1 : 0.75)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, Space.xs)
+        .frame(minHeight: height)
+        .foregroundStyle(textColor)
+        .background { surface }
+        .contentShape(shape)
+    }
+
+    /// The chosen fill is one view that moves from tile to tile.
+    @ViewBuilder
+    private var surface: some View {
+        if selected {
+            shape
+                .fill(selectedFill)
+                .matchedGeometryEffect(id: ChipTile.selectionID, in: namespace)
+        } else {
+            shape
+                .fill(Color.surfaceInset)
+        }
     }
 }
 
@@ -912,20 +1047,32 @@ private struct CategoryEntryTrailing: View {
     static let completeHelp = "Alles erfasst – heute nichts zu werten"
 }
 
+/// A small fill ring. v13 (H5): the signature `ProgressRing`; white on a chosen tile; with `complete` a check in the
+/// middle that bounces when it arrives.
 private struct MiniFill: View {
     let fill: Double
     var inverted = false
     var tint: Color = Brand.accent
+    var size: CGFloat = 12
+    var lineWidth: CGFloat = 2.5
+    var complete = false
+    /// v13: the check on the inset surface (on a chosen tile it is white).
+    var checkColor: Color = Brand.accent
+
+    private var ringTint: Color { inverted ? Color.white : tint }
+    private var ringTrack: Color { ringTint.opacity(0.3) }
+    private var shownCheck: Color { inverted ? Color.white : checkColor }
 
     var body: some View {
-        ZStack {
-            Circle().stroke((inverted ? Color.white : tint).opacity(0.3), lineWidth: 2.5)
-            Circle()
-                .trim(from: 0, to: CGFloat(fill))
-                .stroke(inverted ? Color.white : tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+        ProgressRing(progress: fill, tint: ringTint, lineWidth: lineWidth, track: ringTrack) {
+            // v13: always there (hidden), so the bounce sees the category become complete.
+            Image(systemName: "checkmark")
+                .font(.system(size: size * 0.42, weight: .heavy))
+                .foregroundStyle(shownCheck)
+                .opacity(complete ? 1 : 0)
+                .symbolEffect(.bounce, value: complete)
         }
-        .frame(width: 12, height: 12)
+        .frame(width: size, height: size)
     }
 }
 
@@ -986,6 +1133,7 @@ struct CategoryPage: View {
 
     @Environment(AppModel.self) private var app
     @Environment(HealthService.self) private var health
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TodaySettings.askConditionalsKey) private var askConditionals = false
     @State private var showsInfo = false
     @State private var showsSecondary = false
@@ -1030,6 +1178,9 @@ struct CategoryPage: View {
         if showsDone { items += groups.doneThisWeek }
         return items
     }
+
+    /// v13: numbers and sentences roll to their new value – not with "Bewegung reduzieren".
+    private var numberAnimation: Animation? { reduceMotion ? nil : Motion.tap }
 
     /// The power-hours section shows for work categories and wherever work was logged today.
     private var showsWorkSection: Bool {
@@ -1330,11 +1481,13 @@ struct CategoryPage: View {
 
     // MARK: Head (R38, R74)
 
-    /// "3 von 5"; the interim score once everything is recorded.
-    private func statusText(_ entry: CategoryDay) -> String {
-        if entry.due == 0 { return "nichts fällig" }
-        if entry.isComplete { return "\(entry.due) von \(entry.due) · \(Format.score(entry.score, outOf: false))" }
-        return "\(entry.due - entry.blank) von \(entry.due)"
+    /// v13 (H2): the head's progress as one short sentence beside the ring ("3/4") – "Noch 1 offen", "Alles erfasst ·
+    /// Zwischenstand 7,5" (the interim score once everything is recorded), "Heute nichts fällig".
+    private func progressSentence(_ entry: CategoryDay) -> String {
+        if entry.due == 0 { return "Heute nichts fällig" }
+        guard entry.isComplete else { return "Noch \(entry.blank) offen" }
+        guard let score = entry.score else { return "Alles erfasst" }
+        return "Alles erfasst · Zwischenstand \(Format.score(score))"
     }
 
     private func spokenStatus(_ entry: CategoryDay) -> String {
@@ -1352,67 +1505,23 @@ struct CategoryPage: View {
         return lines.joined(separator: "\n")
     }
 
-    /// The category head in its goal's colour (R38): key and title, "3 von 5", a small ring, ⓘ for
+    /// The category head in its goal's colour (R38): the ring with "3/4", the title, the key and a sentence, ⓘ for
     /// details, and "Alle …" – or, once everything is recorded, "Weiter: 1.2" / "Zum Abschluss" (R74).
-    /// "Alle leeren" sits in the head's context menu. v11 P5.18 (KR2-9): a long title takes a second
-    /// line instead of being cut ("Ernährung und Gewicht" whole).
+    /// "Alle leeren" sits in the head's context menu. v11 P5.18 (KR2-9): a long title takes more lines instead of
+    /// being cut ("Ernährung und Gewicht" whole). v13 (H2): the title in the display role, the 44-pt signature ring
+    /// leading; the category becoming complete answers with `.success` (H3).
     private func header(_ entry: CategoryDay, tickable: [PlanItem]) -> some View {
         let isComplete: Bool = entry.due > 0 && entry.isComplete
         let marked: [PlanItem] = tickable.filter { context.recordedMark($0, on: day) != nil }
         let info: String = infoText
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: Space.s) {
-                KeyBadge(key: category.key, filled: true)
-                Text(category.title)
-                    .font(.cardTitle)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(1)
-                Spacer(minLength: Space.xs)
-                if entry.knockedOut || entry.overridden {
-                    Image(systemName: entry.overridden ? "hand.raised.fill" : "exclamationmark.octagon.fill")
-                        .font(.caption)
-                        .foregroundStyle(GoalPalette.ink(goal: category.key))
-                        .accessibilityLabel(entry.overridden ? "Eigene Wertung" : "Null-Regel")
-                }
-                Text(statusText(entry))
-                    .font(.metricInline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityLabel(spokenStatus(entry))
+        let completion: CategoryCompletion = CategoryCompletion(day: day, complete: isComplete)
+        return VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .center, spacing: Space.m) {
                 CategoryHeadRing(entry: entry, tint: category.color)
-                if !info.isEmpty {
-                    Button {
-                        withAnimation(.snappy) { showsInfo.toggle() }
-                    } label: {
-                        Image(systemName: showsInfo ? "info.circle.fill" : "info.circle")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Details zu \(category.title)")
-                }
-                if isComplete {
-                    Button(action: goToNextPage) {
-                        Text(headNextTitle)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Brand.accent)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(.surfaceCard, in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                } else if !tickable.isEmpty {
-                    QuickAllMenu(items: tickable, day: day, context: context, scope: category.title, title: "Alle …",
-                                 onTint: true, offersClear: false)
-                        .frame(width: 34, height: 28)
-                }
+                headTitle(entry)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                headActions(tickable: tickable, info: info, isComplete: isComplete)
             }
             if showsInfo, !info.isEmpty {
                 Text(info)
@@ -1423,11 +1532,14 @@ struct CategoryPage: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, Space.m)
         .frame(minHeight: 48)
         // v12 (H1): the goal's colour as a calm surface – no gradient, no coloured shadow; the text stays primary.
         .background(GoalPalette.soft(goal: category.key), in: .rect(cornerRadius: Radius.card, style: .continuous))
         .padding(.vertical, 2)
+        .sensoryFeedback(.success, trigger: completion) { old, new in
+            old.day == new.day && new.complete && !old.complete
+        }
         .contextMenu {
             if !marked.isEmpty {
                 Button("Alle leeren (\(marked.count))", systemImage: "circle.dashed", role: .destructive) {
@@ -1436,32 +1548,105 @@ struct CategoryPage: View {
             }
         }
     }
+
+    /// v13 (H2): the title in the display role; below it the key and the progress sentence.
+    private func headTitle(_ entry: CategoryDay) -> some View {
+        let sentence: String = progressSentence(entry)
+        return VStack(alignment: .leading, spacing: Space.xxs) {
+            Text(category.title)
+                .font(.displayTitle)
+                .foregroundStyle(.primary)
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                KeyBadge(key: category.key, filled: true)
+                if entry.knockedOut || entry.overridden {
+                    Image(systemName: entry.overridden ? "hand.raised.fill" : "exclamationmark.octagon.fill")
+                        .font(.caption)
+                        .foregroundStyle(GoalPalette.ink(goal: category.key))
+                        .accessibilityLabel(entry.overridden ? "Eigene Wertung" : "Null-Regel")
+                }
+                Text(sentence)
+                    .font(.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .contentTransition(.numericText())
+                    .animation(numberAnimation, value: sentence)
+                    .accessibilityLabel(spokenStatus(entry))
+            }
+        }
+    }
+
+    /// v13: ⓘ and "Alle …" – or "Weiter: 1.2" / "Zum Abschluss" once everything is recorded (R74).
+    private func headActions(tickable: [PlanItem], info: String, isComplete: Bool) -> some View {
+        HStack(spacing: Space.s) {
+            if !info.isEmpty {
+                Button {
+                    withAnimation(.snappy) { showsInfo.toggle() }
+                } label: {
+                    Image(systemName: showsInfo ? "info.circle.fill" : "info.circle")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Details zu \(category.title)")
+            }
+            if isComplete {
+                Button(action: goToNextPage) {
+                    Text(headNextTitle)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Brand.accent)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.surfaceCard, in: .capsule)
+                }
+                .buttonStyle(.plain)
+            } else if !tickable.isEmpty {
+                QuickAllMenu(items: tickable, day: day, context: context, scope: category.title, title: "Alle …",
+                             onTint: true, offersClear: false)
+                    .frame(width: 34, height: 28)
+            }
+        }
+    }
 }
 
-/// The small ring in a category head (28 pt, R38): v12 (H1) in the goal's colour on the soft head, a check once
-/// everything is recorded.
+/// v13 (H3): what the head's `.success` watches – a category becoming complete on the same day (not a page that
+/// moves to another day).
+private struct CategoryCompletion: Equatable {
+    let day: DayKey
+    let complete: Bool
+}
+
+/// The ring in a category head. v13 (H2, H5): the signature ring in the goal's colour, 44 pt, with "3/4" (recorded
+/// of due) in the middle in rounded tabular digits; it fills on appear and the count rolls.
 private struct CategoryHeadRing: View {
     let entry: CategoryDay
     var tint: Color = Brand.accent
+    var size: CGFloat = 44
 
     private var fill: Double { entry.due > 0 ? entry.fill : 0 }
-    private var isComplete: Bool { entry.due > 0 && entry.isComplete }
+
+    private var countText: String {
+        guard entry.due > 0 else { return "–" }
+        return "\(entry.due - entry.blank)/\(entry.due)"
+    }
 
     var body: some View {
-        ZStack {
-            Circle().stroke(tint.opacity(0.25), lineWidth: 3.5)
-            Circle()
-                .trim(from: 0, to: CGFloat(fill))
-                .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            if isComplete {
-                Image(systemName: "checkmark")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(.primary)
-            }
+        ProgressRing(progress: fill, tint: tint, lineWidth: 5, track: tint.opacity(0.25)) {
+            Text(countText)
+                .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .padding(.horizontal, 6)
         }
-        .frame(width: 28, height: 28)
-        .animation(.snappy, value: entry.fill)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
@@ -1671,6 +1856,9 @@ struct MarkBar: View {
     var compact = false
     let onSet: (Mark?) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// v13 (H3): counts the taps that clear the mark – they answer with the selection tick (setting one answers in
+    /// the button with a light impact).
+    @State private var clearCount = 0
 
     /// R67: 2 × 2 from AX1 on, so no word is cut off.
     private var usesGrid: Bool {
@@ -1692,7 +1880,7 @@ struct MarkBar: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: mark)
+        .sensoryFeedback(.selection, trigger: clearCount)
     }
 
     private var buttons: some View {
@@ -1700,8 +1888,18 @@ struct MarkBar: View {
             MarkOptionButton(option: option, selected: mark == option, answered: mark != nil,
                              suggested: suggestion == option && mark == nil,
                              isProgress: isProgress, compact: compact) {
-                onSet(mark == option ? nil : option)
+                choose(option)
             }
+        }
+    }
+
+    /// v13: tapping the chosen mark clears it, any other sets it.
+    private func choose(_ option: Mark) {
+        if mark == option {
+            clearCount += 1
+            onSet(nil)
+        } else {
+            onSet(option)
         }
     }
 }
@@ -1732,6 +1930,10 @@ private struct MarkOptionButton: View {
     let action: () -> Void
     @Environment(\.markKeyHints) private var showsKeyHints
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// v13 (H3): counts the taps that set this mark – the symbol bounces and a light impact answers (clearing is
+    /// answered by `MarkBar`).
+    @State private var setCount = 0
     /// R67: the height grows with the system text size, identical at the standard size.
     @ScaledMetric(relativeTo: .body) private var regularHeight: CGFloat = 44
     #if os(macOS)
@@ -1782,8 +1984,11 @@ private struct MarkOptionButton: View {
         return suggested ? "Vorschlag aus dem Messwert" : ""
     }
 
+    /// v13 (H3): the chosen fill glides in with the tap's motion – not with "Bewegung reduzieren".
+    private var fillAnimation: Animation? { reduceMotion ? nil : Motion.tap }
+
     var body: some View {
-        Button(action: action) {
+        Button(action: tap) {
             face
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(fill, in: .rect(cornerRadius: Radius.control, style: .continuous))
@@ -1793,14 +1998,21 @@ private struct MarkOptionButton: View {
                             .strokeBorder(textTint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     }
                 }
-                .animation(.snappy(duration: 0.18), value: selected)
+                .animation(fillAnimation, value: selected)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: setCount)
         .help(helpText)
         .accessibilityLabel(word)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(hint)
+    }
+
+    /// v13: a tap on a mark that isn't chosen sets it: count it for the bounce and the impact, then act.
+    private func tap() {
+        if !selected { setCount += 1 }
+        action()
     }
 
     @ViewBuilder
@@ -1810,6 +2022,7 @@ private struct MarkOptionButton: View {
                 Image(systemName: symbol)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(symbolColor)
+                    .symbolEffect(.bounce, value: setCount)
                 Text(word)
                     .font(.badgeLabel)
                     .foregroundStyle(wordColor)
@@ -1822,6 +2035,7 @@ private struct MarkOptionButton: View {
                 Image(systemName: symbol)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(symbolColor)
+                    .symbolEffect(.bounce, value: setCount)
                 Text(word)
                     .font(.badgeLabel)
                     .foregroundStyle(wordColor)
@@ -2554,6 +2768,10 @@ struct DayPageSections: View {
     @Environment(AppModel.self) private var app
     @Environment(HealthService.self) private var health
     @AppStorage(TodaySettings.askConditionalsKey) private var askConditionals = false
+    /// v13 (H4): the day's ring grows with the text size (up to `maxRingSize`); 64 pt at the standard size.
+    @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 64
+
+    private static let maxRingSize: CGFloat = 96
 
     /// "Alles erfasst – bereit zum Abschließen." · "3 Punkte sind noch offen."
     private func openText(_ overall: DayOverall?) -> String {
@@ -2565,24 +2783,36 @@ struct DayPageSections: View {
         return "\(count) noch offen."
     }
 
+    /// v13 (H4): the head's title – "Abschluss", "Tag abgeschlossen", or the day type ("Krank") on a day that doesn't
+    /// count.
+    private func headTitle(closed: Bool) -> String {
+        if context.isExcused(day) { return context.excusedName(day) }
+        return closed ? "Tag abgeschlossen" : "Abschluss"
+    }
+
+    /// v13 (H4): the head's one sentence – what is open, the score once closed, or that the day doesn't count.
+    private func headSentence(closed: Bool, overall: DayOverall?) -> String {
+        if context.isExcused(day) { return "Der Tag zählt nicht. Abschließen ist nicht nötig." }
+        if closed { return "Tageswertung \(Format.score(overall?.score, outOf: true))" }
+        return openText(overall)
+    }
+
+    /// v13: the day type's symbol in the head's ring on a sick or holiday day (v8).
+    private var excusedSymbol: String? {
+        context.isExcused(day) ? DayTypes.symbol(for: context.dayType(day)) : nil
+    }
+
     var body: some View {
-        let closed = context.isClosed(day)
-        let overall = context.score.days[day]
+        let closed: Bool = context.isClosed(day)
+        let overall: DayOverall? = context.score.days[day]
         let loose = context.measures.filter { $0.categoryKey.isEmpty && $0.days.contains(day.weekday) }
         let waiting = askConditionals ? context.unansweredConditionals(on: day) : []
 
         if context.hasPlan {
             Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    if closed {
-                        Label("Tag abgeschlossen · \(Format.score(overall?.score, outOf: true))", systemImage: "checkmark.seal.fill")
-                            .font(.headline)
-                            .foregroundStyle(Brand.accent)
-                    } else {
-                        Text(openText(overall))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                VStack(alignment: .leading, spacing: Space.m) {
+                    closingHead(closed: closed, overall: overall)
+                    // v13: the one primary action of the page.
                     Button {
                         app.sheet = .closeDay(day)
                     } label: {
@@ -2591,7 +2821,7 @@ struct DayPageSections: View {
                     }
                     .thaliaPrimaryAction()
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Space.xs)
                 // CI run 56: the row's separator began at the button's title (mid-row on the Mac) – it starts at the row's edge.
                 .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
                 if !waiting.isEmpty {
@@ -2605,10 +2835,11 @@ struct DayPageSections: View {
                 if !tickable.isEmpty, !closed {
                     QuickAllMenu(items: tickable, day: day, context: context, scope: "heute", title: "Alle offenen Punkte des Tages …")
                 }
-            } header: {
-                Text("Abschluss")
             } footer: {
-                Text("Die Tageswertung erscheint, wenn der Tag abgeschlossen ist.")
+                // v13 (H4): the explanation as one calm line – only while there is a score to wait for.
+                if !closed, !context.isExcused(day) {
+                    InfoNote("Die Tageswertung erscheint, wenn der Tag abgeschlossen ist.")
+                }
             }
         }
 
@@ -2616,11 +2847,13 @@ struct DayPageSections: View {
         UnassignedWorkSection(context: context, day: day)
 
         if showsMeasures, !loose.isEmpty {
-            Section("Weitere Messwerte") {
+            Section {
                 ForEach(loose) { measure in
                     MeasureRow(measure: measure, context: context, day: day,
                                healthSuggestion: context.dayValue(measure, on: day) == nil ? health.suggestion(code: measure.code, day: day) : nil)
                 }
+            } header: {
+                SectionHeader("Weitere Messwerte")
             }
         }
 
@@ -2658,8 +2891,40 @@ struct DayPageSections: View {
                 Label("Notiz, Auslöser, Erfolg oder Idee", systemImage: "plus")
             }
         } header: {
-            Text("Notizen")
+            SectionHeader("Notizen")
         }
+    }
+
+    /// v13 (H4): the page's head – the day's signature ring in the accent ("73 %" erfasst, the score once closed, the
+    /// day type's symbol on a day that doesn't count), the title in the display role and one sentence.
+    private func closingHead(closed: Bool, overall: DayOverall?) -> some View {
+        let shownScore: Double? = closed ? overall?.score : nil
+        let sentence: String = headSentence(closed: closed, overall: overall)
+        let size: CGFloat = min(ringSize, DayPageSections.maxRingSize)
+        return HStack(alignment: .center, spacing: Space.l) {
+            FillRing(fill: overall?.coverage ?? 0, score: shownScore, size: size, lineWidth: 7,
+                     excusedSymbol: excusedSymbol, showsValue: true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    if closed {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(Brand.accent)
+                            .accessibilityHidden(true)
+                    }
+                    Text(headTitle(closed: closed))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.displayTitle)
+                if !sentence.isEmpty {
+                    Text(sentence)
+                        .font(.rowDetail)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
