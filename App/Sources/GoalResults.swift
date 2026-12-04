@@ -148,6 +148,17 @@ enum ResultTexts {
     /// v11 P7.7: the footer of "Ergebnisse" without a quick action, when a result counts through the reading list.
     static let listFooter = "Bücher zählen über die Leseliste: fertig ist ein Buch mit der letzten Seite unter „Lesen“ oder mit „Fertig“ im Buch-Fenster."
 
+    /// v13 (D15): the reading-list footer as one line and the rest behind "Mehr" (`InfoNote`).
+    static let listFooterSummary = "Bücher zählen über die Leseliste."
+    static let listFooterDetail = "Fertig ist ein Buch mit der letzten Seite unter „Lesen“ oder mit „Fertig“ im Buch-Fenster."
+
+    /// v13 (D15): `sectionFooter` as a summary and an optional rest – only the long reading-list footer folds.
+    static func sectionFooterNote(_ results: [GoalResult], captureDay: DayKey, today: DayKey) -> (summary: String, detail: String?)? {
+        guard let text = sectionFooter(results, captureDay: captureDay, today: today) else { return nil }
+        if text == listFooter { return (summary: listFooterSummary, detail: listFooterDetail) }
+        return (summary: text, detail: nil)
+    }
+
     /// v11 P7.7: the footer of the goal page's "Ergebnisse" from what it shows – nil when nothing needs saying.
     /// With quick actions the capture day, and how another date goes: "Eintrag mit Datum…" where a tick or +1 is
     /// shown, else "Wert eintragen" asks for the date.
@@ -392,6 +403,86 @@ struct ResultStatusTag: View {
     }
 }
 
+/// v13 (Z1–Z3, DESIGN-v13 §2): the one progress bar of the goal screens – a capsule on a soft track, filled with a
+/// gradient in one colour (lighter → full). It grows from zero on appear and follows changes with a spring (both off
+/// with "Bewegung reduzieren"). `marks` (0…1) cut a small gap where a segment begins (the year card).
+struct GoalsCapsuleBar: View {
+    let progress: Double
+    var tint: Color = Brand.accent
+    var height: CGFloat = 6
+    /// Fractions 0…1 with a small gap in the bar (segment starts).
+    var marks: [Double] = []
+    /// VoiceOver's name for the bar ("Zieljahr"); nil hides it where the row already says the value.
+    var spokenLabel: String?
+    /// Grow from zero on appear (off for images rendered off screen).
+    var animatesIn = true
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    init(progress: Double, tint: Color = Brand.accent, height: CGFloat = 6, marks: [Double] = [],
+         spokenLabel: String? = "Fortschritt", animatesIn: Bool = true) {
+        self.progress = progress
+        self.tint = tint
+        self.height = height
+        self.marks = marks
+        self.spokenLabel = spokenLabel
+        self.animatesIn = animatesIn
+    }
+
+    private var clamped: Double { min(1, max(0, progress.isFinite ? progress : 0)) }
+    private var shown: Double { (appeared || !animatesIn || reduceMotion) ? clamped : 0 }
+
+    /// Lighter at the start, the full colour at the end of the filled part.
+    private var fillStyle: LinearGradient {
+        let start: Color = tint.mix(with: .white, by: 0.28)
+        return LinearGradient(colors: [start, tint], startPoint: .leading, endPoint: .trailing)
+    }
+
+    private var spokenText: String { spokenLabel ?? "" }
+
+    /// "38 %".
+    private var percentText: String {
+        let percent: Int = Int((clamped * 100).rounded())
+        return "\(percent) %"
+    }
+
+    /// A filled part never shrinks below a round dot; nothing at 0.
+    private func fillWidth(_ width: CGFloat) -> CGFloat {
+        guard shown > 0 else { return 0 }
+        return max(height, width * CGFloat(shown))
+    }
+
+    private func markOffset(_ mark: Double, width: CGFloat) -> CGFloat {
+        width * CGFloat(min(1, max(0, mark))) - 1
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(tint.opacity(0.16))
+                Capsule()
+                    .fill(fillStyle)
+                    .frame(width: fillWidth(proxy.size.width))
+                ForEach(marks.indices, id: \.self) { index in
+                    Rectangle()
+                        .fill(Color.surfaceCard)
+                        .frame(width: 2)
+                        .offset(x: markOffset(marks[index], width: proxy.size.width))
+                }
+            }
+        }
+        .frame(height: height)
+        .animation(reduceMotion ? nil : Motion.reveal, value: shown)
+        .onAppear { appeared = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenText)
+        .accessibilityValue(percentText)
+        .accessibilityHidden(spokenLabel == nil)
+    }
+}
+
 /// "✓ ab 8" – a category's week score is 8,00 or more (rounded like on screen, `GoalTrack.isGood`).
 struct GoodWeekBadge: View {
     var body: some View {
@@ -422,26 +513,28 @@ struct GoalResultRow: View {
     private var barColor: Color { StatusTint(progress.status).color }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            // v13 (Z3): a result reads like a card – title in `cardTitle`, the status pill on the right.
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.cardTitle)
                     .lineLimit(2)
-                Spacer(minLength: 6)
+                Spacer(minLength: Space.s)
                 ResultStatusTag(status: progress.status, isLimit: progress.isLimit)
             }
             Text(progress.text)
-                .font(.caption)
+                .font(.rowMeta)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
             if usesHealthElsewhere {
                 Text(GoalResultRow.healthElsewhereText)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
             if let fraction = progress.fraction, result.kind != .check {
-                ProgressView(value: min(1, max(0, fraction)))
-                    .tint(barColor)
+                // v13: the capsule bar with a gradient in the status colour.
+                GoalsCapsuleBar(progress: fraction, tint: barColor)
+                    .padding(.top, Space.xs)
             }
         }
         .accessibilityElement(children: .combine)
@@ -497,45 +590,28 @@ struct GoalResultsSection: View {
     /// New from a segment that hasn't begun yet.
     private var upcoming: [GoalResult] { context.upcomingResults(of: goal) }
 
+    /// v13 (Z3): each result is a card of its own (a section) – title, status pill, bar and its quick action together;
+    /// "Ergebnisse" heads the first one, "Ergebnis anlegen" and the footer close the list.
     var body: some View {
+        ForEach(results, id: \.id) { result in
+            Section {
+                resultLink(result)
+                resultAction(result)
+            } header: {
+                header(for: result.id)
+            }
+        }
+        ForEach(upcoming, id: \.id) { result in
+            Section {
+                upcomingLink(result)
+            } header: {
+                header(for: result.id)
+            }
+        }
         Section {
             if results.isEmpty && upcoming.isEmpty {
-                Text("Noch keine Ergebnisse. Ein Ergebnis hält fest, was am Ende stehen soll – zum Beispiel „10 Bücher“, „Website online“ oder ein Zielwert.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(results, id: \.id) { result in
-                NavigationLink {
-                    ResultDetailView(resultID: result.id)
-                } label: {
-                    GoalResultRow(result: result, progress: table.progress(result), tint: goal.color,
-                                  usesHealthElsewhere: table.usesHealthElsewhere(result))
-                }
-                .contextMenu { menu(result) }
-                if let action = ResultTexts.quickAction(result) {
-                    quickRow(result, action: action)
-                } else if ResultSourceType(result.resultSource) == .list {
-                    // "Bücher 3 von 10 →" – the reading list counts (§1.3.4).
-                    NavigationLink {
-                        ReadingListView()
-                    } label: {
-                        Label("Leseliste", systemImage: "books.vertical")
-                            .font(.subheadline)
-                    }
-                }
-            }
-            ForEach(upcoming, id: \.id) { result in
-                NavigationLink {
-                    ResultDetailView(resultID: result.id)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(result.title)
-                        Text(ResultTexts.upcomingNote(result, segments: context.segments))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .contextMenu { menu(result) }
+                InfoNote("Noch keine Ergebnisse.",
+                         detail: "Ein Ergebnis hält fest, was am Ende stehen soll – zum Beispiel „10 Bücher“, „Website online“ oder ein Zielwert.")
             }
             Button {
                 onSheet(ResultSheet(kind: .edit(nil, goalKey: goal.key)))
@@ -543,17 +619,82 @@ struct GoalResultsSection: View {
                 Label("Ergebnis anlegen", systemImage: "plus")
             }
         } header: {
-            Text("Ergebnisse")
+            header(for: "")
         } footer: {
-            if let footer {
-                Text(footer)
+            footerView
+        }
+    }
+
+    /// The result whose card carries the head "Ergebnisse" – the first one; "" (the closing section) without any.
+    private var headerOwner: String {
+        if let first = results.first { return first.id }
+        return upcoming.first?.id ?? ""
+    }
+
+    @ViewBuilder
+    private func header(for id: String) -> some View {
+        if id == headerOwner {
+            SectionHeader("Ergebnisse")
+        }
+    }
+
+    private func resultLink(_ result: GoalResult) -> some View {
+        NavigationLink {
+            ResultDetailView(resultID: result.id)
+        } label: {
+            GoalResultRow(result: result, progress: table.progress(result), tint: goal.color,
+                          usesHealthElsewhere: table.usesHealthElsewhere(result))
+        }
+        .contextMenu { menu(result) }
+    }
+
+    /// The quick action ("Abhaken", "+1", "Wert eintragen") or, for a reading-list result, the way to the list.
+    @ViewBuilder
+    private func resultAction(_ result: GoalResult) -> some View {
+        if let action = ResultTexts.quickAction(result) {
+            quickRow(result, action: action)
+        } else if ResultSourceType(result.resultSource) == .list {
+            // "Bücher 3 von 10 →" – the reading list counts (§1.3.4).
+            NavigationLink {
+                ReadingListView()
+            } label: {
+                Label("Leseliste", systemImage: "books.vertical")
+                    .font(.rowDetail)
             }
         }
     }
 
+    private func upcomingLink(_ result: GoalResult) -> some View {
+        NavigationLink {
+            ResultDetailView(resultID: result.id)
+        } label: {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(result.title)
+                    .font(.cardTitle)
+                Text(ResultTexts.upcomingNote(result, segments: context.segments))
+                    .font(.rowMeta)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .contextMenu { menu(result) }
+    }
+
     /// v11 P7.7: from what the section shows – no "Eintrag mit Datum…" where there is no such button.
-    private var footer: String? {
-        ResultTexts.sectionFooter(results, captureDay: app.captureDay, today: app.today)
+    /// v13: the long reading-list footer folds into an `InfoNote`.
+    @ViewBuilder
+    private var footerView: some View {
+        if let note = footerNote {
+            if let detail = note.detail {
+                InfoNote(note.summary, detail: detail)
+            } else {
+                Text(note.summary)
+                    .font(.hint)
+            }
+        }
+    }
+
+    private var footerNote: (summary: String, detail: String?)? {
+        ResultTexts.sectionFooterNote(results, captureDay: app.captureDay, today: app.today)
     }
 
     /// "Abhaken" · "+1" · "Wert eintragen", and "Eintrag mit Datum…".
@@ -572,7 +713,7 @@ struct GoalResultsSection: View {
                 }
             }
         }
-        .font(.subheadline)
+        .font(.rowDetail)
         .buttonStyle(.borderless)
     }
 
@@ -716,20 +857,25 @@ struct ResultDetailContent: View {
                 LabeledContent("Quelle", value: result.resultSource.label)
                 if !result.note.isEmpty {
                     Text(result.note)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                Text(goalTitle)
+                SectionHeader(goalTitle)
             } footer: {
-                Text("Ergebnisse messen, was am Ende steht – die Wochenwertung misst das Verhalten. Das Tempo ist nur ein Vergleich, keine Aufforderung.")
+                // v13 (D15): the explanation folds after its first sentence.
+                InfoNote("Ergebnisse messen, was am Ende steht.",
+                         detail: "Die Wochenwertung misst das Verhalten. Das Tempo ist nur ein Vergleich, keine Aufforderung.")
             }
 
             if !segmentLines.isEmpty {
-                Section("Je Abschnitt") {
+                Section {
                     ForEach(segmentLines, id: \.title) { line in
                         LabeledContent(line.title, value: line.value)
+                            .monospacedDigit()
                     }
+                } header: {
+                    SectionHeader("Je Abschnitt")
                 }
             }
 
@@ -748,7 +894,7 @@ struct ResultDetailContent: View {
                         Label("Leseliste", systemImage: "books.vertical")
                     }
                 } header: {
-                    Text("Zählt")
+                    SectionHeader("Zählt", trailing: countedTrailing)
                 }
             }
 
@@ -773,6 +919,12 @@ struct ResultDetailContent: View {
             GoalEntryEditor(entry: target.entry, result: result)
                 .thaliaLocalSheet(app)
         }
+    }
+
+    /// "3" next to "Zählt"; nothing without a counted book.
+    private var countedTrailing: String? {
+        let count: Int = countedBooks.count
+        return count > 0 ? "\(count)" : nil
     }
 
     private var entriesSection: some View {
@@ -806,23 +958,26 @@ struct ResultDetailContent: View {
                 Label("Eintrag mit Datum…", systemImage: "calendar.badge.plus")
             }
         } header: {
-            Text("Einträge")
+            SectionHeader("Einträge")
         } footer: {
             Text("Antippen ändert Datum, Wert oder Notiz – auch rückwirkend.")
+                .font(.hint)
         }
     }
 
     private func entryRow(_ entry: GoalEntry) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(entry.day.shortLabel)
-                .font(.subheadline.weight(.semibold))
+                .font(.rowDetail.weight(.semibold))
+                .foregroundStyle(.secondary)
                 .frame(minWidth: 96, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                // v13: the amount in the rounded number role.
                 Text(ResultTexts.entryText(entry, result: result))
-                    .monospacedDigit()
+                    .font(.metricInline)
                 if !entry.note.isEmpty {
                     Text(entry.note)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             }

@@ -69,34 +69,6 @@ struct ReviewContent: View {
         _settings = Query(filter: #Predicate<AppSetting> { $0.key.starts(with: prefix) })
     }
 
-    /// The week scores as bars; v10: a dashed line with its name where a later segment begins.
-    /// CI run 56: the name stays inside the chart – above it, it was cut off at the chart's top edge.
-    private static func scoreChart(_ points: [ScorePoint], starts: [ReviewSegmentStart]) -> some View {
-        Chart {
-            ForEach(points) { point in
-                BarMark(x: .value("Woche", point.label), y: .value("Wertung", point.score))
-                    .foregroundStyle(by: .value("Modell", point.series))
-                    .annotation(position: .top) {
-                        Text(ReviewContent.barLabel(point))
-                            .font(.system(.caption2, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            ForEach(starts) { start in
-                RuleMark(x: .value("Woche", start.label))
-                    .foregroundStyle(Color.secondary.opacity(0.6))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                    .annotation(position: .top, alignment: .leading, spacing: 2,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        Text(start.title)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-        }
-    }
-
     /// v10 (§1.4.3): where a later segment begins among the chart's weeks – a line with its name.
     private func segmentStarts(_ points: [ScorePoint]) -> [ReviewSegmentStart] {
         guard current.segments.hasSeveral else { return [] }
@@ -164,11 +136,6 @@ struct ReviewContent: View {
         return Array(result.sorted { $0.week < $1.week }.suffix(16))
     }
 
-    /// The number above a bar; "–" over a sick/holiday week (its bar is a pale full column).
-    private static func barLabel(_ point: ScorePoint) -> String {
-        point.isExcused ? "–" : Format.score(point.score)
-    }
-
     /// v9: weeks without items whose archive setting holds grades – their rows say "Archiv" (decision 9),
     /// as in the PDF report (a week with items is scored by them). Read once per body. v11 P6.10: the weeks
     /// with items among them in one fetch, not one per week.
@@ -204,50 +171,33 @@ struct ReviewContent: View {
         List {
             if points.count > 0 {
                 Section {
-                    ReviewContent.scoreChart(points, starts: starts)
-                    .chartForegroundStyleScale([
-                        "vor KW42": Color.secondary.opacity(0.45),
-                        "gleich gewichtet": Brand.accent,
-                        "laufend": Brand.accent.opacity(0.45),
-                        "nicht abgeschlossen": StatusTint(kind: .behind).color,
-                        "entschuldigt": Color.secondary.opacity(0.16), // WeekScore.excusedLabel
-                    ])
-                    .chartYScale(domain: 0...10)
-                    .chartXAxis {
-                        // v12 (R2): "45" instead of "KW45", so 16 weeks fit an iPhone without overlapping.
-                        AxisMarks { value in
-                            AxisValueLabel {
-                                if let label = value.as(String.self) { Text(GoalScoreSparkline.axisWeek(label)) }
-                            }
-                            .font(.caption2)
-                        }
-                    }
-                    .frame(height: 190)
-                    .padding(.vertical, 6)
+                    // v13 (R1): rounded columns with a one-colour gradient, a calm legend of the series shown.
+                    ReviewScoreChart(points: points, starts: starts)
+                        .padding(.vertical, Space.s)
                 } header: {
                     // v12 (R1): one head form; the long reading aid moved into "Wie wird gerechnet?".
                     SectionHeader("Wochenwertungen", action: (title: "Wie wird gerechnet?", run: showScoring))
                 } footer: {
-                    Text("Vor KW42 galt ein anderes Modell; Krank- und Urlaubswochen zählen nicht.")
-                        .font(.hint)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // v13 (D15): one line, the model change behind "Mehr".
+                    InfoNote("Krank- und Urlaubswochen zählen nicht.",
+                             detail: "Vor KW42 galt ein anderes Modell – diese Wochen stehen grau daneben und sind nicht direkt vergleichbar.")
                 }
             }
 
             Section {
                 let ideas: [DayNote] = ideaNotes.isEmpty ? [] : app.store.parkedIdeas()
                 if ideas.isEmpty {
-                    Text("Noch keine geparkten Ideen. Notizen der Art „Idee“ sammeln sich hier bis zur Zielüberprüfung.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    InfoNote("Noch keine geparkten Ideen.",
+                             detail: "Notizen der Art „Idee“ sammeln sich hier bis zur Zielüberprüfung.")
                 }
                 ForEach(ideas) { note in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                         Text(ideaDate(note))
-                            .font(.caption.weight(.semibold))
+                            .font(.rowMeta.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .frame(width: 90, alignment: .leading)
                         Text(note.text)
+                            .font(.rowDetail)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -257,8 +207,8 @@ struct ReviewContent: View {
 
             Section {
                 if weeks.isEmpty {
-                    Text("Noch keine Wochen. Importiere einen Wochenplan – oder trage vergangene Wochen nach: abgehakt, mit Krank/Urlaub-Tagen oder nur mit der Wochenwertung.")
-                        .foregroundStyle(.secondary)
+                    InfoNote("Noch keine Wochen.",
+                             detail: "Importiere einen Wochenplan – oder trage vergangene Wochen nach: abgehakt, mit Krank/Urlaub-Tagen oder nur mit der Wochenwertung.")
                     // v8: past weeks from paper, photos or tables.
                     Button {
                         app.sheet = .importPast(nil)
@@ -341,6 +291,122 @@ struct ReviewContent: View {
     }
 }
 
+/// v13 (R1): the week scores as rounded columns. Each series has its own one-colour gradient (light at the base, full
+/// at the top): scored weeks in the accent, the running week the soft accent, weeks before KW42 neutral, weeks never
+/// closed in the status orange, sick/holiday weeks a pale full column. The legend lists only the series on the chart;
+/// a later segment's start is a dashed line with its name, inside the chart.
+private struct ReviewScoreChart: View {
+    let points: [ScorePoint]
+    let starts: [ReviewSegmentStart]
+
+    /// The legend's order, oldest model first (`ScorePoint.series`).
+    static let order: [String] = ["vor KW42", "gleich gewichtet", "laufend", "nicht abgeschlossen", WeekScore.excusedLabel]
+
+    /// The series that occur among the points, in legend order.
+    private var series: [String] {
+        let present: Set<String> = Set(points.map(\.series))
+        return ReviewScoreChart.order.filter { present.contains($0) }
+    }
+
+    private var styles: [LinearGradient] {
+        series.map { ReviewScoreChart.style($0) }
+    }
+
+    /// A column's gradient: `base` at the bottom, `top` at the top.
+    static func column(_ base: Color, _ top: Color) -> LinearGradient {
+        LinearGradient(colors: [base, top], startPoint: .bottom, endPoint: .top)
+    }
+
+    static func style(_ series: String) -> LinearGradient {
+        let accent: Color = Brand.accent
+        let orange: Color = StatusTint(kind: .behind).color
+        switch series {
+        case "gleich gewichtet": return column(accent.mix(with: .white, by: 0.3), accent)
+        case "laufend": return column(accent.opacity(0.28), accent.opacity(0.5))
+        case "nicht abgeschlossen": return column(orange.mix(with: .white, by: 0.3), orange)
+        case "vor KW42": return column(Color.secondary.opacity(0.28), Color.secondary.opacity(0.45))
+        default: return column(Color.secondary.opacity(0.16), Color.secondary.opacity(0.16))
+        }
+    }
+
+    /// The number above a column; "–" over a sick/holiday week (its column is a pale full one).
+    static func barLabel(_ point: ScorePoint) -> String {
+        point.isExcused ? "–" : Format.score(point.score)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            chart
+                .chartForegroundStyleScale(domain: series, range: styles)
+                .chartLegend(.hidden)
+                .chartYScale(domain: 0...10)
+                .chartXAxis {
+                    // v12 (R2): "45" instead of "KW45", so 16 weeks fit an iPhone without overlapping.
+                    AxisMarks { value in
+                        AxisValueLabel {
+                            if let label = value.as(String.self) { Text(GoalScoreSparkline.axisWeek(label)) }
+                        }
+                        .font(.hint)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(values: [0.0, 5.0, 10.0]) { _ in
+                        AxisGridLine()
+                        AxisValueLabel()
+                            .font(.hint)
+                    }
+                }
+                .frame(height: 200)
+            legend
+        }
+    }
+
+    private var chart: some View {
+        Chart {
+            ForEach(points) { point in
+                BarMark(x: .value("Woche", point.label), y: .value("Wertung", point.score), width: .ratio(0.66))
+                    .cornerRadius(6)
+                    .foregroundStyle(by: .value("Modell", point.series))
+                    .annotation(position: .top, spacing: 3) {
+                        Text(ReviewScoreChart.barLabel(point))
+                            .font(.system(.caption2, design: .rounded, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+            }
+            // CI run 56: the name stays inside the chart – above it, it was cut off at the chart's top edge.
+            ForEach(starts) { start in
+                RuleMark(x: .value("Woche", start.label))
+                    .foregroundStyle(Color.secondary.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    .annotation(position: .top, alignment: .leading, spacing: 2,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        Text(start.title)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+            }
+        }
+    }
+
+    /// A small dot in the series' gradient and its name – quieter than the chart's own legend.
+    private var legend: some View {
+        WrapLayout(spacing: Space.m) {
+            ForEach(series, id: \.self) { name in
+                HStack(spacing: Space.xs) {
+                    Circle()
+                        .fill(ReviewScoreChart.style(name))
+                        .frame(width: 8, height: 8)
+                    Text(name)
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
 /// v10 (§1.4.3): a segment's first week in the Rückblick chart.
 private struct ReviewSegmentStart: Identifiable {
     let label: String
@@ -396,57 +462,75 @@ struct WeekHistoryRow: View {
 
     private var ringTint: Color { isUnclosed ? StatusTint(kind: .behind).color : Brand.accent }
 
+    /// "30. Nov. – 6. Dez. · Wiederholen statt steigern".
+    private var rangeText: String {
+        plan.title.isEmpty ? week.rangeLabel : "\(week.rangeLabel) · \(plan.title)"
+    }
+
+    /// v13 (R2): the week's ring on the left (signature), "KW49 2026" in `cardTitle`, the range in `rowMeta`, status as
+    /// pills; the numbers in rounded tabular digits.
     var body: some View {
-        HStack(spacing: 12) {
-            ScoreRing(score: ringScore, size: 44, lineWidth: 4.5, tint: ringTint)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(week.longLabel).font(.headline)
-                    // v12 (R3): the status words as pills of one form.
-                    if isCurrent {
-                        StatusPill("läuft", tint: StatusTint(kind: .onPlan))
-                    } else if plan.isClosed {
-                        Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Brand.accent)
-                    } else if isUnclosed {
-                        StatusPill("nicht abgeschlossen", tint: StatusTint(kind: .behind))
-                    }
-                    if plan.isOldScoring {
-                        StatusPill("vor KW42", tint: StatusTint(kind: .noValue))
-                    }
-                    if isArchive {
-                        ArchiveTag()
-                    }
-                    if isExcused {
-                        Label(WeekScore.excusedLabel, systemImage: "cross.case")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5)
-                            .background(Color.secondary.opacity(0.12), in: .capsule)
-                            .accessibilityLabel(WeekScore.excusedText)
-                    }
-                }
-                Text(plan.title.isEmpty ? week.rangeLabel : "\(week.rangeLabel) · \(plan.title)")
-                    .font(.caption)
+        HStack(spacing: Space.m) {
+            ScoreRing(score: ringScore, size: 40, lineWidth: 4, tint: ringTint)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                titleLine
+                Text(rangeText)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 if let scoresLine {
                     Text(scoresLine)
-                        .font(.caption2)
+                        .font(.system(.caption2, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 if let goalsLine {
                     Text(goalsLine)
-                        .font(.caption2)
+                        .font(.system(.caption2, design: .rounded, weight: .medium))
+                        .monospacedDigit()
                         .foregroundStyle(goalsColor)
                 }
             }
-            Spacer()
+            Spacer(minLength: Space.s)
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
+        .padding(.vertical, Space.xxs)
         .contentShape(.rect)
+    }
+
+    /// "KW49 2026" and its pills – "läuft", the closed seal, "nicht abgeschlossen", "vor KW42", "Archiv", "entschuldigt".
+    private var titleLine: some View {
+        HStack(spacing: Space.s) {
+            Text(week.longLabel)
+                .font(.cardTitle)
+                .monospacedDigit()
+                .lineLimit(1)
+                .layoutPriority(1)
+            // v12 (R3): the status words as pills of one form.
+            if isCurrent {
+                StatusPill("läuft", tint: StatusTint(kind: .onPlan))
+            } else if plan.isClosed {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.caption)
+                    .foregroundStyle(Brand.accent)
+                    .accessibilityLabel("abgeschlossen")
+            } else if isUnclosed {
+                StatusPill("nicht abgeschlossen", tint: StatusTint(kind: .behind))
+            }
+            if plan.isOldScoring {
+                StatusPill("vor KW42", tint: StatusTint(kind: .noValue))
+            }
+            if isArchive {
+                ArchiveTag()
+            }
+            if isExcused {
+                // v13: a neutral pill like "Archiv".
+                StatusPill(WeekScore.excusedLabel, tint: StatusTint(kind: .noValue))
+                    .accessibilityLabel(WeekScore.excusedText)
+            }
+        }
     }
 }
 

@@ -162,15 +162,16 @@ enum ReadingTexts {
         item.isKind(ListItem.defaultKind) ? nil : item.kind
     }
 
-    /// "Gelesen in Abschnitt 2: 3 Bücher · 840 Seiten" – the amount of a span.
-    static func spanLine(items: [ListItem], progress: [ListProgress], from: DayKey, through: DayKey, title: String) -> String? {
+    /// "2 Einträge fertig · 840 Seiten" – the amount of a span; nil when nothing was read. v13: the value alone (was
+    /// "Gelesen in Abschnitt 2: …") – the list's head shows it under its label.
+    static func spanValue(items: [ListItem], progress: [ListProgress], from: DayKey, through: DayKey) -> String? {
         let finished: Int = ListMath.finished(items, from: from, through: through).count
         let amount: Double = ListMath.amount(items: items, progress: progress, kind: ListItem.kindKey(ListItem.defaultKind), from: from, through: through)
         guard finished > 0 || amount > 0 else { return nil }
         var parts: [String] = []
         if finished > 0 { parts.append(Format.count(finished, "Eintrag fertig", "Einträge fertig")) }
         if amount > 0 { parts.append("\(Format.number(amount, decimals: 0)) Seiten") }
-        return "\(title): " + parts.joined(separator: " · ")
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -235,20 +236,18 @@ struct ReadingListContent: View {
         List {
             if context.listItems.isEmpty {
                 Section {
-                    Text("Noch nichts auf der Leseliste. Ein Buch mit Seitenzahl anlegen – den Stand dann mit „bis Seite“ oder „+ Seiten“ eintragen, auch rückwirkend.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    // v13 (D15): the empty list in one line, how it works behind "Mehr".
+                    InfoNote("Noch nichts auf der Leseliste.",
+                             detail: "Ein Buch mit Seitenzahl anlegen – den Stand dann mit „bis Seite“ oder „+ Seiten“ eintragen, auch rückwirkend.")
                     addButton
                 }
             } else if shown.isEmpty {
                 Text("Nichts gefunden für „\(search)“.")
                     .foregroundStyle(.secondary)
             }
-            if let line = summaryLine {
+            if let summary {
                 Section {
-                    Text(line)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    summaryHead(summary)
                 }
             }
             ForEach(shown, id: \.id) { group in
@@ -257,7 +256,7 @@ struct ReadingListContent: View {
                         row(item)
                     }
                 } header: {
-                    Text(group.title)
+                    SectionHeader(group.title, trailing: "\(group.items.count)")
                 }
             }
         }
@@ -277,13 +276,29 @@ struct ReadingListContent: View {
         }
     }
 
-    /// "Gelesen in Abschnitt 2: 2 Einträge fertig · 840 Seiten" – the current segment's reading ("Gelesen im
+    /// "Gelesen in Abschnitt 2" over "2 Einträge fertig · 840 Seiten" – the current segment's reading ("Gelesen im
     /// Zieljahr" with one segment, v11 P7.6).
-    private var summaryLine: String? {
+    private var summary: (title: String, value: String)? {
         guard let span = context.currentSegment else { return nil }
         let title: String = context.segments.hasSeveral ? "Gelesen in \(span.title)" : "Gelesen im Zieljahr"
-        return ReadingTexts.spanLine(items: context.listItems, progress: context.listProgress, from: span.startDay,
-                                     through: min(span.endDay, context.today), title: title)
+        guard let value = ReadingTexts.spanValue(items: context.listItems, progress: context.listProgress, from: span.startDay,
+                                                 through: min(span.endDay, context.today)) else { return nil }
+        return (title: title, value: value)
+    }
+
+    /// v13: the list's head – the label as an eyebrow, the amount in the display number role.
+    private func summaryHead(_ summary: (title: String, value: String)) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text(summary.title)
+                .font(.eyebrow)
+                .foregroundStyle(.secondary)
+            Text(summary.value)
+                .font(.metricValue)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.vertical, Space.xxs)
+        .accessibilityElement(children: .combine)
     }
 
     private var addButton: some View {
@@ -367,30 +382,39 @@ struct BookRow: View {
         return parts.joined(separator: " · ")
     }
 
+    private var isRunning: Bool { context.status(item) == .running }
+
+    /// The accent for the book being read, neutral for the others.
+    private var tileTint: Color { isRunning ? Brand.accent : Color.secondary }
+
+    /// v13: a small cover tile (the book symbol on a soft surface), the title in `rowTitle`, the numbers rounded and
+    /// tabular, a running book's progress as the capsule bar.
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "book.closed")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: Space.m) {
+            Image(systemName: "book.closed")
+                .font(.rowDetail)
+                .foregroundStyle(tileTint)
+                .frame(width: 32, height: 40)
+                .background(tileTint.soft(), in: .rect(cornerRadius: Radius.cell, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(item.title.isEmpty ? "Ohne Titel" : item.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.rowTitle.weight(.semibold))
                     .lineLimit(2)
-                Spacer(minLength: 4)
-            }
-            if !detail.isEmpty {
-                Text(detail)
-                    .font(.caption)
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Text(context.progressText(item))
+                    .font(.system(.caption, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Text(context.progressText(item))
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-            if let fraction, context.status(item) == .running {
-                ProgressView(value: fraction)
-                    .tint(Brand.accent)
+                if let fraction, isRunning {
+                    GoalsCapsuleBar(progress: fraction)
+                        .padding(.top, Space.xs)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -413,21 +437,21 @@ struct CurrentlyReadingCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 Label("Gerade dabei", systemImage: "book")
-                    .font(.headline)
-                Spacer(minLength: 6)
+                    .font(.cardTitle)
+                Spacer(minLength: Space.s)
                 NavigationLink {
                     ReadingListView()
                 } label: {
                     Text("Leseliste")
-                        .font(.subheadline)
+                        .font(.rowDetail)
                 }
             }
             if context.runningListItems.isEmpty {
                 Text(CurrentlyReadingCard.idleText(context))
-                    .font(.subheadline)
+                    .font(.rowDetail)
                     .foregroundStyle(.secondary)
             }
             ForEach(context.runningListItems, id: \.id) { item in

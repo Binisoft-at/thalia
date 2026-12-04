@@ -208,10 +208,10 @@ struct SegmentWizard: View {
         Form {
             Section {
                 Text(currentLine)
-                    .font(.subheadline.weight(.semibold))
-                Text("Ein Abschnitt ist eine Version der Jahresziele. Was frühere Abschnitte geleistet haben, bleibt erhalten und wird gesondert gezeigt – der Blick liegt immer auf dem aktuellen.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.cardTitle)
+                // v13 (D15): one line, the rest behind "Mehr".
+                InfoNote("Ein Abschnitt ist eine Version der Jahresziele.",
+                         detail: "Was frühere Abschnitte geleistet haben, bleibt erhalten und wird gesondert gezeigt – der Blick liegt immer auf dem aktuellen.")
             }
             Section {
                 if choices.isEmpty {
@@ -354,13 +354,13 @@ struct EarlierSegmentsCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Label("Frühere Abschnitte", systemImage: "clock.arrow.circlepath")
-                .font(.headline)
+                .font(.cardTitle)
             if summaries.isEmpty {
                 ForEach(context.segments.earlier(today: context.today), id: \.id) { span in
                     Text("\(span.title) · \(span.weeksLabel)")
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -379,23 +379,25 @@ struct EarlierSegmentsCard: View {
         }
     }
 
+    /// v13: the segment's Ø as the signature ring – grey, an earlier segment is shown apart, never hidden.
     private func row(_ summary: SegmentSummary) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: Space.m) {
+            ScoreRing(score: summary.average, size: 40, lineWidth: 4, tint: Color.gray)
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(summary.span.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.rowTitle.weight(.semibold))
                 Text(summary.line)
-                    .font(.caption)
+                    .font(.system(.caption, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 if !summary.span.reason.isEmpty {
                     Text(summary.span.reason)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: Space.xs)
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
@@ -430,41 +432,49 @@ struct SegmentPageContent: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Wochen", value: span.weeksLabel)
+                hero
                 if let summary = data?.summary {
                     LabeledContent("Ø Wertung", value: Format.score(summary.average, outOf: false))
+                        .monospacedDigit()
                     if summary.categoryWeeksScored > 0 {
                         LabeledContent("Kategorie-Wochen ab 8", value: "\(summary.categoryWeeksGood)/\(summary.categoryWeeksScored)")
+                            .monospacedDigit()
                     }
                     if summary.resultsActive > 0 {
                         LabeledContent("Ergebnisse erreicht", value: "\(summary.resultsReached) von \(summary.resultsActive)")
+                            .monospacedDigit()
                     }
                 }
                 if !span.reason.isEmpty {
                     Text(span.reason)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .foregroundStyle(.secondary)
                 }
             } footer: {
                 Text("Ziele und Kategorien so, wie sie in diesem Abschnitt hießen. Die Werte bleiben, wie sie waren.")
+                    .font(.hint)
             }
             if let data {
                 ForEach(data.goals, id: \.goal.key) { line in
                     goalSection(line)
                 }
                 if !data.results.isEmpty {
-                    Section("Ergebnisse am Ende des Abschnitts") {
+                    Section {
                         ForEach(data.results, id: \.result.id) { line in
                             GoalResultRow(result: line.result, progress: line.progress, showsGoal: true,
                                           tint: GoalPalette.color(goal: line.result.goalKey))
                         }
+                    } header: {
+                        SectionHeader("Ergebnisse am Ende des Abschnitts")
                     }
                 }
                 if !data.books.isEmpty {
-                    Section("Fertig gelesen") {
+                    Section {
                         ForEach(data.books, id: \.id) { item in
                             LabeledContent(item.label, value: item.finishedOn?.shortLabel ?? "")
                         }
+                    } header: {
+                        SectionHeader("Fertig gelesen", trailing: "\(data.books.count)")
                     }
                 }
             } else {
@@ -479,28 +489,41 @@ struct SegmentPageContent: View {
         }
     }
 
+    /// v13: the segment's head as a hero – its Ø in the signature ring (grey: it is over), the title in `displayTitle`.
+    private var hero: some View {
+        HStack(alignment: .center, spacing: Space.l) {
+            ScoreRing(score: data?.summary?.average, size: 72, lineWidth: 8, caption: "Ø", tint: Color.gray)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(span.title)
+                    .font(.displayTitle)
+                    .lineLimit(2)
+                Text(span.weeksLabel)
+                    .font(.rowMeta)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, Space.xs)
+    }
+
     private func goalSection(_ line: SegmentPageData.GoalLine) -> some View {
         Section {
             ForEach(line.categories, id: \.category.key) { category in
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     KeyBadge(key: category.category.key)
                     Text(category.category.title)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .lineLimit(1)
-                    Spacer(minLength: 4)
+                    Spacer(minLength: Space.xs)
                     Text(SegmentTexts.tallyText(category.tally))
-                        .font(.caption)
-                        .monospacedDigit()
+                        .font(.metricInline)
                         .foregroundStyle(.secondary)
                 }
             }
         } header: {
-            HStack {
-                Text("\(line.goal.key) \(line.goal.title)")
-                Spacer()
-                Text(SegmentTexts.goalHeader(line))
-                    .monospacedDigit()
-            }
+            // v13: one head form – the goal on the left, its numbers in the number role on the right.
+            SectionHeader("\(line.goal.key) \(line.goal.title)", trailing: SegmentTexts.goalHeader(line))
         }
     }
 }

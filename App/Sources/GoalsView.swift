@@ -253,42 +253,16 @@ struct GoalsContent: View {
         return lastFour.reduce(0, +) / Double(lastFour.count)
     }
 
+    /// v13 (Z1): the year card – "Woche 27 von 53" as the screen's display title, the date range in one line, the year
+    /// as a capsule bar with a gap where each later segment begins, and "Zielüberprüfung vorbereiten" as the only
+    /// primary action; the motto closes the card calmly.
     private var yearCard: some View {
-        let weekNumber = period.weekNumber(of: context.week)
-        let weeksToReview = period.weekNumber(of: period.reviewWeek) - weekNumber
-        return VStack(alignment: .leading, spacing: 10) {
-            // v12 (Z1): the period as a second line under the title (one line, never broken), "•••" top right.
-            HStack(alignment: .top, spacing: Space.s) {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text("Woche \(max(1, weekNumber)) von \(period.totalWeeks)")
-                        .font(.title3.weight(.bold))
-                        .monospacedDigit()
-                    Text(verbatim: periodText)
-                        .font(.rowMeta)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: Space.s)
-                yearMenu
-            }
-            if context.segments.hasSeveral {
-                // v10 (§1.4.3): "Abschnitt 2 · seit KW50 · Woche 3" – the current segment, no head of its own.
-                Label(context.segmentHeadline, systemImage: "flag.2.crossed")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Brand.accent)
-            }
-            ProgressView(value: period.progress(on: context.today))
-                .tint(Brand.accent)
-            if weeksToReview > 0 {
-                Label("Zielüberprüfung \(period.reviewWeek.label) (\(period.reviewWeek.rangeLabel)) – in \(weeksToReview) \(weeksToReview == 1 ? "Woche" : "Wochen"). Bis dahin werden Ziele nicht automatisch schwerer.",
-                      systemImage: "flag")
-                    .font(.subheadline)
-            } else if weeksToReview == 0 {
-                Label("Diese Woche: Zielüberprüfung zur Halbzeit.", systemImage: "flag.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Brand.accent)
-            }
+        let weekNumber: Int = period.weekNumber(of: context.week)
+        let weeksToReview: Int = period.weekNumber(of: period.reviewWeek) - weekNumber
+        return VStack(alignment: .leading, spacing: Space.m) {
+            yearHead(weekNumber)
+            yearProgress
+            reviewLine(weeksToReview)
             if (0...3).contains(weeksToReview) {
                 // R95: from three weeks before the review week until its end.
                 Button {
@@ -298,12 +272,86 @@ struct GoalsContent: View {
                 }
                 .thaliaPrimaryAction()
             }
-            Text(period.motto)
-                .font(.subheadline)
-                .italic()
-                .foregroundStyle(.secondary)
+            if !period.motto.isEmpty {
+                Text(period.motto)
+                    .font(.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Space.xxs)
+            }
         }
         .thaliaCard()
+    }
+
+    /// "Woche 27 von 53" over "1. Juni 2026 – 31. Mai 2027" (one line, never broken), "•••" top right.
+    private func yearHead(_ weekNumber: Int) -> some View {
+        HStack(alignment: .top, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text("Woche \(max(1, weekNumber)) von \(period.totalWeeks)")
+                    .font(.displayTitle)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text(verbatim: periodText)
+                    .font(.rowMeta)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: Space.s)
+            yearMenu
+        }
+    }
+
+    /// v10 (§1.4.3): "Abschnitt 2 · seit KW50 · Woche 3" – the current segment, no head of its own – over the year bar.
+    private var yearProgress: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if context.segments.hasSeveral {
+                Label(context.segmentHeadline, systemImage: "flag.2.crossed")
+                    .font(.rowDetail.weight(.semibold))
+                    .foregroundStyle(Brand.accent)
+            }
+            GoalsCapsuleBar(progress: period.progress(on: context.today), height: 8,
+                            marks: GoalsContent.segmentMarks(context.segments, period: period), spokenLabel: "Zieljahr")
+        }
+    }
+
+    /// The review week ahead ("in 3 Wochen" with its promise underneath) or "Diese Woche: …".
+    @ViewBuilder
+    private func reviewLine(_ weeksToReview: Int) -> some View {
+        if weeksToReview > 0 {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Image(systemName: "flag")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(GoalsContent.reviewText(period, weeks: weeksToReview))
+                    Text("Bis dahin werden Ziele nicht automatisch schwerer.")
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.rowDetail)
+            .accessibilityElement(children: .combine)
+        } else if weeksToReview == 0 {
+            Label("Diese Woche: Zielüberprüfung zur Halbzeit.", systemImage: "flag.fill")
+                .font(.rowDetail.weight(.semibold))
+                .foregroundStyle(Brand.accent)
+        }
+    }
+
+    /// "Zielüberprüfung KW49 (30. Nov. – 6. Dez.) – in 3 Wochen".
+    static func reviewText(_ period: GoalPeriod, weeks: Int) -> String {
+        let unit: String = weeks == 1 ? "Woche" : "Wochen"
+        return "Zielüberprüfung \(period.reviewWeek.label) (\(period.reviewWeek.rangeLabel)) – in \(weeks) \(unit)"
+    }
+
+    /// v13 (Z1): where each later segment begins on the year bar – by day, like the bar itself; none with one segment.
+    static func segmentMarks(_ segments: Segments, period: GoalPeriod) -> [Double] {
+        guard segments.hasSeveral else { return [] }
+        let total: Double = Double(max(1, period.totalDays))
+        return segments.spans.dropFirst().map { span -> Double in
+            Double(span.startDay.ordinal - period.start.ordinal) / total
+        }
     }
 
     /// "1. Juni 2026 – 31. Mai 2027".
@@ -313,17 +361,27 @@ struct GoalsContent: View {
         return start + " – " + end
     }
 
+    /// v13: title, one calm sentence, the week's coverage as a line of its own, the bars, the explainer link.
     private var weightingCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Label("Gleich gewichtet", systemImage: "scalemass")
-                .font(.headline)
-            Text("Jedes Jahresziel zählt gleich viel – Fit Body mit zwei Kategorien genauso viel wie Schlaf mit einer. Diese Woche: \(context.score.coverageText).")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.cardTitle)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text("Jedes Jahresziel zählt gleich viel – Fit Body mit zwei Kategorien genauso viel wie Schlaf mit einer.")
+                    .font(.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Diese Woche: \(context.score.coverageText)")
+                    .font(.rowMeta)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
             GoalBars(scores: context.goals.map { context.score.goalWeek[$0.key]?.score }, height: 48,
                      keys: context.goals.map(\.key))
             Button("Wie wird gerechnet?") { app.sheet = .explainer(.scoring) }
-                .font(.subheadline)
+                .font(.rowDetail)
+                .buttonStyle(.borderless)
+                .tint(Brand.accent)
         }
         .thaliaCard()
     }
@@ -413,91 +471,133 @@ struct GoalCard: View {
         return week
     }
 
+    /// v13 (Z2): the goal's ring on the left is the card's signature; title in `cardTitle`, the categories as rows
+    /// with a mini bar in the goal colour, the last weeks as a line over a soft area.
     var body: some View {
-        let score = context.score.goalWeek[goal.key]
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                if let pending {
-                    CategoriesArc(scored: pending.categoriesScored, total: pending.categoriesTotal, tint: goal.color, size: 58)
-                } else {
-                    ScoreRing(score: score?.score, size: 58, lineWidth: 6, tint: goal.color)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    // v12 (A3, Z2): the goal's ink – readable in both modes, the ring keeps the full colour.
-                    Text("Ziel \(goal.key)")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(GoalPalette.ink(goal: goal.key))
-                    Text(goal.title)
-                        .font(.cardTitle)
-                    Text(goal.details)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    if let pending {
-                        Text(CategoriesArc.text(scored: pending.categoriesScored, total: pending.categoriesTotal))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 2)
-                    } else if context.isGoalExcused(goal) {
-                        // v8: everything planned fell on sick or holiday days.
-                        Text("Diese Woche \(WeekScore.excusedLabel) (krank/Urlaub)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 2)
-                    }
-                    if let recentAverage {
-                        Text("Ø 4 Wo. \(Format.score(recentAverage))")
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(GoalPalette.ink(goal: goal.key))
-                    }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            ForEach(context.categories(of: goal)) { category in
-                HStack {
-                    KeyBadge(key: category.key)
-                    // v11 P6.6: two lines, so "✓ ab 8" doesn't cut the name.
-                    Text(category.title)
-                        .font(.caption)
-                        .lineLimit(2)
-                        .layoutPriority(1)
-                    if context.isGood(category) {
-                        // v10 (§1.2.3): this week's score is above 8 (live).
-                        GoodWeekBadge()
-                    }
-                    Spacer()
-                    Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
-                        .font(.metricInline)
-                }
-            }
-            ForEach(ruleLines) { line in
-                PeriodRuleCardLine(line: line)
-            }
-            if let trackLine {
-                Text(trackLine)
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            if let resultLine {
-                Label(resultLine, systemImage: "trophy")
-                    .font(.caption.weight(.medium))
-                    .lineLimit(2)
-                    .foregroundStyle(GoalPalette.ink(goal: goal.key))
-            }
-            if !chips.shown.isEmpty {
-                MeasureChips(titles: chips.shown, more: chips.more)
-            }
+        VStack(alignment: .leading, spacing: Space.m) {
+            head
+            categoryRows
+            notes
             if history.count > 1 {
                 GoalScoreSparkline(points: history, tint: goal.color)
             }
         }
-        .thaliaCard(padding: Space.m)
+        .thaliaCard()
         .contentShape(.rect)
+    }
+
+    private var head: some View {
+        HStack(alignment: .center, spacing: Space.m) {
+            ring
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                // v12 (A3, Z2): the goal's ink – readable in both modes, the ring keeps the full colour.
+                Text("Ziel \(goal.key)")
+                    .font(.eyebrow)
+                    .foregroundStyle(GoalPalette.ink(goal: goal.key))
+                Text(goal.title)
+                    .font(.cardTitle)
+                    .lineLimit(2)
+                if !goal.details.isEmpty {
+                    Text(goal.details)
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                weekState
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    /// This week's score in the goal colour; a thin arc while its categories are still being scored (R68).
+    @ViewBuilder
+    private var ring: some View {
+        if let pending {
+            CategoriesArc(scored: pending.categoriesScored, total: pending.categoriesTotal, tint: goal.color, size: 60)
+        } else {
+            ScoreRing(score: context.score.goalWeek[goal.key]?.score, size: 60, lineWidth: 7, tint: goal.color)
+        }
+    }
+
+    /// "1 von 2 Kategorien bewertet" · "Diese Woche entschuldigt" · "Ø 4 Wo. 7,9".
+    @ViewBuilder
+    private var weekState: some View {
+        if let pending {
+            Text(CategoriesArc.text(scored: pending.categoriesScored, total: pending.categoriesTotal))
+                .font(.rowMeta.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.top, Space.xxs)
+        } else if context.isGoalExcused(goal) {
+            // v8: everything planned fell on sick or holiday days.
+            Text("Diese Woche \(WeekScore.excusedLabel) (krank/Urlaub)")
+                .font(.rowMeta.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.top, Space.xxs)
+        }
+        if let recentAverage {
+            Text("Ø 4 Wo. \(Format.score(recentAverage))")
+                .font(.rowMeta.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(GoalPalette.ink(goal: goal.key))
+        }
+    }
+
+    private var categoryRows: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            ForEach(context.categories(of: goal)) { category in
+                categoryRow(category)
+            }
+            ForEach(ruleLines) { line in
+                PeriodRuleCardLine(line: line)
+            }
+        }
+    }
+
+    /// Key, name (two lines, so "✓ ab 8" doesn't cut it – v11 P6.6), a mini bar of score/10 and the value.
+    private func categoryRow(_ category: TrackCategory) -> some View {
+        let score: Double? = context.score.categoryWeek[category.key]
+        return HStack(spacing: Space.s) {
+            KeyBadge(key: category.key)
+            Text(category.title)
+                .font(.rowMeta)
+                .lineLimit(2)
+                .layoutPriority(1)
+            if context.isGood(category) {
+                // v10 (§1.2.3): this week's score is above 8 (live).
+                GoodWeekBadge()
+            }
+            Spacer(minLength: Space.xs)
+            GoalsCapsuleBar(progress: (score ?? 0) / 10, tint: goal.color, height: 5, spokenLabel: nil)
+                .frame(width: 40)
+            Text(Format.score(score, outOf: false))
+                .font(.metricInline)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 34, alignment: .trailing)
+        }
+    }
+
+    /// "Wochen ab 8: …", the results, the measures.
+    @ViewBuilder
+    private var notes: some View {
+        if let trackLine {
+            Text(trackLine)
+                .font(.rowMeta)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        if let resultLine {
+            Label(resultLine, systemImage: "trophy")
+                .font(.rowMeta.weight(.medium))
+                .lineLimit(2)
+                .foregroundStyle(GoalPalette.ink(goal: goal.key))
+        }
+        if !chips.shown.isEmpty {
+            MeasureChips(titles: chips.shown, more: chips.more)
+        }
     }
 }
 
@@ -551,6 +651,11 @@ struct GoalScoreSparkline: View {
 
     /// v11 P7.3: the closed weeks' line, solid – this week's live point is reached by a dashed step instead.
     private var closedLine: [ScorePoint] { scored.filter { !$0.isLive } }
+
+    /// v13 (Z2): the goal colour fading out towards the baseline.
+    private var areaStyle: LinearGradient {
+        LinearGradient(colors: [tint.opacity(0.24), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom)
+    }
     private var liveStep: [ScorePoint] { GoalScoreSparkline.liveStep(points) }
 
     /// The last closed week and this week's live point – the dashed, paler last segment; empty without both.
@@ -568,12 +673,20 @@ struct GoalScoreSparkline: View {
                 .lineStyle(StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
             ForEach(excused) { point in
                 BarMark(x: .value("Woche", point.label), y: .value("Wertung", 10.0))
+                    .cornerRadius(Radius.cell)
                     .foregroundStyle(Color.secondary.opacity(0.16))
+            }
+            // v13 (Z2): a soft area in the goal colour under the closed weeks' line.
+            ForEach(closedLine) { point in
+                AreaMark(x: .value("Woche", point.label), y: .value("Wertung", point.score))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(areaStyle)
             }
             ForEach(closedLine) { point in
                 LineMark(x: .value("Woche", point.label), y: .value("Wertung", point.score), series: .value("Verlauf", "abgeschlossen"))
                     .interpolationMethod(.catmullRom)
                     .foregroundStyle(tint)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
             ForEach(liveStep) { point in
                 LineMark(x: .value("Woche", point.label), y: .value("Wertung", point.score), series: .value("Verlauf", "laufend"))
@@ -767,27 +880,50 @@ struct GoalDetailContent: View {
 
     // MARK: Sections
 
+    /// v13 (Z3): the head as a hero – the goal's ring with this week's score, the title in `displayTitle`, the intent
+    /// underneath in `rowDetail`.
     private var headerSection: some View {
         Section {
-            HStack(spacing: 16) {
-                ScoreRing(score: context.score.goalWeek[goal.key]?.score, size: 76, caption: context.week.label, tint: goal.color)
-                VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(alignment: .center, spacing: Space.l) {
+                    ScoreRing(score: context.score.goalWeek[goal.key]?.score, size: 84, lineWidth: 9, caption: context.week.label,
+                              tint: goal.color)
+                    heroTitle
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(goal.details.isEmpty ? "Keine Beschreibung" : goal.details)
-                        .font(.subheadline)
+                        .font(.rowDetail)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Die Wertung misst Verhalten, nicht das Jahresergebnis.")
-                        .font(.caption)
+                        .font(.hint)
                         .foregroundStyle(.secondary)
-                    if context.goalIsGood(goal) == true {
-                        Label("Diese Woche gut dabei – jede Kategorie ab 8", systemImage: "checkmark.seal")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color("MarkDoneText"))
-                    }
                 }
             }
+            .padding(.vertical, Space.xs)
             if context.segments.hasSeveral {
                 Label(context.segmentHeadline, systemImage: "flag.2.crossed")
-                    .font(.caption.weight(.semibold))
+                    .font(.rowMeta.weight(.semibold))
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// "Ziel 5" in the goal's ink over the title; "gut dabei" when every category is at 8 or more.
+    private var heroTitle: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text("Ziel \(goal.key)")
+                .font(.eyebrow)
+                .foregroundStyle(GoalPalette.ink(goal: goal.key))
+            Text(goal.title)
+                .font(.displayTitle)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            if context.goalIsGood(goal) == true {
+                Label("Diese Woche gut dabei – jede Kategorie ab 8", systemImage: "checkmark.seal")
+                    .font(.rowMeta.weight(.semibold))
+                    .foregroundStyle(Color("MarkDoneText"))
+                    .padding(.top, Space.xxs)
             }
         }
     }
@@ -796,10 +932,12 @@ struct GoalDetailContent: View {
     @ViewBuilder
     private func measuresSection(_ measures: [MeasureDefinition], table: ResultProgressTable) -> some View {
         if !measures.isEmpty {
-            Section("Messwerte diese Woche") {
+            Section {
                 ForEach(measures) { measure in
                     measureRow(measure, table: table)
                 }
+            } header: {
+                SectionHeader("Messwerte diese Woche")
             }
         } else if !fallbackMeasures.isEmpty {
             Section {
@@ -807,9 +945,10 @@ struct GoalDetailContent: View {
                     Text(record.title)
                 }
             } header: {
-                Text("Messwerte")
+                SectionHeader("Messwerte")
             } footer: {
                 Text("Diese Woche hat noch keine Messwerte – die Liste stammt aus der letzten Woche mit Plan.")
+                    .font(.hint)
             }
         }
     }
@@ -824,7 +963,7 @@ struct GoalDetailContent: View {
             .pickerStyle(.segmented)
             GoalHistoryCharts(goal: goal, measures: measures, range: range, context: context)
         } header: {
-            Text("Verlauf")
+            SectionHeader("Verlauf")
         }
     }
 
@@ -838,7 +977,7 @@ struct GoalDetailContent: View {
             ForEach(items) { item in
                 HStack {
                     Text(item.title)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                     Spacer()
                     HStack(spacing: 2) {
                         ForEach(context.week.days, id: \.self) { day in
@@ -853,15 +992,23 @@ struct GoalDetailContent: View {
                 .accessibilityHint("Öffnet den Punkt")
             }
         } header: {
-            HStack {
+            // v13: one head form – key, title, pill, the value in the number role.
+            HStack(spacing: Space.s) {
                 KeyBadge(key: category.key)
                 Text(category.title)
+                    .font(.sectionTitle)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
                 if context.isGood(category) {
                     GoodWeekBadge()
                 }
-                Spacer()
-                Text(Format.score(context.score.categoryWeek[category.key], outOf: false)).monospacedDigit()
+                Spacer(minLength: Space.s)
+                Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
+                    .font(.metricInline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
             }
+            .textCase(nil)
         }
     }
 
@@ -876,9 +1023,11 @@ struct GoalDetailContent: View {
                     PeriodRuleDetailRow(line: line)
                 }
             } header: {
-                Text("Zeitraum-Regeln")
+                SectionHeader("Zeitraum-Regeln")
             } footer: {
-                Text("Eine ausgelöste Regel setzt nur die Zeitraum-Wertung der Kategorie auf 0 – Tages- und Wochennoten bleiben. Bearbeiten: Einstellungen → Jahresziele → Planbasis.")
+                // v13 (D15): one line, the rest behind "Mehr".
+                InfoNote("Eine ausgelöste Regel setzt nur die Zeitraum-Wertung der Kategorie auf 0.",
+                         detail: "Tages- und Wochennoten bleiben. Bearbeiten: Einstellungen → Jahresziele → Planbasis.")
             }
         }
     }
@@ -889,25 +1038,31 @@ struct GoalDetailContent: View {
     private func weeksAboveEightSection(_ categories: [TrackCategory]) -> some View {
         Section {
             ForEach(categories) { category in
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     KeyBadge(key: category.key)
                     Text(category.title)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .lineLimit(1)
                     if context.isGood(category) {
                         GoodWeekBadge()
                     }
-                    Spacer(minLength: 4)
+                    Spacer(minLength: Space.xs)
                     Text(GoalDetailContent.tallyText(context.tally(category)))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
+                        .font(.metricInline)
+                        .fixedSize()
                 }
             }
         } header: {
-            Text("Wochen ab 8")
+            SectionHeader("Wochen ab 8")
         } footer: {
-            Text(weeksFooter(first: categories.first.flatMap { context.tally($0) }))
+            weeksFooterNote(first: categories.first.flatMap { context.tally($0) })
         }
+    }
+
+    /// v13 (D15): the numbers of the first line in one line, where they come from behind "Mehr".
+    private func weeksFooterNote(first tally: GoalTrack.Tally?) -> some View {
+        let parts: (counted: String, scope: String) = GoalDetailContent.weeksFooterParts(tally, scope: weeksScope)
+        return InfoNote(parts.counted + ".", detail: parts.scope)
     }
 
     /// "9/12" – weeks above 8 of the scored ones; "–" without any.
@@ -916,33 +1071,37 @@ struct GoalDetailContent: View {
         return "\(tally.good)/\(tally.scored)"
     }
 
-    /// v11 P7.8 (KR2-26): the numbers of the first line explained – "0/5 = Wochen ab 8,00 von 5 gewerteten – aus bis zu
-    /// 12 abgeschlossenen Wochen im Zieljahr. Krank- und Urlaubswochen zählen nicht."
-    private func weeksFooter(first tally: GoalTrack.Tally?) -> String {
-        let scope: String = context.segments.hasSeveral ? "in \(context.currentSegment?.title ?? "diesem Abschnitt")" : "im Zieljahr"
-        return GoalDetailContent.weeksFooterText(tally, scope: scope)
+    /// "in Abschnitt 2" with several segments, else "im Zieljahr".
+    private var weeksScope: String {
+        guard context.segments.hasSeveral else { return "im Zieljahr" }
+        let title: String = context.currentSegment?.title ?? "diesem Abschnitt"
+        return "in \(title)"
     }
 
-    static func weeksFooterText(_ tally: GoalTrack.Tally?, scope: String) -> String {
+    /// v11 P7.8 (KR2-26): the numbers of the first line explained. v13: in two halves for an `InfoNote` – "1/5 = Wochen
+    /// ab 8,00 von 5 gewerteten" and "Aus bis zu 12 abgeschlossenen Wochen in Abschnitt 2. Krank- und Urlaubswochen
+    /// zählen nicht."
+    static func weeksFooterParts(_ tally: GoalTrack.Tally?, scope: String) -> (counted: String, scope: String) {
         let counted: String
         if let tally {
             counted = "\(tally.good)/\(tally.scored) = Wochen ab 8,00 von \(tally.scored) gewerteten"
         } else {
             counted = "Je Kategorie: Wochen ab 8,00 von den gewerteten"
         }
-        return "\(counted) – aus bis zu \(GoalTrack.recentWeeks) abgeschlossenen Wochen \(scope). Krank- und Urlaubswochen zählen nicht."
+        let source: String = "Aus bis zu \(GoalTrack.recentWeeks) abgeschlossenen Wochen \(scope). Krank- und Urlaubswochen zählen nicht."
+        return (counted: counted, scope: source)
     }
 
     /// A measure with its week value and, below, the results it feeds ("zählt für Ziel 5 · Bücher 3/10").
     private func measureRow(_ measure: MeasureDefinition, table: ResultProgressTable) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             LabeledContent(measure.title) {
                 Text(GoalDetailContent.weekValueText(measure, context: context))
-                    .monospacedDigit()
+                    .font(.metricInline)
             }
             ForEach(table.countsFor(measure), id: \.self) { line in
                 Label(line, systemImage: "trophy")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         }
@@ -963,18 +1122,18 @@ struct GoalDetailContent: View {
                 NavigationLink {
                     SegmentPage(spanID: line.span.id)
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(GoalDetailContent.earlierTitle(line, goal: goal))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.rowDetail.weight(.semibold))
                         Text(line.line)
-                            .font(.caption)
+                            .font(.rowMeta)
                             .monospacedDigit()
                     }
                     .foregroundStyle(.secondary)
                 }
             }
         } header: {
-            Text("Frühere Abschnitte")
+            SectionHeader("Frühere Abschnitte")
         }
     }
 
@@ -1148,109 +1307,139 @@ struct GoalReviewView: View {
         copied = true
     }
 
+    /// v13: the review in sections of their own (smaller pieces for the type checker), heads in one form, long
+    /// explanations folded.
     private func content(_ report: PeriodReport, period: GoalPeriod) -> some View {
         Form {
             scopeSection
-            Section {
-                Text(spanText(report, period: period))
-                    .font(.subheadline)
-                if !period.motto.isEmpty {
-                    Text(period.motto)
-                        .font(.subheadline)
-                        .italic()
-                        .foregroundStyle(.secondary)
-                }
-            } footer: {
-                Text("Die Wertungen messen Verhalten, nicht Ergebnisse. „Bericht kopieren“ nimmt alles mit – für das Gespräch zur Zielüberprüfung.")
-            }
-
+            spanSection(report, period: period)
             resultsSection
             periodRulesSection
-
-            Section {
-                if report.goals.isEmpty {
-                    Text("Noch keine geplanten Wochen im Zieljahr.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(report.goals, id: \.key) { line in
-                    goalRow(line)
-                }
-            } header: {
-                Text("Jahresziele · Ø seit Start und Trend")
-            }
-
-            if !report.missed.isEmpty {
-                Section {
-                    ForEach(report.missed, id: \.title) { item in
-                        HStack(spacing: 8) {
-                            KeyBadge(key: item.categoryKey)
-                            Text(item.title)
-                                .lineLimit(2)
-                            Spacer(minLength: 6)
-                            Text("\(item.count)×")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                } header: {
-                    Text("Am häufigsten verpasst")
-                }
-            }
-
-            if !report.work.isEmpty {
-                Section {
-                    ForEach(report.work, id: \.categoryKey) { line in
-                        HStack(spacing: 8) {
-                            KeyBadge(key: line.categoryKey)
-                            Text(line.title)
-                                .lineLimit(1)
-                            Spacer(minLength: 6)
-                            Text(Format.powerHours(line.powerHours))
-                                .monospacedDigit()
-                                .fontWeight(.semibold)
-                        }
-                    }
-                } header: {
-                    Text("Power-Hours je Bereich")
-                }
-            }
-
-            if !report.measures.isEmpty {
-                Section {
-                    ForEach(report.measures, id: \.code) { change in
-                        LabeledContent(change.title) {
-                            Text(GoalReviewView.changeText(change))
-                                .monospacedDigit()
-                        }
-                    }
-                } header: {
-                    Text("Messwerte · Anfang → jetzt")
-                }
-            }
-
-            Section {
-                if report.ideas.isEmpty {
-                    Text("Noch keine geparkten Ideen.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(report.ideas, id: \.id) { idea in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(idea.day.shortLabel)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 90, alignment: .leading)
-                        Text(idea.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            } header: {
-                Text("Geparkte Ideen")
-            }
-
+            goalsSection(report)
+            missedSection(report)
+            workSection(report)
+            measureChangesSection(report)
+            ideasSection(report)
             // v10 (§1.4.2): after the review, the goals for the next segment.
             segmentStartSection
         }
         .formStyle(.grouped)
+    }
+
+    /// v13: what the review covers as the sheet's head, the motto calm underneath.
+    private func spanSection(_ report: PeriodReport, period: GoalPeriod) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text(spanText(report, period: period))
+                    .font(.cardTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !period.motto.isEmpty {
+                    Text(period.motto)
+                        .font(.rowDetail)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, Space.xxs)
+        } footer: {
+            InfoNote("Die Wertungen messen Verhalten, nicht Ergebnisse.",
+                     detail: "„Bericht kopieren“ nimmt alles mit – für das Gespräch zur Zielüberprüfung.")
+        }
+    }
+
+    private func goalsSection(_ report: PeriodReport) -> some View {
+        Section {
+            if report.goals.isEmpty {
+                Text("Noch keine geplanten Wochen im Zieljahr.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(report.goals, id: \.key) { line in
+                goalRow(line)
+            }
+        } header: {
+            SectionHeader("Jahresziele · Ø seit Start und Trend")
+        }
+    }
+
+    @ViewBuilder
+    private func missedSection(_ report: PeriodReport) -> some View {
+        if !report.missed.isEmpty {
+            Section {
+                ForEach(report.missed, id: \.title) { item in
+                    HStack(spacing: Space.s) {
+                        KeyBadge(key: item.categoryKey)
+                        Text(item.title)
+                            .font(.rowDetail)
+                            .lineLimit(2)
+                        Spacer(minLength: Space.s)
+                        Text("\(item.count)×")
+                            .font(.metricInline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                SectionHeader("Am häufigsten verpasst")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func workSection(_ report: PeriodReport) -> some View {
+        if !report.work.isEmpty {
+            Section {
+                ForEach(report.work, id: \.categoryKey) { line in
+                    HStack(spacing: Space.s) {
+                        KeyBadge(key: line.categoryKey)
+                        Text(line.title)
+                            .font(.rowDetail)
+                            .lineLimit(1)
+                        Spacer(minLength: Space.s)
+                        Text(Format.powerHours(line.powerHours))
+                            .font(.metricInline)
+                    }
+                }
+            } header: {
+                SectionHeader("Power-Hours je Bereich")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func measureChangesSection(_ report: PeriodReport) -> some View {
+        if !report.measures.isEmpty {
+            Section {
+                ForEach(report.measures, id: \.code) { change in
+                    LabeledContent(change.title) {
+                        Text(GoalReviewView.changeText(change))
+                            .font(.metricInline)
+                    }
+                }
+            } header: {
+                SectionHeader("Messwerte · Anfang → jetzt")
+            }
+        }
+    }
+
+    private func ideasSection(_ report: PeriodReport) -> some View {
+        Section {
+            if report.ideas.isEmpty {
+                Text("Noch keine geparkten Ideen.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(report.ideas, id: \.id) { idea in
+                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                    Text(idea.day.shortLabel)
+                        .font(.rowMeta.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 90, alignment: .leading)
+                    Text(idea.text)
+                        .font(.rowDetail)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } header: {
+            SectionHeader("Geparkte Ideen")
+        }
     }
 
     /// v10 (§1.4.3): "Abschnitt 2 · Zieljahr" when the goal year has several segments.
@@ -1277,7 +1466,7 @@ struct GoalReviewView: View {
                     GoalReviewView.resultRow(line)
                 }
             } header: {
-                Text("Ergebnisse")
+                SectionHeader("Ergebnisse")
             }
         }
     }
@@ -1291,28 +1480,30 @@ struct GoalReviewView: View {
                     PeriodRuleDetailRow(line: line)
                 }
             } header: {
-                Text("Zeitraum-Regeln")
+                SectionHeader("Zeitraum-Regeln")
             } footer: {
-                Text("Die Zeitraum-Wertung ist der Ø der Wochennoten der Kategorie im Zeitraum – 0, sobald die Regel ausgelöst ist.")
+                InfoNote("Die Zeitraum-Wertung ist der Ø der Wochennoten der Kategorie im Zeitraum.",
+                         detail: "Sie wird 0, sobald die Regel ausgelöst ist.")
             }
         }
     }
 
     /// v11 P7.2: the status word in its colour (`StatusTint`) – "im Rückstand" orange, "erreicht" green.
     static func resultRow(_ line: GoalResultLine) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text("\(line.goalKey) · \(line.title)")
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 6)
+                    .font(.cardTitle)
+                Spacer(minLength: Space.s)
                 // v12 (Z3): the status word as a pill, like the review rows and the archive.
                 StatusPill(line.status, tint: StatusTint(line.statusKind))
             }
             Text(line.text)
-                .font(.caption)
+                .font(.rowMeta)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
+        .padding(.vertical, Space.xxs)
     }
 
     private var segmentStartSection: some View {
@@ -1324,6 +1515,7 @@ struct GoalReviewView: View {
             }
         } footer: {
             Text("Ziele aktualisieren und für den nächsten Abschnitt neu festlegen – was bisher geleistet wurde, bleibt erhalten.")
+                .font(.hint)
         }
     }
 
@@ -1334,27 +1526,38 @@ struct GoalReviewView: View {
         return "\(base) · ausgewertet \(report.start.label) bis \(report.end.label)"
     }
 
+    /// v13: the goal's ring (its Ø of 10) with the key in its ink in the middle – the signature instead of a filled
+    /// badge; the number in `.primary` (the ring carries the colour).
     private func goalRow(_ line: PeriodReport.GoalLine) -> some View {
-        // Audit v12: white on the light goal colours (gold, sky) fell below 3:1 – the key badge and the goal's ink.
-        return HStack(spacing: 10) {
-            KeyBadge(key: line.key, filled: true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(line.title)
+        let progress: Double = (line.average ?? 0) / 10
+        return HStack(spacing: Space.m) {
+            ProgressRing(progress: progress, tint: GoalPalette.color(goal: line.key), lineWidth: 4) {
+                Text(line.key)
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GoalPalette.ink(goal: line.key))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(line.title)
+                    .font(.rowDetail.weight(.semibold))
+                    .lineLimit(1)
+                    .accessibilityLabel("Ziel \(line.key) \(line.title)")
                 Text(GoalReviewView.trendText(line))
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: Space.s)
             Text(Format.score(line.average, outOf: false))
-                .font(.headline)
-                .monospacedDigit()
-                .foregroundStyle(GoalPalette.ink(goal: line.key))
+                .font(.metricValue)
             Image(systemName: GoalReviewView.trendSymbol(line))
+                .font(.rowDetail.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(GoalReviewView.trendWord(line))
         }
+        .accessibilityElement(children: .combine)
     }
 
     /// The same rule as the report: the last k against the first k weeks (k = `window`, up to four, no overlap,
@@ -1520,49 +1723,90 @@ struct GoalHistoryCharts: View {
     }
 
     private var scoreChart: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text("Wochenwertung")
-                .font(.subheadline.weight(.semibold))
+                .font(.rowDetail.weight(.semibold))
             if scores.isEmpty && excusedScores.isEmpty {
                 Text(loaded ? "Noch keine abgeschlossene Woche in diesem Zeitraum." : "")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             } else {
-                Chart {
-                    ForEach(excusedScores) { point in
-                        BarMark(x: .value("Woche", point.date, unit: .weekOfYear), y: .value("Wertung", point.value))
-                            .foregroundStyle(Color.secondary.opacity(0.16))
+                scoreChartBody
+                    .chartYScale(domain: 0...10)
+                    .chartXAxis { GoalHistoryCharts.dateAxis }
+                    .chartYAxis {
+                        AxisMarks(values: [0.0, 5.0, 10.0]) { _ in
+                            AxisGridLine()
+                            AxisValueLabel()
+                                .font(.hint)
+                        }
                     }
-                    ForEach(scores) { point in
-                        LineMark(x: .value("Woche", point.date), y: .value("Wertung", point.value))
-                            .interpolationMethod(.monotone)
-                            .foregroundStyle(goal.color)
-                        PointMark(x: .value("Woche", point.date), y: .value("Wertung", point.value))
-                            .symbolSize(16)
-                            .foregroundStyle(goal.color)
-                    }
-                    // CI run 56: the segment's name stays inside the chart – above it, it ran into the "Wochenwertung" title.
-                    ForEach(boundaries) { boundary in
-                        RuleMark(x: .value("Woche", boundary.date))
-                            .foregroundStyle(Color.secondary.opacity(0.6))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                            .annotation(position: .top, alignment: .leading, spacing: 2,
-                                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                                Text(boundary.title)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                    }
-                }
-                .chartYScale(domain: 0...10)
-                .frame(height: 120)
-                .accessibilityLabel("Wochenwertung von Ziel \(goal.key)")
+                    .frame(height: 132)
+                    .accessibilityLabel("Wochenwertung von Ziel \(goal.key)")
                 if !excusedScores.isEmpty {
                     Label(excusedLegend, systemImage: "cross.case")
-                        .font(.caption2)
+                        .font(.hint)
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    /// v13 (Z3): the weekly score as a smooth line over a soft area in the goal colour, sick/holiday weeks as pale
+    /// rounded columns, later segments as a dashed line with their name.
+    private var scoreChartBody: some View {
+        Chart {
+            ForEach(excusedScores) { point in
+                BarMark(x: .value("Woche", point.date, unit: .weekOfYear), y: .value("Wertung", point.value))
+                    .cornerRadius(Radius.cell)
+                    .foregroundStyle(Color.secondary.opacity(0.16))
+            }
+            ForEach(scores) { point in
+                AreaMark(x: .value("Woche", point.date), y: .value("Wertung", point.value))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(areaStyle)
+            }
+            ForEach(scores) { point in
+                LineMark(x: .value("Woche", point.date), y: .value("Wertung", point.value))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(goal.color)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                PointMark(x: .value("Woche", point.date), y: .value("Wertung", point.value))
+                    .symbolSize(18)
+                    .foregroundStyle(goal.color)
+            }
+            // CI run 56: the segment's name stays inside the chart – above it, it ran into the "Wochenwertung" title.
+            ForEach(boundaries) { boundary in
+                RuleMark(x: .value("Woche", boundary.date))
+                    .foregroundStyle(Color.secondary.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    .annotation(position: .top, alignment: .leading, spacing: 2,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        Text(boundary.title)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+            }
+        }
+    }
+
+    /// v13: the goal colour fading out towards the baseline – under a line, never on its own.
+    private var areaStyle: LinearGradient {
+        LinearGradient(colors: [goal.color.opacity(0.26), goal.color.opacity(0.02)], startPoint: .top, endPoint: .bottom)
+    }
+
+    /// v13: monthly columns in the goal colour, lighter at the base.
+    private var columnStyle: LinearGradient {
+        let base: Color = goal.color.mix(with: .white, by: 0.28)
+        return LinearGradient(colors: [base, goal.color], startPoint: .bottom, endPoint: .top)
+    }
+
+    /// v13: the dates under a chart in the hint role – about four labels, so they never crowd.
+    static var dateAxis: some AxisContent {
+        AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+            AxisGridLine()
+            AxisValueLabel()
+                .font(.hint)
         }
     }
 
@@ -1574,55 +1818,92 @@ struct GoalHistoryCharts: View {
     }
 
     private func measureChart(_ history: MeasureHistory) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline) {
                 Text(history.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.rowDetail.weight(.semibold))
                     .lineLimit(1)
-                Spacer(minLength: 6)
+                Spacer(minLength: Space.s)
                 Text(GoalHistoryCharts.caption(history))
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             if history.values.isEmpty {
                 Text("Keine Werte in diesem Zeitraum.")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             } else if history.isMonthly {
-                Chart(history.values) { point in
-                    BarMark(x: .value("Monat", point.date, unit: .month), y: .value("Betrag", point.value))
-                        .foregroundStyle(goal.color)
-                }
-                .frame(height: 120)
+                monthlyChart(history)
             } else {
-                Chart {
-                    ForEach(history.values) { point in
-                        LineMark(x: .value("Tag", point.date), y: .value("Wert", point.value))
-                            .foregroundStyle(goal.color)
-                        PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value))
-                            .symbolSize(10)
-                            .foregroundStyle(goal.color)
-                    }
-                    ForEach(GoalHistoryCharts.targetLines(history), id: \.self) { line in
-                        RuleMark(y: .value("Ziel", line))
-                            .foregroundStyle(Color.secondary)
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks { value in
-                        AxisGridLine()
-                        AxisValueLabel {
-                            if let number = value.as(Double.self) {
-                                Text(GoalHistoryCharts.axisLabel(number, isTime: history.isTime))
-                            }
-                        }
-                    }
-                }
-                .frame(height: 120)
+                lineChart(history)
             }
         }
+    }
+
+    /// Spending per month as rounded columns.
+    private func monthlyChart(_ history: MeasureHistory) -> some View {
+        Chart(history.values) { point in
+            BarMark(x: .value("Monat", point.date, unit: .month), y: .value("Betrag", point.value))
+                .cornerRadius(Radius.cell)
+                .foregroundStyle(columnStyle)
+        }
+        .chartXAxis { GoalHistoryCharts.dateAxis }
+        .chartYAxis {
+            AxisMarks { _ in
+                AxisGridLine()
+                AxisValueLabel()
+                    .font(.hint)
+            }
+        }
+        .frame(height: 120)
+    }
+
+    /// Day or week values as a smooth line over a soft area that starts at the lowest value shown (the scale doesn't
+    /// start at zero – a weight of 86 kg would be a flat line at the top), the target dashed.
+    private func lineChart(_ history: MeasureHistory) -> some View {
+        let base: Double = GoalHistoryCharts.areaFloor(history)
+        return Chart {
+            ForEach(history.values) { point in
+                AreaMark(x: .value("Tag", point.date), yStart: .value("Wert", base), yEnd: .value("Wert", point.value))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(areaStyle)
+            }
+            ForEach(history.values) { point in
+                LineMark(x: .value("Tag", point.date), y: .value("Wert", point.value))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(goal.color)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value))
+                    .symbolSize(12)
+                    .foregroundStyle(goal.color)
+            }
+            ForEach(GoalHistoryCharts.targetLines(history), id: \.self) { line in
+                RuleMark(y: .value("Ziel", line))
+                    .foregroundStyle(Color.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXAxis { GoalHistoryCharts.dateAxis }
+        .chartYAxis {
+            AxisMarks { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(GoalHistoryCharts.axisLabel(number, isTime: history.isTime))
+                    }
+                }
+                .font(.hint)
+            }
+        }
+        .frame(height: 120)
+    }
+
+    /// v13: the bottom of a line chart's area – the lowest value or target shown.
+    static func areaFloor(_ history: MeasureHistory) -> Double {
+        let lows: [Double] = history.values.map(\.value) + targetLines(history)
+        return lows.min() ?? 0
     }
 
     private func load() {
@@ -1737,18 +2018,13 @@ struct CategoriesArc: View {
         "\(scored) von \(total) \(total == 1 ? "Kategorie" : "Kategorien") bewertet"
     }
 
-    private var fraction: CGFloat {
-        total > 0 ? CGFloat(scored) / CGFloat(total) : 0
+    private var fraction: Double {
+        total > 0 ? Double(scored) / Double(total) : 0
     }
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(tint.opacity(0.18), lineWidth: 2)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+        // v13 (H5): the signature ring, thin – how many of the goal's categories are scored so far.
+        ProgressRing(progress: fraction, tint: tint, lineWidth: 3) {
             Text("\(scored)/\(total)")
                 .font(.system(size: size * 0.24, weight: .semibold, design: .rounded))
                 .monospacedDigit()
