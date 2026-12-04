@@ -1,0 +1,922 @@
+Building for debugging...
+[0/16] Write sources
+[3/16] Copying Fixtures
+[4/16] Write swift-version-24593BA9C3E375BF.txt
+[6/22] Compiling BinisoftKitCore SyncStatus.swift
+[7/22] Emitting module BinisoftKitCore
+[8/22] Compiling BinisoftKitCore AppEnvironment.swift
+[9/22] Compiling BinisoftKitCore AppLog.swift
+[10/22] Compiling BinisoftKitCore Import.swift
+[11/22] Compiling BinisoftKitCore Records.swift
+[12/23] Compiling BinisoftKitCore Tour.swift
+[13/24] Wrapping AST for BinisoftKitCore for debugging
+[15/48] Emitting module ThaliaCore
+[16/55] Compiling ThaliaCore SyncDevices.swift
+[17/55] Compiling ThaliaCore SyncGerman.swift
+[18/55] Compiling ThaliaCore Template.swift
+[19/55] Compiling ThaliaCore ThaliaTour.swift
+[20/55] Compiling ThaliaCore TimeIntervals.swift
+[21/55] Compiling ThaliaCore Vocabulary.swift
+[22/55] Compiling ThaliaCore WeekExtras.swift
+[23/55] Compiling ThaliaCore PlanBasis.swift
+[24/55] Compiling ThaliaCore PlanCSV.swift
+[25/55] Compiling ThaliaCore Records.swift
+[26/55] Compiling ThaliaCore Reports.swift
+[27/55] Compiling ThaliaCore Scoring.swift
+[28/55] Compiling ThaliaCore Segments.swift
+[29/55] Compiling ThaliaCore SettingRecord.swift
+[30/55] Compiling ThaliaCore Archive.swift
+[31/55] Compiling ThaliaCore Calendar.swift
+[32/55] Compiling ThaliaCore Demo.swift
+[33/55] Compiling ThaliaCore DemoV10.swift
+[34/55] Compiling ThaliaCore Exchange.swift
+[35/55] Compiling ThaliaCore ExchangeFormat.swift
+[36/55] Compiling ThaliaCore Format.swift
+[37/55] Compiling ThaliaCore GoalColors.swift
+[38/55] Compiling ThaliaCore GoalResults.swift
+[39/55] Compiling ThaliaCore GoalTrack.swift
+[40/55] Compiling ThaliaCore HealthShare.swift
+[41/55] Compiling ThaliaCore ImportPreview.swift
+[42/55] Compiling ThaliaCore Lists.swift
+[43/55] Compiling ThaliaCore Measures.swift
+[44/55] Compiling ThaliaCore Merge.swift
+[45/55] Compiling ThaliaCore PeriodRule.swift
+[46/56] Wrapping AST for ThaliaCore for debugging
+[48/72] Emitting module ThaliaCoreTests
+[49/76] Compiling ThaliaCoreTests AuditV12ImportTests.swift
+[50/76] Compiling ThaliaCoreTests AuditV12LogicTests.swift
+[51/76] Compiling ThaliaCoreTests CSVTests.swift
+[52/76] Compiling ThaliaCoreTests CalendarTests.swift
+[53/76] Compiling ThaliaCoreTests CardioExchangeTests.swift
+[54/76] Compiling ThaliaCoreTests V8Tests.swift
+[55/76] Compiling ThaliaCoreTests V9GapTests.swift
+[56/76] Compiling ThaliaCoreTests V9Tests.swift
+[57/76] Compiling ThaliaCoreTests resource_bundle_accessor.swift
+[58/76] Compiling ThaliaCoreTests GoalColorsTests.swift
+[59/76] Compiling ThaliaCoreTests ScoringTests.swift
+[60/76] Compiling ThaliaCoreTests SyncDeviceTests.swift
+[61/76] Compiling ThaliaCoreTests TimeIntervalsTests.swift
+[62/76] Compiling ThaliaCoreTests V10GapFixTests.swift
+[63/76] Compiling ThaliaCoreTests V10Tests.swift
+[64/76] Compiling ThaliaCoreTests V11BackupTests.swift
+[65/76] Compiling ThaliaCoreTests V11Tests.swift
+[66/76] Compiling ThaliaCoreTests V12Tests.swift
+[67/76] Compiling ThaliaCoreTests V7Tests.swift
+[68/77] /__w/thalia/thalia/Packages/ThaliaCore/.build/x86_64-unknown-linux-gnu/debug/ThaliaCorePackageDiscoveredTests.derived/all-discovered-tests.swift
+[69/77] Write sources
+[70/77] Wrapping AST for ThaliaCoreTests for debugging
+[72/80] Compiling ThaliaCorePackageDiscoveredTests all-discovered-tests.swift
+[73/80] Emitting module ThaliaCorePackageDiscoveredTests
+[74/80] Compiling ThaliaCorePackageDiscoveredTests ThaliaCoreTests.swift
+[75/81] /__w/thalia/thalia/Packages/ThaliaCore/.build/x86_64-unknown-linux-gnu/debug/ThaliaCorePackageTests.derived/runner.swift
+[76/81] Write sources
+[77/81] Wrapping AST for ThaliaCorePackageDiscoveredTests for debugging
+[79/83] Compiling ThaliaCorePackageTests runner.swift
+[80/83] Emitting module ThaliaCorePackageTests
+[81/84] Wrapping AST for ThaliaCorePackageTests for debugging
+[82/84] Write Objects.LinkFileList
+[83/84] Linking ThaliaCorePackageTests.xctest
+Build complete! (91.34s)
+Test Suite 'All tests' started at 2026-12-04 20:41:30.625
+Test Suite 'debug.xctest' started at 2026-12-04 20:41:30.626
+Test Suite 'debug.xctest' passed at 2026-12-04 20:41:30.626
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-04 20:41:30.626
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.2.4 (5ee435b15ad40ec)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Suite "Vocabulary and formatting" started.
+◇ Suite "v9 prompt, two scores, demo" started.
+◇ Suite "v11 C10 reports" started.
+◇ Suite "v11 P1.3 and the records a backup carries" started.
+◇ Suite "v11 P3.6 backup row" started.
+◇ Suite "v8 past weeks against the app" started.
+◇ Suite "v10 gap fixes – inbox sync and backup" started.
+◇ Suite "v9 means and recalculation" started.
+◇ Suite "v7 days and numbers" started.
+◇ Suite "v9 gaps: past-week import" started.
+◇ Suite "v11 C2 times around midnight" started.
+◇ Suite "v7 vocabulary" started.
+◇ Suite "v10 B3 GoalTrack" started.
+◇ Suite "Plan CSV" started.
+◇ Suite "v10 B2 ResultProgress" started.
+◇ Suite "v10 gap fixes – cleared ticks in exports" started.
+◇ Suite GoalColorsTests started.
+◇ Suite "v11 C14 Health sharing" started.
+◇ Suite "v11 C15 Finn" started.
+◇ Suite "Days and ISO weeks" started.
+◇ Suite "v9 archive weeks in the import" started.
+◇ Suite "v12 keys, report, tour, texts" started.
+◇ Suite "v11 C17 snapshot and sync line" started.
+◇ Suite "v11 P3.1 numbers" started.
+◇ Suite "v11 C9 results" started.
+◇ Suite "v10 B4 ListMath" started.
+◇ Suite "v12 plan basis records" started.
+◇ Suite "v9 gaps: reading" started.
+◇ Suite "v11 C13 records" started.
+◇ Suite "v12 period rule" started.
+◇ Suite "v10 B6 ExchangeFormat" started.
+◇ Suite "Audit v12 import" started.
+◇ Suite "v8 CSV for past weeks" started.
+◇ Suite "v7 merges and sync texts" started.
+◇ Suite "v10 gap fixes – segments" started.
+◇ Suite "v11 P3.10 and P3.12 reading" started.
+◇ Suite "v12 plan basis section B" started.
+◇ Suite "v12 import replaces the week" started.
+◇ Suite "Demo, prompt, report, reminders, tour" started.
+◇ Suite "v11 C4 power-hours in minutes" started.
+◇ Suite "cardio.done from George" started.
+◇ Suite "Measurements and work" started.
+◇ Suite "v11 C16 tour 11" started.
+◇ Suite "Audit v12 logic" started.
+◇ Suite "v11 P3.4 and P3.5 preview" started.
+◇ Suite "v11 C7 calendar" started.
+◇ Suite "Scoring" started.
+◇ Suite "v7 scoring and summary" started.
+◇ Suite "v11 C11 pace" started.
+◇ Suite "v11 P3.3 final scores" started.
+◇ Suite "v11 P3.7 goal year and plan changes" started.
+◇ Suite "v11 C18 device builds" started.
+◇ Suite "v8 Krank und Urlaub" started.
+◇ Suite "Scoring v3" started.
+◇ Suite "v11 C8 missed weekly quota" started.
+◇ Suite "v10 B5 Segments" started.
+◇ Suite "Scoring v2" started.
+◇ Suite "v11 C12 reminders" started.
+◇ Suite "v10 B1 SettingRecord" started.
+◇ Suite "v11 C1 numbers" started.
+◇ Suite "v11 P3.8 and P3.9 model, times, order" started.
+◇ Suite "v11 C3 target words" started.
+◇ Suite "Audit v12: Health intervals" started.
+◇ Suite "v9 gaps: prompt" started.
+◇ Suite "v10 B9 Measures.merged" started.
+◇ Suite "v8 report over several weeks" started.
+◇ Suite "v10 CSV, prompt and import" started.
+◇ Suite "v12 prompt A–F" started.
+◇ Suite "Devices in sync" started.
+◇ Suite "v10 B7 ExchangeDerivation" started.
+◇ Suite "v11 C5 keys" started.
+◇ Suite "v9 grades in the CSV" started.
+◇ Suite "v10 tour and demo" started.
+◇ Suite "v10 B8 MeasureSource" started.
+◇ Suite "v11 C6 units and rounding" started.
+◇ Suite "v7 backup, import, plan" started.
+◇ Test targets() started.
+◇ Test germanNumbers() started.
+◇ Test marksFollowTheSheet() started.
+◇ Test schedules() started.
+◇ Test bedtimeAfterMidnightIsLate() started.
+◇ Test sources() started.
+◇ Test dayTypes() started.
+◇ Test recordedScoreWinsOverTheRecalculation() started.
+◇ Test demoHasAnArchiveWeek() started.
+◇ Test promptExampleReadsBack() started.
+◇ Test promptsNameSetDaysAndTheNumberRule() started.
+◇ Test reportTexts() started.
+◇ Test promptHasTheArchiveRules() started.
+◇ Test trendWindowsWithoutOverlap() started.
+◇ Test reportScoresLikeTheWeek() started.
+◇ Test deviceAndHealthRecordsNeverComeIn() started.
+◇ Test resultTargetsStoredPlain() started.
+◇ Test firstRowRoundTrip() started.
+◇ Test targetsReadStrictly() started.
+◇ Test closedDaysWithoutSickDays() started.
+◇ Test closingKnownDaysClosesWhatTheAppHasMarkedOrTyped() started.
+◇ Test fillingPastBlanksKeepsTheAppsMarksAndSkipsSickDays() started.
+◇ Test olderBackupNotice() started.
+◇ Test metricsOfferNoRefs() started.
+◇ Test closingKnownDaysLeavesReplacedMarksAndFileRowsToTheFile() started.
+◇ Test laterFileWithoutChoiceEndsIt() started.
+◇ Test copiesPickedTheSameWayEverywhere() started.
+◇ Test olderBackupKeepsNewerSources() started.
+◇ Test fileWithoutReadableDateStillArrives() started.
+◇ Test sourceNamesFromSourceJSON() started.
+◇ Test sourcesFromEveryCopy() started.
+◇ Test onlyAppFactsReachTheSyncedInbox() started.
+◇ Test meanCountsRealZerosAndOnlyTheDisplayRounds() started.
+◇ Test lettersAndRelativeDays() started.
+◇ Test paceSkipsFreeDays() started.
+◇ Test ageNoticeOnlyWithChanges() started.
+◇ Test euroToTheCent() started.
+◇ Test clockTimesOnDaysTheClocksChange() started.
+◇ Test closingDayUsesFourOClock() started.
+◇ Test strayRowsNeverReplaceOrCloseALiveWeek() started.
+◇ Test mottoAndValueAreKept() started.
+◇ Test recalculationLeavesOutHolidaysAndUnmappedGrades() started.
+◇ Test dayWindowsAndOthersAsBefore() started.
+◇ Test nightTargets() started.
+◇ Test archiveWeekGetsNoMeasurements() started.
+◇ Test warningsNameMarksAndItems() started.
+◇ Test replacingTheSameFileTwiceChangesNothing() started.
+◇ Test runningWeekGetsNoValue() started.
+◇ Test workTotalsInHoursAndMinutes() started.
+◇ Test weekAverageAroundMidnight() started.
+◇ Test markWords() started.
+◇ Test measureKinds() started.
+◇ Test templateHasTenGoalsEighteenCategoriesAndOnlyTheItemsNeeded() started.
+◇ Test missingTypeColumn() started.
+◇ Test targetSentencesAndChoices() started.
+◇ Test templateRoundTripsThroughTheCSV() started.
+◇ Test historyWeeksBeforeKW42UseTheOldModel() started.
+◇ Test problemsAreExplained() started.
+◇ Test slugs() started.
+◇ Test excusedWeeksAndEveryCategory() started.
+◇ Test roundedLikeTheDisplay() started.
+◇ Test resultsRoundTrip() started.
+◇ Test textRoundTrip() started.
+◇ Test pastedChatGPTAnswerAndGermanHeaders() started.
+◇ Test countFromAMeasure() started.
+◇ Test checkWithItsDate() started.
+◇ Test reimportingTheSameFileChangesNothing() started.
+◇ Test revisedPlanUpdatesAndRemoves() started.
+◇ Test countFromTheListAssignedBeforeKind() started.
+◇ Test clearedTickTravels() started.
+◇ Test valueTowardsLessAndMore() started.
+◇ Test resultsOnlyFileRemovesNothing() started.
+◇ Test contrastFormula() started.
+◇ Test measuresOfAGoal() started.
+◇ Test countFromEntriesWithPaceAndSegments() started.
+◇ Test recordsRoundTripTolerantly() started.
+◇ Test windowBoundariesAndWeekKeys() started.
+◇ Test whiteReadsOnFill() started.
+◇ Test inkReadsOnLightSurfaces() started.
+◇ Test windowAndKeys() started.
+◇ Test onlyTheWritersDaysInTheWindow() started.
+◇ Test inkReadsOnDarkSurfaces() started.
+◇ Test textsNameTheWriter() started.
+◇ Test fixturesAreWhatTheWritersBuild() started.
+◇ Test keysMapToTheTenColours() started.
+◇ Test catalogWithAndWithoutSource() started.
+◇ Test accountBalanceAndResultSources() started.
+◇ Test readersWindowNotOlderThanTheirOwn() started.
+◇ Test parsesWeekSpellings() started.
+◇ Test appleWeekdayNumbers() started.
+◇ Test week53AndYearBoundaries() started.
+◇ Test planNoteMakesNoArchive() started.
+◇ Test dayFromDateUsesTheTimeZone() started.
+◇ Test dayMasks() started.
+◇ Test replacingArchivesReplacesOnlyPastWeeks() started.
+◇ Test parsesAndPrintsDays() started.
+◇ Test goalYearWeeks() started.
+◇ Test weekOnlyFileIsAnArchiveWeek() started.
+◇ Test archiveWeekWithItemsInTheAppGetsAWarning() started.
+◇ Test weekReportCarriesTheRuleLineOnlyWhenGiven() started.
+◇ Test newKeysAreBackedUpButNoWeeks() started.
+◇ Test abEightAndJaenner() started.
+◇ Test tourTwelve() started.
+◇ Test newWeekWithoutASnapshotAhead() started.
+◇ Test sameFileTwiceChangesNothing() started.
+◇ Test hugeAndOddNumbersNeverTrap() started.
+◇ Test knownWeekdays() started.
+◇ Test oneReader() started.
+◇ Test thousandsDotReadsAsDecimalWithAHint() started.
+◇ Test threeDecimalsGetAFourth() started.
+◇ Test resultLineCarriesItsStatus() started.
+◇ Test valuesRoundTrip() started.
+◇ Test amountsPerDayRetroactiveNeverNegative() started.
+◇ Test finishedInTheSpanAndStatus() started.
+◇ Test booksCountFinishedOfTheKindAndAssigned() started.
+◇ Test limitsKeptExceededTooFast() started.
+◇ Test persistentSyncProblems() started.
+◇ Test startAtPage() started.
+◇ Test entryRoundTripsAndKeepsUnknownFields() started.
+◇ Test decodingSkipsTheLogUnderTheSamePrefix() started.
+◇ Test unquotedDecimalCommaIsCaught() started.
+◇ Test twoLabelsOnOneIdGetAPlainWarning() started.
+◇ Test twoCopiesMergeAndActionsFollowTheChange() started.
+◇ Test rowsBeforeTheFirstWeekRowSayWhy() started.
+◇ Test weekdayColumnsOfCategoryScoreAreDayGrades() started.
+◇ Test germanSourceColumn() started.
+◇ Test logKeepsTheLastHundredAndSaysWhereItStands() started.
+◇ Test newestCopyPerID() started.
+◇ Test severalCSVBlocksGetAWarning() started.
+◇ Test weekValueIsWrittenExactly() started.
+◇ Test newKeysStayOutOfBackupsAndWeeks() started.
+◇ Test rowsStayInTheirBlock() started.
+◇ Test requestsBuildsAndBackupStamps() started.
+◇ Test recordIsTolerantAndKeepsUnknownFields() started.
+◇ Test daysBeforeTheStartOrAfterTheEndNeverCount() started.
+◇ Test gapsOnlyOnPlannedDays() started.
+◇ Test anEventInAnOlderWeekStaysTriggered() started.
+◇ Test missingDataNeverTriggers() started.
+◇ Test aCorrectionLiftsTheStatus() started.
+◇ Test anUnclosedQuoteIsReported() started.
+◇ Test theFirstFencedBlockWithAHeaderIsRead() started.
+◇ Test periodScoreWithoutDivisionByZero() started.
+◇ Test aHugeVersionNeverTraps() started.
+◇ Test aDecimalCommaWithoutQuotesIsSkippedOnValueRows() started.
+◇ Test refusesWithAReason() started.
+◇ Test readsTheFixtures() started.
+◇ Test hashDatesAndFiles() started.
+◇ Test rejectedRowsNeverDeleteTheAppsItems() started.
+◇ Test windows1252FilesReadAsSuch() started.
+◇ Test numbersRoundTripExactlyEnough() started.
+◇ Test unreadableMeasureDaysWarn() started.
+◇ Test closingPastClosesWeeksBeforeToday() started.
+◇ Test fillingBlanksCountsOnlyWhatWasDue() started.
+◇ Test pastWeekPromptCarriesIdsAndFormat() started.
+◇ Test previewPerWeek() started.
+◇ Test pastWeekPromptForTheWeeksOfTheAttachments() started.
+◇ Test marksOnUnknownItemsGetAWarning() started.
+◇ Test syncErrorsInGerman() started.
+◇ Test matrixColumnsBecomeMarks() started.
+◇ Test syncStatusInGerman() started.
+◇ Test pastWeekPromptForManyWeeks() started.
+◇ Test weekBeforeANewSegmentDuringItsFirstWeek() started.
+◇ Test mergeDays() started.
+◇ Test mergeWeeks() started.
+◇ Test aYearReadsFast() started.
+◇ Test lastRowWinsInTheOrderAsBefore() started.
+◇ Test plannedSegmentAndASecondStart() started.
+◇ Test referencedWeeksPerRowKind() started.
+◇ Test snapshotKeepsNewerFields() started.
+◇ Test selectionFollowsTheTargetWeek() started.
+◇ Test withoutSectionsNilElseASentence() started.
+◇ Test tourGlanceTicksOff() started.
+◇ Test demoOnAFridayKeepsTodayOrdinary() started.
+◇ Test bothSidesOfTheChangeWithTheirLimits() started.
+◇ Test anItemTheFileLeavesOutIsRemovedForThatWeekOnly() started.
+◇ Test promptListsManualChanges() started.
+◇ Test demoIsDeterministicAndConsistent() started.
+◇ Test tourStepsTickOff() started.
+◇ Test demoWeekScoresSensibly() started.
+➜ Test realFileImports() skipped.
+◇ Test promptDefinesTheFormatAndCarriesTheStructure() started.
+◇ Test todaySummaryComparesContent() started.
+◇ Test tourCatalogIsValid() started.
+◇ Test remindersUseApplesWeekdays() started.
+◇ Test minutesBecomePowerHours() started.
+◇ Test weekReportShowsScoreAndReality() started.
+◇ Test thePlanCarriesTheLink() started.
+◇ Test aRepeatedIdCountsOnce() started.
+◇ Test settingsShowWhatArrived() started.
+◇ Test theLinkRoundTrips() started.
+◇ Test demoHasASickFriday() started.
+◇ Test suggestionsNeverInventFailures() started.
+◇ Test filesWithoutCardioCountAsBefore() started.
+◇ Test eachPartCountsOnItsOwn() started.
+◇ Test everythingIsPowerHoursTutoringToo() started.
+◇ Test entriesAggregate() started.
+◇ Test bedtimesAverageAcrossMidnight() started.
+◇ Test theWeekGetsValuesAndTicks() started.
+◇ Test tourElevenWithAndWithoutSharing() started.
+◇ Test theKindIsKnownAndCountedWithoutValue() started.
+◇ Test workMeasureInPowerHours() started.
+◇ Test aMissingWeeklyValueNeverMeetsALimit() started.
+◇ Test anOpenWeekCountsOnlyDueBlanks() started.
+◇ Test germanGrouping() started.
+◇ Test aBareNumberThresholdMeansMoreThan() started.
+◇ Test snapshotsWithOnlyNewTimesAreTheSame() started.
+◇ Test anEmptyReviewHasNoWeeks() started.
+◇ Test anUntouchedSecondaryQuotaIsNoShortfall() started.
+◇ Test aWorkOnlyQuotaInAWeekOfWorkFreeDaysIsNotScored() started.
+◇ Test emptyNotesKeepTheAppsAndHolidaysStay() started.
+◇ Test movedEntryCountsOnce() started.
+◇ Test blanksAsMissedSkipAKeptHoliday() started.
+◇ Test headlineCountsInTheSingular() started.
+◇ Test previewRunsOffTheMainThread() started.
+◇ Test rangeWithYear() started.
+◇ Test weekToClose() started.
+◇ Test ownScoreOverridesTheCalculation() started.
+◇ Test notScheduledIsNotMissed() started.
+◇ Test weekCompleteness() started.
+◇ Test goalsWeighEquallyRegardlessOfCategoryCount() started.
+◇ Test missingGoalCoverageIsVisible() started.
+◇ Test missedMarkUsesAQuotaSlot() started.
+◇ Test weeklyQuotaShortfallCountsOnlyOnceTheWeekIsOver() started.
+◇ Test journalFromItem() started.
+◇ Test partialCountsHalf() started.
+◇ Test eveningRemindersPerDay() started.
+◇ Test weeklyAverageUsesOnlyValidDays() started.
+◇ Test paceAgainstAnEvenWeek() started.
+◇ Test knockoutRuleZeroesTheCategoryButKeepsTheMarks() started.
+◇ Test notApplicableAndBlankDontCountButBlankStaysVisible() started.
+◇ Test optionalItemsAreNeverScored() started.
+◇ Test markingDoneUpdatesSummary() started.
+◇ Test handoverExampleNutrition8Training6IsFitBody7() started.
+◇ Test reportSaysTheSame() started.
+◇ Test oldSummaryFileStaysReadable() started.
+◇ Test summaryResolvesAfterMidnight() started.
+◇ Test openMatchesBlank() started.
+◇ Test previewComparesWithTheStoredScore() started.
+◇ Test olderFilesAndOddRows() started.
+◇ Test statusShortAndLong() started.
+◇ Test rangesAndEqualTargetsLikeTheReport() started.
+◇ Test exactToTheBit() started.
+◇ Test rowsRoundTripBeforeTheRecords() started.
+◇ Test importFillsInOnly() started.
+◇ Test t4WholeWeekOnHolidayHasNoScore() started.
+◇ Test allDevicesCurrent() started.
+◇ Test t5QuotaMetMeansNoDeduction() started.
+◇ Test limitsAndTimesAreNeverScaled() started.
+◇ Test planChangesRoundTrip() started.
+◇ Test t3OnlyTheSickShareCountsHalf() started.
+◇ Test reportSaysWhatDoesntCount() started.
+◇ Test t6NotApplicableLeavesTheSickShareOut() started.
+◇ Test t7ProgressTargetShrinksWithSickDays() started.
+◇ Test dayTypes() started.
+◇ Test marksBeforeTheSickNoteStayButDontCount() started.
+◇ Test weeklyTargetWithOnlySickDaysIsNotScored() started.
+◇ Test t8DailyItemOnHolidayWeekend() started.
+◇ Test progressInAWorkCategoryScalesLikeItsPace() started.
+◇ Test t2BookedOnTheLastDayThatStillCounts() started.
+◇ Test paceLeavesHolidaysOut() started.
+◇ Test t9OverridesAndGoalsOnSickDaysDontCount() started.
+◇ Test openMatchesBlankWithSickDays() started.
+◇ Test t1QuotaShareOfSickDaysCountsHalf() started.
+◇ Test secondaryItemsCountOnlyWhenFilled() started.
+◇ Test flagsRoundTripThroughTheCSV() started.
+◇ Test progressItemsFollowTheirMeasurement() started.
+◇ Test freeDaysLeaveWorkOut() started.
+◇ Test weeklyItemsLeaveTheDayOnceTheQuotaIsMet() started.
+◇ Test shortfallCountsOnABlankLastDay() started.
+◇ Test closedOnSundayWithGaps() started.
+◇ Test excusedShareStillCountsHalf() started.
+◇ Test noneGivesOneForTheWholeYear() started.
+◇ Test progressItemsWaitForTheWeekAndResolveBackwards() started.
+◇ Test notApplicableOnlyWhileEnoughDaysAreLeft() started.
+◇ Test twoAreGapless() started.
+◇ Test neverWorkedOnAMissedTargetCountsOnceAtTheEnd() started.
+◇ Test retroactivePerYearNewestAndLabels() started.
+◇ Test morningsPerDay() started.
+◇ Test goalNeedsAllItsCategoriesComplete() started.
+◇ Test progressRatioFromWork() started.
+◇ Test weeklyPerWeek() started.
+◇ Test roundTripsAndKeepsDefaults() started.
+◇ Test datedKeysCarryTheDay() started.
+◇ Test newestCopyAndTrash() started.
+◇ Test parseIsStrict() started.
+◇ Test hugeNumbersShowADash() started.
+◇ Test exchangeNumbersAreBounded() started.
+◇ Test unknownFieldSurvivesSaving() started.
+◇ Test notesAndWorkKeepTheirOrderWithinADay() started.
+◇ Test newModelBeforeKW42StaysNew() started.
+◇ Test unitsWithADotAtTheEnd() started.
+◇ Test singleValueKeepsItsTime() started.
+◇ Test overlappingSourcesCountOnce() started.
+◇ Test gapsStayGaps() started.
+◇ Test reversedAndOutsideCountNothing() started.
+◇ Test strictForEditorsLooseForStored() started.
+◇ Test wordsMeanTheirComparison() started.
+◇ Test healthBeforeAppsOwnBeforeBoth() started.
+◇ Test ownReplacesStepperBaseAndClearing() started.
+◇ Test clippedToTheWindow() started.
+◇ Test weekLineFromAReportInput() started.
+◇ Test promptHasTheNewRules() started.
+◇ Test csvHeaderAndExampleUnchangedInForm() started.
+◇ Test sectionsInOrderWithBasisAndRules() started.
+◇ Test recordRowsRoundTripOnlyWhenThere() started.
+◇ Test precedenceAndGeneralPrinciplesOnly() started.
+◇ Test averageAndTrend() started.
+◇ Test importKeepsTheNewerRecord() started.
+◇ Test linksStayOverTheWeeks() started.
+◇ Test promptAndReportCarryTheResultsOnlyWhenGiven() started.
+◇ Test roundTrip() started.
+◇ Test seenTexts() started.
+◇ Test fixturesInboxAndOverview() started.
+◇ Test aFactIdCountsOnceEverywhere() started.
+◇ Test weekExtrasInOneCall() started.
+◇ Test labelsNumberSameKinds() started.
+◇ Test ticksOnlyWithoutOwnMarksOnDaysThatCount() started.
+◇ Test powerHoursByTheAppsChoiceBeforeTheMapping() started.
+◇ Test goneFactsAndDuplicateFiles() started.
+◇ Test keysAsBefore() started.
+◇ Test editorChoicesFromSourceJSON() started.
+◇ Test ownEntriesWinAndSpendingAddsUp() started.
+◇ Test unknownIdsStayWithoutMapping() started.
+◇ Test writingAndReadingGivesTheSame() started.
+◇ Test weekValueKeepsItsDecimals() started.
+◇ Test tourCardsNameTheNewThings() started.
+◇ Test gradesAreUpdatedByKey() started.
+◇ Test demoInboxIsTheFixture() started.
+◇ Test demoHasSegmentsResultsBooksAndAnInbox() started.
+◇ Test gradesAreReadWithTheirChecks() started.
+◇ Test appAndListRoundTrip() started.
+◇ Test demoWeekNotesAsBefore() started.
+◇ Test decimalsPerUnit() started.
+◇ Test targetsRoundedTowardsTheComparison() started.
+◇ Test dativeAndSingular() started.
+◇ Test backupRoundTrip() started.
+◇ Test replacementText() started.
+◇ Test repeatPlan() started.
+◇ Test oldBackupStillImports() started.
+◇ Test periodReport() started.
+◇ Test promptCarriesPlan() started.
+✔ Test schedules() passed after 0.547 seconds.
+✔ Test bedtimeAfterMidnightIsLate() passed after 0.547 seconds.
+✔ Test germanNumbers() passed after 0.547 seconds.
+✔ Test targets() passed after 0.548 seconds.
+✔ Test marksFollowTheSheet() passed after 0.547 seconds.
+✔ Test sources() passed after 0.547 seconds.
+✔ Test dayTypes() passed after 0.547 seconds.
+✔ Test recordedScoreWinsOverTheRecalculation() passed after 0.547 seconds.
+✔ Test reportTexts() passed after 0.547 seconds.
+✔ Test promptHasTheArchiveRules() passed after 0.547 seconds.
+✔ Test promptExampleReadsBack() passed after 0.548 seconds.
+✔ Test trendWindowsWithoutOverlap() passed after 0.547 seconds.
+✔ Test deviceAndHealthRecordsNeverComeIn() passed after 0.547 seconds.
+✔ Test reportScoresLikeTheWeek() passed after 0.547 seconds.
+✔ Test promptsNameSetDaysAndTheNumberRule() passed after 0.548 seconds.
+✔ Test targetsReadStrictly() passed after 0.547 seconds.
+✔ Test closedDaysWithoutSickDays() passed after 0.547 seconds.
+✔ Test resultTargetsStoredPlain() passed after 0.547 seconds.
+✔ Test firstRowRoundTrip() passed after 0.547 seconds.
+✔ Test closingKnownDaysClosesWhatTheAppHasMarkedOrTyped() passed after 0.547 seconds.
+✔ Test fillingPastBlanksKeepsTheAppsMarksAndSkipsSickDays() passed after 0.547 seconds.
+✔ Test metricsOfferNoRefs() passed after 0.547 seconds.
+✔ Test closingKnownDaysLeavesReplacedMarksAndFileRowsToTheFile() passed after 0.547 seconds.
+✔ Test laterFileWithoutChoiceEndsIt() passed after 0.547 seconds.
+✔ Test olderBackupNotice() passed after 0.548 seconds.
+✔ Test copiesPickedTheSameWayEverywhere() passed after 0.547 seconds.
+✔ Test olderBackupKeepsNewerSources() passed after 0.547 seconds.
+✔ Test fileWithoutReadableDateStillArrives() passed after 0.547 seconds.
+✔ Test sourceNamesFromSourceJSON() passed after 0.547 seconds.
+✔ Test sourcesFromEveryCopy() passed after 0.547 seconds.
+✔ Test lettersAndRelativeDays() passed after 0.547 seconds.
+✔ Test paceSkipsFreeDays() passed after 0.547 seconds.
+✔ Test meanCountsRealZerosAndOnlyTheDisplayRounds() passed after 0.547 seconds.
+✔ Test euroToTheCent() passed after 0.547 seconds.
+✔ Test clockTimesOnDaysTheClocksChange() passed after 0.547 seconds.
+✔ Test closingDayUsesFourOClock() passed after 0.547 seconds.
+✔ Test ageNoticeOnlyWithChanges() passed after 0.547 seconds.
+✔ Test strayRowsNeverReplaceOrCloseALiveWeek() passed after 0.547 seconds.
+✔ Test mottoAndValueAreKept() passed after 0.547 seconds.
+✔ Test dayWindowsAndOthersAsBefore() passed after 0.550 seconds.
+✔ Test recalculationLeavesOutHolidaysAndUnmappedGrades() passed after 0.552 seconds.
+✔ Test onlyAppFactsReachTheSyncedInbox() passed after 0.552 seconds.
+✔ Test nightTargets() passed after 0.551 seconds.
+✔ Test warningsNameMarksAndItems() passed after 0.551 seconds.
+✔ Test archiveWeekGetsNoMeasurements() passed after 0.551 seconds.
+✔ Test workTotalsInHoursAndMinutes() passed after 0.551 seconds.
+✔ Test runningWeekGetsNoValue() passed after 0.551 seconds.
+✔ Test markWords() passed after 0.551 seconds.
+✔ Test weekAverageAroundMidnight() passed after 0.552 seconds.
+✔ Test measureKinds() passed after 0.551 seconds.
+✔ Test missingTypeColumn() passed after 0.551 seconds.
+✔ Test targetSentencesAndChoices() passed after 0.551 seconds.
+✔ Test replacingTheSameFileTwiceChangesNothing() passed after 0.551 seconds.
+✔ Test historyWeeksBeforeKW42UseTheOldModel() passed after 0.551 seconds.
+✔ Test problemsAreExplained() passed after 0.553 seconds.
+✔ Test slugs() passed after 0.555 seconds.
+✔ Test templateHasTenGoalsEighteenCategoriesAndOnlyTheItemsNeeded() passed after 0.564 seconds.
+✔ Test excusedWeeksAndEveryCategory() passed after 0.563 seconds.
+✔ Test roundedLikeTheDisplay() passed after 0.563 seconds.
+✔ Test textRoundTrip() passed after 0.563 seconds.
+✔ Test pastedChatGPTAnswerAndGermanHeaders() passed after 0.563 seconds.
+✔ Test resultsRoundTrip() passed after 0.563 seconds.
+✔ Test checkWithItsDate() passed after 0.563 seconds.
+✔ Test countFromAMeasure() passed after 0.563 seconds.
+✔ Test templateRoundTripsThroughTheCSV() passed after 0.564 seconds.
+✔ Test countFromTheListAssignedBeforeKind() passed after 0.563 seconds.
+✔ Test clearedTickTravels() passed after 0.563 seconds.
+✔ Test valueTowardsLessAndMore() passed after 0.563 seconds.
+✔ Test revisedPlanUpdatesAndRemoves() passed after 0.563 seconds.
+✔ Test contrastFormula() passed after 0.563 seconds.
+✔ Test measuresOfAGoal() passed after 0.563 seconds.
+✔ Test resultsOnlyFileRemovesNothing() passed after 0.563 seconds.
+✔ Test countFromEntriesWithPaceAndSegments() passed after 0.563 seconds.
+✔ Test windowBoundariesAndWeekKeys() passed after 0.563 seconds.
+✔ Test whiteReadsOnFill() passed after 0.563 seconds.
+✔ Test inkReadsOnLightSurfaces() passed after 0.563 seconds.
+✔ Test windowAndKeys() passed after 0.563 seconds.
+✔ Test onlyTheWritersDaysInTheWindow() passed after 0.563 seconds.
+✔ Test inkReadsOnDarkSurfaces() passed after 0.563 seconds.
+✔ Test textsNameTheWriter() passed after 0.563 seconds.
+✔ Test recordsRoundTripTolerantly() passed after 0.563 seconds.
+✔ Test keysMapToTheTenColours() passed after 0.563 seconds.
+✔ Test catalogWithAndWithoutSource() passed after 0.563 seconds.
+✔ Test readersWindowNotOlderThanTheirOwn() passed after 0.563 seconds.
+✔ Test accountBalanceAndResultSources() passed after 0.563 seconds.
+✔ Test parsesWeekSpellings() passed after 0.563 seconds.
+✔ Test appleWeekdayNumbers() passed after 0.563 seconds.
+✔ Test week53AndYearBoundaries() passed after 0.563 seconds.
+✔ Test planNoteMakesNoArchive() passed after 0.563 seconds.
+✔ Test dayFromDateUsesTheTimeZone() passed after 0.563 seconds.
+✔ Test fixturesAreWhatTheWritersBuild() passed after 0.563 seconds.
+✔ Test dayMasks() passed after 0.563 seconds.
+✔ Test parsesAndPrintsDays() passed after 0.563 seconds.
+✔ Test goalYearWeeks() passed after 0.563 seconds.
+✔ Test weekOnlyFileIsAnArchiveWeek() passed after 0.563 seconds.
+✔ Test replacingArchivesReplacesOnlyPastWeeks() passed after 0.563 seconds.
+✔ Test archiveWeekWithItemsInTheAppGetsAWarning() passed after 0.563 seconds.
+✔ Test weekReportCarriesTheRuleLineOnlyWhenGiven() passed after 0.563 seconds.
+✔ Test abEightAndJaenner() passed after 0.563 seconds.
+✔ Test tourTwelve() passed after 0.562 seconds.
+✔ Test newWeekWithoutASnapshotAhead() passed after 0.562 seconds.
+✔ Test sameFileTwiceChangesNothing() passed after 0.563 seconds.
+✔ Test hugeAndOddNumbersNeverTrap() passed after 0.562 seconds.
+✔ Test knownWeekdays() passed after 0.563 seconds.
+✔ Test oneReader() passed after 0.562 seconds.
+✔ Test newKeysAreBackedUpButNoWeeks() passed after 0.563 seconds.
+✔ Test threeDecimalsGetAFourth() passed after 0.562 seconds.
+✔ Test resultLineCarriesItsStatus() passed after 0.562 seconds.
+✔ Test thousandsDotReadsAsDecimalWithAHint() passed after 0.562 seconds.
+✔ Test amountsPerDayRetroactiveNeverNegative() passed after 0.562 seconds.
+✔ Test finishedInTheSpanAndStatus() passed after 0.562 seconds.
+✔ Test booksCountFinishedOfTheKindAndAssigned() passed after 0.562 seconds.
+✔ Test limitsKeptExceededTooFast() passed after 0.562 seconds.
+✔ Test persistentSyncProblems() passed after 0.562 seconds.
+✔ Test valuesRoundTrip() passed after 0.562 seconds.
+✔ Test startAtPage() passed after 0.562 seconds.
+✔ Test entryRoundTripsAndKeepsUnknownFields() passed after 0.562 seconds.
+✔ Test decodingSkipsTheLogUnderTheSamePrefix() passed after 0.562 seconds.
+✔ Test unquotedDecimalCommaIsCaught() passed after 0.562 seconds.
+✔ Test twoCopiesMergeAndActionsFollowTheChange() passed after 0.562 seconds.
+✔ Test twoLabelsOnOneIdGetAPlainWarning() passed after 0.562 seconds.
+✔ Test rowsBeforeTheFirstWeekRowSayWhy() passed after 0.562 seconds.
+✔ Test germanSourceColumn() passed after 0.562 seconds.
+✔ Test weekdayColumnsOfCategoryScoreAreDayGrades() passed after 0.562 seconds.
+✔ Test reimportingTheSameFileChangesNothing() passed after 0.565 seconds.
+✔ Test severalCSVBlocksGetAWarning() passed after 0.562 seconds.
+✔ Test weekValueIsWrittenExactly() passed after 0.562 seconds.
+✔ Test newestCopyPerID() passed after 0.562 seconds.
+✔ Test newKeysStayOutOfBackupsAndWeeks() passed after 0.562 seconds.
+✔ Test rowsStayInTheirBlock() passed after 0.562 seconds.
+✔ Test daysBeforeTheStartOrAfterTheEndNeverCount() passed after 0.562 seconds.
+✔ Test gapsOnlyOnPlannedDays() passed after 0.562 seconds.
+✔ Test requestsBuildsAndBackupStamps() passed after 0.562 seconds.
+✔ Test missingDataNeverTriggers() passed after 0.562 seconds.
+✔ Test anEventInAnOlderWeekStaysTriggered() passed after 0.562 seconds.
+✔ Test aCorrectionLiftsTheStatus() passed after 0.562 seconds.
+✔ Test anUnclosedQuoteIsReported() passed after 0.562 seconds.
+✔ Test theFirstFencedBlockWithAHeaderIsRead() passed after 0.562 seconds.
+✔ Test periodScoreWithoutDivisionByZero() passed after 0.562 seconds.
+✔ Test aHugeVersionNeverTraps() passed after 0.562 seconds.
+✔ Test aDecimalCommaWithoutQuotesIsSkippedOnValueRows() passed after 0.562 seconds.
+✔ Test refusesWithAReason() passed after 0.562 seconds.
+✔ Test hashDatesAndFiles() passed after 0.562 seconds.
+✔ Test readsTheFixtures() passed after 0.562 seconds.
+✔ Test rejectedRowsNeverDeleteTheAppsItems() passed after 0.562 seconds.
+✔ Test windows1252FilesReadAsSuch() passed after 0.562 seconds.
+✔ Test numbersRoundTripExactlyEnough() passed after 0.562 seconds.
+✔ Test closingPastClosesWeeksBeforeToday() passed after 0.562 seconds.
+✔ Test unreadableMeasureDaysWarn() passed after 0.562 seconds.
+✔ Test fillingBlanksCountsOnlyWhatWasDue() passed after 0.562 seconds.
+✔ Test recordIsTolerantAndKeepsUnknownFields() passed after 0.563 seconds.
+✔ Test previewPerWeek() passed after 0.562 seconds.
+✔ Test pastWeekPromptCarriesIdsAndFormat() passed after 0.562 seconds.
+✔ Test marksOnUnknownItemsGetAWarning() passed after 0.562 seconds.
+✔ Test syncErrorsInGerman() passed after 0.562 seconds.
+✔ Test matrixColumnsBecomeMarks() passed after 0.562 seconds.
+✔ Test syncStatusInGerman() passed after 0.562 seconds.
+✔ Test weekBeforeANewSegmentDuringItsFirstWeek() passed after 0.562 seconds.
+✔ Test pastWeekPromptForTheWeeksOfTheAttachments() passed after 0.562 seconds.
+✔ Test mergeDays() passed after 0.562 seconds.
+✔ Test mergeWeeks() passed after 0.562 seconds.
+✔ Test pastWeekPromptForManyWeeks() passed after 0.562 seconds.
+✔ Test lastRowWinsInTheOrderAsBefore() passed after 0.562 seconds.
+✔ Test plannedSegmentAndASecondStart() passed after 0.562 seconds.
+✔ Test referencedWeeksPerRowKind() passed after 0.562 seconds.
+✔ Test snapshotKeepsNewerFields() passed after 0.562 seconds.
+✔ Test selectionFollowsTheTargetWeek() passed after 0.562 seconds.
+✔ Test withoutSectionsNilElseASentence() passed after 0.562 seconds.
+✔ Test demoOnAFridayKeepsTodayOrdinary() passed after 0.562 seconds.
+✔ Test bothSidesOfTheChangeWithTheirLimits() passed after 0.562 seconds.
+✔ Test tourGlanceTicksOff() passed after 0.562 seconds.
+✔ Test anItemTheFileLeavesOutIsRemovedForThatWeekOnly() passed after 0.562 seconds.
+✔ Test promptListsManualChanges() passed after 0.562 seconds.
+✔ Test logKeepsTheLastHundredAndSaysWhereItStands() passed after 0.564 seconds.
+✔ Test demoWeekScoresSensibly() passed after 0.562 seconds.
+✔ Test tourStepsTickOff() passed after 0.562 seconds.
+✔ Test demoHasAnArchiveWeek() passed after 0.571 seconds.
+✔ Test promptDefinesTheFormatAndCarriesTheStructure() passed after 0.562 seconds.
+✔ Test tourCatalogIsValid() passed after 0.562 seconds.
+✔ Test remindersUseApplesWeekdays() passed after 0.562 seconds.
+✔ Test todaySummaryComparesContent() passed after 0.562 seconds.
+✔ Test minutesBecomePowerHours() passed after 0.562 seconds.
+✔ Test thePlanCarriesTheLink() passed after 0.562 seconds.
+✔ Test aRepeatedIdCountsOnce() passed after 0.562 seconds.
+✔ Test settingsShowWhatArrived() passed after 0.562 seconds.
+✔ Test theLinkRoundTrips() passed after 0.562 seconds.
+✔ Test weekReportShowsScoreAndReality() passed after 0.562 seconds.
+✔ Test suggestionsNeverInventFailures() passed after 0.562 seconds.
+✔ Test filesWithoutCardioCountAsBefore() passed after 0.562 seconds.
+✔ Test eachPartCountsOnItsOwn() passed after 0.562 seconds.
+✔ Test everythingIsPowerHoursTutoringToo() passed after 0.562 seconds.
+✔ Test entriesAggregate() passed after 0.562 seconds.
+✔ Test bedtimesAverageAcrossMidnight() passed after 0.562 seconds.
+✔ Test theWeekGetsValuesAndTicks() passed after 0.562 seconds.
+✔ Test tourElevenWithAndWithoutSharing() passed after 0.562 seconds.
+✔ Test theKindIsKnownAndCountedWithoutValue() passed after 0.562 seconds.
+✔ Test workMeasureInPowerHours() passed after 0.562 seconds.
+✔ Test anOpenWeekCountsOnlyDueBlanks() passed after 0.562 seconds.
+✔ Test germanGrouping() passed after 0.561 seconds.
+✔ Test aBareNumberThresholdMeansMoreThan() passed after 0.561 seconds.
+✔ Test snapshotsWithOnlyNewTimesAreTheSame() passed after 0.562 seconds.
+✔ Test aMissingWeeklyValueNeverMeetsALimit() passed after 0.562 seconds.
+✔ Test anEmptyReviewHasNoWeeks() passed after 0.562 seconds.
+✔ Test anUntouchedSecondaryQuotaIsNoShortfall() passed after 0.562 seconds.
+✔ Test emptyNotesKeepTheAppsAndHolidaysStay() passed after 0.562 seconds.
+✔ Test aWorkOnlyQuotaInAWeekOfWorkFreeDaysIsNotScored() passed after 0.562 seconds.
+✔ Test movedEntryCountsOnce() passed after 0.562 seconds.
+✔ Test headlineCountsInTheSingular() passed after 0.561 seconds.
+✔ Test blanksAsMissedSkipAKeptHoliday() passed after 0.562 seconds.
+✔ Test rangeWithYear() passed after 0.585 seconds.
+✔ Test weekToClose() passed after 0.585 seconds.
+✔ Test ownScoreOverridesTheCalculation() passed after 0.585 seconds.
+✔ Test notScheduledIsNotMissed() passed after 0.585 seconds.
+✔ Test weekCompleteness() passed after 0.585 seconds.
+✔ Test goalsWeighEquallyRegardlessOfCategoryCount() passed after 0.585 seconds.
+✔ Test missingGoalCoverageIsVisible() passed after 0.585 seconds.
+✔ Test missedMarkUsesAQuotaSlot() passed after 0.585 seconds.
+✔ Test weeklyQuotaShortfallCountsOnlyOnceTheWeekIsOver() passed after 0.585 seconds.
+✔ Test journalFromItem() passed after 0.585 seconds.
+✔ Test partialCountsHalf() passed after 0.585 seconds.
+✔ Test eveningRemindersPerDay() passed after 0.585 seconds.
+✔ Test weeklyAverageUsesOnlyValidDays() passed after 0.585 seconds.
+✔ Test knockoutRuleZeroesTheCategoryButKeepsTheMarks() passed after 0.585 seconds.
+✔ Test paceAgainstAnEvenWeek() passed after 0.585 seconds.
+✔ Test optionalItemsAreNeverScored() passed after 0.585 seconds.
+✔ Test notApplicableAndBlankDontCountButBlankStaysVisible() passed after 0.585 seconds.
+✔ Test markingDoneUpdatesSummary() passed after 0.585 seconds.
+✔ Test oldSummaryFileStaysReadable() passed after 0.585 seconds.
+✔ Test summaryResolvesAfterMidnight() passed after 0.585 seconds.
+✔ Test handoverExampleNutrition8Training6IsFitBody7() passed after 0.585 seconds.
+✔ Test openMatchesBlank() passed after 0.585 seconds.
+✔ Test reportSaysTheSame() passed after 0.585 seconds.
+✔ Test previewComparesWithTheStoredScore() passed after 0.585 seconds.
+✔ Test olderFilesAndOddRows() passed after 0.585 seconds.
+✔ Test statusShortAndLong() passed after 0.585 seconds.
+✔ Test exactToTheBit() passed after 0.585 seconds.
+✔ Test rowsRoundTripBeforeTheRecords() passed after 0.585 seconds.
+✔ Test importFillsInOnly() passed after 0.585 seconds.
+✔ Test rangesAndEqualTargetsLikeTheReport() passed after 0.585 seconds.
+✔ Test t4WholeWeekOnHolidayHasNoScore() passed after 0.585 seconds.
+✔ Test allDevicesCurrent() passed after 0.585 seconds.
+✔ Test t5QuotaMetMeansNoDeduction() passed after 0.585 seconds.
+✔ Test limitsAndTimesAreNeverScaled() passed after 0.585 seconds.
+✔ Test planChangesRoundTrip() passed after 0.585 seconds.
+✔ Test t3OnlyTheSickShareCountsHalf() passed after 0.585 seconds.
+✔ Test reportSaysWhatDoesntCount() passed after 0.585 seconds.
+✔ Test t6NotApplicableLeavesTheSickShareOut() passed after 0.585 seconds.
+✔ Test t7ProgressTargetShrinksWithSickDays() passed after 0.585 seconds.
+✔ Test dayTypes() passed after 0.585 seconds.
+✔ Test weeklyTargetWithOnlySickDaysIsNotScored() passed after 0.585 seconds.
+✔ Test t8DailyItemOnHolidayWeekend() passed after 0.585 seconds.
+✔ Test progressInAWorkCategoryScalesLikeItsPace() passed after 0.585 seconds.
+✔ Test marksBeforeTheSickNoteStayButDontCount() passed after 0.585 seconds.
+✔ Test t2BookedOnTheLastDayThatStillCounts() passed after 0.585 seconds.
+✔ Test paceLeavesHolidaysOut() passed after 0.584 seconds.
+✔ Test openMatchesBlankWithSickDays() passed after 0.585 seconds.
+✔ Test t9OverridesAndGoalsOnSickDaysDontCount() passed after 0.584 seconds.
+✔ Test t1QuotaShareOfSickDaysCountsHalf() passed after 0.584 seconds.
+✔ Test secondaryItemsCountOnlyWhenFilled() passed after 0.584 seconds.
+✔ Test flagsRoundTripThroughTheCSV() passed after 0.584 seconds.
+✔ Test progressItemsFollowTheirMeasurement() passed after 0.584 seconds.
+✔ Test freeDaysLeaveWorkOut() passed after 0.584 seconds.
+✔ Test shortfallCountsOnABlankLastDay() passed after 0.584 seconds.
+✔ Test weeklyItemsLeaveTheDayOnceTheQuotaIsMet() passed after 0.584 seconds.
+✔ Test closedOnSundayWithGaps() passed after 0.584 seconds.
+✔ Test excusedShareStillCountsHalf() passed after 0.584 seconds.
+✔ Test noneGivesOneForTheWholeYear() passed after 0.584 seconds.
+✔ Test progressItemsWaitForTheWeekAndResolveBackwards() passed after 0.584 seconds.
+✔ Test notApplicableOnlyWhileEnoughDaysAreLeft() passed after 0.584 seconds.
+✔ Test neverWorkedOnAMissedTargetCountsOnceAtTheEnd() passed after 0.584 seconds.
+✔ Test retroactivePerYearNewestAndLabels() passed after 0.584 seconds.
+✔ Test goalNeedsAllItsCategoriesComplete() passed after 0.584 seconds.
+✔ Test morningsPerDay() passed after 0.584 seconds.
+✔ Test progressRatioFromWork() passed after 0.584 seconds.
+✔ Test twoAreGapless() passed after 0.584 seconds.
+✔ Test weeklyPerWeek() passed after 0.584 seconds.
+✔ Test roundTripsAndKeepsDefaults() passed after 0.584 seconds.
+✔ Test newestCopyAndTrash() passed after 0.584 seconds.
+✔ Test parseIsStrict() passed after 0.584 seconds.
+✔ Test hugeNumbersShowADash() passed after 0.584 seconds.
+✔ Test datedKeysCarryTheDay() passed after 0.584 seconds.
+✔ Test exchangeNumbersAreBounded() passed after 0.584 seconds.
+✔ Test unknownFieldSurvivesSaving() passed after 0.584 seconds.
+✔ Test notesAndWorkKeepTheirOrderWithinADay() passed after 0.584 seconds.
+✔ Test newModelBeforeKW42StaysNew() passed after 0.584 seconds.
+✔ Test unitsWithADotAtTheEnd() passed after 0.584 seconds.
+✔ Test singleValueKeepsItsTime() passed after 0.584 seconds.
+✔ Test overlappingSourcesCountOnce() passed after 0.584 seconds.
+✔ Test gapsStayGaps() passed after 0.584 seconds.
+✔ Test reversedAndOutsideCountNothing() passed after 0.584 seconds.
+✔ Test strictForEditorsLooseForStored() passed after 0.584 seconds.
+✔ Test wordsMeanTheirComparison() passed after 0.584 seconds.
+✔ Test healthBeforeAppsOwnBeforeBoth() passed after 0.584 seconds.
+✔ Test ownReplacesStepperBaseAndClearing() passed after 0.584 seconds.
+✔ Test clippedToTheWindow() passed after 0.584 seconds.
+✔ Test weekLineFromAReportInput() passed after 0.584 seconds.
+✔ Test promptHasTheNewRules() passed after 0.584 seconds.
+✔ Test csvHeaderAndExampleUnchangedInForm() passed after 0.584 seconds.
+✔ Test sectionsInOrderWithBasisAndRules() passed after 0.584 seconds.
+✔ Test demoIsDeterministicAndConsistent() passed after 0.591 seconds.
+✔ Test precedenceAndGeneralPrinciplesOnly() passed after 0.584 seconds.
+✔ Test averageAndTrend() passed after 0.584 seconds.
+✔ Test linksStayOverTheWeeks() passed after 0.584 seconds.
+✔ Test importKeepsTheNewerRecord() passed after 0.584 seconds.
+✔ Test roundTrip() passed after 0.584 seconds.
+✔ Test seenTexts() passed after 0.584 seconds.
+✔ Test promptAndReportCarryTheResultsOnlyWhenGiven() passed after 0.584 seconds.
+✔ Test recordRowsRoundTripOnlyWhenThere() passed after 0.584 seconds.
+✔ Test aFactIdCountsOnceEverywhere() passed after 0.584 seconds.
+✔ Test fixturesInboxAndOverview() passed after 0.584 seconds.
+✔ Test labelsNumberSameKinds() passed after 0.584 seconds.
+✔ Test weekExtrasInOneCall() passed after 0.584 seconds.
+✔ Test ticksOnlyWithoutOwnMarksOnDaysThatCount() passed after 0.584 seconds.
+✔ Test powerHoursByTheAppsChoiceBeforeTheMapping() passed after 0.584 seconds.
+✔ Test goneFactsAndDuplicateFiles() passed after 0.584 seconds.
+✔ Test editorChoicesFromSourceJSON() passed after 0.584 seconds.
+✔ Test ownEntriesWinAndSpendingAddsUp() passed after 0.584 seconds.
+✔ Test unknownIdsStayWithoutMapping() passed after 0.584 seconds.
+✔ Test writingAndReadingGivesTheSame() passed after 0.584 seconds.
+✔ Test weekValueKeepsItsDecimals() passed after 0.584 seconds.
+✔ Test tourCardsNameTheNewThings() passed after 0.584 seconds.
+✔ Test gradesAreUpdatedByKey() passed after 0.584 seconds.
+✔ Test demoInboxIsTheFixture() passed after 0.584 seconds.
+✔ Test demoHasASickFriday() passed after 0.591 seconds.
+✔ Test gradesAreReadWithTheirChecks() passed after 0.584 seconds.
+✔ Test appAndListRoundTrip() passed after 0.584 seconds.
+✔ Test keysAsBefore() passed after 0.584 seconds.
+✔ Test decimalsPerUnit() passed after 0.557 seconds.
+✔ Test targetsRoundedTowardsTheComparison() passed after 0.557 seconds.
+✔ Test dativeAndSingular() passed after 0.557 seconds.
+✔ Test backupRoundTrip() passed after 0.553 seconds.
+✔ Test replacementText() passed after 0.553 seconds.
+✔ Test repeatPlan() passed after 0.551 seconds.
+✔ Test oldBackupStillImports() passed after 0.551 seconds.
+✔ Test periodReport() passed after 0.551 seconds.
+✔ Test promptCarriesPlan() passed after 0.551 seconds.
+✔ Suite "Vocabulary and formatting" passed after 0.609 seconds.
+✔ Suite "v9 prompt, two scores, demo" passed after 0.609 seconds.
+✔ Suite "v11 C10 reports" passed after 0.609 seconds.
+✔ Suite "v11 P1.3 and the records a backup carries" passed after 0.609 seconds.
+✔ Suite "v11 P3.6 backup row" passed after 0.609 seconds.
+✔ Suite "v8 past weeks against the app" passed after 0.609 seconds.
+✔ Suite "v10 gap fixes – inbox sync and backup" passed after 0.609 seconds.
+✔ Suite "v7 days and numbers" passed after 0.609 seconds.
+✔ Suite "v9 means and recalculation" passed after 0.609 seconds.
+✔ Suite "v9 gaps: past-week import" passed after 0.609 seconds.
+✔ Suite "v11 C2 times around midnight" passed after 0.609 seconds.
+✔ Suite "v7 vocabulary" passed after 0.609 seconds.
+✔ Suite "Plan CSV" passed after 0.609 seconds.
+✔ Suite "v10 B3 GoalTrack" passed after 0.609 seconds.
+✔ Suite "v10 B2 ResultProgress" passed after 0.609 seconds.
+✔ Suite "v10 gap fixes – cleared ticks in exports" passed after 0.609 seconds.
+✔ Suite GoalColorsTests passed after 0.609 seconds.
+✔ Suite "v11 C14 Health sharing" passed after 0.609 seconds.
+✔ Suite "v11 C15 Finn" passed after 0.609 seconds.
+✔ Suite "Days and ISO weeks" passed after 0.609 seconds.
+✔ Suite "v9 archive weeks in the import" passed after 0.609 seconds.
+✔ Suite "v12 keys, report, tour, texts" passed after 0.609 seconds.
+✔ Suite "v11 C17 snapshot and sync line" passed after 0.609 seconds.
+✔ Suite "v11 P3.1 numbers" passed after 0.609 seconds.
+✔ Suite "v11 C9 results" passed after 0.609 seconds.
+✔ Suite "v10 B4 ListMath" passed after 0.609 seconds.
+✔ Suite "v12 plan basis records" passed after 0.609 seconds.
+✔ Suite "v9 gaps: reading" passed after 0.609 seconds.
+✔ Suite "v11 C13 records" passed after 0.609 seconds.
+✔ Suite "v12 period rule" passed after 0.609 seconds.
+✔ Suite "Audit v12 import" passed after 0.609 seconds.
+✔ Suite "v10 B6 ExchangeFormat" passed after 0.609 seconds.
+✔ Suite "v8 CSV for past weeks" passed after 0.609 seconds.
+✔ Suite "v7 merges and sync texts" passed after 0.609 seconds.
+✔ Suite "v10 gap fixes – segments" passed after 0.609 seconds.
+✔ Suite "v12 plan basis section B" passed after 0.609 seconds.
+✔ Suite "Demo, prompt, report, reminders, tour" passed after 0.609 seconds.
+✔ Suite "v12 import replaces the week" passed after 0.609 seconds.
+✔ Suite "v11 C4 power-hours in minutes" passed after 0.610 seconds.
+✔ Suite "cardio.done from George" passed after 0.609 seconds.
+✔ Suite "Measurements and work" passed after 0.609 seconds.
+✔ Suite "v11 C16 tour 11" passed after 0.609 seconds.
+✔ Suite "Audit v12 logic" passed after 0.609 seconds.
+✔ Test previewRunsOffTheMainThread() passed after 0.594 seconds.
+✔ Suite "v11 C7 calendar" passed after 0.609 seconds.
+✔ Suite "Scoring" passed after 0.609 seconds.
+✔ Suite "v7 scoring and summary" passed after 0.609 seconds.
+✔ Suite "v11 C11 pace" passed after 0.609 seconds.
+✔ Suite "v11 P3.3 final scores" passed after 0.609 seconds.
+✔ Suite "v11 P3.7 goal year and plan changes" passed after 0.609 seconds.
+✔ Suite "v8 Krank und Urlaub" passed after 0.609 seconds.
+✔ Suite "v11 C18 device builds" passed after 0.610 seconds.
+✔ Suite "Scoring v3" passed after 0.610 seconds.
+✔ Suite "v11 C8 missed weekly quota" passed after 0.610 seconds.
+✔ Suite "v10 B5 Segments" passed after 0.610 seconds.
+✔ Suite "Scoring v2" passed after 0.610 seconds.
+✔ Suite "v11 C12 reminders" passed after 0.610 seconds.
+✔ Suite "v10 B1 SettingRecord" passed after 0.610 seconds.
+✔ Suite "v11 C1 numbers" passed after 0.610 seconds.
+✔ Suite "v11 P3.8 and P3.9 model, times, order" passed after 0.610 seconds.
+✔ Suite "v11 C3 target words" passed after 0.610 seconds.
+✔ Suite "Audit v12: Health intervals" passed after 0.610 seconds.
+✔ Suite "v10 B9 Measures.merged" passed after 0.610 seconds.
+✔ Suite "v8 report over several weeks" passed after 0.610 seconds.
+✔ Suite "v9 gaps: prompt" passed after 0.610 seconds.
+✔ Suite "v12 prompt A–F" passed after 0.610 seconds.
+✔ Suite "v10 CSV, prompt and import" passed after 0.610 seconds.
+✔ Suite "Devices in sync" passed after 0.610 seconds.
+✔ Suite "v10 B7 ExchangeDerivation" passed after 0.610 seconds.
+✔ Suite "v9 grades in the CSV" passed after 0.610 seconds.
+✔ Suite "v10 B8 MeasureSource" passed after 0.609 seconds.
+✔ Suite "v11 C5 keys" passed after 0.610 seconds.
+✔ Suite "v7 backup, import, plan" passed after 0.609 seconds.
+✔ Suite "v11 P3.4 and P3.5 preview" passed after 0.611 seconds.
+✔ Test demoHasSegmentsResultsBooksAndAnInbox() passed after 0.705 seconds.
+✔ Suite "v10 tour and demo" passed after 0.725 seconds.
+✔ Test demoWeekNotesAsBefore() passed after 0.697 seconds.
+✔ Suite "v11 C6 units and rounding" passed after 0.744 seconds.
+✔ Test aYearReadsFast() passed after 2.140 seconds.
+✔ Suite "v11 P3.10 and P3.12 reading" passed after 2.153 seconds.
+✔ Test run with 341 tests in 76 suites passed after 2.155 seconds.
