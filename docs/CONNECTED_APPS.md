@@ -68,7 +68,7 @@ Was wo in Thalia ankommt:
 | Theo | erledigte Aufgaben (`task.done`) | Messwert mit Quelle `app:theo:task` zählt die Aufgaben der Kategorie des Messwerts (`app:theo:task=<Gruppe>` die einer Gruppe); verknüpfte Punkte bekommen den Haken |
 | Theo | Power-Hours (`ph`) | Heute: Arbeitsblock „aus Theo“ in der zugeordneten Kategorie (nur lesen, zählt für die Woche, „Übernehmen“); ohne Kategorie „ohne Zuordnung“ |
 | George | Workouts (`workout.done`, je Vorlage; bei Kraft + Cardio der Kraftteil) | Messwert `app:george:workout=<Vorlage>` zählt sie; ein verknüpfter Punkt wie „Krafttraining“ bekommt ✓ „⇄ George · Push“ |
-| George | Cardio-Teile (`cardio.done`, je Vorlage; Thalia nach 1.11.0 (59)) | Messwert `app:george:cardio=<Vorlage>` zählt die Cardio-Teile der Vorlage, `app:george:cardio` alle („George · Cardio-Einheiten · Ganzkörper A“) |
+| George | Cardio-Teile (`cardio.done`, je Vorlage; Thalia nach 1.11.0 (59)) | Messwert `app:george:cardio=<Vorlage>` zählt die Cardio-Teile der Vorlage, `app:george:cardio` alle („George · Cardio-Einheiten · Ganzkörper A“); ein verknüpfter Punkt bekommt ✓ „⇄ George · Cardio · Ganzkörper A“ |
 | Nina | Tageswerte (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`) | Messwert `app:nina:kcal` usw. zeigt den Tageswert; ein eigener Eintrag ersetzt ihn |
 | Finn | Ausgaben je Gruppe (`spending`, jede Gruppe einzeln) | Ausgaben-Messwert `app:finn:spending` (alle Gruppen) oder `app:finn:spending=<Gruppe>`: Zeilen „aus Finn – in Finn ändern“, eigene Ausgaben kommen dazu |
 | Finn | Vermögen (`net_worth`, an jedem Tag mit Änderung) | Ergebnis eines Jahresziels (Art „Zielwert“) mit Quelle `app:finn:net_worth` – der letzte Wert zählt |

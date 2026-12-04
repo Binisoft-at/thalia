@@ -89,7 +89,7 @@ struct CardioExchangeTests {
         #expect(value("cardio_b") == nil)
         #expect(value("app:george:cardio") == 1, "an item linked to the text directly: its hidden measure")
         #expect(effect.marks.filter { $0.day == saturday }.map(\.itemCode) == ["1.2-01", "1.2-02"])
-        #expect(effect.markLabels["1.2-01|2026-11-21"] == "⇄ George · Ganzkörper A")
+        #expect(effect.markLabels["1.2-01|2026-11-21"] == "⇄ George · Cardio · Ganzkörper A", "not the strength tick's text")
         #expect(effect.unused.isEmpty && effect.ignored == 0, "no longer „nicht verwendet“")
         // A result counting the cardio parts over the year.
         let result = GoalResult(goalKey: "1", title: "Cardio-Einheiten", kind: .count, source: link)

@@ -756,14 +756,17 @@ public enum ExchangeDerivation {
         return effect
     }
 
-    /// "⇄ George · Push": the facts' common `refTitle` (else their title, else the measure's).
+    /// "⇄ George · Push": the facts' common `refTitle` (else their title, else the measure's). A George
+    /// cardio part says so ("⇄ George · Cardio · Push"): its `refTitle` is the same workout template a
+    /// strength tick shows.
     static func markLabel(source: AppSource, facts: [ExchangeFact], fallback: String, name: String?) -> String {
         let refTitles = Set(facts.map(\.refTitle).filter { !$0.isEmpty })
         let titles = Set(facts.compactMap(\.title))
-        let detail: String
+        var detail: String
         if refTitles.count == 1, let only = refTitles.first { detail = only }
         else if titles.count == 1, let only = titles.first { detail = only }
         else { detail = fallback }
+        if source.countedKind == .cardioDone, !detail.localizedCaseInsensitiveContains("cardio") { detail = "Cardio · \(detail)" }
         return "⇄ \(name ?? source.sourceName) · \(detail)"
     }
 
