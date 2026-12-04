@@ -137,7 +137,10 @@ enum LaunchDiagnostics {
         if let window = measured["window"], let sidebar = measured["sidebar"], let detail = measured["detail"] {
             note("detail check at \(second) s: window \(window) − sidebar \(sidebar) − detail \(detail) = \(window - sidebar - detail)")
         }
-        if second == 8 { note("layout at 8 s: \(NSAppWindows.layout())") }
+        if second == 8 {
+            note("layout at 8 s: \(NSAppWindows.layout())")
+            note("wide views at 8 s: \(NSAppWindows.wideViews())")
+        }
     }
 }
 
@@ -186,6 +189,42 @@ private enum NSAppWindows {
             parts.append("toolbar: \(items)")
         }
         return parts.joined(separator: " | ")
+    }
+
+    /// v12 (Mac Today width): the views in the main window that want 450 pt or more – class, depth, frame width,
+    /// fitting width, intrinsic width – plus every table column's widths and every width constraint of 400 pt or
+    /// more, so one CI log shows what holds the Today column wider than the window.
+    @MainActor
+    static func wideViews() -> String {
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }),
+              let root = window.contentView else { return "no window" }
+        var lines: [String] = []
+        collectWide(root, depth: 0, into: &lines)
+        return lines.isEmpty ? "none" : lines.joined(separator: " ; ")
+    }
+
+    @MainActor
+    private static func collectWide(_ view: NSView, depth: Int, into lines: inout [String]) {
+        guard depth < 80, lines.count < 150 else { return }
+        let fitting: CGFloat = view.fittingSize.width
+        let intrinsic: CGFloat = view.intrinsicContentSize.width
+        let name: String = String(describing: type(of: view)).prefix(40).description
+        if fitting >= 450 || intrinsic >= 450 {
+            let intrinsicText: String = intrinsic == NSView.noIntrinsicMetric ? "-" : "\(Int(intrinsic))"
+            lines.append("d\(depth) \(name) w \(Int(view.frame.width)) fit \(Int(fitting)) int \(intrinsicText)")
+        }
+        if let table = view as? NSTableView {
+            let columns: String = table.tableColumns.map { column in
+                "col w \(Int(column.width)) min \(Int(column.minWidth)) max \(Int(min(column.maxWidth, 99_999)))"
+            }.joined(separator: ", ")
+            lines.append("d\(depth) table style \(table.columnAutoresizingStyle.rawValue) [\(columns)]")
+        }
+        for constraint in view.constraints where constraint.constant >= 400
+            && (constraint.firstAttribute == .width || constraint.secondAttribute == .width) {
+            let first: String = constraint.firstItem.map { String(describing: type(of: $0)).prefix(30).description } ?? "-"
+            lines.append("d\(depth) constraint \(first) \(constraint.relation.rawValue) \(Int(constraint.constant)) p \(Int(constraint.priority.rawValue))")
+        }
+        for child in view.subviews { collectWide(child, depth: depth + 1, into: &lines) }
     }
 
     @MainActor
