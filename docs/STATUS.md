@@ -21,6 +21,8 @@ Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md),
   Satzende). Wieder leere helle iPhone-Bilder, diesmal andere (Archiv, Tag abschließen, Zielseite, Wochenziele) –
   dunkel und am Mac alle vollständig: der Simulator zeichnet kurz nach der Installation nicht rechtzeitig (8 s), kein
   App-Fehler. Abhilfe läge in `scripts/ci/screenshots.sh` (längere Wartezeit im hellen Durchgang) – nicht geändert.
+- **TestFlight 1.11.0 (61)** iOS und macOS hochgeladen (Diagnoselauf 11, Stand `4994fdd`; erster Versuch ohne Runner,
+  zweiter grün). Bini-Aufgabe 12 in der Checkliste: „Neue Gestaltung ansehen“.
 - Testliste: [TESTING.md](TESTING.md) „v13 Gestaltung“.
 
 ## Stand v12 (Version 1.11.0, Tour-Version 12)
