@@ -65,6 +65,46 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v13 Gestaltung (ab Build 61)
+
+Plan: [DESIGN-v13.md](DESIGN-v13.md). Nur Darstellung und Bedienung, keine Datenänderung. Hell und dunkel ansehen,
+einmal mit „Bewegung reduzieren“ (Bedienungshilfen) und einmal mit sehr großer Schrift.
+
+**Überall**
+- [ ] Ringe sehen überall gleich aus: zarte Spur in der Farbe, Bogen mit Verlauf von hell nach voll, runde Enden; sie
+  füllen sich beim Erscheinen. Mit „Bewegung reduzieren“ stehen sie sofort da, nichts federt.
+- [ ] Erklärungen über zwei Zeilen sind gefaltet: eine Zeile mit ⓘ und „Mehr“; „Mehr“ zeigt den ganzen Text (ohne den
+  ersten Satz zu wiederholen), „Weniger“ klappt zu. VoiceOver liest „Ganze Erklärung zeigen“.
+
+**Heute**
+- [ ] Kategorienleiste: jede Kategorie ist eine Kachel mit kleinem Ring in der Zielfarbe, Schlüssel und Titel ohne
+  Abkürzungspunkt („Finanzverhalten“, nicht „Finanzverhal.“). Erledigt: Häkchen im Ring. Beim Wechsel gleitet die
+  gewählte Fläche zur neuen Kachel, das iPhone tickt leicht.
+- [ ] Kategorie-Kopf: großer Titel, Ring mit „3/4“ in der Mitte und ein Satz („Noch 1 offen“ / „Alles erfasst“).
+- [ ] Markierung setzen: kurzer leichter Stoß, das Symbol hüpft; die letzte offene Markierung einer Kategorie gibt
+  den Erfolgs-Stoß.
+- [ ] Abschluss-Seite: Kopf mit großem Tagesring, „Tag abschließen“ ist die einzige Hauptaktion. Die Zahlen in der
+  Leiste unten („Heute 78 %“) rollen beim Ändern.
+
+**Woche**
+- [ ] Kategorie-Köpfe im Wochenblatt brechen nie um (kein „1.⏎1“, kein „8,2⏎5“).
+- [ ] Zielbalken sind Kapseln mit Verlauf in der Zielfarbe und wachsen beim Erscheinen.
+- [ ] Tagesstreifen: heute als gefüllte Teal-Kapsel mit weißer Schrift; abgeschlossene Tage mit kleinem Ring statt
+  Siegel.
+- [ ] Zellen: eine gesetzte Markierung wechselt ihr Symbol weich („½“ ist jetzt ein halb gefüllter Kreis).
+- [ ] Wochenziele mit Kranktag: der Hinweis „Ziele angepasst – 1 Tag krank“ steht einmal über der Liste, nicht in
+  jeder Zeile.
+
+**Blätter**
+- [ ] Erfassen: Kacheln mit Teal-Symbol auf zartem Teal, Titel und eine Zeile darunter; die Liste darunter ohne lange
+  Unterzeilen.
+- [ ] Heute im Blick, Ausgaben: Kacheln mit kleiner Bezeichnung und großer runder Zahl.
+- [ ] Ausgaben: „Erfassen“ ist blass, solange etwas fehlt; antippen springt zum fehlenden Feld (statt nichts zu tun).
+- [ ] Woche abschließen: Zielzeilen mit kleinem Ring in der Zielfarbe, Schlüssel in der Mitte; ruhige Abschlüsse geben
+  einen Erfolgs-Stoß.
+- [ ] Verbundene Apps, Vergangene Woche nachtragen, Planbasis, Sicherungen, Apple Health, Einstellungen: lange
+  Erklärungen gefaltet, nichts fehlt nach „Mehr“.
+
 ## v12 (ab Version 1.11.0)
 
 Plan und Regeln: [TASKS-v12.md](TASKS-v12.md). Sicherung und `record`-Zeilen: [IMPORT.md](IMPORT.md). Tour:
