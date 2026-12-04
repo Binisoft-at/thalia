@@ -138,7 +138,7 @@ struct CardioExchangeTests {
         #expect(MeasureSource(raw: "app:george:cardio").label == "George · Cardio-Einheiten")
         #expect(cardio.refChoices(info.refs).map(\.id) == AppSource(source: "george", kind: "workout").refChoices(info.refs).map(\.id))
         #expect(cardio.refChoices(info.refs).contains { $0.id == Self.templateB })
-        #expect(AppSource.kindChoices.prefix(6) == ["workout", "task", "habit", "ph", "spending", "cardio"])
+        #expect(AppSource.kindChoices.prefix(2) == ["workout", "cardio"], "offered right after Workouts")
         // Thalia's catalog carries the link unchanged.
         let catalog = ExchangeCatalog.thalia(goals: [], categories: [], measures: [
             MeasureRecord(week: week, code: "cardio", categoryKey: "1.2", title: "Cardio", unit: "Stück", source: MeasureSource(raw: raw)),

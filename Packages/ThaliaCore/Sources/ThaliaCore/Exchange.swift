@@ -109,9 +109,9 @@ public struct AppSource: Equatable, Hashable, Sendable {
     }
 
     /// The kinds a measure can read from a connected app (Messwert-Editor "Verbundene App → Art", §1.5.4):
-    /// counted, summed, then the metrics of `ExchangeMetric.table`. "cardio" came later and goes after the first five,
-    /// so their order stays as it was.
-    public static let kindChoices: [String] = ["workout", "task", "habit", "ph", "spending", "cardio"] + ExchangeMetric.table.map(\.id)
+    /// counted, summed, then the metrics of `ExchangeMetric.table`. "cardio" (George's cardio parts) sits next to
+    /// "workout", where it is looked for.
+    public static let kindChoices: [String] = ["workout", "cardio", "task", "habit", "ph", "spending"] + ExchangeMetric.table.map(\.id)
 
     /// The kinds that feed a result (v11 §1.5.4, Art "Zielwert", latest value) and not a measure: net worth,
     /// savings rate, account balances – a measure in € counts as spending (`isExpense`). Thalia's own list

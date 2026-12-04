@@ -704,7 +704,7 @@ struct V10DerivationTests {
         // Messwert-Editor "Verbundene App → Art → Eintrag aus refs".
         let refs = [ExchangeRef(id: "tpl-1", title: "Push", kind: "workout"), ExchangeRef(id: "grp-91AB", title: "Arbeit/Kunden", kind: "group"),
                     ExchangeRef(id: "kcal", title: "Kalorien", kind: "metric"), ExchangeRef(id: "any", title: "Ohne Art")]
-        #expect(AppSource.kindChoices.prefix(5) == ["workout", "task", "habit", "ph", "spending"] && AppSource.kindChoices.contains("net_worth"))
+        #expect(AppSource.kindChoices.prefix(6) == ["workout", "cardio", "task", "habit", "ph", "spending"] && AppSource.kindChoices.contains("net_worth"))
         #expect(AppSource.kindChoices.allSatisfy { (AppSource(raw: "app:demo:\($0)")?.isKnown ?? false) })
         let workout = try #require(AppSource(raw: "app:george:workout=tpl-1"))
         let hours = try #require(AppSource(raw: "app:theo:ph"))
