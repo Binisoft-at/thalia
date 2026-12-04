@@ -1,6 +1,22 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand v13 – Gestaltung (Version 1.11.0, ab Build 61)
+- Anlass (4. Dez. 2026): „großes Upgrade der UI und UX auf Award-Niveau“. Plan und Abnahme:
+  [DESIGN-v13.md](DESIGN-v13.md). Nur Darstellung und Bedienung – keine Datenänderung, `Shared/Models.swift`
+  unverändert, keine neuen Texte mit persönlichen Inhalten.
+- **Bausteine** (`Style.swift`): `ProgressRing` (die Signatur: Verlaufsbogen, runde Enden, füllt sich beim Erscheinen,
+  aus bei „Bewegung reduzieren“), `Font.displayTitle/metricDisplay/eyebrow`, `Motion.tap/reveal/page`, `InfoNote`
+  (eine Zeile, „Mehr“ am Ende in Teal, der ganze Hinweis ist die Taste). `ScoreRing`, `HeroCard`, `FillRing`,
+  `MiniFill`, Kategorie-Kopf-Ring nutzen den Ring.
+- **Pakete auf `main`:** Grundlage `2cb0c76`, Woche `ced703b`, Heute `89b84d5`, Blätter `acf80aa`, Ziele/Rückblick
+  `44b3c41`, Feinschliff nach CI-Lauf 60 `6d4e1e9` (Werte im Kopf brechen nie um – `ViewThatFits` Spalten → Bezeichnung
+  über Wert → untereinander; „gut dabei“ bricht um; „Mehr“ am Textende).
+- **CI-Lauf 60** (`44b3c41`): macOS und iOS bauen auf Anhieb; 61 Bilder geprüft. Zwei helle iPhone-Bilder (Erfassen,
+  Wochenziele) waren leer – nacheinander aufgenommen, dunkel in Ordnung: Zeitproblem des Simulators, im nächsten Lauf
+  gegenprüfen. Der erste Versuch fand 34 min keinen macOS-Runner („capacity constraints“) – neu gestartet.
+- Testliste: [TESTING.md](TESTING.md) „v13 Gestaltung“.
 
 ## Stand v12 (Version 1.11.0, Tour-Version 12)
 - Anlass (1. Dez. 2026): 1.10.0 (58) auf TestFlight. Die Jahres- und Quartalsgrundlagen sollen **einmal** in der App
