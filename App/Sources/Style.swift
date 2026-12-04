@@ -61,6 +61,29 @@ extension Font {
     static var badgeLabel: Font { .caption2.weight(.semibold) }
 }
 
+// MARK: v13 type – display roles (docs/DESIGN-v13.md §2)
+
+extension Font {
+    /// v13: the title of a hero or a screen's first card ("KW49", "Woche 27 von 53", "Freitag") – rounded and bold, so
+    /// heads read as Thalia's own without a custom font.
+    static var displayTitle: Font { .system(.title2, design: .rounded, weight: .bold) }
+    /// v13: a big number outside a ring (a tile's value on a hero, the focus total).
+    static var metricDisplay: Font { .system(.title, design: .rounded, weight: .bold).monospacedDigit() }
+    /// v13: the small caps-like label above a value ("FOKUS", "HEUTE") – a caption in semibold with a little tracking.
+    static var eyebrow: Font { .caption.weight(.semibold) }
+}
+
+// MARK: v13 motion – feedback, never decoration; everything still with "Bewegung reduzieren" (§2 "Bewegung")
+
+enum Motion {
+    /// A tap's answer: a mark, a chip, a step.
+    static let tap: Animation = .snappy(duration: 0.28)
+    /// Something that fills or arrives: rings, bars, a card that opens.
+    static let reveal: Animation = .spring(response: 0.7, dampingFraction: 0.86)
+    /// A page or a section that moves.
+    static let page: Animation = .smooth(duration: 0.35)
+}
+
 // MARK: Surfaces – only here, so `Color.x` and `.background(.x, in:)` both work (§5.7)
 
 extension ShapeStyle where Self == Color {
@@ -234,6 +257,115 @@ struct StatusPill: View {
             .padding(.vertical, Space.xxs)
             .foregroundStyle(tint.color)
             .background(tint.color.soft(), in: .capsule)
+    }
+}
+
+// MARK: v13 signature – the ring (docs/DESIGN-v13.md §2 "Ring")
+
+/// The one ring of the app – heroes, score rings, the day's fill, the category chips. A soft track in the tint, the
+/// arc as a gradient from a lighter tint to the full tint with round caps; it fills from zero when it appears and
+/// moves with a spring when the value changes (still with "Bewegung reduzieren"). Content in the middle is the
+/// caller's (`ProgressRing(progress:) { Text("8,4") }`).
+struct ProgressRing<Center: View>: View {
+    /// 0…1; clamped.
+    let progress: Double
+    var tint: Color = Brand.accent
+    var lineWidth: CGFloat = 8
+    /// The track; nil = the tint at 16 %.
+    var track: Color?
+    /// Fill from zero on appear (off for PDFs and images rendered off screen).
+    var animatesIn = true
+    private let center: Center
+
+    @State private var appeared = false
+
+    init(progress: Double, tint: Color = Brand.accent, lineWidth: CGFloat = 8, track: Color? = nil, animatesIn: Bool = true,
+         @ViewBuilder center: () -> Center) {
+        self.progress = progress
+        self.tint = tint
+        self.lineWidth = lineWidth
+        self.track = track
+        self.animatesIn = animatesIn
+        self.center = center()
+    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var clamped: Double { min(1, max(0, progress.isFinite ? progress : 0)) }
+    private var shown: Double { (appeared || !animatesIn || reduceMotion) ? clamped : 0 }
+
+    /// Lighter at the start, full at the end of the arc – the gradient spans only the filled part.
+    private var arcStyle: AngularGradient {
+        let start: Color = tint.mix(with: .white, by: 0.28)
+        return AngularGradient(colors: [start, tint], center: .center,
+                               startAngle: .degrees(0), endAngle: .degrees(max(1, 360 * clamped)))
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(track ?? tint.opacity(0.16), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(shown))
+                .stroke(arcStyle, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            center
+        }
+        .animation(reduceMotion ? nil : Motion.reveal, value: shown)
+        .onAppear { appeared = true }
+        .accessibilityHidden(true)
+    }
+}
+
+extension ProgressRing where Center == EmptyView {
+    init(progress: Double, tint: Color = Brand.accent, lineWidth: CGFloat = 8, track: Color? = nil, animatesIn: Bool = true) {
+        self.init(progress: progress, tint: tint, lineWidth: lineWidth, track: track, animatesIn: animatesIn) { EmptyView() }
+    }
+}
+
+// MARK: v13 – explanations fold (D15/A11)
+
+/// A long explanation as one calm line: the summary in `.hint`, "Mehr" opens the rest in place. Replaces footers and
+/// intro paragraphs of more than two lines – nothing is lost, it only waits until asked.
+struct InfoNote: View {
+    let summary: String
+    var detail: String?
+    var symbol = "info.circle"
+
+    @State private var expanded = false
+
+    init(_ summary: String, detail: String? = nil, symbol: String = "info.circle") {
+        self.summary = summary
+        self.detail = detail
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Image(systemName: symbol)
+                    .foregroundStyle(Brand.accent)
+                    .accessibilityHidden(true)
+                Text(summary)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let detail, !detail.isEmpty {
+                if expanded {
+                    Text(detail)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                Button(expanded ? "Weniger" : "Mehr") {
+                    withAnimation(Motion.page) { expanded.toggle() }
+                }
+                .buttonStyle(.borderless)
+                .tint(Brand.accent)
+                .accessibilityLabel(expanded ? "Erklärung zuklappen" : "Ganze Erklärung zeigen")
+            }
+        }
+        .font(.hint)
+        .textCase(nil)
     }
 }
 

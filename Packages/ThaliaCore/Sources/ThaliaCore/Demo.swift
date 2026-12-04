@@ -19,9 +19,12 @@ public enum Demo {
     /// (no history) keeps a normal week, so its steps always have something to mark.
     public static let sickDayType = "Krank"
 
-    /// The day `content(today:history:)` marks as sick: Friday of `today`'s week, only with history.
+    /// The day `content(today:history:)` marks as sick: Friday of `today`'s week, only with history. v13: Thursday when
+    /// today is that Friday – the Today screenshot always shows an ordinary day, the week still a sick one.
     public static func sickDay(today: DayKey, history: Bool = true) -> DayKey? {
-        history ? today.week.day(.friday) : nil
+        guard history else { return nil }
+        let friday: DayKey = today.week.day(.friday)
+        return today == friday ? today.week.day(.thursday) : friday
     }
 
     public static func content(today: DayKey, history: Bool = true) -> Content {

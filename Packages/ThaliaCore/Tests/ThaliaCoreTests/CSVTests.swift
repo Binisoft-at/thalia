@@ -274,6 +274,17 @@ struct ContentTests {
         #expect(parsed.days.first { $0.day == friday }?.dayType == "Krank")
     }
 
+    /// v13: on a Friday the sick day moves to Thursday – the Today screenshot shows an ordinary day.
+    @Test func demoOnAFridayKeepsTodayOrdinary() {
+        let friday = DayKey(year: 2026, month: 12, day: 4)
+        let thursday = friday.adding(days: -1)
+        #expect(Demo.sickDay(today: friday) == thursday)
+        let doc = Demo.content(today: friday).document
+        #expect(doc.days.first { $0.day == thursday }?.dayType == "Krank")
+        #expect(!DayTypes.isExcused(doc.days.first { $0.day == friday }?.dayType ?? ""), "today is a normal day")
+        #expect(!doc.marks.contains { $0.day == thursday }, "nothing is due on the sick day")
+    }
+
     @Test func promptListsManualChanges() {
         let week = WeekKey(year: 2026, week: 46)
         let change = PlanChangeRecord(week: week.adding(weeks: -1), kind: .added, target: .measure, code: "plank", title: "Plank",

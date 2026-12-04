@@ -270,12 +270,8 @@ struct ScoreRing: View {
 
     var body: some View {
         ZStack {
-            Circle()
-                .stroke(Color.secondary.opacity(0.15), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: CGFloat((score ?? 0) / 10))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            // v13: the signature ring (gradient arc, fills on appear).
+            ProgressRing(progress: (score ?? 0) / 10, tint: tint, lineWidth: lineWidth)
             if let coverage {
                 Circle()
                     .trim(from: 0, to: CGFloat(coverage))
@@ -370,6 +366,9 @@ struct KeyBadge: View {
         Text(key)
             .font(.system(.caption2, design: .rounded).weight(.bold))
             .monospacedDigit()
+            .lineLimit(1)
+            // v13: a key never breaks ("1.⏎1" in the week's category heads, CI run 57).
+            .fixedSize()
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
             .background(surface, in: .capsule)

@@ -92,7 +92,6 @@ struct HeroCard: View {
     var compact = false
     var style: HeroStyle = .calm
 
-    @State private var shown = false
     /// v12: the gradient of a celebration, for 2.3 s.
     @State private var glowing = false
 
@@ -110,18 +109,15 @@ struct HeroCard: View {
     private var ringTrack: Color { onGradient ? Color.white.opacity(0.22) : Color.surfaceInset }
     private var ringTint: Color { onGradient ? Color.white : Brand.accent }
 
-    private var ringFraction: CGFloat {
-        let value: Double = (shown || !animated) ? min(1, max(0, progress)) : 0
-        return CGFloat(value)
-    }
-
     var body: some View {
         HStack(alignment: .center, spacing: compact ? Space.m : Space.l) {
             ring
             VStack(alignment: .leading, spacing: compact ? Space.xxs : Space.xs) {
+                // v13: the hero's title in the display role – rounded and bold, a size smaller when compact.
                 Text(title)
-                    .font(.cardTitle)
+                    .font(compact ? .system(.headline, design: .rounded, weight: .bold) : .displayTitle)
                     .foregroundStyle(primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle)
                     .font(.rowDetail)
                     .foregroundStyle(secondaryText)
@@ -136,9 +132,6 @@ struct HeroCard: View {
         .overlay {
             if celebrate { CelebrationView() }
         }
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.9)) { shown = true }
-        }
         .onChange(of: celebrate) { _, isOn in
             if isOn { glow() }
         }
@@ -149,11 +142,8 @@ struct HeroCard: View {
 
     private var ring: some View {
         ZStack {
-            Circle().stroke(ringTrack, lineWidth: ringWidth)
-            Circle()
-                .trim(from: 0, to: ringFraction)
-                .stroke(ringTint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            // v13: the signature ring; off screen (PDF, images) it is drawn full at once.
+            ProgressRing(progress: progress, tint: ringTint, lineWidth: ringWidth, track: ringTrack, animatesIn: animated)
             VStack(spacing: 0) {
                 // Inside the ring the number keeps a size of its own (A8), shrinking rather than overflowing.
                 Text(value)
