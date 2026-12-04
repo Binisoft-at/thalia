@@ -42,7 +42,8 @@ Packages/ThaliaCore   all rules, Foundation only, Swift Testing on Linux:
   Exchange             v10: AppSource (app:<source>:<kind>[=<ref>]), LinkRule, ExchangeInbox (x.<source>.<day>), ExchangeSourceList,
                        ExchangeDerivation (a week's computed effect: values, work blocks, ticks – own records win, origin health
                        ignored), ExchangeOverview ("Verbundene Apps"), ExchangeCatalog.thalia; v11 metric `account_balance`,
-                       catalog field `results[].source`, AppSource.resultOnlyKinds / requiresRef (format v1, additions only)
+                       catalog field `results[].source`, AppSource.resultOnlyKinds / requiresRef (format v1, additions only);
+                       after 1.11.0 (59) kind `cardio.done` (George's cardio parts, `app:<source>:cardio[=<ref>]`)
   WeekExtras           v10: one call for WeekContext – merged entries, own + derived work and marks, hidden measures for direct links
   DemoV10              v10 demo: two segments, results, three books, category week scores, inbox of the source "Demo"
   PlanBasis            v12: PlanBasisEntry (`plan.basis.<id>`: title, text, kind regel/termin/progression/hinweis, from/to,

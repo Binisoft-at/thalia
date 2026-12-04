@@ -1,6 +1,6 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
 
 ## Stand v12 (Version 1.11.0, Tour-Version 12)
 - Anlass (1. Dez. 2026): 1.10.0 (58) auf TestFlight. Die Jahres- und Quartalsgrundlagen sollen **einmal** in der App
@@ -101,6 +101,11 @@ Letzte Aktualisierung: 2026-12-03 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
 - **TestFlight:** **1.11.0 (59)** hochgeladen (iOS + watchOS + macOS, `testflight-diagnose.yml` Lauf 9, Commit `22d2649`);
   laut `asc-probe` am 3. Dez. 2026 21:51 UTC iOS und macOS verarbeitet und `IN_BETA_TESTING`. Nächste Build-Nr.: 60.
   Enthält weiter das Health-Teilen (HEALTHSHARE) – nur interne Tester, vor dem App Store TASKS-v11 §1.4.12.
+- **Nach 1.11.0 (59), noch nicht auf TestFlight:** Georges `cardio.done` (der Cardio-Teil eines Workouts mit Kraft- und
+  Cardio-Teil, George ab 1.3.0) zählt – `ExchangeKind.cardioDone`, Links `app:george:cardio[=<Vorlage>]` („Cardio-Einheiten“,
+  Vorlagen aus Georges `source.json`), „Was kommt an“ „Cardio · <Vorlage>“, Planungs-Prompt, Erklärseite, Doku
+  ([CONNECTED_APPS.md](CONNECTED_APPS.md), IMPORT); `CardioExchangeTests.swift` (315 Core-Tests). Keine Schemaänderung,
+  Format bleibt v1; ältere Builds behalten die Tatsachen als „nicht verwendet“.
 
 ## Stand v11 (Version 1.10.0, Tour-Version 11)
 - Anlass: Gesamtprüfung nach 1.9.0 (57) am 23. Nov. 2026 (Code, CI-Screenshots von Lauf 37, Startprotokolle) – 136

@@ -1,7 +1,8 @@
 # Verbundene Apps – Binisoft-Austausch (Format v1)
 
 Ab Thalia 1.9.0 liefern andere Binisoft-Apps Thalia automatisch Daten: Theo erledigte Aufgaben und Power-Hours, George
-Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – ab Thalia 1.10.0 auch Kontostände. Diese
+Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – ab Thalia 1.10.0 auch Kontostände, nach
+1.11.0 (59) auch die Cardio-Teile von George-Workouts (`cardio.done`). Diese
 Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je App einen Auftrag zum Einfügen in deren
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
@@ -66,12 +67,22 @@ Was wo in Thalia ankommt:
 |---|---|---|
 | Theo | erledigte Aufgaben (`task.done`) | Messwert mit Quelle `app:theo:task` zählt die Aufgaben der Kategorie des Messwerts (`app:theo:task=<Gruppe>` die einer Gruppe); verknüpfte Punkte bekommen den Haken |
 | Theo | Power-Hours (`ph`) | Heute: Arbeitsblock „aus Theo“ in der zugeordneten Kategorie (nur lesen, zählt für die Woche, „Übernehmen“); ohne Kategorie „ohne Zuordnung“ |
-| George | Workouts (`workout.done`, je Vorlage) | Messwert `app:george:workout=<Vorlage>` zählt sie; ein verknüpfter Punkt wie „Krafttraining“ bekommt ✓ „⇄ George · Push“ |
+| George | Workouts (`workout.done`, je Vorlage; bei Kraft + Cardio der Kraftteil) | Messwert `app:george:workout=<Vorlage>` zählt sie; ein verknüpfter Punkt wie „Krafttraining“ bekommt ✓ „⇄ George · Push“ |
+| George | Cardio-Teile (`cardio.done`, je Vorlage; Thalia nach 1.11.0 (59)) | Messwert `app:george:cardio=<Vorlage>` zählt die Cardio-Teile der Vorlage, `app:george:cardio` alle („George · Cardio-Einheiten · Ganzkörper A“) |
 | Nina | Tageswerte (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`) | Messwert `app:nina:kcal` usw. zeigt den Tageswert; ein eigener Eintrag ersetzt ihn |
 | Finn | Ausgaben je Gruppe (`spending`, jede Gruppe einzeln) | Ausgaben-Messwert `app:finn:spending` (alle Gruppen) oder `app:finn:spending=<Gruppe>`: Zeilen „aus Finn – in Finn ändern“, eigene Ausgaben kommen dazu |
 | Finn | Vermögen (`net_worth`, an jedem Tag mit Änderung) | Ergebnis eines Jahresziels (Art „Zielwert“) mit Quelle `app:finn:net_worth` – der letzte Wert zählt |
 | Finn | Sparquote (`savings_rate`, je Monat) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:savings_rate` (letzter Wert) |
 | Finn | Kontostände (`account_balance`, je Konto oder Kontogruppe, ab Thalia 1.10.0) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:account_balance=<Konto>` („Finn · Kontostand · Girokonto“, letzter Wert) – immer ein bestimmtes Konto, kein „alle“ |
+
+**Workouts mit Teilen (George ab 1.3.0):** Ein Workout mit Kraft- und Cardio-Teil (Gym, dann Cardio, ein Termin)
+liefert je durchgeführtem Teil eine Tatsache – den Kraftteil als `workout.done` (`wo-<UUID>`, wie bisher), den
+Cardio-Teil als `cardio.done` (`cardio-<UUID>`, `ref` die Vorlage, kein `value`). Jede zählt 1, eine `id` je Tag einmal.
+`app:george:workout=<Vorlage>` zählt also weiter Workouts ohne Teile und den Kraftteil; ein reiner Cardio-Termin liefert
+kein `workout.done` mehr, nur `cardio.done`. Ein Cardio-Workout ohne Teile (eigene Vorlage) bleibt `workout.done`.
+Thalia-Versionen bis 1.11.0 (59) behalten `cardio.done` als „nicht verwendet“ – alle Geräte aktualisieren, bevor ein
+Messwert `app:george:cardio…` nutzt. Georges eigene Statistik zählt „Cardio“ anders (auch Cardio-Workouts ohne Teile);
+die Zahlen können abweichen.
 
 Vermögen, Sparquote und Kontostände sind **Quellen für Ergebnisse**, nicht für Messwerte: ein Messwert in € zählt in
 Thalia als Ausgabe. Ab 1.10.0 bietet der Messwert-Editor sie darum nicht mehr an; ein Messwert, der eine davon schon
@@ -123,8 +134,8 @@ Reihenfolge einhalten – Schritte 1–3 zuerst.
 7. **Messwerte verbinden:** im Messwert-Editor → „Quelle“ → „Verbundene App“ → App → Art → Eintrag (aus den Vorlagen
    und Gruppen der App; eine Kennzahl wie Kalorien oder Protein hat kein „Eintrag“ – die Art ist schon die Kennzahl;
    Vermögen, Sparquote und Kontostand gibt es hier ab 1.10.0 nicht – sie gehören zu Ergebnissen, Schritt 8), oder im
-   Plan in der Spalte `link` (z. B. `app:george:workout=<Vorlagen-id>`, `app:theo:task`, `app:nina:kcal`,
-   `app:finn:spending`, für Bücher `list:buch`). Punkte wie gewohnt mit dem Messwert
+   Plan in der Spalte `link` (z. B. `app:george:workout=<Vorlagen-id>`, `app:george:cardio=<Vorlagen-id>`,
+   `app:theo:task`, `app:nina:kcal`, `app:finn:spending`, für Bücher `list:buch`). Punkte wie gewohnt mit dem Messwert
    verknüpfen. Der Planungs-Prompt sagt ChatGPT, Verknüpfungen unverändert zu übernehmen; fehlt eine trotzdem, behält
    der Import die Quelle der Vorwoche (Hinweis in der Vorschau). Format: [IMPORT.md](IMPORT.md).
 8. **Ergebnisse, Bücher, Abschnitt:** Ziele → ein Ziel → „Ergebnisse“ → „Ergebnis anlegen“ (z. B. „Bücher“ zählen aus
@@ -260,6 +271,7 @@ Arten (v1) und was Thalia damit tut:
 |---|---|---|---|
 | `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:<quelle>:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:<quelle>:task=<ref>` (Aufgaben dieser Gruppe) |
 | `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:<quelle>:workout` (alle) und `app:<quelle>:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:<quelle>:cardio` (alle) und `app:<quelle>:cardio=<ref>` |
 | `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:<quelle>:habit[=<ref>]` |
 | `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus <App>“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:<quelle>:ph[=<ref>]` |
 | `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:<quelle>:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
@@ -665,12 +677,18 @@ Einträge in Thalia gewinnen immer. George liest von Thalia nur einen Katalog mi
     und wird **nie** geschrieben (Richtlinie 5.1.3(ii)).
   - Ein in George aufgezeichnetes Workout ist `origin` `"app"`, auch wenn George es zusätzlich in Apple Health speichert.
     Workouts, die George nur aus Apple Health übernommen hat (andere Apps), gar nicht schreiben.
+- **`cardio.done`** (ab George 1.3.0, Thalia zählt es nach 1.11.0 (59)) – ein Workout mit Kraft- und Cardio-Teil
+  liefert jeden durchgeführten Teil für sich: den Kraftteil als `workout.done` wie oben, den Cardio-Teil als
+  `cardio.done` mit `id` `"cardio-" + <synchronisierte id des Workouts>`, `ref`/`refTitle` wie oben, `title`
+  `"<Name des Workouts> · Cardio"`, `at` Ende, `origin` `"app"`, kein `value`. Aufwärmen und Auslaufen machen keinen
+  Teil durchgeführt; ein Workout ohne Teile liefert wie bisher nur `workout.done`. Einzelheiten: Georges `docs/THALIA.md`.
 - **Keine Kennzahlen aus Apple Health:** keine Herzfrequenz, keine Energie, keine Strecke, keine Dauer aus Health.
 - `source.json` → `refs`: alle Vorlagen mit `"kind":"workout"`, dazu `{"id":"frei","title":"Freies Workout","kind":"workout"}`.
 - Einstellungen in George: Abschnitt „Thalia“ mit dem Schalter „An Thalia liefern“ (Standard ein).
 
 Was Thalia daraus macht: Ein Messwert mit der Quelle `app:george:workout=<Vorlagen-id>` zählt die Workouts dieser
-Vorlage am Tag (`app:george:workout` zählt alle). Ein Punkt wie „Krafttraining“, der mit dem Messwert verknüpft ist,
+Vorlage am Tag (`app:george:workout` zählt alle), `app:george:cardio=<Vorlagen-id>` die Cardio-Teile dieser Vorlage
+(`app:george:cardio` alle). Ein Punkt wie „Krafttraining“, der mit dem Messwert verknüpft ist,
 bekommt den Haken „⇄ George · Push“, solange Bini in Thalia selbst nichts markiert hat. Bini wählt die Vorlage in
 Thalias Messwert-Editor aus den `refs` – darum müssen ids und Titel dort stimmen.
 
@@ -742,6 +760,7 @@ Arten (v1) und was Thalia damit tut:
 |---|---|---|---|
 | `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:<quelle>:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:<quelle>:task=<ref>` (Aufgaben dieser Gruppe) |
 | `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:<quelle>:workout` (alle) und `app:<quelle>:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:<quelle>:cardio` (alle) und `app:<quelle>:cardio=<ref>` |
 | `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:<quelle>:habit[=<ref>]` |
 | `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus <App>“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:<quelle>:ph[=<ref>]` |
 | `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:<quelle>:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
@@ -853,7 +872,7 @@ ist aus).
 
 Ein vollständiges Beispiel steht bei den Testdateien (§10).
 
-**Auswahl „Thalia-Kategorie“** (ob George sie braucht, steht hier: George braucht sie nicht – Workouts ordnet Bini in Thalia über die Vorlagen-id zu. **Nichts von der folgenden Liste bauen:** keine Auswahl, kein `thalia.mapping`, kein Feld `thalia`. Optional darf der Vorlagen-Editor nur anzeigen, welcher Thalia-Messwert die Vorlage zählt (`catalog.measures`, deren `link` `app:george:workout=<id>` ist). Die Liste steht nur der Vollständigkeit halber da):
+**Auswahl „Thalia-Kategorie“** (ob George sie braucht, steht hier: George braucht sie nicht – Workouts ordnet Bini in Thalia über die Vorlagen-id zu. **Nichts von der folgenden Liste bauen:** keine Auswahl, kein `thalia.mapping`, kein Feld `thalia`. Optional darf der Vorlagen-Editor nur anzeigen, welcher Thalia-Messwert die Vorlage zählt (`catalog.measures`, deren `link` `app:george:workout=<id>` ist – für die Cardio-Teile `app:george:cardio=<id>`). Die Liste steht nur der Vollständigkeit halber da):
 
 - Zeilen „3.2 Kunden“, gruppiert nach Ziel („3 Arbeit“), oben „Keine“; auf iPhone, iPad und Mac gleich.
 - Die Wahl wird je Gruppe als JSON in einem **vorhandenen, synchronisierten Einstellungs-Datensatz** von George
@@ -1049,6 +1068,23 @@ Testdaten bleiben neutral wie diese (keine echten Namen, Beträge, Gewichte, Zie
 }
 ```
 
+`George/exchange/days/2026-11-21.json` – ein Termin mit Kraft- und Cardio-Teil (nach Thalia 1.11.0 (59)).
+
+```json
+{
+  "v": 1,
+  "source": "george",
+  "day": "2026-11-21",
+  "generatedAt": "2026-11-21T19:30:00+01:00",
+  "facts": [
+    { "id": "wo-9D8C7B6A-5F4E-4D3C-8B2A-1F0E9D8C7B6A", "kind": "workout.done", "ref": "6B1E2C3D-4F50-4A61-9B72-8C93D4A5B6C7",
+      "refTitle": "Ganzkörper A", "title": "Ganzkörper A", "at": "2026-11-21T18:40:00+01:00", "origin": "app" },
+    { "id": "cardio-9D8C7B6A-5F4E-4D3C-8B2A-1F0E9D8C7B6A", "kind": "cardio.done", "ref": "6B1E2C3D-4F50-4A61-9B72-8C93D4A5B6C7",
+      "refTitle": "Ganzkörper A", "title": "Ganzkörper A · Cardio", "at": "2026-11-21T18:40:00+01:00", "origin": "app" }
+  ]
+}
+```
+
 `George/exchange/source.json`
 
 ```json
@@ -1060,7 +1096,9 @@ Testdaten bleiben neutral wie diese (keine echten Namen, Beträge, Gewichte, Zie
   "generatedAt": "2026-11-22T19:30:00+01:00",
   "refs": [
     { "id": "tpl-1", "title": "Push", "kind": "workout" },
-    { "id": "tpl-2", "title": "Pull", "kind": "workout" }
+    { "id": "tpl-2", "title": "Pull", "kind": "workout" },
+    { "id": "6B1E2C3D-4F50-4A61-9B72-8C93D4A5B6C7", "title": "Ganzkörper A", "kind": "workout" },
+    { "id": "2F3A4B5C-6D7E-4F80-9A1B-2C3D4E5F6A7B", "title": "Lauf locker", "kind": "workout" }
   ]
 }
 ```
@@ -1227,6 +1265,7 @@ Arten (v1) und was Thalia damit tut:
 |---|---|---|---|
 | `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:<quelle>:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:<quelle>:task=<ref>` (Aufgaben dieser Gruppe) |
 | `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:<quelle>:workout` (alle) und `app:<quelle>:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:<quelle>:cardio` (alle) und `app:<quelle>:cardio=<ref>` |
 | `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:<quelle>:habit[=<ref>]` |
 | `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus <App>“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:<quelle>:ph[=<ref>]` |
 | `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:<quelle>:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
@@ -1725,6 +1764,7 @@ Arten (v1) und was Thalia damit tut:
 |---|---|---|---|
 | `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:<quelle>:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:<quelle>:task=<ref>` (Aufgaben dieser Gruppe) |
 | `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:<quelle>:workout` (alle) und `app:<quelle>:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:<quelle>:cardio` (alle) und `app:<quelle>:cardio=<ref>` |
 | `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:<quelle>:habit[=<ref>]` |
 | `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus <App>“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:<quelle>:ph[=<ref>]` |
 | `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:<quelle>:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
@@ -2295,6 +2335,7 @@ Arten (v1) und was Thalia damit tut:
 |---|---|---|---|
 | `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:<quelle>:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:<quelle>:task=<ref>` (Aufgaben dieser Gruppe) |
 | `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:<quelle>:workout` (alle) und `app:<quelle>:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:<quelle>:cardio` (alle) und `app:<quelle>:cardio=<ref>` |
 | `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:<quelle>:habit[=<ref>]` |
 | `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus <App>“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:<quelle>:ph[=<ref>]` |
 | `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:<quelle>:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
@@ -2693,6 +2734,7 @@ tun muss (z. B. Schalter einschalten, Zuordnung wählen); offene Fragen.
 | Testdateien, angeordnet wie die App Group: `<App>/exchange/source.json`, `<App>/exchange/days/JJJJ-MM-TT.json`, `Thalia/exchange/catalog.json`, `invalid/`; `Demo/` ist die Quelle von `-Demo` und der Übungsseite | `Packages/ThaliaCore/Tests/ThaliaCoreTests/Fixtures/exchange/` (mit `README.md`) |
 | Tests (B6 Format, B7 Wirkung, B8 Quellen, B9 `Measures.merged`, Demo = Testdateien) | `Packages/ThaliaCore/Tests/ThaliaCoreTests/V10Tests.swift` |
 | Tests ab 1.10.0 (C1 Zahlen, C4 PH in Minuten, C15 Finn: Kontostand, Ergebnis-Quellen, Katalog mit und ohne `source`, Finn-Testdateien und Katalog = was der Encoder schreibt) | `Packages/ThaliaCore/Tests/ThaliaCoreTests/V11Tests.swift` |
+| Tests nach 1.11.0 (59): George `cardio.done` (Kraft- und Cardio-Teil zählen getrennt, `app:george:cardio[=<Vorlage>]`, eine `id` einmal, Link unverändert durch Katalog, CSV und Prompt) | `Packages/ThaliaCore/Tests/ThaliaCoreTests/CardioExchangeTests.swift` |
 | Lesen der App Group, Katalog schreiben, Auslöser (`ExchangeFolders`, `ExchangeMonitor`, Mac-Entitlement), nicht auf der Watch | `Shared/ExchangeInboxReader.swift` |
 | Eingang speichern (Health-Tatsachen vorher entfernt), Zuordnungen, Übersicht, „Übernehmen“, Katalog-Schalter | `Shared/TrackerStore+Records.swift` (`storeInbox`, `mapGroup`, `exchangeSummaries`, `exchangeArrivals`, `adoptWork`, `providesCatalog`) |
 | Einmischen in die Woche (abgeleitete Werte, Blöcke, Haken; eigenes gewinnt) | `Shared/WeekContext.swift` über `WeekExtras.compute` (`Packages/ThaliaCore/Sources/ThaliaCore/WeekExtras.swift`) |
@@ -2709,6 +2751,13 @@ fehlend; `v` über `ExchangeRead.version`, ein unlesbares `v` gilt als 1). Apps,
 neue Fassung – die Aufträge oben sagen es (§9). Ältere Thalia-Versionen behalten `account_balance`-Tatsachen als „nicht
 verwendet“ im Eingang; ein Katalog ohne `source` stört niemanden (Finn zeigt dann „Thalia auf diesem Gerät
 aktualisieren …“).
+
+**Nach Thalia 1.11.0 (59) – die Art `cardio.done`** (nur ein Zusatz, Format bleibt v1): `ExchangeKind.cardioDone` in
+`ExchangeFormat.swift` – der Cardio-Teil eines George-Workouts mit Kraft- und Cardio-Teil, gezählt wie die anderen
+`*.done` (je Tatsache 1, `value` nicht gelesen), gelesen von `app:<quelle>:cardio[=<ref>]` (`AppSource.countedKind`,
+Titel „Cardio-Einheiten“, `ref` aus den Workout-Vorlagen in `source.json` – keine eigene ref-Art). Ältere Thalia-Versionen
+behalten die Tatsachen als „nicht verwendet“. Wer die Datei neu kopiert und `ExchangeKind` mit einem vollständigen
+`switch` abfragt, ergänzt dort den neuen Fall.
 
 Ändert sich das Format, steigt `v`; Thalia liest jede Version ab 1 und übergeht unbekannte Arten, Kennzahlen und Felder.
 Eine neue Art oder Kennzahl kommt zuerst in `ExchangeFormat.swift` (Tabelle) und die Testdateien, dann in die Aufträge

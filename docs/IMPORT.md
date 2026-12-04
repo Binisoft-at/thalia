@@ -337,7 +337,8 @@ Apple Health values come before them. How the other apps deliver: [CONNECTED_APP
 | `link` | Day value |
 |---|---|
 | `list:buch` | pages read in all reading-list entries of that kind – per entry the increase over its highest earlier reading, never negative (`list:hoerbuch`, `list:kurs` … for other kinds) |
-| `app:george:workout=<ref>` | number of workouts of that template (`ref` from George's `source.json`); `app:george:workout` counts all |
+| `app:george:workout=<ref>` | number of workouts of that template (`ref` from George's `source.json`); `app:george:workout` counts all. A workout with a strength and a cardio part counts here with its strength part |
+| `app:george:cardio=<ref>` | after 1.11.0 (59): number of cardio parts of that template's workouts (George's `cardio.done`, same `ref`s); `app:george:cardio` counts all |
 | `app:theo:task` | tasks done whose group is mapped to the measurement's category; `app:theo:task=<ref>` the tasks of one group |
 | `app:theo:ph` | power-hours (sum); `=<ref>` for one group |
 | `app:nina:kcal` | the day's value (also `protein_g`, `carbs_g`, `fat_g`, `water_ml`) |
@@ -345,8 +346,8 @@ Apple Health values come before them. How the other apps deliver: [CONNECTED_APP
 | `app:finn:net_worth` | the latest value of the day – give such a measurement the flag `letzter` (also `savings_rate`, `body_weight_kg`) |
 
 The general form is `app:<source>:<kind|metric>[=<ref>]`: `<source>` is the app's id (`theo`, `george`, `nina`,
-`finn` …), `<kind>` one of `workout`, `task`, `habit`, `ph`, `spending` (counted or summed), or a metric of the
-table (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`, `net_worth`, `savings_rate`, `body_weight_kg`);
+`finn` …), `<kind>` one of `workout`, `cardio`, `task`, `habit`, `ph`, `spending` (counted or summed), or a metric of
+the table (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`, `net_worth`, `savings_rate`, `body_weight_kg`);
 `=<ref>` keeps only the facts with that id. A text that doesn't read as one stays unchanged as an unknown source.
 Power-hours from a connected app also count for the `arbeit:` measurement of their category, like own work blocks.
 
