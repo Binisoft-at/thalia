@@ -142,6 +142,7 @@ Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md) 
   - **Nach Build 60** (`c37e6f2`, aus den Screenshots von Lauf 56): der Abschnittsname einer Trennlinie bleibt im
     Diagramm – im Rückblick war „Abschnitt 2“ oben abgeschnitten, auf der Zielseite lief er in den Titel
     „Wochenwertung“; die Trennlinie unter „Tag abschließen“ beginnt am Rand der Zeile statt mitten darin (Mac).
+    Bestätigt in CI-Lauf 57 (macOS + iOS grün, Screenshots Mac und iPhone).
   - **Bewusst verschoben** (selten oder größerer Umbau): Punkt-Codes zweier Geräte, die gleichzeitig denselben neuen
     Punkt anlegen (Codeformat betrifft Prompt und CSV); Wiederherstellen einer Sicherung löscht das Änderungsprotokoll
     (`PlanChange`); Import-Geschwindigkeit sehr großer Dateien; `weekContext` im Body von Ziele/Rückblick; doppelte
