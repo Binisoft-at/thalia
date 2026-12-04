@@ -16,6 +16,11 @@ Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md),
 - **CI-Lauf 60** (`44b3c41`): macOS und iOS bauen auf Anhieb; 61 Bilder geprüft. Zwei helle iPhone-Bilder (Erfassen,
   Wochenziele) waren leer – nacheinander aufgenommen, dunkel in Ordnung: Zeitproblem des Simulators, im nächsten Lauf
   gegenprüfen. Der erste Versuch fand 34 min keinen macOS-Runner („capacity constraints“) – neu gestartet.
+- **CI-Lauf 61** (`6d4e1e9`, zweiter Versuch – der erste wieder ohne Runner): grün; die drei Korrekturen bestätigt
+  (Wochenkopf „Fokus 20 PH · Tage abgeschlossen 3/6 · 1 krank“ nebeneinander, „gut dabei“ zweizeilig, „Mehr“ am
+  Satzende). Wieder leere helle iPhone-Bilder, diesmal andere (Archiv, Tag abschließen, Zielseite, Wochenziele) –
+  dunkel und am Mac alle vollständig: der Simulator zeichnet kurz nach der Installation nicht rechtzeitig (8 s), kein
+  App-Fehler. Abhilfe läge in `scripts/ci/screenshots.sh` (längere Wartezeit im hellen Durchgang) – nicht geändert.
 - Testliste: [TESTING.md](TESTING.md) „v13 Gestaltung“.
 
 ## Stand v12 (Version 1.11.0, Tour-Version 12)
