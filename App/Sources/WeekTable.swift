@@ -315,6 +315,10 @@ private struct WeekTableCategory: View {
     @Environment(AppModel.self) private var app
     @State private var showsValues = false
 
+    private var weekValue: String {
+        Format.score(context.score.categoryWeek[category.key], outOf: false)
+    }
+
     var body: some View {
         let items: [PlanItem] = context.items(in: category)
         let values: [MeasureDefinition] = WeekValues.measures(in: category, context: context)
@@ -336,9 +340,13 @@ private struct WeekTableCategory: View {
             } cell: { day in
                 WeekTableCategoryDay(entry: context.score.category(category.key, on: day), isExcused: context.isExcused(day))
             } total: {
-                Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
-                    .font(.callout.weight(.semibold))
+                // v13 (W1): the week's value never wraps – it shrinks a little in the narrow column instead.
+                Text(weekValue)
+                    .font(.system(.callout, design: .rounded, weight: .semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
             }
             .padding(.top, 14)
             .padding(.bottom, 4)
@@ -776,8 +784,11 @@ private struct GoalScoreLine: View {
         return "\(goal.key) \(goalTitle): Wertung \(Format.score(score))"
     }
 
+    private var scoreColor: Color {
+        score == nil ? Color.secondary : GoalPalette.ink(goal: goal.key)
+    }
+
     var body: some View {
-        let tint: Color = GoalPalette.color(goal: goal.key)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 KeyBadge(key: goal.key)
@@ -785,20 +796,16 @@ private struct GoalScoreLine: View {
                     .font(.caption)
                     .lineLimit(1)
                 Spacer(minLength: 4)
+                // v13 (W1): the value never wraps.
                 Text(scoreText)
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(score == nil ? Color.secondary : GoalPalette.ink(goal: goal.key))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(scoreColor)
             }
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.secondary.opacity(0.12))
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: geometry.size.width * fraction)
-                }
-            }
-            .frame(height: 4)
+            // v13 (W2/W5): the week's one bar style – capsule, gradient in the goal colour, grows in.
+            WeekCapsuleBar(fraction: fraction, tint: GoalPalette.color(goal: goal.key), height: 4)
         }
         .padding(.vertical, 1)
         .accessibilityElement(children: .ignore)

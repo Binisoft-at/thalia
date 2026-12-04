@@ -99,15 +99,15 @@ struct WeekSheet: View {
 
     // MARK: Header
 
-    /// R55: compact – the week and its arrows sit in the title bar, closing and planning in the bar
-    /// and the …-menu, so the first cell shows without scrolling.
+    /// R55: the week and its arrows sit in the title bar, closing and planning in the bar and the …-menu.
     /// v12 (W1): the calm hero, then one card with the goal bars, the days and the week's context – divided by
     /// lines instead of three cards of their own.
+    /// v13: the hero at full size – the ring carries the card, the title in `displayTitle` (DESIGN-v13 §1 "Oura").
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HeroCard(title: context.week.rangeLabel, subtitle: heroSubtitle,
                      value: Format.score(context.heroScore, outOf: false), caption: "Woche",
-                     progress: heroProgress, facts: heroFacts, compact: true)
+                     progress: heroProgress, facts: heroFacts)
             if lacksHealthValues {
                 // v11 P6.14 (3): an iPad in a narrow window – the running week reads Apple Health, which only the
                 // iPhone has (never on the iPhone itself).
@@ -245,15 +245,19 @@ struct WeekSheet: View {
         } header: {
             Label("Archiv", systemImage: "archivebox")
         } footer: {
-            Text(archiveFooter)
+            // v13: the explanation folds – one line, the rest behind "Mehr" (DESIGN-v13 §1.3).
+            InfoNote(archiveFooterSummary, detail: archiveFooterDetail)
         }
     }
 
-    private var archiveFooter: String {
-        guard context.isArchiveWeek else {
-            return "Die Wertung laut Unterlagen bleibt, wie sie war, und zählt im Rückblick. Nach heutigen Regeln rechnet Thalia aus den Punkten dieser Woche."
-        }
-        return "Die Wertung laut Unterlagen bleibt, wie sie war. Nach heutigen Regeln rechnet Thalia aus den Kategoriennoten – ohne Krank- und Urlaubstage. Fehlende Einzelhaken, Arbeitszeiten und Messwerte bleiben unbekannt."
+    private var archiveFooterSummary: String {
+        guard context.isArchiveWeek else { return "Die Wertung laut Unterlagen bleibt, wie sie war, und zählt im Rückblick." }
+        return "Die Wertung laut Unterlagen bleibt, wie sie war."
+    }
+
+    private var archiveFooterDetail: String {
+        guard context.isArchiveWeek else { return "Nach heutigen Regeln rechnet Thalia aus den Punkten dieser Woche." }
+        return "Nach heutigen Regeln rechnet Thalia aus den Kategoriennoten – ohne Krank- und Urlaubstage. Fehlende Einzelhaken, Arbeitszeiten und Messwerte bleiben unbekannt."
     }
 
     // MARK: Weekly targets
@@ -285,10 +289,14 @@ struct WeekSheet: View {
                 } label: {
                     HStack(spacing: 8) {
                         Label("Wochenziele", systemImage: "target")
-                        Spacer()
+                            .lineLimit(1)
+                        Spacer(minLength: Space.s)
                         if !targets.isEmpty {
+                            // v13 (W1): a head's value never wraps.
                             Text("\(context.weeklyTargetsMet) von \(targets.count) erreicht")
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
                                 .foregroundStyle(.secondary)
                         }
                         Image(systemName: goalsExpanded ? "chevron.down" : "chevron.right")
@@ -343,28 +351,10 @@ struct WeekSheet: View {
                     if isCollapsed { collapsed.remove(category.key) } else { collapsed.insert(category.key) }
                 }
             } label: {
-                HStack(spacing: 8) {
-                    KeyBadge(key: category.key)
-                    // v11 P6.6: two lines before "✓ ab 8" cuts the name off.
-                    Text(context.title(of: category))
-                        .lineLimit(2)
-                        .layoutPriority(1)
-                    if context.isGood(category) {
-                        // v10 (§1.2.3): the category's week score is above 8.
-                        GoodWeekBadge()
-                    }
-                    Spacer()
-                    Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
-                        .font(.metricInline)
-                        .foregroundStyle(.primary)
-                    Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .font(.subheadline.weight(.semibold))
-                .contentShape(.rect)
+                WeekCategoryHead(context: context, category: category, isCollapsed: isCollapsed)
             }
             .buttonStyle(.plain)
+            .accessibilityHint(isCollapsed ? "Zeigt die Punkte" : "Klappt die Punkte zu")
         }
     }
 
@@ -379,8 +369,10 @@ struct WeekSheet: View {
                 Image(systemName: "chart.line.uptrend.xyaxis")
                     .foregroundStyle(.secondary)
                 Text("Werte")
+                    .lineLimit(1)
                 Text("\(count)")
                     .monospacedDigit()
+                    .fixedSize()
                     .foregroundStyle(.secondary)
                 Spacer()
                 Image(systemName: isOpen ? "chevron.down" : "chevron.right")
@@ -393,6 +385,46 @@ struct WeekSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Werte, \(count)")
         .accessibilityHint(isOpen ? "Klappt die Tageswerte zu" : "Zeigt die Tageswerte von Montag bis Sonntag")
+    }
+}
+
+/// v13 (W1): a category's head in the iPhone week – key, title and "✓ ab 8" on the left, the week's value on the
+/// right. The value never wraps (CI run 57: "8,2⏎5"); the title takes two lines before anything else gives.
+private struct WeekCategoryHead: View {
+    let context: WeekContext
+    let category: TrackCategory
+    let isCollapsed: Bool
+
+    private var value: String {
+        Format.score(context.score.categoryWeek[category.key], outOf: false)
+    }
+
+    private var chevron: String { isCollapsed ? "chevron.right" : "chevron.down" }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.s) {
+            KeyBadge(key: category.key)
+            // v11 P6.6: two lines before "✓ ab 8" cuts the name off.
+            Text(context.title(of: category))
+                .lineLimit(2)
+                .layoutPriority(1)
+            if context.isGood(category) {
+                // v10 (§1.2.3): the category's week score is above 8.
+                GoodWeekBadge()
+            }
+            Spacer(minLength: Space.s)
+            Text(value)
+                .font(.metricInline)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .fixedSize()
+                .thaliaNumber()
+            Image(systemName: chevron)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+        .font(.subheadline.weight(.semibold))
+        .contentShape(.rect)
     }
 }
 
@@ -541,15 +573,19 @@ func weekTargetOpener(context: WeekContext, app: AppModel) -> ((MeasureDefinitio
     }
 }
 
-/// R8/R42/R90: one weekday above the week – day type (or the seal once closed), status ("62 %",
+/// R8/R42/R90: one weekday above the week – day type (or a small ring once closed), status ("62 %",
 /// the score once closed, "–" to come), "5 offen" for past open days and a dot for the day's note.
 /// A tap opens the day in Today; the context menu closes it or edits type and note.
+/// v13 (W3): today's name in an accent capsule; a closed day shows its score as a small ring (the signature) instead
+/// of the seal, the score below it in `metricInline`.
 struct WeekDayHeader: View {
     let context: WeekContext
     let day: DayKey
     /// Fixed column width (Mac table); nil fills the strip (iPhone).
     var width: CGFloat?
     @Environment(AppModel.self) private var app
+    /// v13: the day's ring grows with the text size like the symbol it replaces.
+    @ScaledMetric(relativeTo: .caption) private var ringSize: CGFloat = 18
 
     private var isToday: Bool { day == context.today }
     private var isClosed: Bool { context.isClosed(day) }
@@ -567,14 +603,21 @@ struct WeekDayHeader: View {
         return count > 0 ? count : nil
     }
 
-    private var symbol: String {
-        if isExcused { return DayTypes.symbol(for: context.dayType(day)) }
-        return isClosed ? "checkmark.seal.fill" : DayTypes.symbol(for: context.dayType(day))
+    /// v13 (W3): a closed day that counts shows its ring; sick and holiday days keep their type's symbol.
+    private var showsRing: Bool { isClosed && !isExcused }
+
+    /// The day's score as a share of the ring (empty without a score).
+    private var dayProgress: Double {
+        let score: Double = context.score.days[day]?.score ?? 0
+        return score / 10
     }
 
-    private var symbolColor: Color {
-        isClosed && !isExcused ? Brand.accent : Color.secondary
+    /// The ring: 18 pt in the iPhone strip, at most 16 pt in the Mac's narrow column.
+    private var ringDiameter: CGFloat {
+        width == nil ? ringSize : min(ringSize, 16)
     }
+
+    private var symbol: String { DayTypes.symbol(for: context.dayType(day)) }
 
     private var title: String {
         width == nil ? day.weekday.short : "\(day.weekday.short) \(day.day)."
@@ -584,21 +627,28 @@ struct WeekDayHeader: View {
         width == nil ? .badgeLabel : .caption.weight(.semibold)
     }
 
+    /// v13 (W3): white on the accent capsule today (≥ 5.7:1, `accentFill`).
     private var titleColor: Color {
-        if isToday { return Brand.accent }
+        if isToday { return Color.white }
         return width == nil ? .secondary : .primary
     }
+
+    private var titleFill: Color { isToday ? Color.accentFill : Color.clear }
+
+    private var titlePadding: CGFloat { isToday ? Space.xs + 1 : 0 }
+
+    /// v13 (W3): the closed day's score as a number (`metricInline`), every other state small and grey.
+    private var statusFont: Font { showsRing ? .metricInline : .badgeLabel }
+
+    private var statusColor: Color { showsRing ? Color.primary : Color.secondary }
 
     private var maxWidth: CGFloat? {
         width == nil ? .infinity : nil
     }
 
-    /// v12 (W2): today on the accent's soft surface, a sick or holiday day on the inset surface; a closed day shows
-    /// its seal.
+    /// v12 (W2): a sick or holiday day on the inset surface. v13 (W3): today is the accent capsule on its name.
     private var cellFill: Color {
-        if isToday { return Brand.accent.soft() }
-        if isExcused { return Color.surfaceInset }
-        return Color.clear
+        isExcused ? Color.surfaceInset : Color.clear
     }
 
     private var spokenText: String {
@@ -651,15 +701,17 @@ struct WeekDayHeader: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .foregroundStyle(titleColor)
-            Image(systemName: symbol)
-                .font(.caption)
-                .foregroundStyle(symbolColor)
+                .padding(.horizontal, titlePadding)
+                .padding(.vertical, Space.xxs)
+                .background(titleFill, in: .capsule)
+            indicator
+                .frame(height: ringDiameter)
             Text(context.dayStatusText(day))
-                .font(.badgeLabel)
-                .monospacedDigit()
+                .font(statusFont)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(statusColor)
+                .thaliaNumber()
             if let openCount {
                 Text("\(openCount) offen")
                     .font(.badgeLabel)
@@ -681,6 +733,19 @@ struct WeekDayHeader: View {
             }
         }
         .contentShape(.rect)
+    }
+
+    /// v13 (W3): the closed day's ring in the accent, else the day type's symbol.
+    @ViewBuilder
+    private var indicator: some View {
+        if showsRing {
+            ProgressRing(progress: dayProgress, tint: Brand.accent, lineWidth: 2.5)
+                .frame(width: ringDiameter, height: ringDiameter)
+        } else {
+            Image(systemName: symbol)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

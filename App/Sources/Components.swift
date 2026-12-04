@@ -84,6 +84,7 @@ struct MarkCell: View {
     let onSet: (Mark?) -> Void
 
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Nothing to mark and nothing to open: dimmed, no tap, no menu (R9).
     private var isInert: Bool { options.isEmpty && onOpenValue == nil }
@@ -145,6 +146,46 @@ struct MarkCell: View {
         opensValue ? "Öffnet den Wert" : ""
     }
 
+    /// v13 (W4): the mark the cell shows – one recorded before the day became sick (dimmed), the recorded one, else
+    /// the suggestion.
+    private var shownMark: Mark? {
+        if let dimmedMark { return dimmedMark }
+        if let mark { return mark }
+        return suggestion
+    }
+
+    /// v13 (W4): the same symbols as Today's mark buttons, in one image – a new mark replaces the old symbol.
+    private var glyphName: String? {
+        guard let shown = shownMark else { return nil }
+        return MarkCell.glyph(for: shown)
+    }
+
+    private var glyphColor: Color {
+        if dimmedMark != nil { return Color.secondary.opacity(0.5) }
+        if mark != nil { return mark.textColor }
+        return suggestion.color.opacity(0.45)
+    }
+
+    /// A recorded mark bold, a suggestion smaller.
+    private var glyphFont: Font {
+        let recorded: Bool = dimmedMark != nil || mark != nil
+        return recorded ? Font.callout.weight(.bold) : Font.caption.weight(.semibold)
+    }
+
+    private var glyphAnimation: Animation? {
+        reduceMotion ? nil : Motion.tap
+    }
+
+    /// v13 (W4): ✓ ½ ✗ – as SF Symbols, like the mark buttons in Today ("½" is the half-filled circle there too).
+    static func glyph(for mark: Mark) -> String {
+        switch mark {
+        case .done: "checkmark"
+        case .partial: "circle.lefthalf.filled"
+        case .missed: "xmark"
+        case .notApplicable: "minus"
+        }
+    }
+
     var body: some View {
         if isInert {
             face
@@ -161,7 +202,8 @@ struct MarkCell: View {
             .onHover { hovering = $0 }
             .help(help)
             .contextMenu { menu }
-            .sensoryFeedback(.selection, trigger: mark)
+            // v13 (W4): setting a mark answers with a light tap (DESIGN-v13 §2 "Bewegung").
+            .sensoryFeedback(.impact(weight: .light), trigger: mark)
             .accessibilityLabel(spokenText)
             .accessibilityHint(hintText)
         }
@@ -190,21 +232,16 @@ struct MarkCell: View {
                         .frame(width: 3, height: 3)
                         .accessibilityHidden(true)
                 }
-                if let dimmedMark {
-                    // v8: recorded before the day became sick / holiday – it doesn't count.
-                    Text(dimmedMark.symbol)
-                        .font(.system(.callout, design: .rounded).weight(.bold))
-                        .foregroundStyle(Color.secondary.opacity(0.5))
-                } else if let mark {
-                    Text(mark.symbol)
-                        .font(.system(.callout, design: .rounded).weight(.bold))
-                        .foregroundStyle(Optional(mark).textColor)
-                } else if let suggestion {
-                    Text(suggestion.symbol)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
-                        .foregroundStyle(Optional(suggestion).color.opacity(0.45))
+                // v8: a mark recorded before the day became sick / holiday doesn't count – dimmed.
+                if let glyphName {
+                    Image(systemName: glyphName)
+                        .font(glyphFont)
+                        .foregroundStyle(glyphColor)
+                        .contentTransition(.symbolEffect(.replace))
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
+            .animation(glyphAnimation, value: shownMark)
             if hasNote {
                 Circle()
                     .fill(Brand.accent)
@@ -301,12 +338,26 @@ struct ScoreRing: View {
     }
 }
 
-/// The annual goals as equal-width bars: they count equally in the week.
+/// The annual goals as equal-width bars: they count equally in the week. v13 (W2): slim capsules in the goal colour
+/// with a one-colour gradient (lighter top → full), growing from zero on appear; a goal without a score is a dotted
+/// track.
 struct GoalBars: View {
     let scores: [Double?]
     var height: CGFloat = 38
     /// R68: the goals' keys, parallel to `scores` – bars in the goal colours. Empty: accent colour.
     var keys: [String] = []
+    /// v13: grow from zero on appear (off for images rendered off screen).
+    var animatesIn = true
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    /// v13: a bar's one-colour gradient – lighter at the start, the full colour at the end (DESIGN-v13 §2). Also the
+    /// fill of `WeekCapsuleBar`.
+    static func ramp(_ color: Color, from start: UnitPoint, to end: UnitPoint) -> LinearGradient {
+        let light: Color = color.mix(with: .white, by: 0.28)
+        return LinearGradient(colors: [light, color], startPoint: start, endPoint: end)
+    }
 
     private func color(at index: Int) -> Color {
         keys.indices.contains(index) ? GoalPalette.color(goal: keys[index]) : Brand.accent
@@ -316,22 +367,41 @@ struct GoalBars: View {
         keys.indices.contains(index) ? keys[index] : "\(index + 1)"
     }
 
-    private func barHeight(_ score: Double?) -> CGFloat {
-        let value: Double = score ?? 0
-        return height * CGFloat(min(1, max(0, value / 10)))
+    /// v13: a slim capsule – 10 pt at the week's 28 pt, 14 pt at 48 pt.
+    private var barWidth: CGFloat { min(14, max(8, height * 0.36)) }
+
+    private var isRevealed: Bool { appeared || !animatesIn || reduceMotion }
+
+    /// The filled height: at least a round dot for any score above zero; zero before the bars grow in.
+    private func fillHeight(_ score: Double?) -> CGFloat {
+        guard let score, isRevealed else { return 0 }
+        let fraction: CGFloat = CGFloat(min(1, max(0, score / 10)))
+        guard fraction > 0 else { return 0 }
+        return max(barWidth, height * fraction)
+    }
+
+    /// v13: the bars grow one after the other, a few hundredths apart.
+    private func reveal(at index: Int) -> Animation? {
+        guard !reduceMotion else { return nil }
+        return Motion.reveal.delay(Double(index) * 0.03)
+    }
+
+    /// v13: VoiceOver reads every goal's score ("1: 8,5, 2: keine Wertung, …").
+    private var spokenScores: String {
+        var parts: [String] = []
+        for (index, score) in scores.enumerated() {
+            let value: String = score.map { Format.score($0) } ?? "keine Wertung"
+            parts.append("\(label(at: index)): \(value)")
+        }
+        return parts.joined(separator: ", ")
     }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 3) {
             ForEach(Array(scores.enumerated()), id: \.offset) { index, score in
                 VStack(spacing: 2) {
-                    ZStack(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.12))
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(score == nil ? Color.clear : color(at: index))
-                            .frame(height: barHeight(score))
-                    }
-                    .frame(height: height)
+                    bar(score, at: index)
+                        .animation(reveal(at: index), value: fillHeight(score))
                     Text(label(at: index))
                         .font(.system(.caption2, design: .rounded).weight(.medium))
                         .lineLimit(1)
@@ -340,8 +410,31 @@ struct GoalBars: View {
                 }
             }
         }
+        .onAppear { appeared = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Jahresziele, gleich gewichtet")
+        .accessibilityValue(spokenScores)
+    }
+
+    /// One goal: its track in the goal colour at 16 % (like the ring's), the score as the gradient capsule; without a
+    /// score only a dotted outline.
+    @ViewBuilder
+    private func bar(_ score: Double?, at index: Int) -> some View {
+        let tint: Color = color(at: index)
+        ZStack(alignment: .bottom) {
+            if score == nil {
+                Capsule()
+                    .strokeBorder(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            } else {
+                Capsule()
+                    .fill(tint.opacity(0.16))
+                Capsule()
+                    .fill(GoalBars.ramp(tint, from: .top, to: .bottom))
+                    .frame(height: fillHeight(score))
+            }
+        }
+        .frame(width: barWidth, height: height)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -743,26 +836,30 @@ extension WeeklyTarget {
 struct WeeklyTargetRow: View {
     let target: WeeklyTarget
     var onOpen: (() -> Void)?
+    /// v13 (W5): the row's own "Ziel 86 statt 100 Stk. – 1 Tag krank" line; off where the list names the shared
+    /// reason once (`WeeklyTargetsList`). VoiceOver reads it in either case.
+    var showsScaledHint: Bool
 
-    init(target: WeeklyTarget, onOpen: (() -> Void)? = nil) {
+    init(target: WeeklyTarget, onOpen: (() -> Void)? = nil, showsScaledHint: Bool = true) {
         self.target = target
         self.onOpen = onOpen
+        self.showsScaledHint = showsScaledHint
     }
 
     private var tint: Color { GoalPalette.color(category: target.measure.categoryKey) }
 
     private var title: String { target.item?.title ?? target.measure.title }
 
-    private var isLimit: Bool { target.target.isLimit }
-
     /// "6 von 8 PH – im Plan", "12 von 12,8 PH – noch offen" – the short word next to "x von y" (KR2-12).
     private var status: String { "\(target.amountsText()) – \(target.shownStatus.label)" }
 
+    /// v13 (W5): the bar always in the status colour – one bar style for every target (limits included).
     private var statusColor: Color { StatusTint(target.shownStatus).color }
 
-    private var barColor: Color {
-        if isLimit || target.pace.isReached || target.shownStatus == .reached { return statusColor }
-        return tint
+    /// The line under the bar, if this row shows it.
+    private var shownHint: String? {
+        guard showsScaledHint else { return nil }
+        return target.scaledHint
     }
 
     /// Where an even pace stands today, 0…1 of the bar; nil once reached.
@@ -806,14 +903,15 @@ struct WeeklyTargetRow: View {
                 Text(target.amountsText())
                     .font(.metricInline)
                     .foregroundStyle(.primary)
+                    .thaliaNumber()
                 StatusPill(target.shownStatus.label, tint: StatusTint(target.shownStatus))
                 Spacer(minLength: 0)
             }
-            bar
-            if let hint = target.scaledHint {
+            WeekCapsuleBar(fraction: target.pace.fraction, tint: statusColor, marker: marker)
+            if let hint = shownHint {
                 // v8: the target counts only for the days that aren't sick or holiday days.
                 Label("Ziel \(hint)", systemImage: "calendar.badge.minus")
-                    .font(.caption2)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -828,24 +926,75 @@ struct WeeklyTargetRow: View {
         guard let hint = target.scaledHint else { return "\(title): \(status)" }
         return "\(title): \(status), Ziel \(hint)"
     }
+}
 
-    private var bar: some View {
+/// v13 (W5): the one horizontal progress bar of the week – a capsule track in the tint at 16 % (like the ring's), the
+/// fill as a one-colour gradient (lighter → full), optionally a thin tick for the even pace. Fills from zero on appear
+/// and follows a new value with `Motion.reveal`; nothing moves with "Bewegung reduzieren".
+struct WeekCapsuleBar: View {
+    /// 0…1; clamped.
+    let fraction: Double
+    let tint: Color
+    /// 0…1 of the bar where the tick stands ("Soll bis heute"); nil for none.
+    var marker: Double?
+    var height: CGFloat = 8
+    /// Off for images rendered off screen.
+    var animatesIn = true
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    init(fraction: Double, tint: Color, marker: Double? = nil, height: CGFloat = 8, animatesIn: Bool = true) {
+        self.fraction = fraction
+        self.tint = tint
+        self.marker = marker
+        self.height = height
+        self.animatesIn = animatesIn
+    }
+
+    private var clamped: Double { min(1, max(0, fraction.isFinite ? fraction : 0)) }
+
+    private var isRevealed: Bool { appeared || !animatesIn || reduceMotion }
+
+    private var shown: Double { isRevealed ? clamped : 0 }
+
+    private var revealAnimation: Animation? { reduceMotion ? nil : Motion.reveal }
+
+    /// At least a round dot once there is anything; nothing at zero.
+    private func fillWidth(in width: CGFloat) -> CGFloat {
+        guard clamped > 0 else { return 0 }
+        return max(height, width * CGFloat(shown))
+    }
+
+    /// The tick's leading edge, kept inside the bar.
+    private func tickOffset(_ value: Double, in width: CGFloat) -> CGFloat {
+        let x: CGFloat = width * CGFloat(min(1, max(0, value))) - 0.75
+        return min(max(0, x), max(0, width - 1.5))
+    }
+
+    var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.15))
-                Capsule()
-                    .fill(barColor)
-                    .frame(width: max(6, geometry.size.width * target.pace.fraction))
-                if let marker {
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.55))
-                        .frame(width: 2, height: 14)
-                        .offset(x: geometry.size.width * marker - 1)
+            let width: CGFloat = geometry.size.width
+            Capsule()
+                .fill(tint.opacity(0.16))
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(GoalBars.ramp(tint, from: .leading, to: .trailing))
+                        .frame(width: fillWidth(in: width))
                 }
-            }
+                .overlay(alignment: .leading) {
+                    if let marker {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.55))
+                            .frame(width: 1.5, height: height + 6)
+                            .offset(x: tickOffset(marker, in: width))
+                    }
+                }
         }
-        .frame(height: 8)
-        .animation(.snappy, value: target.value)
+        .frame(height: height)
+        .animation(revealAnimation, value: shown)
+        .onAppear { appeared = true }
+        .accessibilityHidden(true)
     }
 }
 
@@ -873,15 +1022,49 @@ struct WeeklyTargetsList: View {
         return { onOpen(measure) }
     }
 
+    /// v13 (W5): the reason ("1 Tag krank") when at least two shown targets were scaled for the same sick or holiday
+    /// days – then the list says it once instead of under every row; nil otherwise.
+    static func sharedReason(_ targets: [WeeklyTarget]) -> String? {
+        let scaled: [WeeklyTarget] = targets.filter { $0.scaledHint != nil }
+        guard scaled.count >= 2 else { return nil }
+        let reasons: Set<String> = Set(scaled.map(\.excusedText))
+        guard reasons.count == 1, let reason = reasons.first, !reason.isEmpty else { return nil }
+        return reason
+    }
+
+    /// "86 statt 100 Stk." – a scaled hint without its reason (the shared note names that).
+    private static func scaledAmounts(_ target: WeeklyTarget) -> String? {
+        guard let hint = target.scaledHint else { return nil }
+        let suffix: String = " – " + target.excusedText
+        guard !target.excusedText.isEmpty, hint.hasSuffix(suffix) else { return hint }
+        return String(hint.dropLast(suffix.count))
+    }
+
+    /// One line per scaled target: "Zweite Aufschläge: Ziel 86 statt 100 Stk." – nothing of the rows' lines is lost.
+    private static func scaledDetail(_ targets: [WeeklyTarget]) -> String {
+        let lines: [String] = targets.compactMap { (target: WeeklyTarget) -> String? in
+            guard let amounts = scaledAmounts(target) else { return nil }
+            let title: String = target.item?.title ?? target.measure.title
+            return "\(title): Ziel \(amounts)"
+        }
+        return lines.joined(separator: "\n")
+    }
+
     var body: some View {
         let targets: [WeeklyTarget] = shown(context.weeklyTargets)
+        let reason: String? = WeeklyTargetsList.sharedReason(targets)
         if targets.isEmpty {
             Text("Keine Wochenziele in dieser Woche")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } else {
             ForEach(targets) { target in
-                WeeklyTargetRow(target: target, onOpen: opener(for: target))
+                WeeklyTargetRow(target: target, onOpen: opener(for: target), showsScaledHint: reason == nil)
+            }
+            if let reason {
+                // v13 (W5): "Ziel 86 statt 100 Stk. – 1 Tag krank" once for the list; the amounts behind "Mehr".
+                InfoNote("Ziele angepasst – \(reason)", detail: WeeklyTargetsList.scaledDetail(targets),
+                         symbol: "calendar.badge.minus")
             }
         }
     }
