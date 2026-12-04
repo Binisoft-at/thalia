@@ -47,6 +47,20 @@ struct WorkEditor: View {
         initialTexts = [task, result, nextStep]
     }
 
+    /// v13: "1 PH = 50 Minuten · 2 PH = 1 h 40 min".
+    private var powerHourSummary: String {
+        let minutes: Int = Int(PowerHour.minutes(powerHours).rounded())
+        let unit: String = Format.number(Double(PowerHour.minutes))
+        return "1 PH = \(unit) Minuten · \(Format.powerHours(powerHours)) = \(Format.duration(minutes: minutes))"
+    }
+
+    /// The whole sentence, as before v13.
+    private var powerHourDetail: String {
+        let minutes: Int = Int(PowerHour.minutes(powerHours).rounded())
+        let unit: String = Format.number(Double(PowerHour.minutes))
+        return "1 PH = \(unit) Minuten konzentrierte Arbeit – Nachhilfe zählt genauso (\(Format.powerHours(powerHours)) = \(Format.duration(minutes: minutes)))."
+    }
+
     private var sortedCategories: [TrackCategory] {
         Array(categories.latest(by: \.key, modified: \.modifiedAt).values)
             .sorted { CategoryRecord.sortKey($0.key).lexicographicallyPrecedes(CategoryRecord.sortKey($1.key)) }
@@ -162,7 +176,8 @@ struct WorkEditor: View {
                 } header: {
                     Text("Power-Hours")
                 } footer: {
-                    Text("1 PH = \(Format.number(Double(PowerHour.minutes))) Minuten konzentrierte Arbeit – Nachhilfe zählt genauso (\(Format.powerHours(powerHours)) = \(Format.duration(minutes: Int(PowerHour.minutes(powerHours).rounded())))).")
+                    // v13 (S1): the conversion in one line, the rest on "Mehr".
+                    InfoNote(powerHourSummary, detail: powerHourDetail)
                 }
                 Section {
                     TextField("Woran? (Pflicht, z. B. Thema A)", text: $task)
@@ -175,7 +190,8 @@ struct WorkEditor: View {
                 } header: {
                     Text("Beschreibung (Pflicht)")
                 } footer: {
-                    Text("Ohne Beschreibung keine Power-Hours: so weißt du später, woran du gearbeitet hast. Vorschläge kommen aus deinen Einträgen der letzten Monate in diesem Bereich.")
+                    InfoNote("Ohne Beschreibung keine Power-Hours.",
+                             detail: "Ohne Beschreibung keine Power-Hours: so weißt du später, woran du gearbeitet hast. Vorschläge kommen aus deinen Einträgen der letzten Monate in diesem Bereich.")
                 }
                 Section {
                     DisclosureGroup("Ergebnis und nächster Schritt", isExpanded: $showsMore) {
@@ -665,7 +681,8 @@ struct MeasureForm: View {
         } header: {
             Text("Power-Hours \(day.shortLabel)")
         } footer: {
-            Text("Dieser Wert kommt aus den Power-Hours im Bereich \(workArea) – jeder Eintrag mit „Wofür“. Ein Tipp auf einen Eintrag ändert ihn.")
+            InfoNote("Aus den Power-Hours im Bereich \(workArea).",
+                     detail: "Dieser Wert kommt aus den Power-Hours im Bereich \(workArea) – jeder Eintrag mit „Wofür“. Ein Tipp auf einen Eintrag ändert ihn.")
         }
     }
 
@@ -1765,7 +1782,8 @@ struct DayInfoEditor: View {
                         } else if DayTypes.isWorkFree(type) {
                             Label(DayTypes.workFreeHint, systemImage: "sun.max")
                         }
-                        Text("Ein Arbeits-, Reise-, Familien- oder Erholungstag ist nicht dasselbe. Null Arbeit an einem geplanten freien Tag ist genau richtig.")
+                        InfoNote("Jeder Tagestyp hat eigene Erwartungen.",
+                                 detail: "Ein Arbeits-, Reise-, Familien- oder Erholungstag ist nicht dasselbe. Null Arbeit an einem geplanten freien Tag ist genau richtig.")
                     }
                 }
                 Section("Besonderheit") {
@@ -1861,8 +1879,12 @@ struct WeekInfoEditor: View {
 
 // MARK: The central "+"
 
+/// v13 (S2): the capture sheet in Thalia's own parts (the kit's `CreateSheet` built its tiles with the kit card):
+/// four tiles – accent symbol on the accent's soft square, title, one meta line, all the same height –, then the
+/// rest as rows with a single subtitle line. One way out: × (iPhone) or „Schließen“ (Mac).
 struct ThaliaCreateSheet: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
 
     /// R31/R75: every shortcut of the capture commands – Mac and iPad only.
     static let shortcutNote = "⌘N Power-Hours · ⇧⌘N Erfassen · ⌥⌘N Notiz · ⇧⌘E Messwert eintragen · ⌘↩ Tag abschließen · ⇧⌘↩ Woche abschließen · ⇧⌘I Wochenplan importieren"
@@ -1874,17 +1896,39 @@ struct ThaliaCreateSheet: View {
     var body: some View {
         // R41: every option records on the day the app shows; the title names it when it isn't today.
         let day: DayKey = app.captureDay
-        CreateSheet(
-            title: captureTitle("Erfassen", day: day, today: app.today),
-            options: options(day: day),
-            footnote: footnote
-        )
+        let all: [CreateOption] = options(day: day)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    CaptureTileGrid(options: all.filter(\.isFeatured))
+                    CaptureRowList(options: all.filter { !$0.isFeatured })
+                    if let footnote {
+                        // v13 (S1): the shortcuts fold into one line.
+                        InfoNote("Tastaturkürzel fürs Erfassen", detail: footnote, symbol: "keyboard")
+                            .padding(.horizontal, Space.xs)
+                    }
+                }
+                .padding(Space.l)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color.surfaceBackground)
+            .navigationTitle(captureTitle("Erfassen", day: day, today: app.today))
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton { dismiss() }
+                }
+            }
+        }
+        .thaliaSheetFrame(width: 520, height: 640)
     }
 
     /// The four tiles (Power-Hours, Ausgabe, Messwert eintragen, Notiz), then the list – v11 P5.10: what is entered
     /// often first (Lesen, Tag abschließen, Jahresziel eintragen), creating and importing after, "Fokus ansehen"
     /// (only a view) last.
-    /// v12 (S6): every option in the accent – colour only with a meaning, no rainbow.
+    /// v12 (S6): every option in the accent – colour only with a meaning, no rainbow. v13 (S2): the rows' subtitles
+    /// fit one line.
     private func options(day: DayKey) -> [CreateOption] {
         let app: AppModel = self.app
         return [
@@ -1896,9 +1940,9 @@ struct ThaliaCreateSheet: View {
                          symbol: "ruler.fill") { app.sheet = .measure(code: "", day: day) },
             CreateOption(id: "note", title: "Notiz", subtitle: NoteKind.listText,
                          symbol: "note.text") { app.sheet = .note(nil, day) },
-            CreateOption(id: "reading", title: "Lesen", subtitle: "Bis Seite oder + Seiten – für das laufende Buch",
+            CreateOption(id: "reading", title: "Lesen", subtitle: "Bis Seite oder + Seiten fürs laufende Buch",
                          symbol: "book", isFeatured: false) { app.sheet = .reading(day, itemID: nil) },
-            CreateOption(id: "close", title: "Tag abschließen", subtitle: "Offenes ergänzen, Journal abhaken, Wertung sehen",
+            CreateOption(id: "close", title: "Tag abschließen", subtitle: "Offenes ergänzen, Journal, Wertung",
                          symbol: "moon.stars.fill", isFeatured: false) { app.sheet = .closeDay(app.dayToClose(showing: day)) },
             // v10 (§1.2.6, §1.3): on the day shown – also back in time. v11 P7.9: results have the trophy, the flag
             // stays with closing the week.
@@ -1906,13 +1950,134 @@ struct ThaliaCreateSheet: View {
                          symbol: "trophy", isFeatured: false) { app.sheet = .goalEntry(day, resultID: nil) },
             CreateOption(id: "item", title: "Punkt anlegen", subtitle: "Ein bewerteter Punkt für diese Woche",
                          symbol: "checklist", isFeatured: false) { app.sheet = .newItem(day.week, categoryKey: nil) },
-            CreateOption(id: "new-measure", title: "Messwert anlegen", subtitle: "Neuer Wert mit Ziel – auch für die nächsten Wochen",
+            CreateOption(id: "new-measure", title: "Messwert anlegen", subtitle: "Neuer Wert mit Ziel, auch für Folgewochen",
                          symbol: "plus.forwardslash.minus", isFeatured: false) { app.sheet = .editMeasure(nil, day.week, categoryKey: nil) },
-            CreateOption(id: "import", title: "Wochenplan importieren", subtitle: "Planungs-Prompt kopieren, CSV aus ChatGPT einfügen, Vorschau",
+            CreateOption(id: "import", title: "Wochenplan importieren", subtitle: "Prompt kopieren, CSV einfügen, Vorschau",
                          symbol: "square.and.arrow.down", isFeatured: false) { app.sheet = .importPlan(prompt: true) },
-            CreateOption(id: "focus", title: "Fokus ansehen", subtitle: "Power-Hours an diesem Tag und in der Woche, je Bereich",
+            CreateOption(id: "focus", title: "Fokus ansehen", subtitle: "Power-Hours von Tag und Woche, je Bereich",
                          symbol: "bolt", isFeatured: false) { app.sheet = .focus(day) },
         ]
+    }
+}
+
+/// v13 (S2): the featured options as tiles, two per row, all the same height (title one line, meta two lines
+/// reserved).
+private struct CaptureTileGrid: View {
+    let options: [CreateOption]
+
+    private var columns: [GridItem] {
+        [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)]
+    }
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: Space.m) {
+            ForEach(options) { option in
+                CaptureTile(option: option)
+            }
+        }
+    }
+}
+
+/// v13 (S2): a capture tile – the accent symbol on the accent's soft square, the title as a card title, one meta
+/// line below.
+private struct CaptureTile: View {
+    let option: CreateOption
+    @ScaledMetric(relativeTo: .title3) private var symbolBox: CGFloat = 40
+
+    init(option: CreateOption) {
+        self.option = option
+    }
+
+    var body: some View {
+        Button(action: option.action) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Image(systemName: option.symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Brand.accent)
+                    .frame(width: symbolBox, height: symbolBox)
+                    .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(option.title)
+                        .font(.cardTitle)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(option.subtitle)
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2, reservesSpace: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .thaliaCard(padding: Space.m)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(option.subtitle)
+    }
+}
+
+/// v13 (S2): the other options as rows in one card – title and a single subtitle line, a chevron.
+private struct CaptureRowList: View {
+    let options: [CreateOption]
+
+    var body: some View {
+        if !options.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(options) { option in
+                    CaptureRow(option: option)
+                    if option.id != options.last?.id {
+                        Divider()
+                            .padding(.leading, 56)
+                    }
+                }
+            }
+            .thaliaCard(padding: 0)
+        }
+    }
+}
+
+private struct CaptureRow: View {
+    let option: CreateOption
+    @ScaledMetric(relativeTo: .body) private var symbolBox: CGFloat = 32
+
+    init(option: CreateOption) {
+        self.option = option
+    }
+
+    var body: some View {
+        Button(action: option.action) {
+            HStack(spacing: Space.m) {
+                Image(systemName: option.symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Brand.accent)
+                    .frame(width: symbolBox, height: symbolBox)
+                    .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.cell + 2, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(option.title)
+                        .font(.rowTitle)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(option.subtitle)
+                        .font(.rowMeta)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: Space.s)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.m)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(option.subtitle)
     }
 }
 

@@ -38,7 +38,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Darstellung") {
+            Section {
                 GermanAppearancePicker()
                 #if os(macOS)
                 Toggle("Thalia in der Menüleiste", isOn: Binding(
@@ -46,14 +46,18 @@ struct SettingsView: View {
                     set: { app.menuBarEnabled = $0 }
                 ))
                 #endif
+            } header: {
+                SectionHeader("Darstellung")
             }
 
             Section {
                 Toggle("Bedingte Punkte zuerst abfragen", isOn: $askConditionals)
             } header: {
-                Text("Erfassen")
+                SectionHeader("Erfassen")
             } footer: {
-                Text("Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Thalia fragt zuerst, ob die Situation heute vorkam.",
+                         detail: "Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
             }
 
             Section {
@@ -81,7 +85,7 @@ struct SettingsView: View {
                     Label("Verbundene Apps", systemImage: "arrow.left.arrow.right")
                 }
             } header: {
-                Text("Tracking")
+                SectionHeader("Tracking")
             }
 
             Section {
@@ -94,24 +98,28 @@ struct SettingsView: View {
                     NavigationLink { FeatureExplainerView(feature: feature) } label: { Label(feature.title, systemImage: feature.symbol) }
                 }
             } header: {
-                Text("Hilfe")
+                SectionHeader("Hilfe")
             } footer: {
                 Text("Die Tour läuft auf einer Übungsseite mit einer Beispielwoche – deine Einträge bleiben unberührt.")
             }
 
             Section {
-                Text("„Hey Siri, Power-Hour in Thalia erfassen“ – Siri fragt nach Bereich, Menge und Wofür. „Ausgabe in Thalia“ fragt nach Betrag und Wofür.")
-                    .font(.subheadline)
+                // v13 (S1): each explanation as one line, the rest on "Mehr".
+                InfoNote("„Hey Siri, Power-Hour in Thalia erfassen“",
+                         detail: "„Hey Siri, Power-Hour in Thalia erfassen“ – Siri fragt nach Bereich, Menge und Wofür. „Ausgabe in Thalia“ fragt nach Betrag und Wofür.",
+                         symbol: "mic")
                 // v11 P4.8: the Mac has no Wallet automation – the iPhone's shows up here too.
                 #if os(macOS)
-                Text("Auf dem iPhone: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Die Zahlungen erscheinen dann auch hier.")
-                    .font(.subheadline)
+                InfoNote("Kartenzahlungen per Kurzbefehl auf dem iPhone",
+                         detail: "Auf dem iPhone: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Die Zahlungen erscheinen dann auch hier.",
+                         symbol: "creditcard")
                 #else
-                Text("Kartenzahlungen automatisch: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Dann landet jede Kartenzahlung von selbst in Thalia; von Hand bleiben nur Barzahlungen.")
-                    .font(.subheadline)
+                InfoNote("Kartenzahlungen automatisch per Kurzbefehl",
+                         detail: "Kartenzahlungen automatisch: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Dann landet jede Kartenzahlung von selbst in Thalia; von Hand bleiben nur Barzahlungen.",
+                         symbol: "creditcard")
                 #endif
             } header: {
-                Text("Siri und Kurzbefehle")
+                SectionHeader("Siri und Kurzbefehle")
             }
 
             ThaliaSyncSection()
@@ -150,7 +158,7 @@ struct SettingsView: View {
                     Label("Zuletzt gelöscht", systemImage: "trash")
                 }
             } header: {
-                Text("Deine Daten")
+                SectionHeader("Deine Daten")
             } footer: {
                 BackupStatusFooter()
             }
@@ -162,14 +170,17 @@ struct SettingsView: View {
                     Label("App-Protokoll", systemImage: "doc.text.magnifyingglass")
                 }
             } header: {
-                Text("Diagnose")
+                SectionHeader("Diagnose")
             } footer: {
-                Text("Wenn etwas nicht funktioniert: App-Protokoll → Protokoll kopieren, und in den Chat einfügen. Es enthält keine Einträge, nur Abläufe.")
+                InfoNote("Das Protokoll enthält keine Einträge, nur Abläufe.",
+                         detail: "Wenn etwas nicht funktioniert: App-Protokoll → Protokoll kopieren, und in den Chat einfügen. Es enthält keine Einträge, nur Abläufe.")
             }
 
-            Section("Über") {
+            Section {
                 LabeledContent("Version", value: AppVersion.main.display)
                 LabeledContent("Speicher", value: SyncGerman.storage(app.mode))
+            } header: {
+                SectionHeader("Über")
             }
         }
         .formStyle(.grouped)
@@ -289,9 +300,10 @@ struct ThaliaSyncSection: View {
                 Label("Wo deine Daten liegen", systemImage: "lock.icloud")
             }
         } header: {
-            Text("iCloud & Daten")
+            SectionHeader("iCloud & Daten")
         } footer: {
-            Text("Thalia hat keine Server und keine Konten. Deine Daten synchronisieren über dein privates iCloud zwischen iPhone, iPad, Mac und Apple Watch.")
+            InfoNote("Keine Server, keine Konten – nur dein privates iCloud.",
+                     detail: "Thalia hat keine Server und keine Konten. Deine Daten synchronisieren über dein privates iCloud zwischen iPhone, iPad, Mac und Apple Watch.")
         }
         .task { await app.sync.refreshAccount() }
         if app.sync.state.mode.isSynced {
@@ -335,9 +347,10 @@ private struct SyncDevicesSection: View {
                 }
             }
         } header: {
-            Text("Geräte im Abgleich")
+            SectionHeader("Geräte im Abgleich")
         } footer: {
-            Text("Jedes Gerät meldet sich, wenn Thalia geöffnet wird (höchstens alle 10 Minuten). Steht hier bei einem anderen Gerät eine aktuelle Zeit, kommen seine Daten an. Die Apple Watch meldet sich, wenn ihre Thalia-App offen war. Geräte, die 60 Tage nicht gesehen wurden, stehen unter „Früher“.")
+            InfoNote("Eine aktuelle Zeit heißt: die Daten dieses Geräts kommen an.",
+                     detail: "Jedes Gerät meldet sich, wenn Thalia geöffnet wird (höchstens alle 10 Minuten). Steht hier bei einem anderen Gerät eine aktuelle Zeit, kommen seine Daten an. Die Apple Watch meldet sich, wenn ihre Thalia-App offen war. Geräte, die 60 Tage nicht gesehen wurden, stehen unter „Früher“.")
         }
         .task(id: app.syncTick) { reload() }
     }
@@ -622,7 +635,8 @@ struct RemindersSettingsView: View {
                         .thaliaDateLocale()
                 }
             } footer: {
-                Text("Abends Belege prüfen, Fehlendes ergänzen, reflektieren. Ist der Tag schon abgeschlossen, kommt keine Erinnerung; „In 30 Min.“ erinnert später noch einmal.")
+                InfoNote("Abends Belege prüfen, Fehlendes ergänzen, reflektieren.",
+                         detail: "Abends Belege prüfen, Fehlendes ergänzen, reflektieren. Ist der Tag schon abgeschlossen, kommt keine Erinnerung; „In 30 Min.“ erinnert später noch einmal.")
             }
             Section {
                 Toggle("Wochenabschluss", isOn: $settings.weekly)
@@ -685,6 +699,14 @@ struct HealthSettingsView: View {
         return "Übernommene Werte gehen an Mac und Watch (Schalter oben, nur TestFlight). Ausschalten löscht sie aus iCloud."
     }
 
+    /// v13: the storage in one line.
+    private var storageSummary: String {
+        guard app.healthShare.sharesHealth(store: app.store) else {
+            return "Übernommene Werte bleiben auf diesem iPhone."
+        }
+        return "Übernommene Werte gehen an Mac und Watch."
+    }
+
     var body: some View {
         @Bindable var health = health
         Form {
@@ -699,21 +721,23 @@ struct HealthSettingsView: View {
                     }
                 }
             } footer: {
-                Text("Schlaf, Einschlafzeit, Gewicht, Protein, Kalorien, Wasser, Training, Achtsamkeit und Schritte erscheinen als Vorschlag neben dem passenden Messwert. Nichts wird automatisch eingetragen; dein eigener Wert hat immer Vorrang.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Nur Vorschläge – dein eigener Wert hat immer Vorrang.",
+                         detail: "Schlaf, Einschlafzeit, Gewicht, Protein, Kalorien, Wasser, Training, Achtsamkeit und Schritte erscheinen als Vorschlag neben dem passenden Messwert. Nichts wird automatisch eingetragen; dein eigener Wert hat immer Vorrang.")
             }
             // HEALTHSHARE: "Health-Werte mit Mac und Watch teilen" – only while the gate is `.allowed` (§1.4.1).
             HealthShareSection()
-            Section("Welche Messwerte") {
+            Section {
                 ForEach(HealthKind.allCases, id: \.self) { kind in
                     LabeledContent(kind.label, value: "health:\(kind.rawValue)")
                         .font(.subheadline)
                 }
-            }
-            Section {
-                // HEALTHSHARE: `storageText` (the TestFlight wording while shared).
-                Text(storageText)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            } header: {
+                SectionHeader("Welche Messwerte")
+            } footer: {
+                // HEALTHSHARE: `storageText` (the TestFlight wording while shared). v13 (S1): one line, the rest on
+                // "Mehr" – as the list's footer, not a row of its own.
+                InfoNote(storageSummary, detail: storageText, symbol: "lock")
             }
         }
         .formStyle(.grouped)
@@ -800,7 +824,7 @@ struct GoalYearSettingsView: View {
                         .disabled(!draftIsValid)
                 }
             } header: {
-                Text("Zieljahr")
+                SectionHeader("Zieljahr")
             } footer: {
                 Text(yearFooter)
             }
@@ -848,7 +872,9 @@ struct GoalYearSettingsView: View {
                 Label("Planbasis", systemImage: "doc.text")
             }
         } footer: {
-            Text("Einmal hinterlegen, was für die Planung gilt – „Prompt kopieren“ nimmt es für die geplante Woche mit. Dort stehen auch die Zeitraum-Regeln.")
+            // v13 (S1): one line, the rest on "Mehr".
+            InfoNote("Was für jede Planung gilt, einmal hinterlegen.",
+                     detail: "Einmal hinterlegen, was für die Planung gilt – „Prompt kopieren“ nimmt es für die geplante Woche mit. Dort stehen auch die Zeitraum-Regeln.")
         }
     }
 
@@ -869,9 +895,10 @@ struct GoalYearSettingsView: View {
                 Button("Jahresziel hinzufügen", systemImage: "plus") { structureSheet = .newGoal }
             }
         } header: {
-            Text("Jahresziele")
+            SectionHeader("Jahresziele")
         } footer: {
-            Text("Die Zahl rechts sind die Kategorien darunter. Ein Ziel mit mehr Kategorien wiegt nicht mehr. Antippen öffnet das Ziel: umbenennen, Beschreibung, Ergebnisse.")
+            InfoNote("Jedes Ziel wiegt gleich viel – antippen öffnet es.",
+                     detail: "Die Zahl rechts sind die Kategorien darunter. Ein Ziel mit mehr Kategorien wiegt nicht mehr. Antippen öffnet das Ziel: umbenennen, Beschreibung, Ergebnisse.")
         }
     }
 
@@ -891,7 +918,7 @@ struct GoalYearSettingsView: View {
                 Button("Kategorie hinzufügen", systemImage: "plus") { structureSheet = .newCategory }
             }
         } header: {
-            Text("Kategorien")
+            SectionHeader("Kategorien")
         } footer: {
             Text("Kategorien werden hier umbenannt und ergänzt; umhängen oder löschen geht über den Wochenplan.")
         }
@@ -930,9 +957,10 @@ struct GoalYearSettingsView: View {
                 Button("Neuen Abschnitt beginnen…", systemImage: "flag.2.crossed") { structureSheet = .wizard }
             }
         } header: {
-            Text("Abschnitte")
+            SectionHeader("Abschnitte")
         } footer: {
-            Text("Ein Abschnitt ist eine Version der Jahresziele. Frühere Abschnitte bleiben mit ihren Werten erhalten; abgeschlossene Wochen davor werden nicht automatisch neu gewertet.")
+            InfoNote("Ein Abschnitt ist eine Version der Jahresziele.",
+                     detail: "Ein Abschnitt ist eine Version der Jahresziele. Frühere Abschnitte bleiben mit ihren Werten erhalten; abgeschlossene Wochen davor werden nicht automatisch neu gewertet.")
         }
     }
 
@@ -971,9 +999,11 @@ struct GoalYearSettingsView: View {
                 }
             }
         } header: {
-            Text("Ergebnisse")
+            SectionHeader("Ergebnisse")
         } footer: {
-            Text(GoalStructureSheet.resultsFooter(targetSegment))
+            // v13 (S1): one line, the rest on "Mehr".
+            InfoNote("Ein Ergebnis hält fest, was am Ende stehen soll.",
+                     detail: GoalStructureSheet.resultsFooter(targetSegment))
         }
     }
 
@@ -1549,7 +1579,9 @@ struct PlanChangesView: View {
                     }
                 }
             } footer: {
-                Text("Der Planungs-Prompt für \(week.adding(weeks: 1).label) nennt jede Änderung – mit dem Hinweis, ob sie dauerhaft übernommen werden soll.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Der Planungs-Prompt nennt jede Änderung.",
+                         detail: "Der Planungs-Prompt für \(week.adding(weeks: 1).label) nennt jede Änderung – mit dem Hinweis, ob sie dauerhaft übernommen werden soll.")
             }
         }
         .overlay {

@@ -152,22 +152,26 @@ struct FocusContent: View {
                 }
             }
             if !bars.isEmpty {
-                Section("Mo–So") {
+                Section {
                     dayChart(bars, keys: areaKeys)
+                } header: {
+                    SectionHeader("Mo–So")
                 }
             }
             if !areas.isEmpty {
-                Section("Bereiche · Woche gegen Ziel") {
+                Section {
                     ForEach(areas) { measure in
                         areaRow(measure, keys: areaKeys)
                     }
+                } header: {
+                    SectionHeader("Bereiche · Woche gegen Ziel")
                 }
             }
             if !history.isEmpty {
                 Section {
                     WorkHistoryChart(points: history, shown: context.week, onSelect: onShowWeek)
                 } header: {
-                    Text("Letzte 8 Wochen")
+                    SectionHeader("Letzte 8 Wochen")
                 } footer: {
                     if let sentence = historySentence {
                         Text(sentence)
@@ -179,7 +183,7 @@ struct FocusContent: View {
                     Text("Noch keine Power-Hours diese Woche.")
                         .foregroundStyle(.secondary)
                 } header: {
-                    Text("Einträge")
+                    SectionHeader("Einträge")
                 } footer: {
                     Text(FocusContent.siriTip)
                 }
@@ -190,7 +194,8 @@ struct FocusContent: View {
                             entryRow(block, keys: areaKeys)
                         }
                     } header: {
-                        Text("\(group.day.shortLabel) · \(Format.powerHours(group.total))")
+                        // v13: the day on the left, its power-hours as a value on the right.
+                        SectionHeader(group.day.shortLabel, trailing: Format.powerHours(group.total))
                     } footer: {
                         if group.id == groups.last?.id {
                             Text(FocusContent.siriTip)
@@ -237,6 +242,7 @@ struct FocusContent: View {
     private func dayChart(_ bars: [DayBar], keys: [String]) -> some View {
         let names: [String] = keys.map { areaName($0) }
         let colors: [Color] = keys.map { FocusContent.areaColor($0, among: keys) }
+        // v13 (S3): rounded columns, the areas stacked in their colours.
         return Chart(bars) { bar in
             BarMark(x: .value("Tag", bar.day.weekday.short), y: .value("PH", bar.hours))
                 .foregroundStyle(by: .value("Bereich", areaName(bar.category)))
@@ -295,7 +301,7 @@ struct FocusContent: View {
                     DerivedWorkRow(record: record, source: context.workSource(record), categoryTitle: areaName(record.categoryKey))
                 }
             } header: {
-                Text("Aus anderen Apps")
+                SectionHeader("Aus anderen Apps")
             }
         }
     }
@@ -432,7 +438,7 @@ private struct AreaRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(measure.title)
-                        .font(.body.weight(.semibold))
+                        .font(.cardTitle)
                     Spacer(minLength: 6)
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(status)
@@ -440,10 +446,12 @@ private struct AreaRow: View {
                             .multilineTextAlignment(.trailing)
                             .foregroundStyle(statusColor)
                         if let amounts {
+                            // v13: the amounts roll when they change.
                             Text(amounts)
-                                .font(.caption)
+                                .font(.rowMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
+                                .contentTransition(.numericText())
                         }
                     }
                 }
@@ -548,8 +556,9 @@ private struct FocusEntryLabel: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(Format.number(block.hours))
-                .font(.system(.headline, design: .rounded))
+                .font(.system(.headline, design: .rounded, weight: .semibold))
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .foregroundStyle(.primary)
                 .frame(width: 46, height: 32)
                 .background(tint.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))

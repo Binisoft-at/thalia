@@ -10,7 +10,7 @@ import ThaliaCore
 
 /// A small tile: a value and what it is (Ausgaben). `valueColor` marks "noch 38 €" green or
 /// "+12 €" red (R45). v12 (S3): on the inset surface like every tile – `tint` is kept for the callers but no
-/// longer colours the surface.
+/// longer colours the surface. v13 (S3): the label as an eyebrow above, the value as a display number that rolls.
 struct SummaryTile: View {
     let label: String
     let value: String
@@ -30,21 +30,24 @@ struct SummaryTile: View {
     }
 
     private var tile: some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            Text(value)
-                .font(.metricValue)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(valueColor)
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(label)
-                .font(.rowMeta)
+                .font(.eyebrow)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(value)
+                .font(.metricDisplay)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(valueColor)
+                .contentTransition(.numericText())
         }
         .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // v13: tiles side by side share one height (the row fixes it).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .animation(Motion.tap, value: value)
     }
 }
 
@@ -211,7 +214,7 @@ struct GlanceList: View {
                     .contentShape(.rect)
                 }
             } header: {
-                Text("Wochenziele")
+                SectionHeader("Wochenziele")
             }
         }
     }
@@ -220,12 +223,14 @@ struct GlanceList: View {
     private var categoriesSection: some View {
         let categories: [TrackCategory] = dayCategories
         if !categories.isEmpty {
-            Section("Kategorien") {
+            Section {
                 ForEach(categories) { category in
                     GlanceCategoryRow(category: category, entry: context.score.category(category.key, on: day)) {
                         onOpen(.category(category.key))
                     }
                 }
+            } header: {
+                SectionHeader("Kategorien")
             }
         }
     }
@@ -235,10 +240,12 @@ struct GlanceList: View {
     private var measuresSection: some View {
         let lines: [GlanceValueLine] = valueLines
         if !lines.isEmpty {
-            Section("Messwerte") {
+            Section {
                 ForEach(lines) { line in
                     GlanceValueRow(line: line)
                 }
+            } header: {
+                SectionHeader("Messwerte")
             }
         }
     }
@@ -247,10 +254,12 @@ struct GlanceList: View {
     private var notesSection: some View {
         let notes: [DayNote] = context.notes(on: day)
         if !notes.isEmpty {
-            Section("Notizen") {
+            Section {
                 ForEach(notes) { note in
                     Label(note.text, systemImage: note.kind.symbol)
                 }
+            } header: {
+                SectionHeader("Notizen")
             }
         }
     }
@@ -316,8 +325,9 @@ private struct GlanceHeader: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
+                // v13: the first card's title in the display role.
                 Text(GlanceText.title(day: day, type: context.dayType(day)))
-                    .font(.title3.weight(.bold))
+                    .font(.displayTitle)
                 Text(GlanceText.dateLine(context, day: day))
                     .font(.subheadline)
                     .monospacedDigit()
@@ -519,7 +529,7 @@ struct GlanceTiles: View {
     @Environment(GlanceNavigator.self) private var navigator: GlanceNavigator?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             // v12 (S3, D10): no goal colours without a meaning – the symbols in the accent, the tiles neutral.
             GlanceTile(symbol: "bolt", title: "Fokus", value: focusValue, detail: focusDetail) {
                 open(.focus)
@@ -531,6 +541,8 @@ struct GlanceTiles: View {
                 open(.weeklyGoals)
             }
         }
+        // v13: the three tiles share one height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func open(_ route: GlanceRoute) {
@@ -578,7 +590,7 @@ private struct GlanceTile: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 // Icon and text separately, so a long title ("Wochenziele") shrinks instead of
-                // being cut off in a narrow tile.
+                // being cut off in a narrow tile. v13 (S3): the title as an eyebrow.
                 HStack(spacing: Space.xs) {
                     Image(systemName: symbol)
                         .imageScale(.small)
@@ -588,23 +600,27 @@ private struct GlanceTile: View {
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(.secondary)
                 }
-                .font(.rowMeta.weight(.semibold))
+                .font(.eyebrow)
                 .accessibilityElement(children: .combine)
+                // v13 (S3): the value as a display number that rolls when it changes.
                 Text(value)
-                    .font(.metricValue)
+                    .font(.metricDisplay)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(.primary)
+                    .contentTransition(.numericText())
+                Spacer(minLength: 0)
                 Text(detail)
-                    .font(.caption2)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .padding(Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .contentShape(.rect)
+            .animation(Motion.tap, value: value)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Öffnet \(title)")
@@ -662,7 +678,7 @@ struct OpenToDoSection: View {
                 .buttonStyle(.plain)
             }
         } header: {
-            Text(OpenToDoSection.heading(count: open.count))
+            SectionHeader(OpenToDoSection.heading(count: open.count))
         }
     }
 
@@ -707,7 +723,7 @@ struct WeeklyOpenSection: View {
                     .buttonStyle(.plain)
                 }
             } header: {
-                Text("Diese Woche noch · \(open.count)")
+                SectionHeader("Diese Woche noch · \(open.count)")
             }
         }
     }
@@ -818,9 +834,10 @@ struct YesterdayBanner: View {
             .accessibilityLabel("Ausblenden")
             .help("Ausblenden")
         }
-        .padding(12)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 14, style: .continuous))
+        // v13: the status's soft surface and the card radius, like every other card.
+        .background(Color.statusOrange.soft(), in: .rect(cornerRadius: Radius.card, style: .continuous))
     }
 
     /// Mac sidebar: two grey lines, the second with links.

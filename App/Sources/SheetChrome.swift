@@ -74,19 +74,21 @@ struct PracticeUnavailableView: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        // v13: the app's spacing and its secondary capsule (closing is no primary action).
+        VStack(spacing: Space.l) {
             Image(systemName: "graduationcap")
                 .font(.largeTitle)
-                .foregroundStyle(.secondary)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Brand.accent)
                 .accessibilityHidden(true)
             Text(PracticeUnavailableView.text)
-                .font(.body)
+                .font(.rowTitle)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Schließen") { close() }
-                .buttonStyle(.bordered)
+                .thaliaSecondaryAction()
         }
-        .padding(32)
+        .padding(Space.xxl)
         .frame(maxWidth: 420)
         .thaliaSheetFrame(width: 420, height: 360)
     }

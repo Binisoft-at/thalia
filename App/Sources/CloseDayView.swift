@@ -38,6 +38,8 @@ struct CloseDayForm: View {
     /// True only in the moment of closing: the celebration runs then, not when a closed day is
     /// opened again later (R72).
     @State private var justClosed = false
+    /// v13: counts closings that don't celebrate – the hero gives the haptic of a celebrating one itself.
+    @State private var quietCloses = 0
 
     private var closed: Bool { context.isClosed(day) }
 
@@ -111,7 +113,8 @@ struct CloseDayForm: View {
                     }
                 }
             } header: {
-                Text("1 · Belege prüfen")
+                // v13 (S4): the steps as numbered heads in the one section head.
+                SectionHeader("1 · Belege prüfen")
             }
 
             Section {
@@ -175,9 +178,11 @@ struct CloseDayForm: View {
                     }
                 }
             } header: {
-                Text("2 · Fehlendes ergänzen")
+                SectionHeader("2 · Fehlendes ergänzen")
             } footer: {
-                Text("Leer heißt „nicht erfasst“ – kein automatisches Versäumnis. Was dran war und nicht passiert ist, ist „Nicht erledigt“, nicht „Entfällt“. Automatische Wochenziele (z. B. stammloop) rechnet Thalia selbst.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Leer heißt „nicht erfasst“ – kein Versäumnis.",
+                         detail: "Leer heißt „nicht erfasst“ – kein automatisches Versäumnis. Was dran war und nicht passiert ist, ist „Nicht erledigt“, nicht „Entfällt“. Automatische Wochenziele (z. B. stammloop) rechnet Thalia selbst.")
             }
 
             Section {
@@ -190,14 +195,15 @@ struct CloseDayForm: View {
                                 Text(category.title).lineLimit(1)
                                 Spacer()
                                 if entry.knockedOut {
-                                    Text("Null-Regel").font(.caption2).foregroundStyle(.orange)
+                                    Text("Null-Regel").font(.badgeLabel).foregroundStyle(Color.statusOrange)
                                 }
                                 if entry.overridden, let calculated = entry.calculated {
-                                    Text("statt \(Format.score(calculated))").font(.caption2).foregroundStyle(.secondary)
+                                    Text("statt \(Format.score(calculated))").font(.rowMeta).foregroundStyle(.secondary)
                                 }
+                                // v13: the score as a metric that rolls when it changes.
                                 Text(Format.score(entry.score, outOf: false))
-                                    .monospacedDigit()
-                                    .fontWeight(.semibold)
+                                    .font(.metricInline)
+                                    .contentTransition(.numericText())
                                 Button {
                                     overrideCategory = category
                                 } label: {
@@ -210,9 +216,10 @@ struct CloseDayForm: View {
                     }
                 }
             } header: {
-                Text("3 · Kategorien bestätigen")
+                SectionHeader("3 · Kategorien bestätigen")
             } footer: {
-                Text("Berechnet: 10 × erreichte ÷ zählende Punkte. Mit der Hand setzt du deine eigene Wertung – sie ersetzt die Rechnung, die Einträge bleiben.")
+                InfoNote("Berechnet aus den Punkten – die Hand setzt deine eigene Wertung.",
+                         detail: "Berechnet: 10 × erreichte ÷ zählende Punkte. Mit der Hand setzt du deine eigene Wertung – sie ersetzt die Rechnung, die Einträge bleiben.")
             }
 
             Section {
@@ -246,16 +253,12 @@ struct CloseDayForm: View {
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text("4 · Journal")
+                SectionHeader("4 · Journal")
             }
 
             Section {
                 if closed {
-                    Button(action: finish) {
-                        Label("Fertig", systemImage: "checkmark")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .thaliaPrimaryAction()
+                    finishButton
                     Button(action: reopen) {
                         Label("Tag wieder öffnen", systemImage: "lock.open")
                     }
@@ -287,6 +290,8 @@ struct CloseDayForm: View {
         .onChange(of: storedAnswers) { _, stored in follow(stored) }
         .onDisappear(perform: saveAnswers)
         .unsavedInput(answers != loadedAnswers, in: app)
+        // v13: every closing answers with a success haptic; a celebrating one gets it from `HeroCard` (not twice).
+        .sensoryFeedback(.success, trigger: quietCloses)
         .sheet(item: $sharing) { request in
             ShareSheet(content: request.content)
                 .environment(app)
@@ -406,7 +411,8 @@ struct CloseDayForm: View {
             }
             PDFButton(kind: .day(day), context: context, title: "Tag als PDF")
         } footer: {
-            Text("Tagsüber erfassen, was passiert. Abends bewerten, was es bedeutet.")
+            InfoNote("Tagsüber erfassen, abends bewerten.",
+                     detail: "Tagsüber erfassen, was passiert. Abends bewerten, was es bedeutet.", symbol: "moon.stars")
         }
     }
 
@@ -464,8 +470,11 @@ struct CloseDayForm: View {
     private func close(_ proxy: ScrollViewProxy) {
         guard !closed, !justClosed, !isFuture else { return }
         saveAnswers()
+        // v13: a good day celebrates in the hero (with its haptic); every other closing gets one here.
+        let celebratesNow: Bool = (context.score.days[day]?.score ?? 0) >= 8
         withAnimation(.snappy) { app.closeDay(day) }
         justClosed = true
+        if !celebratesNow { quietCloses += 1 }
         withAnimation(.snappy) { proxy.scrollTo("hero", anchor: .top) }
     }
 
@@ -558,7 +567,7 @@ struct CloseDayForm: View {
         switch targetMet(measure, value: value) {
         case true?:
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.statusGreen)
                 .accessibilityLabel("erreicht")
         case false?:
             Label(missedText(measure), systemImage: "xmark.circle")
@@ -590,6 +599,20 @@ struct CloseDayForm: View {
     private func missedSpoken(_ measure: MeasureDefinition) -> String {
         let goal: String = targetLabel(measure)
         return goal.isEmpty ? "verfehlt" : "verfehlt, Ziel \(goal)"
+    }
+
+    /// v13: one primary action per sheet – after a Sunday "Weiter: Woche … abschließen" is it, "Fertig" steps back.
+    @ViewBuilder
+    private var finishButton: some View {
+        let button = Button(action: finish) {
+            Label("Fertig", systemImage: "checkmark")
+                .frame(maxWidth: .infinity)
+        }
+        if showsWeekNext {
+            button.thaliaSecondaryAction()
+        } else {
+            button.thaliaPrimaryAction()
+        }
     }
 
     /// R58: the journal item with its marks, like on Today.
@@ -725,7 +748,8 @@ struct OverrideSheet: View {
                     }
                     TextField("Grund (z. B. persönliche Null-Regel)", text: $reason, axis: .vertical)
                 } footer: {
-                    Text("Subjektive Urteile gehören dir. Objektive Daten schlagen nur vor – die Einträge selbst bleiben unverändert.")
+                    InfoNote("Deine Wertung ersetzt die Rechnung, nicht die Einträge.",
+                             detail: "Subjektive Urteile gehören dir. Objektive Daten schlagen nur vor – die Einträge selbst bleiben unverändert.")
                 }
                 if entry.overridden {
                     Section {

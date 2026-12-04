@@ -21,7 +21,7 @@ struct ExplainerView: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Color.groupedBackground)
+        .background(Color.surfaceBackground)
         .navigationTitle(title)
         .inlineNavigationTitle()
     }
@@ -185,20 +185,24 @@ private struct Step: View {
     let example: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        // v13: the step number in the metric role on the accent's soft circle, the example on the inset surface.
+        HStack(alignment: .top, spacing: Space.m) {
             Text("\(number)")
-                .font(.system(.title3, design: .rounded).weight(.bold))
+                .font(.metricValue)
                 .foregroundStyle(Brand.accent)
                 .frame(width: 34, height: 34)
-                .background(Brand.accent.opacity(0.14), in: .circle)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline)
+                .background(Brand.accent.soft(), in: .circle)
+                .accessibilityLabel("Schritt \(number)")
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text(title).font(.cardTitle)
+                Text(text)
+                    .font(.rowDetail)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(example)
                     .font(.system(.footnote, design: .monospaced))
-                    .padding(8)
+                    .padding(Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Brand.accent.opacity(0.08), in: .rect(cornerRadius: 8))
+                    .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
             }
         }
         .thaliaCard()
@@ -306,7 +310,7 @@ struct FeatureExplainerView: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Color.groupedBackground)
+        .background(Color.surfaceBackground)
         .navigationTitle(feature.title)
         .inlineNavigationTitle()
     }

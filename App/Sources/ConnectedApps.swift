@@ -13,6 +13,12 @@ import ThaliaCore
 
 enum ConnectedAppsTexts {
     static let intro = "Theo, George, Nina, Finn und weitere Binisoft-Apps liefern Erledigtes und Werte auf demselben Gerät. Thalia rechnet sie in die Woche ein, legt dafür aber nie eigene Einträge an – eigene Markierungen, Einträge und Power-Hours gehen immer vor. Werte aus Apple Health gehen nie in den Austausch."
+    /// v13 (S1): the one-line summaries of the long texts (each stays whole behind "Mehr").
+    static let introSummary = "Binisoft-Apps liefern Werte – deine Einträge gehen vor."
+    static let mappingsSummary = "„Zuordnung aus …“ ändert die andere App."
+    static let unassignedSummary = "Kategorie wählen – die Gruppe zählt dann dort."
+    static let catalogSummary = "Andere Apps lesen nur Namen, keine Werte."
+    static let watchSummary = "Thalia sieht regelmäßig nach Neuem."
     static let empty = "Noch keine verbundene App gesehen"
     static let emptyDetail = "Sobald eine Binisoft-App auf diesem Gerät etwas für Thalia bereitlegt, erscheint sie hier."
     static let unassignedFooter = "Kategorie wählen: Power-Hours und Aufgaben dieser Gruppe zählen dann dort. Abgeschlossene Wochen vor dem aktuellen Abschnitt bleiben, wie sie waren."
@@ -160,11 +166,11 @@ struct ConnectedAppsView: View {
 
     var body: some View {
         Form {
+            // v13 (S1): the intro and its hint as one calm line on the background; the whole text on "Mehr".
             Section {
-                Text(ConnectedAppsTexts.intro)
-                    .font(.subheadline)
-            } footer: {
-                Text(ExchangeOverview.hint)
+                InfoNote(ConnectedAppsTexts.introSummary, detail: ConnectedAppsTexts.intro + " " + ExchangeOverview.hint,
+                         symbol: "app.connected.to.app.below.fill")
+                    .listRowBackground(Color.clear)
             }
             sourcesContent
             arrivalsSection
@@ -201,7 +207,7 @@ struct ConnectedAppsView: View {
                     otherRuleRow(rule)
                 }
             } header: {
-                Text("Weitere Zuordnungen in Thalia")
+                SectionHeader("Weitere Zuordnungen in Thalia")
             }
         }
     }
@@ -213,10 +219,10 @@ struct ConnectedAppsView: View {
                 mappingRow(mapping, summary: summary)
             }
         } header: {
-            Text(summary.name)
+            SectionHeader(summary.name)
         } footer: {
             if !summary.mappings.isEmpty {
-                Text(ConnectedAppsTexts.mappingsFooter)
+                InfoNote(ConnectedAppsTexts.mappingsSummary, detail: ConnectedAppsTexts.mappingsFooter)
             }
         }
     }
@@ -230,9 +236,9 @@ struct ConnectedAppsView: View {
                 }
             }
         } header: {
-            Text("Ohne Zuordnung · \(summary.name)")
+            SectionHeader("Ohne Zuordnung · \(summary.name)")
         } footer: {
-            Text(ConnectedAppsTexts.unassignedFooter)
+            InfoNote(ConnectedAppsTexts.unassignedSummary, detail: ConnectedAppsTexts.unassignedFooter)
         }
     }
 
@@ -287,7 +293,7 @@ struct ConnectedAppsView: View {
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                Text("Was kommt an · letzte 7 Tage")
+                SectionHeader("Was kommt an · letzte 7 Tage")
             } footer: {
                 Text(ConnectedAppsTexts.arrivalsFooter)
             }
@@ -300,7 +306,7 @@ struct ConnectedAppsView: View {
         Section {
             Toggle("Thalia-Katalog bereitstellen", isOn: catalogBinding)
         } footer: {
-            Text(ConnectedAppsTexts.catalogFooter)
+            InfoNote(ConnectedAppsTexts.catalogSummary, detail: ConnectedAppsTexts.catalogFooter)
         }
     }
 
@@ -328,15 +334,20 @@ struct ConnectedAppsView: View {
                 Button("Jetzt nachsehen", systemImage: "arrow.clockwise") { refreshNow() }
             }
         } header: {
-            Text("Auf diesem Gerät")
+            SectionHeader("Auf diesem Gerät")
         } footer: {
-            Text(deviceFooter)
+            deviceFooter
         }
     }
 
-    private var deviceFooter: String {
-        if app.launch.isDemo || app.isSandbox { return ConnectedAppsTexts.demoFooter }
-        return ConnectedAppsTexts.watchFooter
+    /// v13 (S1): the short demo line as it is; the long watch text folds.
+    @ViewBuilder
+    private var deviceFooter: some View {
+        if app.launch.isDemo || app.isSandbox {
+            Text(ConnectedAppsTexts.demoFooter)
+        } else {
+            InfoNote(ConnectedAppsTexts.watchSummary, detail: ConnectedAppsTexts.watchFooter)
+        }
     }
 
     // MARK: Actions
@@ -636,9 +647,11 @@ struct UnassignedWorkSection: View {
                     UnassignedWorkRow(record: record, source: context.workSource(record), categories: context.categories)
                 }
             } header: {
-                Text("Aus anderen Apps · ohne Zuordnung")
+                SectionHeader("Aus anderen Apps · ohne Zuordnung")
             } footer: {
-                Text("Zählt nirgends, bis eine Kategorie gewählt ist: „Übernehmen in …“ oder für die ganze Gruppe unter Einstellungen → „Verbundene Apps“.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Zählt nirgends, bis eine Kategorie gewählt ist.",
+                         detail: "Zählt nirgends, bis eine Kategorie gewählt ist: „Übernehmen in …“ oder für die ganze Gruppe unter Einstellungen → „Verbundene Apps“.")
             }
         }
     }

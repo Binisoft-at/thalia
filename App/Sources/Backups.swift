@@ -415,7 +415,7 @@ struct BackupsPage: View {
                 Section {
                     Label(BackupWriter.smallNotice, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
             }
             Section {
@@ -423,9 +423,10 @@ struct BackupsPage: View {
                     BackupFileRow(file: file)
                 }
             } header: {
-                Text("Automatisch auf diesem Gerät")
+                SectionHeader("Automatisch auf diesem Gerät")
             } footer: {
-                Text(footer)
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Jede Woche eine Sicherung – die vier neuesten bleiben.", detail: footer)
             }
         }
         .formStyle(.grouped)
@@ -474,7 +475,8 @@ struct BackupFileRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.dateText)
                 Text(file.sizeText)
-                    .font(.caption)
+                    .font(.rowMeta)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)

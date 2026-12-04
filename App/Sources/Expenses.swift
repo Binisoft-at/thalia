@@ -141,21 +141,25 @@ struct ExpensesContent: View {
                 pick(suggestion, measure: measure)
             }
             HStack(spacing: 10) {
+                // v13 (S3): the one primary action stays in the accent – not ready, it is paler (not grey glass)
+                // and a tap leads to what is missing.
                 Button {
-                    save(measure)
+                    saveOrShowMissing(measure)
                 } label: {
                     Label(saveTitle, systemImage: saveSymbol)
                         .frame(maxWidth: .infinity)
                 }
                 .thaliaPrimaryAction()
-                .disabled(!canSave)
+                .opacity(saveOpacity)
+                .animation(Motion.tap, value: canSave)
+                .accessibilityHint(saveHint)
                 if editing != nil {
                     Button("Abbrechen", action: cancelEditing)
                         .buttonStyle(.bordered)
                 }
             }
         } header: {
-            Text(inputHeader)
+            SectionHeader(inputHeader)
         }
     }
 
@@ -167,7 +171,7 @@ struct ExpensesContent: View {
         let goal: ExpenseGoal? = ExpenseGoal(measure: measure, dayTotal: dayTotal, weekTotal: weekTotal)
         let perDay: [DayAmount] = context.week.days.map { DayAmount(day: $0, value: context.dayValue(measure, on: $0) ?? 0) }
         return Section {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.s) {
                 SummaryTile(label: day.relativeLabel(today: app.today), value: Format.euro(dayTotal),
                             tint: GoalPalette.color(goal: "8"))
                 SummaryTile(label: context.week.label, value: Format.euro(weekTotal), tint: Brand.accent)
@@ -175,7 +179,9 @@ struct ExpensesContent: View {
                     SummaryTile(label: goal.label, value: goal.value, tint: .orange, valueColor: goal.color, spoken: goal.spoken)
                 }
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+            // v13 (S3): the tiles share one height.
+            .fixedSize(horizontal: false, vertical: true)
+            .listRowInsets(EdgeInsets(top: Space.s, leading: Space.m, bottom: Space.s, trailing: Space.m))
             ExpenseChart(days: perDay, selected: day, dayTarget: dayTarget(measure)) { picked in
                 day = picked
                 focus = .amount
@@ -203,10 +209,12 @@ struct ExpensesContent: View {
                 }
             }
         } header: {
-            Text("Woche · \(context.week.label)")
+            SectionHeader("Woche · \(context.week.label)")
         } footer: {
             if hasAppRows(measure) {
-                Text("Zeilen „aus …“ kommen aus einer verbundenen App und zählen mit – geändert werden sie dort. Eigene Ausgaben kommen dazu.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Zeilen „aus …“ kommen aus einer verbundenen App.",
+                         detail: "Zeilen „aus …“ kommen aus einer verbundenen App und zählen mit – geändert werden sie dort. Eigene Ausgaben kommen dazu.")
             }
         }
     }
@@ -222,7 +230,7 @@ struct ExpensesContent: View {
                     PurposeRow(purpose: purpose, share: largest > 0 ? purpose.total / largest : 0)
                 }
             } header: {
-                Text("Nach Zweck")
+                SectionHeader("Nach Zweck")
             }
         }
     }
@@ -252,6 +260,18 @@ struct ExpensesContent: View {
 
     private var canSave: Bool {
         parsedAmount != nil && !trimmedWhat.isEmpty
+    }
+
+    /// v13: full while ready, paler while amount or purpose is missing.
+    private var saveOpacity: Double {
+        canSave ? 1 : 0.45
+    }
+
+    /// v13: what VoiceOver says while the button can't save yet.
+    private var saveHint: String {
+        if parsedAmount == nil { return "Erst einen Betrag eintragen" }
+        if trimmedWhat.isEmpty { return "Erst eintragen, wofür" }
+        return ""
     }
 
     /// v10: the week has spending rows from a connected app.
@@ -297,6 +317,17 @@ struct ExpensesContent: View {
             save(measure)
         } else {
             focus = .amount
+        }
+    }
+
+    /// v13: the button saves when amount and purpose are there; otherwise it goes to the field that is missing.
+    private func saveOrShowMissing(_ measure: MeasureDefinition) {
+        if canSave {
+            save(measure)
+        } else if parsedAmount == nil {
+            focus = .amount
+        } else {
+            focus = .what
         }
     }
 
@@ -365,21 +396,22 @@ private struct ExpenseGoal {
             if totalCents == limitCents {
                 let below: Bool = target.comparison == .below
                 value = below ? "nicht unter \(Format.euro(limit))" : "Limit ausgeschöpft"
-                color = below ? .red : .orange
+                // v13: the readable status colours (R44) – the system green reached only 2.2:1 on the tile.
+                color = below ? Color.statusRed : Color.statusOrange
                 spoken = "genau \(Format.euro(limit)), Ziel \(below ? "unter" : "höchstens") \(Format.euro(limit))"
             } else if totalCents < limitCents {
                 value = "noch \(ExpenseGoal.euro(cents: limitCents - totalCents))"
-                color = .green
+                color = Color.statusGreen
             } else {
                 value = "+\(ExpenseGoal.euro(cents: totalCents - limitCents))"
-                color = .red
+                color = Color.statusRed
             }
         } else if target.isMet(total) {
             value = "erreicht"
-            color = .green
+            color = Color.statusGreen
         } else {
             value = "noch \(ExpenseGoal.euro(cents: max(0, limitCents - totalCents)))"
-            color = .orange
+            color = Color.statusOrange
         }
     }
 

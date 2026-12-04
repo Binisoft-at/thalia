@@ -44,6 +44,15 @@ struct PastWeekImportView: View {
                 "Nur die Wochenwertung vom Papier eintragen (0 bis 10). Sie erscheint im Rückblick."
             }
         }
+
+        /// v13 (S1): the hint in one line; `hint` stays whole behind "Mehr".
+        var summary: String {
+            switch self {
+            case .plan: "Die Punkte einer geplanten Woche übernehmen."
+            case .chat: "Unterlagen rein – eine CSV je Woche zurück."
+            case .score: "Nur die Wochenwertung vom Papier (0 bis 10)."
+            }
+        }
     }
 
     @State private var way: Way = .chat
@@ -122,7 +131,7 @@ struct PastWeekImportView: View {
                 scoreSection
             }
             if let problem {
-                Section { Text(problem).foregroundStyle(.red) }
+                Section { Text(problem).foregroundStyle(Color.statusRed) }
             }
         }
         .formStyle(.grouped)
@@ -169,7 +178,8 @@ struct PastWeekImportView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
         } footer: {
-            Text(way.hint)
+            // v13 (S1): one line, the rest on "Mehr".
+            InfoNote(way.summary, detail: way.hint)
         }
     }
 
@@ -240,9 +250,10 @@ struct PastWeekImportView: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Woche")
+            SectionHeader("Woche")
         } footer: {
-            Text("Kopiert Punkte und Messwerte mit ihren IDs – ohne Markierungen, Werte und Tagestypen. Danach öffnet sich die Woche: abhaken, Krank- und Urlaubstage setzen und die Woche abschließen. Erst dann zählt sie im Rückblick und bei den Zielen.")
+            InfoNote("Kopiert die Punkte – danach abhaken und abschließen.",
+                     detail: "Kopiert Punkte und Messwerte mit ihren IDs – ohne Markierungen, Werte und Tagestypen. Danach öffnet sich die Woche: abhaken, Krank- und Urlaubstage setzen und die Woche abschließen. Erst dann zählt sie im Rückblick und bei den Zielen.")
         }
     }
 
@@ -286,9 +297,9 @@ struct PastWeekImportView: View {
             LabeledContent("Vorlage", value: templateText)
             promptButtons
         } header: {
-            Text("1 · Prompt kopieren")
+            SectionHeader("1 · Prompt kopieren")
         } footer: {
-            Text(promptFooter)
+            InfoNote("Der Prompt bringt Ziele, Messwerte und das CSV-Format mit.", detail: promptFooter)
         }
     }
 
@@ -362,9 +373,10 @@ struct PastWeekImportView: View {
             Button("Vorschau", systemImage: "eye") { runPreview(text) }
                 .disabled(Self.isBlank(text))
         } header: {
-            Text("2 · CSV einfügen")
+            SectionHeader("2 · CSV einfügen")
         } footer: {
-            Text("Leere Felder bleiben sonst offen. Mit dem Schalter zählen leere Felder fester Punkte als ✗ Nicht erledigt – nie an freien Tagen, an Krank- und Urlaubstagen und in Wochen nur mit Wertung oder Noten.")
+            InfoNote("Leere Felder bleiben offen – außer mit dem Schalter.",
+                     detail: "Leere Felder bleiben sonst offen. Mit dem Schalter zählen leere Felder fester Punkte als ✗ Nicht erledigt – nie an freien Tagen, an Krank- und Urlaubstagen und in Wochen nur mit Wertung oder Noten.")
         }
     }
 
@@ -373,7 +385,8 @@ struct PastWeekImportView: View {
         Section {
             Toggle("Archivdaten dieser Wochen ersetzen", isOn: $replacesArchives)
         } footer: {
-            Text("Alles, was die App für die Wochen der Datei hat, kommt ins Archiv und wird durch die Datei ersetzt – für einen erneuten Import. Wochen, die in der App abgehakt wurden, vorher aus der Datei nehmen. Widerrufen holt alles zurück. Diese Woche und spätere werden nie ersetzt.")
+            InfoNote("Ersetzt, was die App für diese Wochen hat – widerrufbar.",
+                     detail: "Alles, was die App für die Wochen der Datei hat, kommt ins Archiv und wird durch die Datei ersetzt – für einen erneuten Import. Wochen, die in der App abgehakt wurden, vorher aus der Datei nehmen. Widerrufen holt alles zurück. Diese Woche und spätere werden nie ersetzt.")
         }
     }
 
@@ -426,9 +439,10 @@ struct PastWeekImportView: View {
                 Text(preview.replaceMessage)
             }
         } header: {
-            Text("3 · Vorschau je Woche")
+            SectionHeader("3 · Vorschau je Woche")
         } footer: {
-            Text("Vergangene Wochen und ihre Tage mit Einträgen werden abgeschlossen – so zählen sie im Rückblick, bei den Zielen und im Ø 4 Wo. Wochen nur mit Wertung oder Noten bekommen keine Punkte: nichts ist offen oder verpasst. Hat eine Woche schon einen anderen Plan, kommt der alte mit Markierungen und Werten ins Archiv.")
+            InfoNote("Vergangene Wochen werden beim Import abgeschlossen.",
+                     detail: "Vergangene Wochen und ihre Tage mit Einträgen werden abgeschlossen – so zählen sie im Rückblick, bei den Zielen und im Ø 4 Wo. Wochen nur mit Wertung oder Noten bekommen keine Punkte: nichts ist offen oder verpasst. Hat eine Woche schon einen anderen Plan, kommt der alte mit Markierungen und Werten ins Archiv.")
         }
     }
 
@@ -470,9 +484,10 @@ struct PastWeekImportView: View {
                 Button("Wertung entfernen", systemImage: "trash", role: .destructive) { removeScore() }
             }
         } header: {
-            Text("Wochenwertung")
+            SectionHeader("Wochenwertung")
         } footer: {
-            Text("Eine Zahl von 0 bis 10 vom Papier – die Wertung laut Unterlagen. Sie erscheint im Rückblick und in den Trendzeilen des Planungs-Prompts und zählt dort vor einer berechneten Wertung; die Woche zeigt beide.")
+            InfoNote("Die Wertung laut Unterlagen, von 0 bis 10.",
+                     detail: "Eine Zahl von 0 bis 10 vom Papier – die Wertung laut Unterlagen. Sie erscheint im Rückblick und in den Trendzeilen des Planungs-Prompts und zählt dort vor einer berechneten Wertung; die Woche zeigt beide.")
         }
     }
 

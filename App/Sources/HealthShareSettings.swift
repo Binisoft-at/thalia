@@ -37,6 +37,8 @@ final class HealthShareController {
     static let readInterval: TimeInterval = 30 * 60
     /// The footer of the switch (§1.4.1, Bini's wording for the first sentence).
     static let footer = "Nur in der TestFlight-Version – Apple erlaubt Gesundheitsdaten in iCloud im App Store nicht. Geteilt werden deine übernommenen Health-Werte der letzten 5 Wochen und die Health-Vorschläge der letzten 3 Tage; Ausschalten löscht sie wieder aus iCloud."
+    /// v13 (S1): the footer in one line; `footer` stays whole behind "Mehr".
+    static let footerSummary = "Nur in der TestFlight-Version – Ausschalten löscht aus iCloud."
     /// The line after the switch went off because of another device (§1.4.5).
     static let endedElsewhereText = "Teilen wurde auf einem anderen Gerät beendet oder übernommen."
     /// The caption of a shared value on Mac, watch and iPad (§1.4.8).
@@ -239,11 +241,12 @@ struct HealthShareSection: View {
             Section {
                 Toggle("Health-Werte mit Mac und Watch teilen", isOn: isOn)
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(HealthShareController.footer)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    // v13 (S1): one line, the rest on "Mehr".
+                    InfoNote(HealthShareController.footerSummary, detail: HealthShareController.footer)
                     if controller.endedElsewhere {
                         Text(HealthShareController.endedElsewhereText)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.statusOrange)
                     }
                 }
             }

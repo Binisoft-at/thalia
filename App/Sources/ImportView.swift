@@ -190,9 +190,11 @@ struct ImportView: View {
                 Label("Planbasis bearbeiten…", systemImage: "doc.text")
             }
         } header: {
-            Text("1 · Prompt kopieren")
+            SectionHeader("1 · Prompt kopieren")
         } footer: {
-            Text("Der Prompt enthält das genaue CSV-Format, deine Planbasis für die Woche, deine Jahresziele mit Kategorien, die Messwerte mit ihren IDs, den Plan und den Bericht der letzten Woche und deine Änderungen in der App. In ChatGPT einfügen, deine Sonntagsnachricht darunter – zurück kommt eine CSV.")
+            // v13 (S1): one line, the rest on "Mehr".
+            InfoNote("Prompt plus Sonntagsnachricht – zurück kommt eine CSV.",
+                     detail: "Der Prompt enthält das genaue CSV-Format, deine Planbasis für die Woche, deine Jahresziele mit Kategorien, die Messwerte mit ihren IDs, den Plan und den Bericht der letzten Woche und deine Änderungen in der App. In ChatGPT einfügen, deine Sonntagsnachricht darunter – zurück kommt eine CSV.")
         }
     }
 
@@ -252,10 +254,16 @@ struct ImportView: View {
                 }
             }
         } header: {
-            Text(showPrompt ? "2 · CSV einfügen" : "Importieren")
+            SectionHeader(importHeader)
         } footer: {
-            Text("Spalten: \(PlanCSV.header). Komma, Semikolon oder Tab; die Datei wird auf diesem Gerät gelesen.")
+            InfoNote("Komma, Semikolon oder Tab – gelesen auf diesem Gerät.",
+                     detail: "Spalten: \(PlanCSV.header). Komma, Semikolon oder Tab; die Datei wird auf diesem Gerät gelesen.")
         }
+    }
+
+    /// "2 · CSV einfügen" after the prompt, else "Importieren".
+    private var importHeader: String {
+        showPrompt ? "2 · CSV einfügen" : "Importieren"
     }
 
     // MARK: Preview
@@ -296,9 +304,10 @@ struct ImportView: View {
                 Text(confirmMessage(preview))
             }
         } header: {
-            Text("Vorschau")
+            SectionHeader("Vorschau")
         } footer: {
-            Text("Hat eine Woche schon einen Plan, wird sie ersetzt: der alte Plan kommt mit Markierungen und Werten ins Archiv (Einstellungen → Archiv).")
+            InfoNote("Ein vorhandener Plan wird ersetzt und archiviert.",
+                     detail: "Hat eine Woche schon einen Plan, wird sie ersetzt: der alte Plan kommt mit Markierungen und Werten ins Archiv (Einstellungen → Archiv).")
         }
     }
 
@@ -423,9 +432,10 @@ struct ImportView: View {
                 app.toasts.show("Wochenbericht kopiert", symbol: "doc.on.doc")
             }
         } header: {
-            Text("Exportieren")
+            SectionHeader("Exportieren")
         } footer: {
-            Text("Die CSV hat dasselbe Format wie der Import – bearbeiten und wieder importieren funktioniert. Eine Sicherung erst einspielen, wenn iCloud auf diesem Gerät abgeglichen hat (Einstellungen → iCloud & Daten).")
+            InfoNote("Dasselbe Format wie der Import.",
+                     detail: "Die CSV hat dasselbe Format wie der Import – bearbeiten und wieder importieren funktioniert. Eine Sicherung erst einspielen, wenn iCloud auf diesem Gerät abgeglichen hat (Einstellungen → iCloud & Daten).")
         }
     }
 

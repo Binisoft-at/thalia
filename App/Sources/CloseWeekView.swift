@@ -35,6 +35,8 @@ struct CloseWeekForm: View {
     @State private var justClosed = false
     /// v11 P6.8: "Woche wieder öffnen" of a frozen week asks first.
     @State private var confirmsReopen = false
+    /// v13: counts closings that don't celebrate – the hero gives the haptic of a celebrating one itself.
+    @State private var quietCloses = 0
 
     private var week: WeekKey { context.week }
     private var next: WeekKey { week.adding(weeks: 1) }
@@ -132,9 +134,11 @@ struct CloseWeekForm: View {
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text("Wochenreflexion")
+                SectionHeader("Wochenreflexion")
             } footer: {
-                Text("Ein gutes Ergebnis ist kein Grund, den Plan zu erhöhen. Oft ist die beste Antwort: dieselbe Woche wiederholen.")
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Ein gutes Ergebnis ist kein Grund, den Plan zu erhöhen.",
+                         detail: "Ein gutes Ergebnis ist kein Grund, den Plan zu erhöhen. Oft ist die beste Antwort: dieselbe Woche wiederholen.")
             }
 
             Section {
@@ -173,7 +177,7 @@ struct CloseWeekForm: View {
                     BackupReminderRow()
                 }
             } header: {
-                Text("Abschluss")
+                SectionHeader("Abschluss")
             }
 
             if plansNextWeek {
@@ -204,6 +208,8 @@ struct CloseWeekForm: View {
         .onChange(of: storedAnswers) { _, stored in follow(stored) }
         .onDisappear(perform: saveAnswers)
         .unsavedInput(answers != loadedAnswers, in: app)
+        // v13: every closing answers with a success haptic; a celebrating one gets it from `HeroCard` (not twice).
+        .sensoryFeedback(.success, trigger: quietCloses)
     }
 
     // MARK: Reflection from another device (v11 P5.16)
@@ -271,9 +277,10 @@ struct CloseWeekForm: View {
                 Label("Planbasis bearbeiten…", systemImage: "doc.text")
             }
         } header: {
-            Text("Nächste Woche · \(next.label)")
+            SectionHeader("Nächste Woche · \(next.label)")
         } footer: {
-            Text("Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. In ChatGPT einfügen, deine Sonntagsnachricht anhängen und die Antwort unter „2 · CSV einfügen“ einsetzen.")
+            InfoNote("Prompt kopieren, die Antwort unter „2 · CSV einfügen“ einsetzen.",
+                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. In ChatGPT einfügen, deine Sonntagsnachricht anhängen und die Antwort unter „2 · CSV einfügen“ einsetzen.")
         }
     }
 
@@ -311,8 +318,11 @@ struct CloseWeekForm: View {
     private func close(_ proxy: ScrollViewProxy) {
         guard !closed, !justClosed else { return }
         saveAnswers()
+        // v13: a good week celebrates in the hero (with its haptic); every other closing gets one here.
+        let celebratesNow: Bool = (context.score.overall ?? 0) >= 8
         withAnimation(.snappy) { app.closeWeek(week) }
         justClosed = true
+        if !celebratesNow { quietCloses += 1 }
         withAnimation(.snappy) { proxy.scrollTo("hero", anchor: .top) }
     }
 
@@ -396,8 +406,9 @@ struct WeekSummarySections: View {
         } header: {
             SectionHeader("Wertung")
         } footer: {
-            // v11 P6.3: no fixed share – a goal can be excused or added.
-            Text("Jedes Jahresziel zählt gleich viel. Die Wertung misst Verhalten, nicht Ergebnisse. Seit KW42 2026 gleich gewichtet – ältere Wochen sind nicht direkt vergleichbar.")
+            // v11 P6.3: no fixed share – a goal can be excused or added. v13 (S1): one line, the rest on "Mehr".
+            InfoNote("Jedes Jahresziel zählt gleich viel.",
+                     detail: "Jedes Jahresziel zählt gleich viel. Die Wertung misst Verhalten, nicht Ergebnisse. Seit KW42 2026 gleich gewichtet – ältere Wochen sind nicht direkt vergleichbar.")
         }
 
         Section {
@@ -427,7 +438,7 @@ struct WeekSummarySections: View {
                 }
             }
         } header: {
-            Text("Was wirklich passiert ist")
+            SectionHeader("Was wirklich passiert ist")
         }
 
         if showsReflection {
@@ -448,7 +459,7 @@ struct WeekSummarySections: View {
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text("Wochenreflexion")
+                SectionHeader("Wochenreflexion")
             }
         }
     }
@@ -462,21 +473,26 @@ struct WeekSummarySections: View {
         return list
     }
 
-    /// A goal with its week score (v11 P6.1: a frozen closed week's stored one). v12 (S2): the key as a filled
-    /// badge, title and score in primary – the colour stays with the badge and the bars above.
+    /// A goal with its week score (v11 P6.1: a frozen closed week's stored one). v13 (S4): a small ring in the goal's
+    /// colour (score/10, the key inside) instead of the numbered dot; title and score in primary.
     private func goalRow(_ goal: AnnualGoal) -> some View {
         let score: Double? = context.scoredGoalScore(goal.key)
-        return HStack(spacing: 10) {
-            KeyBadge(key: goal.key, filled: true)
-                .frame(minWidth: 28)
+        return HStack(spacing: Space.m) {
+            GoalScoreRing(key: goal.key, score: score)
             Text(goal.title)
                 .lineLimit(1)
-            Spacer(minLength: 6)
+            Spacer(minLength: Space.s)
             Text(Format.score(score, outOf: false))
                 .font(.metricInline)
-                .foregroundStyle(score == nil ? Color.secondary : Color.primary)
+                .foregroundStyle(scoreStyle(score))
+                .contentTransition(.numericText())
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The score in primary; "–" without one in secondary.
+    private func scoreStyle(_ score: Double?) -> Color {
+        score == nil ? Color.secondary : Color.primary
     }
 
     private var targetMeasures: [MeasureDefinition] {
@@ -567,6 +583,35 @@ private struct BackupReminderRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// v13 (S4): a goal's week score as a small ring in the goal's colour, the key in the middle (the bars above carry
+/// the same keys). Grows with Dynamic Type like the key badge did.
+private struct GoalScoreRing: View {
+    let key: String
+    let score: Double?
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+
+    init(key: String, score: Double?) {
+        self.key = key
+        self.score = score
+    }
+
+    private var progress: Double { (score ?? 0) / 10 }
+
+    var body: some View {
+        ProgressRing(progress: progress, tint: GoalPalette.color(goal: key), lineWidth: 3) {
+            Text(key)
+                .font(.system(.caption2, design: .rounded, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(GoalPalette.ink(goal: key))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(Space.xxs)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 

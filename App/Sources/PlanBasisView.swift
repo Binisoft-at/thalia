@@ -93,11 +93,10 @@ struct PlanBasisView: View {
             Text(log.headline())
                 .font(.cardTitle)
                 .monospacedDigit()
-            Text("Was für die Planung dauerhaft gilt, einmal hinterlegen: Regeln, Termine, Progressionen, Hinweise. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – dein Wochentext bleibt kurz.")
-                .font(.rowDetail)
-                .foregroundStyle(.secondary)
         } footer: {
-            Text("Ohne Datum gilt ein Abschnitt immer. Die Planbasis ändert keinen Plan und keine Wertung; eine einmalige Ausnahme gehört in den Wochentext.")
+            // v13 (S1): the intro and its footnote as one line, both whole on "Mehr".
+            InfoNote("Was für die Planung dauerhaft gilt, einmal hinterlegen.",
+                     detail: "Was für die Planung dauerhaft gilt, einmal hinterlegen: Regeln, Termine, Progressionen, Hinweise. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – dein Wochentext bleibt kurz. Ohne Datum gilt ein Abschnitt immer. Die Planbasis ändert keinen Plan und keine Wertung; eine einmalige Ausnahme gehört in den Wochentext.")
         }
     }
 
@@ -147,7 +146,8 @@ struct PlanBasisView: View {
         } header: {
             SectionHeader("Zeitraum-Regeln")
         } footer: {
-            Text("Für einen Zeitraum wie ein Quartal: Ein bestätigter Verstoß – ein Messwert über der Schwelle oder ✗ am Punkt – setzt die Zeitraum-Wertung der Kategorie auf 0. Fehlende Angaben sind kein Verstoß. Tages- und Wochennoten bleiben.")
+            InfoNote("Ein bestätigter Verstoß setzt die Zeitraum-Wertung auf 0.",
+                     detail: "Für einen Zeitraum wie ein Quartal: Ein bestätigter Verstoß – ein Messwert über der Schwelle oder ✗ am Punkt – setzt die Zeitraum-Wertung der Kategorie auf 0. Fehlende Angaben sind kein Verstoß. Tages- und Wochennoten bleiben.")
         }
     }
 
@@ -164,9 +164,10 @@ struct PlanBasisView: View {
             Button("Vorschau im Prompt", systemImage: "eye") { sheet = .preview }
             Button("Änderungsprotokoll", systemImage: "clock.arrow.circlepath") { sheet = .log(log) }
         } header: {
-            Text("Hinzufügen und prüfen")
+            SectionHeader("Hinzufügen und prüfen")
         } footer: {
-            Text("Eingefügter Text und Dateien (Text, Markdown, PDF) werden zu einem Entwurf, den du prüfst und sicherst – übernommen wird nichts von selbst.")
+            InfoNote("Eingefügtes wird ein Entwurf – nichts gilt von selbst.",
+                     detail: "Eingefügter Text und Dateien (Text, Markdown, PDF) werden zu einem Entwurf, den du prüfst und sicherst – übernommen wird nichts von selbst.")
         }
     }
 
@@ -748,9 +749,10 @@ struct PeriodRuleEditor: View {
                 .font(.subheadline)
                 .monospacedDigit()
         } header: {
-            Text("Stand heute")
+            SectionHeader("Stand heute")
         } footer: {
-            Text("Berechnet aus allen Tagen des Zeitraums bis heute, nie gespeichert: Eine Korrektur hebt den Status sofort auf. Die Zahl rechts ist die Zeitraum-Wertung (Ø der abgeschlossenen Wochen).")
+            InfoNote("Bis heute berechnet – eine Korrektur wirkt sofort.",
+                     detail: "Berechnet aus allen Tagen des Zeitraums bis heute, nie gespeichert: Eine Korrektur hebt den Status sofort auf. Die Zahl rechts ist die Zeitraum-Wertung (Ø der abgeschlossenen Wochen).")
         }
     }
 
