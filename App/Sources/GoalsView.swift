@@ -1328,7 +1328,7 @@ struct GoalReviewView: View {
     /// "Zieljahr seit Montag, 2. November 2026 · ausgewertet KW45 bis KW47"; v10: "Abschnitt 2 seit KW50 · …".
     private func spanText(_ report: PeriodReport, period: GoalPeriod) -> String {
         let base: String = segment.map { "\($0.title) seit \($0.startWeek.longLabel)" } ?? "Zieljahr seit \(period.start.longLabel)"
-        guard !report.goals.isEmpty || !report.work.isEmpty else { return base }
+        guard report.weekCount > 0, !report.goals.isEmpty || !report.work.isEmpty else { return base }
         return "\(base) · ausgewertet \(report.start.label) bis \(report.end.label)"
     }
 

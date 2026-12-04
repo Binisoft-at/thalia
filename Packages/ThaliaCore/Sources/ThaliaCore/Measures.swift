@@ -109,10 +109,12 @@ public enum Measures {
     /// The share of a weekly target that still counts: |A| ÷ |P|, where P = the measurement's days of
     /// the week without `notPlanned` (work-free days for work measurements – an excused day stays
     /// planned even if it's also work-free) and A = P without the `excused` days.
-    /// 1 without excused days (or with nothing planned), 0 when every planned day is excused.
+    /// 1 without excused days (or without any day in the mask), 0 when every planned day is excused – and, audit v12,
+    /// when every day of the mask is `notPlanned` (a work measurement in a week of work-free days: not scored).
     public static func targetShare(days: DayMask, week: WeekKey, notPlanned: Set<DayKey>, excused: Set<DayKey>) -> Double {
+        guard week.days.contains(where: { days.contains($0.weekday) }) else { return 1 }
         let planned = week.days.filter { days.contains($0.weekday) && (excused.contains($0) || !notPlanned.contains($0)) }
-        guard !planned.isEmpty else { return 1 }
+        guard !planned.isEmpty else { return 0 }
         let available = planned.filter { !excused.contains($0) }
         return Double(available.count) / Double(planned.count)
     }

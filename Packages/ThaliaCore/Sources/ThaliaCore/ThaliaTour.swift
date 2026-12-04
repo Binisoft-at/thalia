@@ -317,9 +317,21 @@ public struct TodaySummary: Codable, Equatable, Sendable {
 
     /// Same content ignoring the time, so widgets reload only when something changed.
     public func hasSameContent(as other: TodaySummary?) -> Bool {
-        guard var other else { return false }
-        other.updatedAt = updatedAt
-        return other == self
+        guard let other else { return false }
+        return other.withoutTimes == withoutTimes
+    }
+
+    /// Audit v12: the times cleared – also in `nextDay`, whose fresh `Date()` made every publish reload all widgets.
+    private var withoutTimes: TodaySummary {
+        var copy = self
+        copy.updatedAt = Date(timeIntervalSince1970: 0)
+        copy.nextDay = nextDay?.map { next in
+            var plain = next
+            plain.updatedAt = Date(timeIntervalSince1970: 0)
+            plain.nextDay = nil
+            return plain
+        }
+        return copy
     }
 
     /// "62 %"

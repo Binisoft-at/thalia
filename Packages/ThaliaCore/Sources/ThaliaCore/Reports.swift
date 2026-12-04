@@ -191,7 +191,7 @@ public enum WeekReport {
                     line += "Ø \(Format.measure(average, unit: measure.unit))"
                     if let target = measure.target {
                         let met = recordedDays.filter { Measures.isMet(measure, value: Measures.dayValue(measure, on: $0, entries: input.entries, work: input.work)) == true }.count
-                        line += " (Ziel \(target.label): an \(met) von \(recordedDays.count) Tagen)"
+                        line += " (Ziel \(target.label): an \(met) von \(Format.count(recordedDays.count, "Tag", "Tagen")))"
                     }
                 }
                 out.append(line)
@@ -202,7 +202,9 @@ public enum WeekReport {
         let missed = missedCommitments(input, data: data)
         out.append("## Verpasste Zusagen")
         out.append(contentsOf: missed.isEmpty ? ["Keine."] : missed.map { "- \($0)" })
-        let blanks = week.days.reduce(0) { $0 + (score.days[$1]?.blank ?? 0) }
+        // Audit v12: in an open week only the days up to today – Thursday to Sunday aren't due on a Wednesday.
+        let dueDays: [DayKey] = data.isComplete ? week.days : week.days.filter { $0 <= input.today }
+        let blanks = dueDays.reduce(0) { $0 + (score.days[$1]?.blank ?? 0) }
         if blanks > 0 {
             out.append("- Nicht ausgefüllt: \(Format.count(blanks, "fälliger Punkt", "fällige Punkte")) (weder Haken noch N/A) – kein automatisches Versäumnis.")
         }
@@ -291,13 +293,16 @@ public enum WeekReport {
         for category in input.categories.sortedByKey() {
             var parts: [String] = []
             for item in items where item.categoryKey == category.key {
+                // Audit v12: an untouched secondary item is no missed commitment (the score skips it, too).
+                if Scorer.isUntouchedSecondary(item, data: data) { continue }
                 if item.schedule == .progress {
                     if let ratio = data.progress[item.code], ratio < 1 - 1e-9, data.isComplete {
                         parts.append("\(item.title): Wochenziel zu \(Int((min(max(ratio, 0), 1) * 100).rounded())) % erreicht")
                     }
                     continue
                 }
-                let missed = input.marks.filter { $0.itemCode == item.code && $0.mark == .missed && !data.isExcused($0.day) }
+                // Audit v12: a ✗ the score ignores (a work-only item on a work-free day) isn't listed either.
+                let missed = input.marks.filter { $0.itemCode == item.code && $0.mark == .missed && data.mark(item, on: $0.day) == .missed }
                     .sorted { $0.day < $1.day }
                 if !missed.isEmpty {
                     let notes = missed.map(\.note).filter { !$0.isEmpty }
@@ -311,7 +316,9 @@ public enum WeekReport {
                     let excused = Scorer.excusedUnits(item, data: data)
                     let note = excused > 0 ? " (\(Format.number(excused, decimals: 2)) wegen Krank/Urlaub halb gezählt)" : ""
                     let available = data.plannedDays(item).contains { !data.isExcused($0) }
-                    if used < target, available || data.excusedDays.isEmpty { parts.append("\(item.title) \(used) von \(target)/Woche\(note)") }
+                    // Audit v12: a work-only quota whose days were all work-free is not scored – not listed either.
+                    let allWorkFree: Bool = !available && data.week.days.contains { item.applies(on: $0) }
+                    if used < target, available || (data.excusedDays.isEmpty && !allWorkFree) { parts.append("\(item.title) \(used) von \(target)/Woche\(note)") }
                 }
             }
             if !parts.isEmpty { result.append("\(category.label): \(parts.joined(separator: " · "))") }
@@ -364,6 +371,8 @@ public struct PeriodReport: Sendable {
 
     public var start: WeekKey
     public var end: WeekKey
+    /// Audit v12: weeks in the review – 0 (a fresh segment) leaves out "ausgewertet … bis …" (it said KW1 1970).
+    public var weekCount: Int
     /// Average since the start and the trend (first vs. last four scored weeks).
     public var goals: [GoalLine]
     /// The ten most missed items (✗), counted by title.
@@ -380,6 +389,7 @@ public struct PeriodReport: Sendable {
     ///   - goalScores: the stored goal scores of closed weeks (`WeekPlan.finalGoalScoreMap`).
     public init(weeks: [WeekReportInput], goalScores: [WeekKey: [String: Double]], ideas: [NoteRecord]) {
         let sorted = weeks.sorted { $0.week.week < $1.week.week }
+        weekCount = sorted.count
         let fallback = DayKey(ordinal: 0).week
         start = sorted.first?.week.week ?? fallback
         end = sorted.last?.week.week ?? fallback
@@ -396,8 +406,10 @@ public struct PeriodReport: Sendable {
         for input in sorted {
             let items = Dictionary(input.items.map { ($0.code, $0) }, uniquingKeysWith: { first, _ in first })
             let excused = input.excusedDays
+            // Audit v12: only ✗ the score counts (not a work-only item's ✗ on a work-free day).
+            let data: WeekData = input.weekData
             for mark in input.marks where mark.mark == .missed && !excused.contains(mark.day) {
-                guard let item = items[mark.itemCode] else { continue }
+                guard let item = items[mark.itemCode], data.mark(item, on: mark.day) == .missed else { continue }
                 let current = missedCounts[item.title]?.count ?? 0
                 missedCounts[item.title] = (categoryKey: item.categoryKey, count: current + 1)
             }
@@ -455,7 +467,11 @@ public struct PeriodReport: Sendable {
         var out: [String] = []
         let review = period.reviewWeek
         out.append("# Zielüberprüfung \(review.label) (\(review.rangeLabelWithYear))")
-        out.append("Zieljahr seit \(period.start.longLabel) · ausgewertet \(start.longLabel) bis \(end.longLabel) · Ø aus abgeschlossenen Wochen")
+        if weekCount > 0 {
+            out.append("Zieljahr seit \(period.start.longLabel) · ausgewertet \(start.longLabel) bis \(end.longLabel) · Ø aus abgeschlossenen Wochen")
+        } else {
+            out.append("Zieljahr seit \(period.start.longLabel) · noch keine Woche ausgewertet")
+        }
         if let segment { out.append("Abschnitt: \(segment.title) · seit \(segment.startWeek.longLabel)") }
         if !period.motto.isEmpty { out.append("Motto: \(period.motto)") }
         out.append("Hinweis: Die Wertungen messen Verhalten, nicht Ergebnisse (0–10, Jahresziele gleich gewichtet).")
@@ -1023,8 +1039,9 @@ public struct WeekLine: Equatable, Sendable {
             guard share > 1e-9, let target = measure.target else { continue }
             let effective = Measures.effectiveTarget(target, share: share)
             if measure.isWork { targets.append(effective.scaleMax) }
-            let value = Measures.weekValue(measure, days: week.days, entries: input.entries, work: input.work) ?? 0
             count += 1
+            // Audit v12: "Offen ist keine 0" – a week without a value never meets a limit ("≤ 50 €").
+            guard let value = Measures.weekValue(measure, days: week.days, entries: input.entries, work: input.work) else { continue }
             if effective.isMet(value) { met += 1 }
         }
         let score = storedScore ?? live ?? WeekLine.historyScore(recorded: input.week.recordedScore, computed: recalculation?.overall)

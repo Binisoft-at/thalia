@@ -62,6 +62,13 @@ public enum JSONValue: Equatable, Sendable, Codable {
     }
 
     /// The number, also from a numeric text ("1.5", "1,5"); nil otherwise.
+    /// A record's `v`: a whole number in range, else 0 – `Int(1e300)` would trap, and a record from a file or
+    /// another device must never crash the app at every decode (audit v12).
+    public var versionValue: Int {
+        guard let number = numberValue, abs(number) < 1e9 else { return 0 }
+        return Int(number)
+    }
+
     public var numberValue: Double? {
         switch self {
         case .number(let value): return value.isFinite ? value : nil
@@ -215,7 +222,7 @@ extension SettingRecord {
     /// The fields this build doesn't read – with `v` only when a newer build wrote it (it is kept then).
     public static func unknownFields(in object: [String: JSONValue]) -> [String: JSONValue] {
         object.filter { key, value in
-            if key == "v" { return Int(value.numberValue ?? 0) > version }
+            if key == "v" { return value.versionValue > version }
             return !fieldNames.contains(key)
         }
     }
@@ -224,7 +231,7 @@ extension SettingRecord {
     public var json: [String: JSONValue] {
         var object = unknown
         for (key, value) in fields { object[key] = value }
-        let stored = Int(unknown["v"]?.numberValue ?? 0)
+        let stored = unknown["v"]?.versionValue ?? 0
         object["v"] = .number(Double(max(stored, Self.version)))
         return object
     }

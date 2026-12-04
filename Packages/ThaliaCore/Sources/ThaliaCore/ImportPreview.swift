@@ -284,7 +284,8 @@ public struct ImportPreview: @unchecked Sendable {
 
         let incomingItems = Set(document.items.map(\.key))
         removedItems = existing.items.values
-            .filter { document.plannedWeeks.contains($0.week) && !incomingItems.contains($0.key) }
+            .filter { document.plannedWeeks.contains($0.week) && !incomingItems.contains($0.key)
+                && !document.rejectedItems.contains($0.key) }
             .map(\.key).sorted()
         let incomingMeasures = Set(document.measures.map(\.key))
         removedMeasures = existing.measures.values

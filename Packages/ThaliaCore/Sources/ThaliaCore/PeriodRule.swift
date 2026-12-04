@@ -90,8 +90,13 @@ public struct PeriodRule: SettingRecord, Equatable {
     public init(from decoder: Decoder) throws { try self.init(settingFrom: decoder) }
     public func encode(to encoder: Encoder) throws { try encodeSetting(to: encoder) }
 
-    /// The threshold that counts (an unreadable one counts as "> 0").
-    public var target: Target { Target.parse(threshold) ?? Target(.above, 0) }
+    /// The threshold that counts (an unreadable one counts as "> 0"). Audit v12: a bare number means "more than"
+    /// ("0" → "> 0") – `Target.parse` reads it as "≥ 0", and a correction to 0 must lift the rule.
+    public var target: Target {
+        let trimmed: String = threshold.trimmingCharacters(in: .whitespaces)
+        if let first = trimmed.first, first.isNumber, let parsed = Target.parse("> " + trimmed) { return parsed }
+        return Target.parse(trimmed) ?? Target(.above, 0)
+    }
 
     /// The first and last day (a range typed backwards still counts).
     public var start: DayKey { min(from, to) }

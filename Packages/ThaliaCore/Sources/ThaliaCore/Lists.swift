@@ -247,8 +247,11 @@ public enum ListMath {
     /// The amount per day of all entries (of `kind`, e.g. "buch"; nil = every kind) not in the trash.
     public static func dailyAmounts(items: [ListItem], progress: [ListProgress], kind: String? = nil) -> [DayKey: Double] {
         var result: [DayKey: Double] = [:]
+        // Audit v12: the readings grouped once – each book scanned all readings of the year before.
+        let byItem: [String: [ListProgress]] = Dictionary(grouping: progress, by: \.itemID)
         for item in items where item.deletedAt == nil && (kind.map(item.isKind) ?? true) {
-            for (day, amount) in dailyAmounts(itemID: item.id, progress: progress, startAt: item.startAt) { result[day, default: 0] += amount }
+            let own: [ListProgress] = byItem[item.id] ?? []
+            for (day, amount) in dailyAmounts(itemID: item.id, progress: own, startAt: item.startAt) { result[day, default: 0] += amount }
         }
         return result
     }

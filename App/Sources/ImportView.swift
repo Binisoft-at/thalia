@@ -765,7 +765,7 @@ enum ImportFile {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let content = CSV.decode(try Data(contentsOf: url))
+                let content = PlanCSV.decodeFile(try Data(contentsOf: url))
                 AppLog.info("Import file read: \(url.lastPathComponent)", category: "import")
                 return (content, nil)
             } catch {

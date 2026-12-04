@@ -121,6 +121,9 @@ public enum PlanCSV {
         public var skipped: [String] = []
         /// Weeks whose item list is in the file: their other items are removed on import.
         public var plannedWeeks: Set<WeekKey> = []
+        /// Items whose row was rejected (unknown category): an item with that key in the app stays – a row the
+        /// import can't read never deletes what is there (audit v12).
+        public var rejectedItems: Set<String> = []
         /// Weeks whose measurement list is in the file.
         public var measuredWeeks: Set<WeekKey> = []
         /// Closed days and weeks (flag `abgeschlossen` on day and week rows, R27).
@@ -231,16 +234,69 @@ public enum PlanCSV {
 
     // MARK: Reading
 
+    /// A file's text: UTF-8 (BOM removed), UTF-16 only with a BOM or with the NUL bytes of UTF-16 text, else
+    /// Windows-1252 – audit v12: `CSV.decode` read any even-length Excel CSV in Windows-1252 as UTF-16 (CJK).
+    public static func decodeFile(_ data: Data) -> String {
+        let bytes: [UInt8] = Array(data.prefix(4096))
+        func trimmed(_ text: String) -> String { text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text }
+        if bytes.count >= 2, (bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF),
+           let text = String(data: data, encoding: .utf16) {
+            return trimmed(text)
+        }
+        // Without a BOM: ASCII-heavy UTF-16 has a NUL in every other byte (NUL is valid UTF-8, so this comes first).
+        if bytes.count >= 4 {
+            let nulsEven: Int = stride(from: 0, to: bytes.count, by: 2).filter { bytes[$0] == 0 }.count
+            let nulsOdd: Int = stride(from: 1, to: bytes.count, by: 2).filter { bytes[$0] == 0 }.count
+            let half: Int = bytes.count / 4
+            if nulsOdd > half, nulsEven == 0, let text = String(data: data, encoding: .utf16LittleEndian) { return trimmed(text) }
+            if nulsEven > half, nulsOdd == 0, let text = String(data: data, encoding: .utf16BigEndian) { return trimmed(text) }
+        }
+        if let text = String(data: data, encoding: .utf8) { return trimmed(text) }
+        if let text = String(data: data, encoding: .windowsCP1252) { return text }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     /// When someone pastes ChatGPT's whole answer, take the ```csv block out of it.
     public static func extractCSV(from text: String) -> String {
         // v11 P3.10: a file without a fence (every backup) isn't split into lines first.
         guard text.contains("```") else { return text }
         let lines = text.components(separatedBy: .newlines)
-        guard let start = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }) else { return text }
-        guard let end = lines[(start + 1)...].firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }) else {
-            return lines[(start + 1)...].joined(separator: "\n")
+        var blocks: [ArraySlice<String>] = []
+        var start: Int?
+        for (index, line) in lines.enumerated() where line.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+            if let open = start {
+                blocks.append(lines[(open + 1)..<index])
+                start = nil
+            } else {
+                start = index
+            }
         }
-        return lines[(start + 1)..<end].joined(separator: "\n")
+        if let open = start { blocks.append(lines[(open + 1)...]) }
+        guard let first = blocks.first else { return text }
+        // Audit v12: the first block with a CSV header – an answer may show a ```text block before the ```csv one
+        // (`csvBlockCount` counts the same way).
+        let chosen: ArraySlice<String> = blocks.first(where: hasHeader) ?? first
+        return chosen.joined(separator: "\n")
+    }
+
+    /// A row with a field that holds further CSV rows (a line inside it starting with a row type and a delimiter).
+    static func swallowsRows(_ row: [String]) -> Bool {
+        row.contains { cell in
+            guard cell.contains(where: \.isNewline) else { return false }
+            return cell.split(whereSeparator: \.isNewline).dropFirst().contains { line in
+                let token: Substring = line.prefix { $0.isLetter || $0 == "_" || $0 == "-" }
+                guard !token.isEmpty, RowType(token: String(token)) != nil,
+                      let next = line.dropFirst(token.count).first else { return false }
+                return ",;\t|".contains(next)
+            }
+        }
+    }
+
+    /// The block's first non-empty line has a `type` or `typ` column.
+    private static func hasHeader(_ block: ArraySlice<String>) -> Bool {
+        guard let line = block.first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return false }
+        let cells = line.lowercased().split(whereSeparator: { ",;\t|".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }
+        return cells.contains("type") || cells.contains("typ")
     }
 
     /// Fenced blocks in a pasted answer that start with a CSV header (a `type` or `typ` column) – only
@@ -282,6 +338,12 @@ public enum PlanCSV {
         guard header.contains("type") else {
             doc.skipped.append("Die erste Zeile braucht die Spalte \u{201C}type\u{201D} (erwartet: \(PlanCSV.header)).")
             return doc
+        }
+        // Audit v12: a quote that is never closed pulls the following rows into one field – they vanished without a
+        // word (and a replaced week then lost their items). Said once, with the first row of the field.
+        if let swallowed = table.dropFirst().first(where: swallowsRows) {
+            let start: String = swallowed.prefix(3).joined(separator: ",")
+            doc.skipped.append("Ein Anführungszeichen ist nicht geschlossen (ab \u{201C}\(start.prefix(60))\u{201D}) – die Zeilen danach stecken in einem Feld und werden nicht gelesen. Bitte die Datei prüfen.")
         }
         let blocks = csvBlockCount(in: raw)
         if blocks > 1 {
@@ -521,6 +583,13 @@ public enum PlanCSV {
                 }
                 let flags = flagSet(col("flags"))
                 let aggregation = flags.compactMap(Aggregation.init(token:)).first
+                // Audit v12: an unreadable `days` warns like on an item row (it was every day without a word).
+                var measureDays = DayMask.everyDay
+                if let parsed = DayMask.parse(col("days")) {
+                    measureDays = parsed
+                } else {
+                    doc.warnings.append("Zeile \(line): Tage \u{201C}\(col("days"))\u{201D} nicht lesbar – täglich angenommen")
+                }
                 let position = (measurePositions[week] ?? 0) + 1
                 measurePositions[week] = position
                 if repeated("measure:\(week.string)|\(code)") { doc.measures.removeAll { $0.week == week && $0.code == code } }
@@ -529,7 +598,7 @@ public enum PlanCSV {
                     week: week, code: code, categoryKey: col("parent"), position: position, title: title.isEmpty ? code : title,
                     details: col("description"), unit: col("unit"), target: target, period: TargetPeriod(raw: col("period")),
                     source: MeasureSource(raw: col("link")), aggregation: aggregation,
-                    days: DayMask.parse(col("days")) ?? .everyDay,
+                    days: measureDays,
                     secondary: ItemFlags.secondary(Set(flags)), dayRule: ItemFlags.dayRule(Set(flags))
                 ))
                 doc.measuredWeeks.insert(week)
@@ -540,6 +609,11 @@ public enum PlanCSV {
                     continue
                 }
                 let valueText = col("value")
+                // Audit v12: "0,5" without quotes splits into 0 and a note "5" – skipped like a grade, never misread.
+                guard !overflow, !splitDecimal(value: valueText, next: col("note")) else {
+                    doc.skipped.append("Zeile \(line): Markierung – Spalten verrutscht, ein Komma ohne Anführungszeichen (Dezimalkomma? 72,5 als 72.5 schreiben)")
+                    continue
+                }
                 let mark = Mark.parse(valueText)
                 if mark == nil, !Mark.isBlank(valueText) {
                     doc.skipped.append("Zeile \(line): Markierung \u{201C}\(valueText)\u{201D} nicht lesbar (1, 0.5, 0 oder na)")
@@ -561,6 +635,10 @@ public enum PlanCSV {
                 }
                 let valueText = col("value")
                 let isText = Units.isText(col("unit"))
+                guard isText || (!overflow && !splitDecimal(value: valueText, next: col("note"))) else {
+                    doc.skipped.append("Zeile \(line): Messwert \u{201C}\(id)\u{201D} – Spalten verrutscht, ein Komma ohne Anführungszeichen (Dezimalkomma? 72,5 als 72.5 schreiben)")
+                    continue
+                }
                 let value = isText ? nil : number(valueText, line: line)
                 if !isText, value == nil, !valueText.isEmpty {
                     doc.skipped.append("Zeile \(line): Wert \u{201C}\(valueText)\u{201D} nicht lesbar")
@@ -599,6 +677,10 @@ public enum PlanCSV {
                     continue
                 }
                 let valueText = col("value")
+                guard !overflow, !splitDecimal(value: valueText, next: col("note")) else {
+                    doc.skipped.append("Zeile \(line): Arbeitsblock – Spalten verrutscht, ein Komma ohne Anführungszeichen (Dezimalkomma? 72,5 als 72.5 schreiben)")
+                    continue
+                }
                 guard var powerHours = number(valueText, line: line), powerHours > 0 else {
                     doc.skipped.append("Zeile \(line): Arbeitsblock ohne Power-Hours (value)")
                     continue
@@ -639,6 +721,10 @@ public enum PlanCSV {
                 doc.reviews.append(ReviewRecord(scope: scope, field: field, text: col("description")))
 
             case .score:
+                guard !overflow, !splitDecimal(value: col("value"), next: col("note")) else {
+                    doc.skipped.append("Zeile \(line): Kategoriewert – Spalten verrutscht, ein Komma ohne Anführungszeichen (Dezimalkomma? 72,5 als 72.5 schreiben)")
+                    continue
+                }
                 guard let key = day(from: dateText), !id.isEmpty, let value = number(col("value"), line: line) else {
                     doc.skipped.append("Zeile \(line): Kategoriewert braucht id, Datum und Wert")
                     continue
@@ -866,7 +952,14 @@ public enum PlanCSV {
     /// The CSV form of a value (P3.1): `Format.plain`, and a fourth decimal when it has exactly three
     /// ("1.1250", not "1.125") – so no reader, older builds included, takes it for a thousands dot.
     static func csvNumber(_ value: Double) -> String {
-        let text = Format.plain(value)
+        var text = Format.plain(value)
+        // Audit v12: four decimals lost "7 h 1 min" (7.0166…) and 20/3 – a backup read back showed changes and
+        // overwrote the values. Up to ten decimals when four aren't exact (no exponent: the reader refuses "1e-5").
+        if let written = Double(text), abs(written - value) > 1e-9 {
+            text = String(format: "%.10f", value)
+            while text.hasSuffix("0") { text.removeLast() }
+            if text.hasSuffix(".") { text.removeLast() }
+        }
         guard let dot = text.firstIndex(of: "."), text[text.index(after: dot)...].count == 3 else { return text }
         return text + "0"
     }
@@ -1052,12 +1145,22 @@ public enum PlanCSV {
         }
 
         var unknown: [String] = []
+        var rejected: [ItemRecord] = []
         doc.items.removeAll { item in
             guard categoryTitles[item.categoryKey] == nil else { return false }
             unknown.append("\(item.week.label) \(item.code) \u{201C}\(item.title)\u{201D}: Kategorie \(item.categoryKey) gibt es nicht")
+            rejected.append(item)
             return true
         }
         doc.skipped.append(contentsOf: unknown)
+        // Audit v12: a rejected row keeps the app's item of the same key, and a week whose item rows were all
+        // rejected is not replaced at all – before, its items were removed and its marks went to the archive.
+        doc.rejectedItems.formUnion(rejected.map(\.key))
+        let keptWeeks: Set<WeekKey> = Set(doc.items.map(\.week))
+        for week in Set(rejected.map(\.week)).subtracting(keptWeeks).sorted() where doc.plannedWeeks.contains(week) {
+            doc.plannedWeeks.remove(week)
+            doc.warnings.append("\(week.label): kein Punkt der Datei lesbar – die Punkte dieser Woche in der App bleiben, wie sie sind.")
+        }
 
         for week in doc.plannedWeeks.sorted() {
             // Since v2 a category has as many items as the week needs – no fixed ten.

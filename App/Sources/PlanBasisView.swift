@@ -1035,7 +1035,7 @@ enum PlanBasisFile {
             if url.pathExtension.lowercased() == "pdf" || data.starts(with: [0x25, 0x50, 0x44, 0x46]) {
                 return pdf(data, name: name)
             }
-            return .text(name: name, text: CSV.decode(data))
+            return .text(name: name, text: PlanCSV.decodeFile(data))
         }
     }
 

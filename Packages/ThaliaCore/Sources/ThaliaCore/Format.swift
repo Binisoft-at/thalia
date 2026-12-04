@@ -152,11 +152,20 @@ public enum Format {
             cleaned = cleaned.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
         } else if cleaned.contains(",") {
             cleaned = cleaned.replacingOccurrences(of: ",", with: ".")
-        } else if let dot = cleaned.firstIndex(of: "."), cleaned[cleaned.index(after: dot)...].count == 3, !cleaned.hasPrefix("0") {
+        } else if Format.isDotGrouped(cleaned) {
             cleaned = cleaned.replacingOccurrences(of: ".", with: "")
         }
         guard let value = Double(cleaned), value.isFinite, abs(value) < 1e12 else { return nil }
         return value
+    }
+
+    /// German grouping with dots only: "1.200", "1.200.000", "-12.500" – the first group 1–3 digits not starting
+    /// with 0, then groups of exactly three (audit v12: "1.200.000" was unreadable, "-0.500" read as -500).
+    static func isDotGrouped(_ text: String) -> Bool {
+        let unsigned: Substring = text.first == "+" || text.first == "-" ? text.dropFirst() : Substring(text)
+        let groups: [Substring] = unsigned.split(separator: ".", omittingEmptySubsequences: false)
+        guard groups.count >= 2, let head = groups.first, (1...3).contains(head.count), head.first != "0" else { return false }
+        return groups.allSatisfy { group in group.allSatisfy(\.isNumber) } && groups.dropFirst().allSatisfy { $0.count == 3 }
     }
 
     /// "7" → "07" (`width` 2), "2026" → "2026" (`width` 4): digits padded with zeros, without

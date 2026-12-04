@@ -379,10 +379,17 @@ public enum Scorer {
     /// Booked on the last day of A: applicable += missing, earned += ½·excused. A empty → nothing.
     static func bookShortfalls(items: [ItemRecord], days: [DayKey], data: WeekData, into perDay: inout [DayKey: CategoryDay]) {
         for item in items {
+            // Audit v12: a secondary item ("Nebensache") counts only once filled in – an untouched weekly quota or
+            // progress item is no shortfall (`categoryDay` already skipped its empty days).
+            if isUntouchedSecondary(item, data: data) { continue }
             let available = data.plannedDays(item).filter { !data.isExcused($0) }
             let lastDay: DayKey
             if let last = available.last {
                 lastDay = last
+            } else if data.week.days.contains(where: { item.applies(on: $0) }), data.excusedDays.isEmpty {
+                // Audit v12: scheduled, but every day is work-free for a work-only item ("Frei", "Feiertag") – like a
+                // week of excused days, not scored (it was booked as missed on Sunday).
+                continue
             } else if data.excusedDays.isEmpty {
                 // Nothing planned at all (unchanged before v8): the week's last day.
                 lastDay = days[days.count - 1]
@@ -422,10 +429,17 @@ public enum Scorer {
     /// The quota units that count half because of sick or holiday days, once the week is over:
     /// min(missing, share) – 0 while the week runs or when nothing is missing.
     public static func excusedUnits(_ item: ItemRecord, data: WeekData) -> Double {
-        guard let target = item.schedule.weeklyTarget, data.isComplete else { return 0 }
+        guard let target = item.schedule.weeklyTarget, data.isComplete, !isUntouchedSecondary(item, data: data) else { return 0 }
         guard data.plannedDays(item).contains(where: { !data.isExcused($0) }) else { return 0 }
         let used = data.week.days.filter { data.mark(item, on: $0)?.counts == true }.count
         return min(Double(max(0, target - used)), quotaShare(item, data: data))
+    }
+
+    /// A secondary item ("Nebensache") nobody filled in this week: no mark on any day and no progress value.
+    public static func isUntouchedSecondary(_ item: ItemRecord, data: WeekData) -> Bool {
+        guard item.secondary else { return false }
+        if data.week.days.contains(where: { data.recordedMark(item, on: $0) != nil }) { return false }
+        return (data.progress[item.code] ?? 0) <= 1e-9
     }
 
     /// A week counts as complete once its Sunday is over or it was closed.

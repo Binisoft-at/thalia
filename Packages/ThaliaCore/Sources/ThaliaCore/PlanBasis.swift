@@ -244,7 +244,7 @@ public struct PlanBasisLog: Equatable, Sendable {
         entries = PlanBasisLog.trimmed(f.objects("entries").map(Entry.init(fields:)))
         modifiedAt = f.date("modifiedAt") ?? entries.last?.at ?? Date(timeIntervalSince1970: 0)
         unknown = object.filter { key, value in
-            if key == "v" { return Int(value.numberValue ?? 0) > PlanBasisLog.version }
+            if key == "v" { return value.versionValue > PlanBasisLog.version }
             return !PlanBasisLog.fieldNames.contains(key)
         }
     }
@@ -254,7 +254,7 @@ public struct PlanBasisLog: Equatable, Sendable {
         var object = unknown
         object["entries"] = .array(entries.map { .object($0.object) })
         object["modifiedAt"] = .string(JSONText.timestamp(modifiedAt))
-        let stored = Int(unknown["v"]?.numberValue ?? 0)
+        let stored = unknown["v"]?.versionValue ?? 0
         object["v"] = .number(Double(max(stored, PlanBasisLog.version)))
         return JSONText.string(object)
     }

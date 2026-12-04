@@ -587,7 +587,9 @@ extension ResultProgress {
             let upToToday = facts.filter { $0.day <= today }
             progress.current = upToToday.last?.value
             let before: Double? = facts.last { $0.day < paceFrom }?.value
-            let first: Double? = result.start ?? facts.first?.value
+            // Audit v12: the start is the value at `from` (the last one before it, else the first after it) – the
+            // year's oldest value made a result of a later segment look far ahead of its pace.
+            let first: Double? = result.start ?? facts.last(where: { $0.day < from })?.value ?? facts.first(where: { $0.day >= from })?.value
             var startValue: Double? = first
             if segmentTarget != nil, let before { startValue = before }
             progress.start = startValue ?? progress.current ?? 0
