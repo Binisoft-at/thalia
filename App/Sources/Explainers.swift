@@ -529,7 +529,7 @@ struct FeatureExplainerView: View {
     private var connectedApps: some View {
         Group {
             Step(number: 1, title: "Was andere Apps liefern",
-                 text: "Theo (erledigte Aufgaben, Power-Hours), George (Workouts), Nina (Kalorien, Makros, Wasser) und Finn (Ausgaben, Vermögen) legen auf demselben Gerät kleine Tagesdateien ab. Thalia liest sie, sobald sie dort geöffnet ist, und gleicht sie über iCloud mit den anderen Geräten ab.",
+                 text: "Theo (erledigte Aufgaben, Power-Hours), George (Workouts, Cardio-Einheiten), Nina (Kalorien, Makros, Wasser) und Finn (Ausgaben, Vermögen) legen auf demselben Gerät kleine Tagesdateien ab. Thalia liest sie, sobald sie dort geöffnet ist, und gleicht sie über iCloud mit den anderen Geräten ab.",
                  example: "Einstellungen → Verbundene Apps · Theo · zuletzt gesehen")
             Step(number: 2, title: "Gerechnet, nie geschrieben",
                  text: "Thalia legt für Werte aus anderen Apps keine eigenen Einträge an. Ein verknüpfter Punkt bekommt den Haken von selbst, solange es keine eigene Markierung gibt – auch eine geleerte eigene Markierung geht vor. Ein eigener Eintrag für den Tag ersetzt den Wert aus der App.",
