@@ -65,6 +65,44 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v13 Korrekturen – Rückmeldung, Werte aus den Apps (ab Version 1.12.0)
+
+Plan: [TASKS-v13.md](TASKS-v13.md); Aufträge für die anderen Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md#neu-mit-thalia-1120-was-du-jeder-app-sagst).
+
+**Woche abschließen**
+- [ ] Woche → „Woche abschließen“: ganz oben bei den Fragen der Abschnitt „Rückmeldung“ mit dem Feld „Rückmeldung von
+      außen“. Text eintragen, schließen, wieder öffnen – der Text ist da; in „Wochenreflexion“ steht die Frage nicht
+      noch einmal.
+- [ ] Darunter „Noch offen diese Woche“: jeder Punkt „n× pro Woche“, der seine Anzahl noch nicht hat, mit „x von n“.
+      ✓ tippen → der Punkt ist am letzten freien Tag der Woche erledigt (bis heute), Hinweis mit „Widerrufen“; hat er
+      seine Anzahl, verschwindet er aus der Liste. Ohne offene Punkte fehlt der Abschnitt.
+- [ ] Wochenbericht (Teilen / PDF / Planungs-Prompt Abschnitt D) enthält die Rückmeldung.
+
+**Werte aus den Apps**
+- [ ] Einstellungen → Verbundene Apps → „Werte aus den Apps“: „Power-Hours aus Theo“ und „Ausgaben nur in Finn“, je
+      Automatisch / An / Aus, darunter der aktuelle Zustand („Gerade an – Theo hat geliefert“).
+- [ ] Liefert Theo (Automatisch): Erfassen ohne Kachel „Power-Hours“; Heute und Fokus ohne „Power-Hours erfassen“;
+      Blöcke „aus Theo“ zählen wie bisher; ältere eigene Blöcke bleiben sichtbar und änderbar. Auf „Aus“ ist alles wieder
+      da.
+- [ ] Liefert Finn (Automatisch): Erfassen ohne Kachel „Ausgabe“; „Heute im Blick“ zeigt „Finn: heute eingetragen“ ✓
+      bzw. „noch nicht eingetragen“ statt Beträgen (erst, wenn Finn „eingetragen“ liefert – Finn-Nachtrag); Ausgaben-Blatt
+      nur lesen.
+- [ ] Erfassen → „Messwert eintragen“ bietet keine Messwerte mehr an, die eine App liefert.
+- [ ] Verbundene Apps: eine Theo-Gruppe, deren Name (oder ein Teil des Pfads) einer Kategorie gleicht, steht mit
+      „Zuordnung nach Namen“ da, nicht unter „Ohne Zuordnung“; eine andere Kategorie wählen geht vor.
+
+**Planung mit ChatGPT**
+- [ ] Ziele → „Prompt kopieren“: Abschnitt C nennt unter „Verbundene Apps – Quellen für link“ die Codes der Apps der
+      letzten 30 Tage; Abschnitt A sagt, dass App-Werte verknüpft und nicht von Hand erfasst werden; E nennt die
+      Zeitraum-Regeln mit id.
+- [ ] Eine CSV mit einer `regel`-Zeile importieren: Vorschau „Zeitraum-Regeln: 1 neu“, danach steht die Regel unter
+      Planbasis → Zeitraum-Regeln; dieselbe id noch einmal mit anderem Zeitraum → „1 geändert“. Hinweis: „Widerrufen“
+      nach dem Import nimmt Regeln nicht zurück.
+
+**Tour**
+- [ ] Nach dem Update „Neu in Thalia“ mit „Rückmeldung im Wochenabschluss“ und „Werte kommen aus deinen Apps“; „Ansehen“
+      öffnet den Wochenabschluss bzw. Verbundene Apps.
+
 ## v13 Gestaltung (ab Build 61)
 
 Plan: [DESIGN-v13.md](DESIGN-v13.md). Nur Darstellung und Bedienung, keine Datenänderung. Hell und dunkel ansehen,

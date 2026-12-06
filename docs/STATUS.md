@@ -1,6 +1,30 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-04 · Arbeitsliste: [TASKS-v12.md](TASKS-v12.md), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-06 · Arbeitsliste: [TASKS-v13.md](TASKS-v13.md) (davor [TASKS-v12.md](TASKS-v12.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand v13 Korrekturen (Version 1.12.0, Tour-Version 13)
+- Anlass (6. Dez. 2026), Binis „Korrekturen v9“: Rückmeldung von außen im Wochenabschluss; was Bini bisher als
+  Aufgabe bekam, soll von selbst in der App stehen; keine eigene Messung von Power-Hours, Ausgaben und Werten – die
+  kommen aus Theo, Finn (nur „heute eingetragen“), Nina, Maria, George; eine Übersicht, was jeder App-Session zu sagen
+  ist. Plan: [TASKS-v13.md](TASKS-v13.md). `Shared/Models.swift` unverändert, CSV weiter 15 Spalten.
+- **Kern** (`d67bd2d`): Wochenfrage `rueckmeldung` (`ReflectionQuestion.feedbackField`, zuerst); `Scorer.openWeeklyItems`
+  / `dayToMark`; Zuordnung nach Namen (`CategoryNameMatch`, `Mapping.Origin.byName`, nach App und `LinkRule`; eine
+  Ignorieren-Regel sperrt sie); ref-Familie (`AppSource.isInFamily`: `frei` zählt `frei-…`); Kennzahlen `mindful_min`,
+  `training_min`, `cardio_min`; Zeilenart `regel` (Vorschau `ImportPreview.periodRules`; „Widerrufen“ nimmt Regeln nicht
+  zurück; „KW als CSV“ schreibt die Regeln der Woche als `regel`); Prompt A (verknüpfen statt eintippen, Regeln aus der
+  Planbasis als `regel`), C („Verbundene Apps – Quellen für link“, `ExchangeOverview.linkOffers`, 30 Tage), E (Regeln
+  mit id); `capture.work` / `capture.spending` (`CaptureSetting`, `CaptureMode`, `CaptureDecision` in `Capture.swift`;
+  das 30-Tage-Fenster hängt an heute, nicht an der gezeigten Woche – `WeekContext.recentInbox`); Tour 13 mit
+  „Rückmeldung im Wochenabschluss“ und „Werte kommen aus deinen Apps“ (Übungsseite mit beiden Schaltern auf „Aus“, damit
+  die Kacheln dort zu sehen sind; `-Demo` auf Automatisch). 364 Core-Tests (`V13Tests.swift`).
+- **Oberfläche** (`0552f78`): Woche abschließen „Rückmeldung“ + „Noch offen diese Woche“ (`AppModel.markOpenWeeklyItem`,
+  Widerrufen im Hinweis); Kacheln Power-Hours/Ausgabe und alle Einstiege ausgeblendet, solange die App liefert (Heute,
+  Fokus, Messwert-Blatt, Mac-Menüleiste); Ausgaben-Blatt nur lesen; „Heute im Blick“ / Mac-Seitenleiste „Finn: heute
+  eingetragen“; Verbundene Apps „Werte aus den Apps“; Bildschirmfoto `close-week-feedback`.
+- **Aufträge** an die anderen Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md#neu-mit-thalia-1120-was-du-jeder-app-sagst)
+  – Nachträge Theo (Format-Datei, Tages-Summe prüfen, Hinweistext), Finn (`habit.done` `logged`, ohne Beträge), Nina
+  (Tages-Prüfungen als `habit.done`), George (`training_min`, `cardio_min`, `frei-<art>`), ganzer Auftrag Maria (3.6).
+- Testliste: [TESTING.md](TESTING.md) „v13 Korrekturen“.
 
 ## Stand v13 – Gestaltung (Version 1.11.0, ab Build 61)
 - Anlass (4. Dez. 2026): „großes Upgrade der UI und UX auf Award-Niveau“. Plan und Abnahme:
