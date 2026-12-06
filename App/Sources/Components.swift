@@ -287,6 +287,8 @@ extension MarkCell {
     /// The sheet that records a measurement's value on a day (R9, R85).
     static func valueSheet(for measure: MeasureDefinition, context: WeekContext, day: DayKey) -> AppSheet {
         if let record = measure.record, case .work(let category) = record.source {
+            // v13 (TASKS-v13 §1.3.1): power-hours from Theo aren't captured here – Fokus shows them.
+            if context.workFromApps { return .focus(day) }
             let area: String = category.isEmpty ? measure.categoryKey : category
             return .work(WorkDraft(day: day, categoryKey: area))
         }

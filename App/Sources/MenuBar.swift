@@ -53,12 +53,8 @@ struct MenuBarContent: View {
             SyncProblemBar(compact: true)
             // v11 P2.14: the day's line needs no goal year.
             WeekReader(week: app.today.week, today: app.today, goalYear: false) { context in
-                MenuBarStatus(context: context, day: app.today)
+                captureContent(context)
             }
-            Divider()
-            workSection
-            Divider()
-            expenseSection
             confirmationRow
             Divider()
             HStack {
@@ -79,6 +75,28 @@ struct MenuBarContent: View {
         }
         // Areas and "recent" combos from other devices (R96).
         .onChange(of: app.syncTick) { _, _ in reload() }
+    }
+
+    /// The day's status, then power-hours and a spending – v13 (TASKS-v13 §1.3): neither while a connected app
+    /// delivers it (Theo the power-hours, Finn the spending: then Finn's "eingetragen").
+    private func captureContent(_ context: WeekContext) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MenuBarStatus(context: context, day: app.today)
+            if !context.workFromApps {
+                Divider()
+                workSection
+            }
+            if !context.spendingInFinn {
+                Divider()
+                expenseSection
+            } else if let logged = context.finnLogged(on: app.today) {
+                Divider()
+                Label(GlanceText.finnLine(logged, day: app.today, today: app.today),
+                      systemImage: logged ? "checkmark.circle.fill" : "circle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     /// v11 P4.7: "1 PH · Wofür" with "Widerrufen" while its toast is current – then it goes by itself.

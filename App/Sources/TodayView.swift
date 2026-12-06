@@ -1284,7 +1284,14 @@ struct CategoryPage: View {
                 }
                 // v10 (§1.5.3): computed from another app, read only – "Übernehmen" makes an own block of it.
                 DerivedWorkRows(context: context, day: day, category: category)
-                NewWorkRow(categoryKey: category.key, day: day)
+                if context.workFromApps {
+                    // v13 (TASKS-v13 §1.3.1): no "Power-Hours erfassen" – Theo delivers them; own blocks stay above.
+                    Label("Power-Hours kommen aus Theo", systemImage: "arrow.left.arrow.right")
+                        .font(.rowDetail)
+                        .foregroundStyle(.secondary)
+                } else {
+                    NewWorkRow(categoryKey: category.key, day: day)
+                }
             } header: {
                 Text("Power-Hours heute")
             }
@@ -1392,7 +1399,8 @@ struct CategoryPage: View {
                 Button("Messwert anlegen", systemImage: "ruler") {
                     app.sheet = .editMeasure(nil, day.week, categoryKey: category.key)
                 }
-                if category.goalKey == "3" {
+                // v13 (TASKS-v13 §1.3.1): not while power-hours come from Theo.
+                if category.goalKey == "3" && !context.workFromApps {
                     Button("Power-Hours mit Ergebnis und nächstem Schritt", systemImage: "bolt") {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: category.key))
                     }
@@ -2255,7 +2263,8 @@ struct MeasureInput: View {
                 Text(value.map { Format.powerHours($0) } ?? "0 PH")
                     .font(.system(.callout, design: .rounded).weight(.bold))
                     .monospacedDigit()
-                if offersWorkButton {
+                // v13 (TASKS-v13 §1.3.1): no "Erfassen" while power-hours come from Theo.
+                if offersWorkButton && !context.workFromApps {
                     Button {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: workCategory))
                     } label: {
@@ -3173,6 +3182,40 @@ struct ExpenseInputRow: View {
     }
 
     var body: some View {
+        if context.spendingInFinn && editedEntry == nil {
+            finnRow
+        } else {
+            inputRow
+        }
+    }
+
+    /// v13 (TASKS-v13 §1.3.2): spending is entered in Finn – no amount field; Finn's "eingetragen" instead of amounts.
+    /// Own older spendings stay below and open here again when tapped.
+    private var finnRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(measure.title)
+                .font(.body.weight(.medium))
+            Spacer(minLength: 6)
+            Label(GlanceText.finnStatus(context.finnLogged(on: day), day: day, today: context.today),
+                  systemImage: context.finnLogged(on: day) == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Button {
+                app.sheet = .expenses(day)
+            } label: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Alle Ausgaben der Woche")
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private var inputRow: some View {
         let total: Double = context.dayValue(measure, on: day) ?? 0
         let isEditing: Bool = editedEntry != nil
         VStack(alignment: .leading, spacing: 8) {

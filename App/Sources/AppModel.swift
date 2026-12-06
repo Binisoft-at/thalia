@@ -1081,6 +1081,18 @@ final class AppModel {
         setMark(Mark.cycle(current), item: item, day: day)
     }
 
+    /// v13 (TASKS-v13 §1.1.2): "✓" in "Woche abschließen → Noch offen diese Woche" – Erledigt on the latest free day of
+    /// the week that fits the item (up to today, in a past week up to Sunday; `WeekContext.dayToMark`). A toast with
+    /// Undo; a mark that wasn't there goes again (no empty own mark hides a connected app's ✓, v11 P2.5).
+    func markOpenWeeklyItem(_ item: ItemRecord, week context: WeekContext) {
+        guard let day = context.dayToMark(item, today: context.today),
+              let planItem = context.items.first(where: { $0.code == item.code }) else { return }
+        let previous: [MarkSnapshot] = store.setMarks(.done, items: [planItem], day: day)
+        toasts.show("✓ \(item.title) · \(day.weekday.short)", symbol: "checkmark.circle.fill") { [weak self] in
+            self?.store.restoreMarks(previous)
+        }
+    }
+
     /// Power-hours always with an area and what they were for (K1); a toast with Undo (R13).
     func addPowerHours(_ powerHours: Double, categoryKey: String, task: String, day: DayKey,
                        result: String = "", nextStep: String = "") {
@@ -1570,6 +1582,13 @@ final class AppModel {
             sidebar = .week
             selectedWeek = today.week.adding(weeks: -1)
             sheet = .closeWeek(today.week.adding(weeks: -1))
+        case "close-week-feedback":
+            // v13 (TASKS-v13 §1.1.2): the running week's closing, scrolled to "Rückmeldung" and "Noch offen diese
+            // Woche" (`CloseWeekForm`).
+            tab = .week
+            sidebar = .week
+            selectedWeek = today.week
+            sheet = .closeWeek(today.week)
         case "import":
             sheet = .importPlan(prompt: true)
         case "work":

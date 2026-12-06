@@ -37,6 +37,8 @@ struct CloseWeekForm: View {
     @State private var confirmsReopen = false
     /// v13: counts closings that don't celebrate – the hero gives the haptic of a celebrating one itself.
     @State private var quietCloses = 0
+    /// v13 (TASKS-v13 §1.1.2): counts the ✓ of "Noch offen diese Woche" – a light impact each (the row may go at once).
+    @State private var openMarks = 0
 
     private var week: WeekKey { context.week }
     private var next: WeekKey { week.adding(weeks: 1) }
@@ -92,7 +94,17 @@ struct CloseWeekForm: View {
                         close(proxy)
                     }
                 }
+                .task { await showFeedbackForScreenshot(proxy) }
         }
+    }
+
+    /// v13: the CI screenshot `close-week-feedback` opens the running week scrolled to "Rückmeldung" and "Noch offen
+    /// diese Woche" (demo only).
+    private func showFeedbackForScreenshot(_ proxy: ScrollViewProxy) async {
+        guard app.launch.isDemo, !app.isSandbox, app.launch.screen == "close-week-feedback" else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: .top) }
     }
 
     private func form(_ proxy: ScrollViewProxy) -> some View {
@@ -112,26 +124,13 @@ struct CloseWeekForm: View {
                 .buttonStyle(.borderless)
             }
 
+            // v13 (TASKS-v13 §1.1.2): the feedback from outside first, then what is still open this week.
+            feedbackSection
+            openWeeklySection
+
             Section {
-                ForEach(ReflectionQuestion.week) { question in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(question.question).font(.subheadline.weight(.semibold))
-                        TextField(question.hint, text: binding(question.id), axis: .vertical)
-                            .lineLimit(1...8)
-                        if let other = changedElsewhere(question.id) {
-                            // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
-                            HStack(spacing: 8) {
-                                Label("Am anderen Gerät geändert", systemImage: "arrow.triangle.2.circlepath")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Color.statusOrange)
-                                Spacer(minLength: 6)
-                                Button("Übernehmen") { takeOver(question.id, text: other) }
-                                    .font(.caption.weight(.semibold))
-                                    .buttonStyle(.borderless)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
+                ForEach(reflectionQuestions) { question in
+                    questionRow(question)
                 }
             } header: {
                 SectionHeader("Wochenreflexion")
@@ -210,6 +209,95 @@ struct CloseWeekForm: View {
         .unsavedInput(answers != loadedAnswers, in: app)
         // v13: every closing answers with a success haptic; a celebrating one gets it from `HeroCard` (not twice).
         .sensoryFeedback(.success, trigger: quietCloses)
+        .sensoryFeedback(.impact(weight: .light), trigger: openMarks)
+    }
+
+    // MARK: Rückmeldung (v13, TASKS-v13 §1.1)
+
+    /// The weekly question asked in "Rückmeldung" (`ReflectionQuestion.feedbackField`) – stored like every other week
+    /// question, shown only there.
+    private var feedbackQuestion: ReflectionQuestion? {
+        ReflectionQuestion.week.first { $0.id == ReflectionQuestion.feedbackField }
+    }
+
+    /// The week questions of "Wochenreflexion" – without the feedback, which has its own section.
+    private var reflectionQuestions: [ReflectionQuestion] {
+        ReflectionQuestion.week.filter { $0.id != ReflectionQuestion.feedbackField }
+    }
+
+    /// One week question with its field; "Am anderen Gerät geändert" when another device saved meanwhile.
+    private func questionRow(_ question: ReflectionQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(question.question).font(.subheadline.weight(.semibold))
+            TextField(question.hint, text: binding(question.id), axis: .vertical)
+                .lineLimit(1...8)
+            if let other = changedElsewhere(question.id) {
+                // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
+                HStack(spacing: 8) {
+                    Label("Am anderen Gerät geändert", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.statusOrange)
+                    Spacer(minLength: 6)
+                    Button("Übernehmen") { takeOver(question.id, text: other) }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderless)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// "Rückmeldung": what someone close told you this week and the next step – the first thing the next
+    /// planning reads (the week report's first question).
+    @ViewBuilder
+    private var feedbackSection: some View {
+        if let question = feedbackQuestion {
+            Section {
+                questionRow(question)
+                    .id(CloseWeekForm.feedbackAnchor)
+            } header: {
+                SectionHeader("Rückmeldung")
+            } footer: {
+                InfoNote("Ein, zwei Sätze genügen – sie gehen in die nächste Planung.",
+                         detail: "Ein, zwei Sätze genügen – sie gehen in die nächste Planung. Die Rückmeldung steht im Wochenbericht, im PDF und in der Sicherung.")
+            }
+        }
+    }
+
+    /// The scroll anchor of "Rückmeldung" (CI screenshot `close-week-feedback`).
+    static let feedbackAnchor = "feedback"
+
+    /// "Noch offen diese Woche": the n×-per-week items still short of their count – a ✓ marks one done on the latest
+    /// free day of the week, without going to that day. Hidden when nothing is open.
+    @ViewBuilder
+    private var openWeeklySection: some View {
+        let open: [OpenWeeklyEntry] = openWeeklyEntries
+        if !open.isEmpty {
+            Section {
+                ForEach(open) { entry in
+                    OpenWeeklyRow(entry: entry) {
+                        openMarks += 1
+                        withAnimation(Motion.tap) { app.markOpenWeeklyItem(entry.record, week: context) }
+                    }
+                }
+            } header: {
+                SectionHeader("Noch offen diese Woche")
+            } footer: {
+                InfoNote("✓ trägt den Punkt am letzten freien Tag der Woche ein.",
+                         detail: "✓ trägt den Punkt als erledigt am letzten Tag der Woche ein, der noch frei ist – bis heute, in einer vergangenen Woche bis Sonntag. Ändern lässt er sich wie jede Markierung im Tag oder in der Woche.")
+            }
+        }
+    }
+
+    /// The open items with their count ("1 von 3") and the day a ✓ goes to.
+    private var openWeeklyEntries: [OpenWeeklyEntry] {
+        context.openWeeklyItems.compactMap { record -> OpenWeeklyEntry? in
+            guard let item = context.items.first(where: { $0.code == record.code }) else { return nil }
+            let quota = context.quotaProgress(item)
+            let count: String = quota.map { "\($0.done) von \($0.target)" } ?? ""
+            let day: DayKey? = context.dayToMark(record, today: context.today)
+            return OpenWeeklyEntry(record: record, count: count, day: day)
+        }
     }
 
     // MARK: Reflection from another device (v11 P5.16)
@@ -612,6 +700,79 @@ private struct GoalScoreRing: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+/// v13 (TASKS-v13 §1.1.2): an n×-per-week item still short of its count – "1 von 3" and the day a ✓ goes to (nil when
+/// no day of the week is free any more).
+private struct OpenWeeklyEntry: Identifiable {
+    let record: ItemRecord
+    let count: String
+    let day: DayKey?
+    var id: String { record.key }
+}
+
+/// v13: a row of "Noch offen diese Woche" – key, title, "1 von 3 · ✓ für So", and the ✓ (its symbol bounces; the form
+/// gives the light impact, since the row goes once the count is reached).
+private struct OpenWeeklyRow: View {
+    let entry: OpenWeeklyEntry
+    let onMark: () -> Void
+    @State private var taps = 0
+    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 40
+
+    init(entry: OpenWeeklyEntry, onMark: @escaping () -> Void) {
+        self.entry = entry
+        self.onMark = onMark
+    }
+
+    /// Erledigt's readable colour (asset "MarkDoneText", R44).
+    private var doneTint: Color { Optional(Mark.done).textColor }
+
+    /// "1 von 3 · ✓ für So"; without a free day "1 von 3 · kein Tag mehr frei".
+    private var detail: String {
+        var parts: [String] = []
+        if !entry.count.isEmpty { parts.append(entry.count) }
+        if let day = entry.day {
+            parts.append("✓ für \(day.weekday.short)")
+        } else {
+            parts.append("kein Tag mehr frei")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            KeyBadge(key: entry.record.categoryKey)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(entry.record.title)
+                    .font(.rowTitle)
+                    .lineLimit(2)
+                Text(detail)
+                    .font(.rowMeta)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: Space.s)
+            if let day = entry.day {
+                Button {
+                    taps += 1
+                    onMark()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(doneTint)
+                        .symbolEffect(.bounce, value: taps)
+                        .frame(width: buttonSize, height: buttonSize)
+                        .background(Color.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Erledigt am \(day.weekday.name)")
+                .accessibilityHint("Trägt \(entry.record.title) als erledigt ein")
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 

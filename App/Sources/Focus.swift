@@ -48,19 +48,24 @@ struct FocusPage: View {
     var body: some View {
         WeekReader(week: week, today: app.today) { context in
             FocusContent(context: context, day: day, onEdit: { draft = $0 }, onShowWeek: { week = $0 })
+                .toolbar {
+                    // v13 (TASKS-v13 §1.3.1): no "Power-Hours erfassen" while they come from Theo.
+                    if !context.workFromApps {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                draft = WorkDraft(day: day)
+                            } label: {
+                                Label("Power-Hours erfassen", systemImage: "plus")
+                            }
+                        }
+                    }
+                }
         }
         .navigationTitle("Fokus · \(week.label)")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .principal) {
                 weekSwitcher
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    draft = WorkDraft(day: day)
-                } label: {
-                    Label("Power-Hours erfassen", systemImage: "plus")
-                }
             }
         }
         .sheet(item: $draft) { editing in
@@ -256,10 +261,14 @@ struct FocusContent: View {
     private func areaRow(_ measure: MeasureDefinition, keys: [String]) -> some View {
         let key: String = workCategory(measure)
         let draft = WorkDraft(day: day, categoryKey: key)
-        return AreaRow(context: context, measure: measure, day: day, today: app.today,
-                       tint: FocusContent.areaColor(key, among: keys), topics: topics(for: key)) {
-            onEdit(draft)
+        let edit: (WorkDraft) -> Void = onEdit
+        // v13 (TASKS-v13 §1.3.1): an area opens no capture while power-hours come from Theo.
+        var open: (() -> Void)? = nil
+        if !context.workFromApps {
+            open = { edit(draft) }
         }
+        return AreaRow(context: context, measure: measure, day: day, today: app.today,
+                       tint: FocusContent.areaColor(key, among: keys), topics: topics(for: key), onOpen: open)
     }
 
     private func entryRow(_ block: WorkBlock, keys: [String]) -> some View {
@@ -431,56 +440,66 @@ private struct AreaRow: View {
     let today: DayKey
     let tint: Color
     let topics: String
-    let onOpen: () -> Void
+    /// Opens the capture for the area; nil shows the row only (v13: power-hours from Theo).
+    let onOpen: (() -> Void)?
 
     var body: some View {
-        Button(action: onOpen) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(measure.title)
-                        .font(.cardTitle)
-                    Spacer(minLength: 6)
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text(status)
-                            .font(.callout.weight(.semibold))
-                            .multilineTextAlignment(.trailing)
-                            .foregroundStyle(statusColor)
-                        if let amounts {
-                            // v13: the amounts roll when they change.
-                            Text(amounts)
-                                .font(.rowMeta)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .contentTransition(.numericText())
-                        }
+        if let onOpen {
+            Button(action: onOpen) {
+                content
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Öffnet die Erfassung")
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(measure.title)
+                    .font(.cardTitle)
+                Spacer(minLength: 6)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(status)
+                        .font(.callout.weight(.semibold))
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(statusColor)
+                    if let amounts {
+                        // v13: the amounts roll when they change.
+                        Text(amounts)
+                            .font(.rowMeta)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
                     }
                 }
-                if let pace, pace.target > 0 {
-                    GoalBar(fraction: pace.fraction, expected: expectedFraction(pace), reached: shownStatus(pace) == .reached, tint: tint)
-                }
-                if let dayLine {
-                    Text(dayLine)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if let hint = scaledHint {
-                    // v8: "4,8 statt 8 PH – 2 Tage krank".
-                    Text("Ziel \(hint)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if !topics.isEmpty {
-                    Text(topics)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
             }
-            .padding(.vertical, 2)
-            .contentShape(.rect)
+            if let pace, pace.target > 0 {
+                GoalBar(fraction: pace.fraction, expected: expectedFraction(pace), reached: shownStatus(pace) == .reached, tint: tint)
+            }
+            if let dayLine {
+                Text(dayLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let hint = scaledHint {
+                // v8: "4,8 statt 8 PH – 2 Tage krank".
+                Text("Ziel \(hint)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if !topics.isEmpty {
+                Text(topics)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Öffnet die Erfassung")
+        .padding(.vertical, 2)
+        .contentShape(.rect)
     }
 
     private var pace: Pace? { context.pace(for: measure) }

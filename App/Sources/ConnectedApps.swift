@@ -22,11 +22,25 @@ enum ConnectedAppsTexts {
     static let empty = "Noch keine verbundene App gesehen"
     static let emptyDetail = "Sobald eine Binisoft-App auf diesem Gerät etwas für Thalia bereitlegt, erscheint sie hier."
     static let unassignedFooter = "Kategorie wählen: Power-Hours und Aufgaben dieser Gruppe zählen dann dort. Abgeschlossene Wochen vor dem aktuellen Abschnitt bleiben, wie sie waren."
-    static let mappingsFooter = "„Zuordnung aus …“ wurde in der anderen App gewählt und geht vor; dort ändern. „Zuordnung in Thalia“ lässt sich hier ändern oder entfernen."
+    static let mappingsFooter = "„Zuordnung aus …“ wurde in der anderen App gewählt und geht vor; dort ändern. „Zuordnung in Thalia“ lässt sich hier ändern oder entfernen. „Zuordnung nach Namen“: die Gruppe heißt wie eine Kategorie – eine Wahl hier geht vor."
     static let arrivalsFooter = "Nur zum Ansehen – geändert wird in der App, aus der es kommt."
     static let catalogFooter = "Andere Apps lesen daraus Ziele, Kategorien, Messwerte und Ergebnisse – nur die Namen, keine Werte und kein Fortschritt. So lässt sich dort eine Thalia-Kategorie wählen."
     static let demoFooter = "Beispieldaten der Quelle „Demo“ – hier liest Thalia keine anderen Apps."
     static let watchFooter = "Thalia sieht beim Start nach, wenn sie nach vorne kommt, alle 5 Minuten, solange sie offen ist, nach dem iCloud-Abgleich, am Tageswechsel und wenn eine andere App Neues meldet."
+
+    // v13 (TASKS-v13 §1.3): "Werte aus den Apps".
+    static let valuesSummary = "Was eine App liefert, erfasst du hier nicht mehr."
+    static let valuesFooter = "Was eine App liefert, erfasst du hier nicht mehr: Erfassen, Heute und Fokus zeigen dann kein „Power-Hours erfassen“ bzw. keine „Ausgabe“. Eigene ältere Einträge bleiben sichtbar und lassen sich ändern. „Automatisch“ schaltet ein, sobald die App in den letzten 30 Tagen etwas geliefert hat. Gilt auf allen Geräten."
+    static let workExplanation = "Erledigte Aufgaben in Theo zählen als Power-Hours."
+    static let spendingExplanation = "„Heute im Blick“ zeigt, ob du heute in Finn eingetragen hast."
+    static let finnWithoutLogged = "Finn liefert noch kein „eingetragen“ – dafür braucht Finn ein Update."
+
+    /// The effective state under a picker: "Gerade an – Theo hat geliefert", "An – von dir gewählt" ….
+    static func captureState(mode: CaptureMode, isOn: Bool, app name: String) -> String {
+        if mode == .on { return "An – von dir gewählt" }
+        if mode == .off { return "Aus – von dir gewählt" }
+        return isOn ? "Gerade an – \(name) hat geliefert" : "Gerade aus – \(name) hat in 30 Tagen nichts geliefert"
+    }
 
     /// "Mo, 16. Nov., 18:04"
     static func stamp(_ date: Date) -> String {
@@ -121,6 +135,13 @@ struct ConnectedAppsData {
     var problems: [String] = []
     /// The monitor reads the App Group on this device (the real store on iPhone, iPad and Mac).
     var isWatching = false
+    /// v13 (TASKS-v13 §1.3): "Werte aus den Apps" – the chosen modes (synced) and what they mean now.
+    var workMode: CaptureMode = .auto
+    var spendingMode: CaptureMode = .auto
+    var workFromApps = false
+    var spendingInFinn = false
+    /// Finn delivers "heute eingetragen" (`WeekContext.finnLogged` isn't nil).
+    var finnDeliversLogged = false
 
     @MainActor
     static func load(_ app: AppModel) -> ConnectedAppsData {
@@ -135,6 +156,13 @@ struct ConnectedAppsData {
         data.lastRead = app.exchangeMonitor?.lastRead
         data.problems = app.exchangeMonitor?.lastProblems ?? []
         data.isWatching = app.exchangeMonitor != nil
+        data.workMode = store.captureSetting(.work)
+        data.spendingMode = store.captureSetting(.spending)
+        // The running week says what the modes mean now ("Automatisch": the last 30 days).
+        let week: WeekContext = store.weekContext(for: app.today.week, today: app.today, goalYear: false)
+        data.workFromApps = week.workFromApps
+        data.spendingInFinn = week.spendingInFinn
+        data.finnDeliversLogged = week.finnLogged(on: app.today) != nil
         return data
     }
 
@@ -172,6 +200,7 @@ struct ConnectedAppsView: View {
                          symbol: "app.connected.to.app.below.fill")
                     .listRowBackground(Color.clear)
             }
+            valuesSection
             sourcesContent
             arrivalsSection
             catalogSection
@@ -183,6 +212,41 @@ struct ConnectedAppsView: View {
         .task { reload() }
         .task(id: app.syncTick) { if loaded { reload() } }
         .task { await followMonitor() }
+    }
+
+    // MARK: Werte aus den Apps (v13, TASKS-v13 §1.3)
+
+    /// Power-hours from Theo and spending in Finn: Automatisch / An / Aus (synced, `capture.work`, `capture.spending`),
+    /// each with a line on what it does and what holds now.
+    private var valuesSection: some View {
+        Section {
+            CaptureModeRow(title: "Power-Hours aus Theo", explanation: ConnectedAppsTexts.workExplanation,
+                           state: ConnectedAppsTexts.captureState(mode: data.workMode, isOn: data.workFromApps, app: "Theo"),
+                           isOn: data.workFromApps, selection: captureBinding(.work))
+            CaptureModeRow(title: "Ausgaben nur in Finn", explanation: ConnectedAppsTexts.spendingExplanation,
+                           state: ConnectedAppsTexts.captureState(mode: data.spendingMode, isOn: data.spendingInFinn, app: "Finn"),
+                           isOn: data.spendingInFinn, selection: captureBinding(.spending))
+            if data.spendingInFinn && !data.finnDeliversLogged {
+                Label(ConnectedAppsTexts.finnWithoutLogged, systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            SectionHeader("Werte aus den Apps")
+        } footer: {
+            InfoNote(ConnectedAppsTexts.valuesSummary, detail: ConnectedAppsTexts.valuesFooter)
+        }
+    }
+
+    private func captureBinding(_ setting: CaptureSetting) -> Binding<CaptureMode> {
+        Binding(
+            get: { setting == .work ? data.workMode : data.spendingMode },
+            set: { mode in
+                app.store.setCaptureSetting(setting, mode)
+                app.refreshConnectedApps()
+                reload()
+            }
+        )
     }
 
     // MARK: Sources
@@ -244,7 +308,14 @@ struct ConnectedAppsView: View {
 
     @ViewBuilder
     private func mappingRow(_ mapping: ExchangeSourceSummary.Mapping, summary: ExchangeSourceSummary) -> some View {
-        if mapping.origin == .thalia {
+        if mapping.origin == .byName {
+            // v13 (TASKS-v13 §1.2.1): matched by the category's name – a choice here becomes a mapping in Thalia,
+            // which goes first.
+            CategoryChoiceRow(title: mapping.title, detail: mapping.originLabel, selection: mapping.categoryKey,
+                              placeholder: "Kategorie wählen", categories: data.categories, needsCheck: mapping.needsCheck) { key in
+                map(source: summary.source, ref: mapping.ref, title: mapping.title, categoryKey: key)
+            }
+        } else if mapping.origin == .thalia {
             CategoryChoiceRow(title: mapping.title, detail: mapping.originLabel, selection: mapping.categoryKey,
                               placeholder: "Kategorie wählen", categories: data.categories, needsCheck: mapping.needsCheck) { key in
                 map(source: summary.source, ref: mapping.ref, title: mapping.title, categoryKey: key)
@@ -495,6 +566,46 @@ struct CategoryChoiceRow: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.orange)
                 }
+            }
+        }
+    }
+}
+
+/// v13 (TASKS-v13 §1.3): one of "Werte aus den Apps" – Automatisch / An / Aus, a line on what it does, and what holds
+/// now in the status colour ("Gerade an – Theo hat geliefert").
+struct CaptureModeRow: View {
+    let title: String
+    let explanation: String
+    let state: String
+    let isOn: Bool
+    @Binding var selection: CaptureMode
+
+    init(title: String, explanation: String, state: String, isOn: Bool, selection: Binding<CaptureMode>) {
+        self.title = title
+        self.explanation = explanation
+        self.state = state
+        self.isOn = isOn
+        _selection = selection
+    }
+
+    private var stateColor: Color { isOn ? Color.statusGreen : Color.secondary }
+    private var stateSymbol: String { isOn ? "checkmark.circle.fill" : "circle" }
+
+    var body: some View {
+        Picker(selection: $selection) {
+            Text("Automatisch").tag(CaptureMode.auto)
+            Text("An").tag(CaptureMode.on)
+            Text("Aus").tag(CaptureMode.off)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(explanation)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Label(state, systemImage: stateSymbol)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(stateColor)
             }
         }
     }
@@ -1276,6 +1387,9 @@ enum TourShowcase {
         case "connected-apps": return .connectedApps
         // v12: the Planbasis on the practice data (its demo sections and rule).
         case "plan-basis": return .planBasis
+        // v13: "Rückmeldung" and "Noch offen diese Woche" in the practice week's closing; "Werte aus den Apps".
+        case "feedback": return .closeWeek(day.week)
+        case "app-values": return .connectedApps
         default: return nil
         }
     }

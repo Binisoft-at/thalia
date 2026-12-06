@@ -539,7 +539,7 @@ struct FeatureExplainerView: View {
                  text: "Thalia legt für Werte aus anderen Apps keine eigenen Einträge an. Ein verknüpfter Punkt bekommt den Haken von selbst, solange es keine eigene Markierung gibt – auch eine geleerte eigene Markierung geht vor. Ein eigener Eintrag für den Tag ersetzt den Wert aus der App.",
                  example: "✓ ⇄ George · Push")
             Step(number: 3, title: "Power-Hours aus Theo",
-                 text: "Sie stehen in Heute „aus Theo“ und zählen für das Wochenziel. „Übernehmen“ macht einen eigenen Eintrag daraus, der den aus Theo ersetzt. Gruppen ohne Kategorie stehen unter „Ohne Zuordnung“ – in Theo oder unter Einstellungen → Verbundene Apps eine Kategorie wählen.",
+                 text: "Sie stehen in Heute „aus Theo“ und zählen für das Wochenziel. „Übernehmen“ macht einen eigenen Eintrag daraus, der den aus Theo ersetzt. Heißt eine Gruppe wie eine Kategorie, ordnet Thalia sie von selbst zu („Zuordnung nach Namen“); sonst steht sie unter „Ohne Zuordnung“ – in Theo oder unter Einstellungen → Verbundene Apps eine Kategorie wählen.",
                  example: "1,5 PH · Arbeit/Kunden · aus Theo · Übernehmen")
             Step(number: 4, title: "Messwerte verbinden",
                  text: "Messwert bearbeiten → „Quelle“ → „Verbundene App“ → App → Art → Eintrag. Ausgaben aus Finn erscheinen in der Ausgabenliste „aus Finn – in Finn ändern“; eigene Ausgaben kommen dazu. Vermögen, Sparquote und Kontostände zählen für ein Ergebnis (Art „Zielwert“), nicht als Messwert – ein Kontostand immer für ein bestimmtes Konto.",
@@ -551,6 +551,8 @@ struct FeatureExplainerView: View {
                 Text("• Nur auf iPhone, iPad und Mac, auf demselben Gerät wie die andere App; die Watch zeigt die Werte nach dem Abgleich.")
                 Text("• Eine abgeschlossene Woche vor dem aktuellen Abschnitt ändert sich durch späte Meldungen nicht.")
                 Text("• „Thalia-Katalog bereitstellen“ zeigt anderen Apps nur Namen von Zielen, Kategorien, Messwerten und Ergebnissen – keine Werte.")
+                // v13 (TASKS-v13 §1.3): what the apps deliver isn't captured in Thalia.
+                Text("• „Werte aus den Apps“: Liefert Theo Power-Hours oder Finn „eingetragen“, erfasst du sie nicht mehr in Thalia – eigene ältere Einträge bleiben.")
             }
             .font(.subheadline)
             .thaliaCard()

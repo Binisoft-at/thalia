@@ -340,14 +340,27 @@ struct MeasurePicker: View {
     let day: DayKey
     @State private var chosen: String?
 
+    /// v13 (TASKS-v13 §1.3.5): what a connected app delivers isn't entered here – measures with an app as source, the
+    /// power-hours while they come from Theo and the spending while it is entered in Finn. An own entry stays possible
+    /// in the week (it goes first, as before).
+    private var enterable: [MeasureDefinition] {
+        context.measures.filter { measure in
+            guard let record = context.record(measure) else { return true }
+            if record.source.appSource != nil { return false }
+            if record.isWork && context.workFromApps { return false }
+            if record.isExpense && context.spendingInFinn { return false }
+            return true
+        }
+    }
+
     /// Due on the day and counted per day.
     private var todays: [MeasureDefinition] {
-        context.measures.filter { context.applies($0, on: day) && $0.record?.period != .week }
+        enterable.filter { context.applies($0, on: day) && $0.record?.period != .week }
     }
 
     /// Weekly ones and those not due on the day.
     private var thisWeek: [MeasureDefinition] {
-        context.measures.filter { !context.applies($0, on: day) || $0.record?.period == .week }
+        enterable.filter { !context.applies($0, on: day) || $0.record?.period == .week }
     }
 
     /// "Heute", or the shown day's short label when the sheet records on another day (R41).
@@ -378,6 +391,10 @@ struct MeasurePicker: View {
         .overlay {
             if context.measures.isEmpty {
                 ContentUnavailableView("Keine Messwerte", systemImage: "ruler", description: Text("Der Wochenplan legt die Messwerte fest."))
+            } else if today.isEmpty && week.isEmpty {
+                // v13: every value of the week comes from a connected app.
+                ContentUnavailableView("Alles kommt aus deinen Apps", systemImage: "arrow.left.arrow.right",
+                                       description: Text("Die Messwerte dieser Woche liefern deine verbundenen Apps – hier ist nichts einzutragen."))
             }
         }
         .navigationTitle("Messwert eintragen")
@@ -673,16 +690,24 @@ struct MeasureForm: View {
                 }
                 .buttonStyle(.plain)
             }
-            Button {
-                workDraft = WorkDraft(day: day, categoryKey: workArea)
-            } label: {
-                Label("Power-Hours erfassen", systemImage: "bolt.fill")
+            if !context.workFromApps {
+                Button {
+                    workDraft = WorkDraft(day: day, categoryKey: workArea)
+                } label: {
+                    Label("Power-Hours erfassen", systemImage: "bolt.fill")
+                }
             }
         } header: {
             Text("Power-Hours \(day.shortLabel)")
         } footer: {
-            InfoNote("Aus den Power-Hours im Bereich \(workArea).",
-                     detail: "Dieser Wert kommt aus den Power-Hours im Bereich \(workArea) – jeder Eintrag mit „Wofür“. Ein Tipp auf einen Eintrag ändert ihn.")
+            if context.workFromApps {
+                // v13 (TASKS-v13 §1.3.1): power-hours come from Theo; own older entries stay and can be changed.
+                InfoNote("Power-Hours kommen aus Theo.",
+                         detail: "Power-Hours kommen aus Theo – jede erledigte Aufgabe zählt mit ihrer Schätzung im Bereich \(workArea). Eigene ältere Einträge bleiben und lassen sich mit einem Tipp ändern.")
+            } else {
+                InfoNote("Aus den Power-Hours im Bereich \(workArea).",
+                         detail: "Dieser Wert kommt aus den Power-Hours im Bereich \(workArea) – jeder Eintrag mit „Wofür“. Ein Tipp auf einen Eintrag ändert ihn.")
+            }
         }
     }
 
@@ -1896,23 +1921,11 @@ struct ThaliaCreateSheet: View {
     var body: some View {
         // R41: every option records on the day the app shows; the title names it when it isn't today.
         let day: DayKey = app.captureDay
-        let all: [CreateOption] = options(day: day)
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    CaptureTileGrid(options: all.filter(\.isFeatured))
-                    CaptureRowList(options: all.filter { !$0.isFeatured })
-                    if let footnote {
-                        // v13 (S1): the shortcuts fold into one line.
-                        InfoNote("Tastaturkürzel fürs Erfassen", detail: footnote, symbol: "keyboard")
-                            .padding(.horizontal, Space.xs)
-                    }
-                }
-                .padding(Space.l)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+            // v13 (TASKS-v13 §1.3): the week knows whether power-hours come from Theo and spending from Finn.
+            WeekReader(week: day.week, today: app.today, goalYear: false) { context in
+                content(options(day: day, context: context))
             }
-            .background(Color.surfaceBackground)
             .navigationTitle(captureTitle("Erfassen", day: day, today: app.today))
             .inlineNavigationTitle()
             .toolbar {
@@ -1922,6 +1935,38 @@ struct ThaliaCreateSheet: View {
             }
         }
         .thaliaSheetFrame(width: 520, height: 640)
+    }
+
+    private func content(_ all: [CreateOption]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                CaptureTileGrid(options: all.filter(\.isFeatured))
+                CaptureRowList(options: all.filter { !$0.isFeatured })
+                if let footnote {
+                    // v13 (S1): the shortcuts fold into one line.
+                    InfoNote("Tastaturkürzel fürs Erfassen", detail: footnote, symbol: "keyboard")
+                        .padding(.horizontal, Space.xs)
+                }
+            }
+            .padding(Space.l)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color.surfaceBackground)
+    }
+
+    /// v13 (TASKS-v13 §1.3.1, §1.3.2): what the apps deliver has no tile – "Power-Hours" while they come from Theo,
+    /// "Ausgabe" while spending is entered in Finn (Einstellungen → Verbundene Apps → "Werte aus den Apps").
+    private func hiddenOptions(_ context: WeekContext) -> Set<String> {
+        var hidden: Set<String> = []
+        if context.workFromApps { hidden.insert("ph") }
+        if context.spendingInFinn { hidden.insert("expense") }
+        return hidden
+    }
+
+    private func options(day: DayKey, context: WeekContext) -> [CreateOption] {
+        let hidden: Set<String> = hiddenOptions(context)
+        return options(day: day).filter { !hidden.contains($0.id) }
     }
 
     /// The four tiles (Power-Hours, Ausgabe, Messwert eintragen, Notiz), then the list – v11 P5.10: what is entered

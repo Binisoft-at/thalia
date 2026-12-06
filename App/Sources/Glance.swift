@@ -465,6 +465,24 @@ enum GlanceText {
         "Ausgaben \(Format.euro(today ?? 0)) heute · \(Format.euro(week ?? 0)) Woche"
     }
 
+    /// v13 (TASKS-v13 §1.3.2): Finn's "eingetragen" instead of amounts – "heute eingetragen" / "noch nicht eingetragen";
+    /// another day "eingetragen" / "nicht eingetragen".
+    static func finnWords(_ logged: Bool, day: DayKey, today: DayKey) -> String {
+        if logged { return day == today ? "heute eingetragen" : "eingetragen" }
+        return day < today ? "nicht eingetragen" : "noch nicht eingetragen"
+    }
+
+    /// "Finn: heute eingetragen" / "Finn: noch nicht eingetragen".
+    static func finnLine(_ logged: Bool, day: DayKey, today: DayKey) -> String {
+        "Finn: " + finnWords(logged, day: day, today: today)
+    }
+
+    /// The Finn line, or "Ausgaben in Finn" while Finn delivers no "eingetragen" (nil).
+    static func finnStatus(_ logged: Bool?, day: DayKey, today: DayKey) -> String {
+        guard let logged else { return "Ausgaben in Finn" }
+        return finnLine(logged, day: day, today: today)
+    }
+
     /// v8: "Krank – zählt nicht"; "Krank/Urlaub – zählt nicht" without the type.
     static func excusedLine(_ type: String) -> String {
         let name: String = DayTypes.isExcused(type) ? WeekContext.excusedName(for: type) : "Krank/Urlaub"
@@ -534,8 +552,16 @@ struct GlanceTiles: View {
             GlanceTile(symbol: "bolt", title: "Fokus", value: focusValue, detail: focusDetail) {
                 open(.focus)
             }
-            GlanceTile(symbol: "eurosign.circle", title: "Ausgaben", value: expensesValue, detail: expensesDetail) {
-                open(.expenses)
+            if context.spendingInFinn {
+                // v13 (TASKS-v13 §1.3.2): spending is entered in Finn – "eingetragen" instead of amounts; nothing while
+                // Finn doesn't deliver it yet.
+                if let logged = context.finnLogged(on: day) {
+                    finnTile(logged)
+                }
+            } else {
+                GlanceTile(symbol: "eurosign.circle", title: "Ausgaben", value: expensesValue, detail: expensesDetail) {
+                    open(.expenses)
+                }
             }
             GlanceTile(symbol: "target", title: "Wochenziele", value: targetsValue, detail: targetsDetail) {
                 open(.weeklyGoals)
@@ -547,6 +573,17 @@ struct GlanceTiles: View {
 
     private func open(_ route: GlanceRoute) {
         route.open(day: day, app: app, navigator: navigator)
+    }
+
+    /// v13: "Finn ✓ heute eingetragen" / "Finn – noch nicht eingetragen"; opens the (read-only) Ausgaben.
+    private func finnTile(_ logged: Bool) -> some View {
+        let symbol: String = logged ? "checkmark.circle" : "circle"
+        let value: String = logged ? "✓" : "–"
+        let detail: String = GlanceText.finnWords(logged, day: day, today: context.today)
+        return GlanceTile(symbol: symbol, title: "Finn", value: value, detail: detail) {
+            open(.expenses)
+        }
+        .accessibilityLabel(GlanceText.finnLine(logged, day: day, today: context.today))
     }
 
     private var focusValue: String {
@@ -1009,7 +1046,16 @@ private struct SidebarGlanceText: View {
             } content: {
                 Text(focusLine)
             }
-            if let expenses = context.expenseMeasure {
+            if context.spendingInFinn {
+                // v13 (TASKS-v13 §1.3.2): Finn's "eingetragen" instead of amounts; nothing while Finn doesn't deliver it.
+                if let logged = context.finnLogged(on: day) {
+                    SidebarLink(help: "Ausgaben öffnen") {
+                        app.sheet = .expenses(day)
+                    } content: {
+                        Text(GlanceText.finnLine(logged, day: day, today: context.today))
+                    }
+                }
+            } else if let expenses = context.expenseMeasure {
                 SidebarLink(help: "Ausgaben öffnen") {
                     app.sheet = .expenses(day)
                 } content: {

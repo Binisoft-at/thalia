@@ -80,29 +80,56 @@ struct ExpensesContent: View {
         .unsavedInput(!amount.isEmpty || !what.isEmpty, in: app)
     }
 
+    /// v13 (TASKS-v13 §1.3.2): spending is entered in Finn – the sheet only shows; an own older spending can still be
+    /// changed (a tap on it opens the fields).
+    private var readOnly: Bool { context.spendingInFinn }
+
+    @ViewBuilder
     private var missingMeasure: some View {
-        ContentUnavailableView {
-            Label("Kein Ausgaben-Messwert", systemImage: "eurosign.circle")
-        } description: {
-            Text("Diese Woche hat keinen Messwert in €. Leg ihn an – er gilt dann auch für die nächsten Wochen.")
-        } actions: {
-            Button("„Ausgaben“ anlegen") {
-                _ = app.store.expenseMeasure(week: day.week, create: true)
+        if readOnly {
+            ContentUnavailableView {
+                Label("Ausgaben in Finn", systemImage: "arrow.left.arrow.right")
+            } description: {
+                Text(finnDescription)
             }
-            .thaliaPrimaryAction()
+        } else {
+            ContentUnavailableView {
+                Label("Kein Ausgaben-Messwert", systemImage: "eurosign.circle")
+            } description: {
+                Text("Diese Woche hat keinen Messwert in €. Leg ihn an – er gilt dann auch für die nächsten Wochen.")
+            } actions: {
+                Button("„Ausgaben“ anlegen") {
+                    _ = app.store.expenseMeasure(week: day.week, create: true)
+                }
+                .thaliaPrimaryAction()
+            }
         }
+    }
+
+    /// "Du trägst Ausgaben in Finn ein. Finn: heute eingetragen."
+    private var finnDescription: String {
+        let base: String = "Du trägst Ausgaben in Finn ein – Thalia zeigt hier nur noch."
+        guard let logged = context.finnLogged(on: day) else { return base }
+        return base + " " + GlanceText.finnLine(logged, day: day, today: app.today) + "."
     }
 
     private func content(_ measure: MeasureDefinition) -> some View {
         List {
-            inputSection(measure)
+            if readOnly {
+                finnSection
+                if editing != nil {
+                    inputSection(measure)
+                }
+            } else {
+                inputSection(measure)
+            }
             overviewSection(measure)
             weekSection(measure)
             purposeSection(measure)
         }
         .compactListSections()
         .onAppear {
-            if editing == nil { focus = .amount }
+            if editing == nil && !readOnly { focus = .amount }
         }
         .task(id: "\(measure.code)|\(day.string)") {
             loadSuggestions(measure)
@@ -114,6 +141,21 @@ struct ExpensesContent: View {
     }
 
     // MARK: Sections
+
+    /// v13: instead of "Neue Ausgabe" while spending is entered in Finn – Finn's "eingetragen" for the day.
+    private var finnSection: some View {
+        Section {
+            if let logged = context.finnLogged(on: day) {
+                Label(GlanceText.finnLine(logged, day: day, today: app.today),
+                      systemImage: logged ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(logged ? Color.statusGreen : Color.secondary)
+            }
+        } footer: {
+            InfoNote("Ausgaben trägst du in Finn ein.",
+                     detail: "Ausgaben trägst du in Finn ein – Thalia zeigt hier nur noch, was da ist. Eigene ältere Ausgaben bleiben und lassen sich mit einem Tipp ändern. Umstellen: Einstellungen → Verbundene Apps → „Ausgaben nur in Finn“.",
+                     symbol: "arrow.left.arrow.right")
+        }
+    }
 
     /// "Neue Ausgabe": day, amount, what for, suggestions, add (R31, R32, R41); "Sichern" while
     /// a spending is being changed (R46).
