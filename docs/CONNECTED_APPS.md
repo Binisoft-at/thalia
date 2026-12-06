@@ -2,13 +2,268 @@
 
 Ab Thalia 1.9.0 liefern andere Binisoft-Apps Thalia automatisch Daten: Theo erledigte Aufgaben und Power-Hours, George
 Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – ab Thalia 1.10.0 auch Kontostände, nach
-1.11.0 (59) auch die Cardio-Teile von George-Workouts (`cardio.done`). Diese
+1.11.0 (59) auch die Cardio-Teile von George-Workouts (`cardio.done`); ab Thalia 1.12.0 auch Maria (Sitzungen und
+achtsame Minuten), Ninas Tages-Prüfungen, Georges Minuten und Finns „heute eingetragen“. Diese
 Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je App einen Auftrag zum Einfügen in deren
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
-Inhalt: [1. So funktioniert es](#1-so-funktioniert-es) · [2. Deine Aufgaben](#2-deine-aufgaben) ·
+Inhalt: [Neu mit 1.12.0: Was du jeder App sagst](#neu-mit-thalia-1120-was-du-jeder-app-sagst) ·
+[1. So funktioniert es](#1-so-funktioniert-es) · [2. Deine Aufgaben](#2-deine-aufgaben) ·
 [3. Aufträge für die anderen Apps](#3-aufträge-für-die-anderen-apps) · [4. Für Entwickler: was wo liegt](#4-für-entwickler-was-wo-liegt) ·
 [5. Offene Fragen](#5-offene-fragen)
+
+## Neu mit Thalia 1.12.0: Was du jeder App sagst
+
+Ab Thalia 1.12.0 trägst du in Thalia keine Werte mehr ein, die eine andere App schon kennt: Power-Hours kommen aus
+Theo, aus Finn nur „heute eingetragen“ (keine Beträge), Werte und Haken aus Nina, Maria und George – automatisch zum
+richtigen Tag. Thalia blendet dafür ihre eigene Power-Hours- und Ausgaben-Erfassung aus, sobald die App liefert
+(Einstellungen → Verbundene Apps → „Werte aus den Apps“). Gruppen ordnet Thalia selbst nach gleichem Namen zu, und
+der Planungs-Prompt nennt ChatGPT die Codes aller Apps, so dass ChatGPT die Punkte jede Woche selbst verknüpft.
+Plan: [TASKS-v13.md](TASKS-v13.md).
+
+| App | Was sie Thalia dann liefert | Was du in ihren Chat kopierst |
+|---|---|---|
+| **Theo** | erledigte Aufgaben und Power-Hours je Tag (wie bisher) – Thalia ordnet jetzt selbst nach Namen zu | [Nachtrag Theo](#nachtrag-theo) (kurz: Format-Datei, Prüfung der Tages-Summe, ein Hinweistext) |
+| **Finn** | **nur „heute eingetragen“** – keine Beträge | [Nachtrag Finn](#nachtrag-finn) |
+| **Nina** | Kalorien, Makros, Wasser, Gewicht (wie bisher) **und neu die Tages-Prüfungen** („Protein-Ziel erreicht“, „Kalorien im Zielbereich“, „Nach Plan“, „Tag erfasst“) | [Nachtrag Nina](#nachtrag-nina) |
+| **George** | Workouts und Cardio (wie bisher) **und neu Trainings- und Cardio-Minuten je Tag**, freie Workouts nach Art | [Nachtrag George](#nachtrag-george) |
+| **Maria** | **neu:** jede Sitzung nach Art (z. B. „Pause“, „Meditation“) und achtsame Minuten je Tag | [ganzer Auftrag 3.6](#36-maria) |
+
+So gehst du vor:
+
+1. **Thalia 1.12.0** aus TestFlight auf allen Geräten installieren (iPhone, iPad, Mac; die Watch über die
+   Watch-App des iPhones).
+2. **Je App einen Block kopieren** – von der ersten bis zur letzten Zeile – und in den Chat dieser App einfügen. Ein Block
+   = ein Auftrag. Die Reihenfolge der Apps ist egal.
+3. **Nach ihren Builds:** die neuen Versionen auf demselben iPhone installieren, jede App einmal öffnen, danach Thalia.
+   In Finn die Betrags-Zeilen aus lassen.
+4. Mehr nicht: die nächste Wochenplanung mit ChatGPT verknüpft die Punkte von selbst (z. B. „In Finn eingetragen“ mit
+   `app:finn:habit=logged`, eine Pause mit `app:maria:habit=kind-break`).
+
+### Nachtrag Theo
+
+````markdown
+# Nachtrag: Theo und Thalia 1.12.0 (Binisoft-Austausch, Format v1)
+
+Dieser Nachtrag ergänzt den schon umgesetzten Auftrag „Theo liefert Thalia Daten“. Arbeite nach dem Binisoft-Handbuch
+und den Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale Prüfung vor dem Push, Version
+erhöhen, TestFlight, am Ende ein kurzer Bericht. Bei Unklarem: fragen, nicht raten.
+
+## Worum es geht
+
+Bini trägt in Thalia ab Version 1.12.0 keine Werte mehr von Hand ein, die eine andere Binisoft-App schon kennt. Thalia
+holt sie aus dem Austausch und ordnet sie dem passenden Tag zu. Für Theo heißt das: **Theo ist die einzige Quelle für Power-Hours.** Thalia blendet ihre eigene Power-Hours-Erfassung aus, sobald Theo `ph` liefert, und zählt Theos Werte je Tag. Gruppen ohne „Thalia-Kategorie“ ordnet Thalia jetzt selbst nach dem Namen zu (der ganze Pfad oder ein Teil davon gleich einem Kategorie-Titel; Groß/klein und Umlaute egal).
+
+## 1. Format-Datei erneuern
+
+`ExchangeFormat.swift` unverändert von
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+übernehmen und die eigene Kopie ersetzen. Es sind nur Zusätze (Kennzahlen `mindful_min`, `training_min`,
+`cardio_min`), das Format bleibt v1. Hatte die Kopie eigene Anpassungen, diese wieder einsetzen und im Bericht nennen.
+
+## 2. Prüfen: die Power-Hours eines Tages stimmen
+
+Die Summe der `ph`-Tatsachen eines Tages muss genau die Power-Hours ergeben, die Theo für diesen Tag selbst zeigt –
+gleiche Zählung, auch für eingerückte Aufgaben und für die abgehakten Kopien laufender Aufgaben. Dafür einen Test mit
+neutralen Beispieldaten (ein Tag mit Gruppe, Untergruppe, eingerückter Aufgabe, laufender Aufgabe). Weicht etwas ab:
+Theos eigene Anzeige gilt, die Tatsachen anpassen.
+
+## 3. Kleiner Text im Gruppen-Editor
+
+Unter „Thalia-Kategorie“ der Hinweis: „Ohne Wahl ordnet Thalia nach gleichem Namen zu.“ Die Auswahl bleibt und geht
+vor.
+
+## 4. Schalter
+
+„An Thalia liefern“ bleibt Standard an (synchronisiert). Prüfen, dass das auch nach einem Update so ist.
+
+## Regeln
+
+- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz.
+- Öffentliches Repo: keine persönlichen Daten in Code, Tests oder Doku – neutrale Beispiele.
+- Nie auf der Watch schreiben, nie aus Demo- oder In-Memory-Speichern, nichts aus Apple Health.
+- ids, `ref`s und Tage, die es schon gibt, bleiben gleich. Was nicht genannt ist, bleibt, wie es ist.
+
+## Bericht
+
+Version und Build; ob die Tages-Summen schon stimmten oder was angepasst wurde (mit Testname).
+````
+
+### Nachtrag Finn
+
+````markdown
+# Nachtrag: Finn und Thalia 1.12.0 (Binisoft-Austausch, Format v1)
+
+Dieser Nachtrag ergänzt den schon umgesetzten Auftrag „Finn liefert Thalia Daten“. Arbeite nach dem Binisoft-Handbuch
+und den Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale Prüfung vor dem Push, Version
+erhöhen, TestFlight, am Ende ein kurzer Bericht. Bei Unklarem: fragen, nicht raten.
+
+## Worum es geht
+
+Bini trägt in Thalia ab Version 1.12.0 keine Werte mehr von Hand ein, die eine andere Binisoft-App schon kennt. Thalia
+holt sie aus dem Austausch und ordnet sie dem passenden Tag zu. Für Finn heißt das: **Bini will in Thalia keine Beträge sehen, nur ob heute in Finn eingetragen wurde.**
+
+## 1. Format-Datei erneuern
+
+`ExchangeFormat.swift` unverändert von
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+übernehmen und die eigene Kopie ersetzen. Es sind nur Zusätze (Kennzahlen `mindful_min`, `training_min`,
+`cardio_min`), das Format bleibt v1. Hatte die Kopie eigene Anpassungen, diese wieder einsetzen und im Bericht nennen.
+
+## 2. „Heute eingetragen“ als `habit.done`
+
+- An jedem Tag, an dem Bini in Finn **von Hand** mindestens eine Buchung angelegt hat, eine Tatsache: `kind`
+  `habit.done`, `ref` `logged`, `refTitle` „In Finn eingetragen“, `id` `logged-JJJJ-MM-TT`, `origin` `"app"`, `at`
+  die erste solche Buchung des Tages. **Kein `value`, keine `currency`, kein Betrag, kein Titel.**
+- Der Tag ist der Tag des **Anlegens** (`Transaction.createdAt` in der Zeitzone des Geräts), nicht das Buchungsdatum –
+  wer heute die Ausgabe von gestern nachträgt, hat heute eingetragen.
+- „Von Hand“ = Herkunft manuell, Watch, Widget oder Kurzbefehl; nicht Import, Bank-Abgleich oder wiederkehrende
+  Buchungen. Gelöschte Buchungen zählen nicht (die Tagesdatei wird wie immer neu geschrieben).
+- Nur eigene Buchungen, nicht die anderer Personen eines geteilten Haushalts.
+
+## 3. Schalter
+
+Neue Zeile ganz oben in Einstellungen → „Thalia“: „Ob du heute eingetragen hast (ohne Beträge)“ – **Standard an**,
+unabhängig von den Betrags-Zeilen (die bleiben Standard aus; die Euro-Prüfung gilt nur für sie). Gespeichert im
+synchronisierten `Member.thalia` (`ThaliaShare`) als neues Feld, beim Lesen tolerant: fehlt es (ältere Fassung), gilt
+an. Keine Schemaänderung. Daneben wie bei den anderen Zeilen „→ Thalia: …“. `source.json` → `refs`:
+`{"id":"logged","title":"In Finn eingetragen","kind":"habit"}`.
+
+Was Thalia daraus macht: „Heute im Blick“ zeigt „Finn: heute eingetragen“ statt Beträgen; ein Punkt mit
+`link` `app:finn:habit=logged` bekommt den Haken von selbst.
+
+## 4. Tests
+
+Eine von Hand angelegte Buchung heute ergibt eine Tatsache für heute, auch mit Buchungsdatum gestern; eine importierte
+oder wiederkehrende ergibt keine; zwei Buchungen an einem Tag ergeben eine Tatsache; Schalter aus ergibt keine; ein
+`Member` ohne das neue Feld liest sich mit „an“; die Tatsache hat kein `value` und keine `currency`.
+
+## Regeln
+
+- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz.
+- Öffentliches Repo: keine persönlichen Daten in Code, Tests oder Doku – neutrale Beispiele.
+- Nie auf der Watch schreiben, nie aus Demo- oder In-Memory-Speichern, nichts aus Apple Health.
+- ids, `ref`s und Tage, die es schon gibt, bleiben gleich. Was nicht genannt ist, bleibt, wie es ist.
+
+## Bericht
+
+Version und Build; wie Finn die Herkunft einer Buchung erkennt; dass keine Beträge in der Tatsache stehen.
+````
+
+### Nachtrag Nina
+
+````markdown
+# Nachtrag: Nina und Thalia 1.12.0 (Binisoft-Austausch, Format v1)
+
+Dieser Nachtrag ergänzt den schon umgesetzten Auftrag „Nina liefert Thalia Daten“. Arbeite nach dem Binisoft-Handbuch
+und den Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale Prüfung vor dem Push, Version
+erhöhen, TestFlight, am Ende ein kurzer Bericht. Bei Unklarem: fragen, nicht raten.
+
+## Worum es geht
+
+Bini trägt in Thalia ab Version 1.12.0 keine Werte mehr von Hand ein, die eine andere Binisoft-App schon kennt. Thalia
+holt sie aus dem Austausch und ordnet sie dem passenden Tag zu. Für Nina heißt das: **Nina liefert neben den Tageswerten auch ihre Tages-Prüfungen** – so kann ein Punkt wie „Protein-Ziel erreicht“ in Thalia von selbst den Haken bekommen.
+
+## 1. Format-Datei erneuern
+
+`ExchangeFormat.swift` unverändert von
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+übernehmen und die eigene Kopie ersetzen. Es sind nur Zusätze (Kennzahlen `mindful_min`, `training_min`,
+`cardio_min`), das Format bleibt v1. Hatte die Kopie eigene Anpassungen, diese wieder einsetzen und im Bericht nennen.
+
+## 2. Tages-Prüfungen als `habit.done`
+
+Die Prüfungen, die Nina schon selbst rechnet (Adherence), je Tag als eigene Tatsache – **nur wenn erfüllt**:
+
+| `ref` | `refTitle` | erfüllt, wenn |
+|---|---|---|
+| `logged` | Tag erfasst | der Tag ist erfasst (`isLogged`) |
+| `kcal_in_band` | Kalorien im Zielbereich | `isKcalInBand` |
+| `protein_target` | Protein-Ziel erreicht | `isProteinReached` |
+| `on_plan` | Nach Plan | `isOnPlan` |
+| `water_target` | Wasser-Ziel erreicht | nur, wenn Nina ein Wasser-Ziel kennt und es erreicht ist |
+
+`kind` `habit.done`, `id` `<ref>-JJJJ-MM-TT`, `origin` `"app"`, kein `value`. Pausierte Tage: keine. Ändert sich ein
+Tag später (Mahlzeit nachgetragen), wird seine Tagesdatei wie immer neu geschrieben – eine Prüfung, die nicht mehr
+erfüllt ist, fehlt dann und ist für Thalia entfernt. `source.json` → `refs`: die fünf (bzw. vier) mit
+`"kind":"habit"`. Die bestehenden Kennzahlen bleiben unverändert; der Schalter „An Thalia liefern“ gilt auch hierfür.
+
+Was Thalia daraus macht: `app:nina:habit=protein_target` gibt einem verknüpften Punkt ✓ „⇄ Nina · Protein-Ziel
+erreicht“; `app:nina:habit=logged` zählt erfasste Tage.
+
+## 3. Tests
+
+Ein erfasster Tag im Zielbereich ergibt `logged`, `kcal_in_band`, `protein_target`, `on_plan`; ein Tag ohne Erfassung
+keine; ein pausierter Tag keine; nach einer nachgetragenen Mahlzeit über dem Bereich fehlt `kcal_in_band` und `on_plan`.
+
+## Regeln
+
+- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz.
+- Öffentliches Repo: keine persönlichen Daten in Code, Tests oder Doku – neutrale Beispiele.
+- Nie auf der Watch schreiben, nie aus Demo- oder In-Memory-Speichern, nichts aus Apple Health.
+- ids, `ref`s und Tage, die es schon gibt, bleiben gleich. Was nicht genannt ist, bleibt, wie es ist.
+
+## Bericht
+
+Version und Build; welche Prüfungen geliefert werden (ob es ein Wasser-Ziel gibt).
+````
+
+### Nachtrag George
+
+````markdown
+# Nachtrag: George und Thalia 1.12.0 (Binisoft-Austausch, Format v1)
+
+Dieser Nachtrag ergänzt den schon umgesetzten Auftrag „George liefert Thalia Daten“. Arbeite nach dem Binisoft-Handbuch
+und den Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale Prüfung vor dem Push, Version
+erhöhen, TestFlight, am Ende ein kurzer Bericht. Bei Unklarem: fragen, nicht raten.
+
+## Worum es geht
+
+Bini trägt in Thalia ab Version 1.12.0 keine Werte mehr von Hand ein, die eine andere Binisoft-App schon kennt. Thalia
+holt sie aus dem Austausch und ordnet sie dem passenden Tag zu. Für George heißt das: **Trainingsminuten kommen aus George**, und freie Workouts lassen sich nach Art verknüpfen.
+
+## 1. Format-Datei erneuern
+
+`ExchangeFormat.swift` unverändert von
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+übernehmen und die eigene Kopie ersetzen. Es sind nur Zusätze (Kennzahlen `mindful_min`, `training_min`,
+`cardio_min`), das Format bleibt v1. Hatte die Kopie eigene Anpassungen, diese wieder einsetzen und im Bericht nennen.
+
+## 2. Minuten je Tag (`value`)
+
+- `training_min` (Trainingsminuten, Summe, `unit` `"min"`): die Dauer aller in George abgeschlossenen Workouts des
+  Tages in ganzen Minuten – die Dauer, die George selbst anzeigt (ohne Pausen, wenn George sie so führt). Tag wie bei
+  `workout.done` (Ende des Workouts). `id` `training_min-JJJJ-MM-TT`, `ref` `training_min`, `metric` `training_min`.
+- `cardio_min` (Cardio-Minuten, Summe, `"min"`): davon die Cardio-Minuten – der Cardio-Teil eines Workouts mit Teilen
+  und Workouts, die George selbst als Cardio führt. `id` `cardio_min-JJJJ-MM-TT`, `ref` und `metric` `cardio_min`.
+- Nur an Tagen mit mehr als 0 Minuten. Workouts aus Apple Health zählen nie (wie bei `workout.done`).
+- Der Schalter „An Thalia liefern“ gilt auch hierfür; kein neuer Schalter.
+
+## 3. Freie Workouts nach Art
+
+Hat ein Workout ohne Vorlage in George eine Art (Sportart, Aktivität), dann `ref` `frei-<art>` statt `frei` – `<art>`
+stabil, klein, nur `a–z`, `0–9`, `-` (z. B. `frei-tennis`, `frei-laufen`), `refTitle` „Frei · <Name der Art>“.
+Ohne Art bleibt `frei`. `source.json` → `refs`: `frei` und jede vorkommende `frei-<art>` mit `"kind":"workout"`.
+Thalia ab 1.12.0 zählt mit `app:george:workout=frei` weiter **alle** freien Workouts (auch `frei-…`), mit
+`app:george:workout=frei-tennis` nur diese Art. Kennt George bei freien Workouts keine Art: diesen Abschnitt weglassen
+und im Bericht sagen.
+
+## 4. Tests
+
+Minuten eines Tages mit zwei Workouts (eines mit Kraft- und Cardio-Teil); ein Workout aus Apple Health zählt nicht;
+Tag ohne Workout ergibt keine Tatsache; `frei-<art>` für ein freies Workout mit Art, `frei` ohne Art; ids stabil.
+
+## Regeln
+
+- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz.
+- Öffentliches Repo: keine persönlichen Daten in Code, Tests oder Doku – neutrale Beispiele.
+- Nie auf der Watch schreiben, nie aus Demo- oder In-Memory-Speichern, nichts aus Apple Health.
+- ids, `ref`s und Tage, die es schon gibt, bleiben gleich. Was nicht genannt ist, bleibt, wie es ist.
+
+## Bericht
+
+Version und Build; welche Dauer George nimmt; ob freie Workouts eine Art haben und welche refs es gibt (nur Anzahl).
+````
 
 ## 1. So funktioniert es
 
@@ -125,7 +380,9 @@ Reihenfolge einhalten – Schritte 1–3 zuerst.
 6. **Zuordnen:** in Theo im Gruppen-Editor „Thalia-Kategorie“ wählen (dafür muss Thalia auf diesem Gerät einmal offen
    gewesen sein, „Thalia-Katalog bereitstellen“ an) – und/oder in Thalia unter Einstellungen → Verbundene Apps →
    „Ohne Zuordnung“ je Gruppe die Kategorie. Theos Wahl geht vor; „Zuordnung prüfen“ beachten.
-   **Nicht doppelt erfassen:** Sobald Theo Power-Hours liefert, sie nicht mehr zusätzlich in Thalia eintragen – ein
+   Ab Thalia 1.12.0 ordnet Thalia eine Gruppe ohne Wahl selbst der Kategorie mit gleichem Namen zu („Zuordnung nach
+   Namen“) – die Auswahl braucht es nur noch, wenn die Namen verschieden sind.
+   **Nicht doppelt erfassen:** Ab Thalia 1.12.0 blendet Thalia die eigene Erfassung dafür von selbst aus. Sobald Theo Power-Hours liefert, sie nicht mehr zusätzlich in Thalia eintragen – ein
    eigener Block und der Block „aus Theo“ für dieselbe Arbeit zählen beide. Dasselbe gilt für Ausgaben, sobald Finn sie
    liefert (eigene Ausgaben kommen zu Finns Zeilen dazu). Beim ersten Nachsehen kommen bis zu 62 Tage zurück an, und
    abgeschlossene Wochen des laufenden Abschnitts werden neu gewertet: was du dort schon von Hand eingetragen hast,
@@ -2359,6 +2616,9 @@ verwendet“):
 | `savings_rate` | last | % | Sparquote |
 | `body_weight_kg` | last | kg | Gewicht |
 | `account_balance` | last | € | Kontostand (ab Thalia 1.10.0) |
+| `mindful_min` | sum | min | Achtsame Minuten (ab Thalia 1.12.0) |
+| `training_min` | sum | min | Trainingsminuten (ab Thalia 1.12.0) |
+| `cardio_min` | sum | min | Cardio-Minuten (ab Thalia 1.12.0) |
 
 `account_balance` ist der Stand eines Kontos oder einer Kontogruppe am Ende des Tages: `ref` = id des Kontos bzw. der
 Gruppe, `refTitle` = ihr Name, eine Tatsache je Konto. Thalia liest ihn nur für ein bestimmtes Konto
@@ -2725,6 +2985,539 @@ Am Ende kurz: was gebaut ist und wo (Dateien), Version, Tests und Prüfungen; di
 tun muss (z. B. Schalter einschalten, Zuordnung wählen); offene Fragen.
 ````
 
+### 3.6 Maria
+
+Neu mit Thalia 1.12.0 – erst einfügen, wenn Thalia 1.12.0 auf `main` ist (die Kennzahl `mindful_min` steht
+dann in `ExchangeFormat.swift`).
+
+````markdown
+# Auftrag: Maria liefert Thalia Daten (Binisoft-Austausch, Format v1, ab Thalia 1.12.0)
+
+Dieser Auftrag ist vollständig – alles Nötige steht hier, kein anderes Repo muss gelesen werden. Arbeite in diesem Repo
+(Maria) nach dem Binisoft-Handbuch und den Regeln des Repos (HOW_WE_WORK, CONVENTIONS, SETUP_CHECKLIST): zuerst ein
+kurzer Plan in `docs/`, die Logik im Core-Paket mit Tests unter Linux, lokale Prüfung vor dem Push, Version erhöhen,
+am Ende ein Bericht (§12). Bei Unklarem: fragen, nicht raten.
+
+## 1. Worum es geht
+
+Thalia ist Binis Planer für Wochenpläne und Jahresziele (ebenfalls eine Binisoft-App). Ab Thalia 1.9.0 können andere
+Binisoft-Apps Thalia automatisch Tatsachen liefern: erledigte Aufgaben, Power-Hours, Workouts, Tageswerte, Ausgaben.
+Maria schreibt dafür kleine JSON-Dateien in die gemeinsame App Group. Thalia liest sie auf demselben Gerät, legt sie
+in ihren eigenen iCloud-Eingang und **rechnet** daraus Werte – Thalia legt dafür nie eigene Einträge an, und Binis eigene
+Einträge in Thalia gewinnen immer. Maria liest von Thalia nur einen Katalog mit Thalias Struktur (§7). Keine App
+ändert die Daten der anderen; es gibt kein Netz, keinen Server, keine Berechtigungsabfrage.
+
+## 2. Was Maria liefert
+
+`Maria` ist hier **Maria** (Anzeigename und Ordner `Maria/exchange/`), die Quellen-id **`maria`**.
+
+- **Eine `habit.done` je abgeschlossener Sitzung** (`SessionLog` mit `completed == true`; abgebrochene nicht):
+  `id` `session-<uuid>` (die synchronisierte `uuid` des Protokolls), `ref` `kind-<kindRaw>` (die Übungsart, z. B.
+  `kind-meditation`, `kind-breathing`, `kind-break`), `refTitle` der deutsche Name der Art (Tabelle unten), `title` der
+  Titel der Übung, falls es einen gibt, `at` der Start der Sitzung. Der **Tag** ist der Kalendertag des Starts (eine
+  Sitzung über Mitternacht gehört zum Tag, an dem sie begann). Kein `value`.
+- **Eine `value` je Tag mit der Kennzahl `mindful_min`** (Achtsame Minuten, `agg: sum`): die Summe der Dauer aller
+  abgeschlossenen Sitzungen des Tages in Minuten (`durationSeconds / 60`, auf eine Nachkommastelle gerundet), **ohne
+  die Art `sleep`** (Schlaf-Klänge laufen stundenlang und sind keine Übung). `id` `mindful_min-JJJJ-MM-TT`, `ref`
+  `mindful_min`, `metric` `mindful_min`, `unit` `"min"`. Nur an Tagen mit mehr als 0 Minuten.
+- Keine „Thalia-Kategorie“ (§7 nur lesen, nichts anbieten): Sitzungen sind gezählte Dinge, Bini verknüpft sie in Thalia
+  über `ref`.
+- `source.json` → `refs`: **jede** Art als `{"id":"kind-<kindRaw>","title":"<deutscher Name>","kind":"habit"}` –
+  alle zwölf, auch solche ohne Sitzung, damit sie sich in Thalia schon vor der ersten Sitzung verknüpfen lassen.
+- Einstellungen: Abschnitt „Thalia“ mit dem Schalter „An Thalia liefern“, **Standard an**, synchronisiert. In Maria
+  ändern sich gespeicherte `@Model`-Eigenschaften nie – den Schalter darum in einem vorhandenen
+  Einstellungs-Datensatz (JSON) oder in `NSUbiquitousKeyValueStore` ablegen, nicht in `UserDefaults` und nicht als neues
+  Feld.
+- Nur Sitzungen, die in Maria selbst erfasst wurden – nichts aus Apple Health (schreibt Maria Achtsamkeitsminuten nach
+  Health, kommen sie nie zurück in den Austausch).
+
+| `kindRaw` | `refTitle` |
+|---|---|
+| `meditation` | Meditation |
+| `breathing` | Atmung |
+| `mindfulness` | Achtsamkeit |
+| `body_scan` | Body-Scan |
+| `prayer` | Gebet |
+| `break` | Pause |
+| `anchor` | Anker |
+| `sleep` | Schlaf |
+| `focus` | Fokus |
+| `movement` | Bewegung |
+| `timer` | Timer |
+| `custom` | Eigene Übung |
+
+Hat Maria schon deutsche Namen für die Arten, diese nehmen (und im Bericht nennen). Eine neue Art später: einfach als
+weiterer `kind-<kindRaw>` dazu.
+
+Was Thalia daraus macht (ab Thalia 1.12.0): `app:maria:habit` zählt alle Sitzungen eines Tages,
+`app:maria:habit=kind-break` nur die Pausen – ein verknüpfter Punkt bekommt ✓ „⇄ Maria · Pause“; `app:maria:mindful_min`
+zeigt die Minuten des Tages. Ältere Thalia-Versionen behalten `mindful_min` als „nicht verwendet“. Thalias Planungs-Prompt
+nennt ChatGPT diese Codes, sobald Maria geliefert hat – Bini muss nichts von Hand verknüpfen.
+
+## 3. Weg und Ordner
+
+- App Group **`group.at.binisoft.shared`** (alle Binisoft-Apps haben sie). Laut Handbuch §6 liegen dort nur kleine
+  Ereignisse und Zusammenfassungen, nie die Daten der App selbst.
+- Ordner von Maria: `<Group>/Maria/exchange/` – der Ordnername ist der Anzeigename „Maria“, genau wie
+  `AppGroupFolder.url(appName: "Maria")` aus BinisoftKit (ohne BinisoftKit:
+  `FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.at.binisoft.shared")?
+  .appendingPathComponent("Maria")`; am Mac beides erst nach der Entitlement-Prüfung, §8). Darin:
+  - `source.json` – Herzschlag und Verzeichnis der stabilen ids (§6)
+  - `days/JJJJ-MM-TT.json` – eine Datei je Tag (§4, §5)
+- Maria schreibt **nur** in seinen eigenen Ordner. Thalia schreibt nur `<Group>/Thalia/exchange/catalog.json`;
+  Maria liest ihn nur.
+- Die App Group ist ein Ordner **auf einem Gerät**. Thalia sieht nur Dateien, die auf demselben Gerät geschrieben wurden.
+  Darum schreibt Maria auf **jedem iPhone, iPad und Mac**, auf dem es läuft – immer aus dem eigenen synchronisierten
+  Speicher, so dass jedes Gerät denselben Inhalt schreibt. Thalia legt jede Tagesdatei in ihren iCloud-Eingang; ab da
+  sehen alle Geräte mit Thalia die Werte.
+- **Nie auf der Apple Watch** – dort weder lesen noch schreiben (`#if !os(watchOS)`). Was auf der Watch erfasst wird,
+  kommt über den Sync von Maria auf iPhone/iPad/Mac und von dort in die Tagesdatei.
+- **Nur aus dem echten Speicher** – nie aus Demo-, Screenshot-, Vorschau-, Test- oder In-Memory-Speichern (z. B. beim
+  Start mit `-Demo`): Beispieldaten dürfen nie bei Thalia ankommen.
+
+## 4. Tagesdatei – Format v1
+
+Beispiel (eine Tagesdatei von Theo):
+
+```json
+{"v":1,"source":"theo","day":"2026-11-22","generatedAt":"2026-11-22T18:04:05+01:00","facts":[
+  {"id":"task-6F1A2C","kind":"task.done","ref":"grp-91AB","refTitle":"Arbeit/Kunden","title":"Rechnung schreiben",
+   "at":"2026-11-22T18:04:00+01:00","origin":"app","thalia":{"category":"3.2","categoryTitle":"Kunden"}},
+  {"id":"ph-77C0","kind":"ph","ref":"grp-91AB","refTitle":"Arbeit/Kunden","value":1.5,"unit":"PH","origin":"app"}]}
+```
+
+Felder der Datei (alle Pflicht):
+
+| Feld | Inhalt |
+|---|---|
+| `v` | `1` (Zahl). Thalia liest Version 1 und höher; kleiner als 1 wird abgelehnt. |
+| `source` | Quellen-id: der Ordnername klein, nur `a–z`, `0–9`, `-` – hier `"maria"`. Passt sie nicht zum Ordner, lehnt Thalia die Datei ab. |
+| `day` | `"JJJJ-MM-TT"`, ein echter Kalendertag; muss zum Dateinamen passen (`days/2026-11-22.json`), sonst abgelehnt. |
+| `generatedAt` | Zeitpunkt des Schreibens (Datumsform unten). Hat Thalia für Quelle und Tag schon eine Fassung, gewinnt die mit dem neueren `generatedAt`. |
+| `facts` | Liste der Tatsachen des Tages (darf leer sein: `[]`). |
+
+Felder einer Tatsache:
+
+| Feld | | Inhalt |
+|---|---|---|
+| `id` | Pflicht | Stabil und auf allen Geräten gleich, in der Datei eindeutig. Aus der **synchronisierten** id des Datensatzes (z. B. sein UUID-Feld) – nie `persistentModelID` oder `NSManagedObjectID` (je Gerät verschieden). Präfix je Art, z. B. `"task-…"`. |
+| `kind` | Pflicht | Art, siehe unten. |
+| `origin` | Pflicht | `"app"` = in Maria selbst erfasst, `"health"` = aus Apple Health. Ohne `origin` (oder mit anderem Wert) verwendet Thalia die Tatsache nicht. |
+| `ref` | empfohlen | Stabile id in der Quelle, auf die sich die Tatsache bezieht: Gruppe, Workout-Vorlage, Kennzahl, Konto. Über `ref` ordnet Bini in Thalia zu. |
+| `refTitle` | empfohlen | Anzeigename von `ref` („Arbeit/Kunden“). |
+| `title` | optional | Titel der Sache („Rechnung schreiben“); Thalia zeigt ihn an. |
+| `value` | je nach Art | JSON-Zahl mit Punkt (`1.5`), keine Zeichenkette. |
+| `unit` | optional | `"PH"`, `"min"`, `"kcal"`, `"g"`, `"ml"` … |
+| `metric` | bei `value` | Kennzahl aus der Tabelle unten. |
+| `currency` | bei Geld | ISO 4217, `"EUR"`. |
+| `at` | empfohlen | Zeitpunkt des Ereignisses (Datumsform unten). |
+| `thalia` | optional | Was in Maria aus Thalias Katalog gewählt wurde: `{"category":"3.2","categoryTitle":"Kunden"}` (§7). `measure` und `result` sind für später reserviert – weglassen. |
+
+Kein Verweis auf Thalias Wochen-Punkte (deren Codes gelten nur eine Woche). Unbekannte Felder liest Thalia nicht,
+stören aber nicht.
+
+Arten (v1) und was Thalia damit tut:
+
+| `kind` | Bedeutung | Felder | In Thalia |
+|---|---|---|---|
+| `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:maria:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:maria:task=<ref>` (Aufgaben dieser Gruppe) |
+| `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:maria:workout` (alle) und `app:maria:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:maria:cardio` (alle) und `app:maria:cardio=<ref>` |
+| `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:maria:habit[=<ref>]` |
+| `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus Maria“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:maria:ph[=<ref>]` |
+| `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:maria:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
+| `spending` | Ausgaben einer Gruppe an dem Tag (Tagessumme) | `value` (positiv), `currency`, `ref` = Gruppe | Summe für `app:maria:spending[=<ref>]` |
+
+Bei gezählten Arten (`*.done`) zählt jede Tatsache als 1; `value` wird dort nicht gelesen. Unbekannte Arten und
+Kennzahlen behält Thalia und zeigt sie als „nicht verwendet“ – kein Fehler, aber keine Wirkung. Neue Arten nicht
+erfinden, sondern im Bericht vorschlagen.
+
+Kennzahlen für `value` (Tabelle v1 – sie wächst nur; eine neue Kennzahl behalten ältere Thalia-Versionen als „nicht
+verwendet“):
+
+| `metric` | `agg` | Einheit | Name |
+|---|---|---|---|
+| `kcal` | sum | kcal | Kalorien |
+| `protein_g` | sum | g | Protein |
+| `carbs_g` | sum | g | Kohlenhydrate |
+| `fat_g` | sum | g | Fett |
+| `water_ml` | sum | ml | Wasser |
+| `net_worth` | last | € | Vermögen |
+| `savings_rate` | last | % | Sparquote |
+| `body_weight_kg` | last | kg | Gewicht |
+| `account_balance` | last | € | Kontostand (ab Thalia 1.10.0) |
+| `mindful_min` | sum | min | Achtsame Minuten (ab Thalia 1.12.0) |
+| `training_min` | sum | min | Trainingsminuten (ab Thalia 1.12.0) |
+| `cardio_min` | sum | min | Cardio-Minuten (ab Thalia 1.12.0) |
+
+`account_balance` ist der Stand eines Kontos oder einer Kontogruppe am Ende des Tages: `ref` = id des Kontos bzw. der
+Gruppe, `refTitle` = ihr Name, eine Tatsache je Konto. Thalia liest ihn nur für ein bestimmtes Konto
+(`app:maria:account_balance=<ref>`). Bei allen anderen Kennzahlen ist `ref` die Kennzahl selbst (`"kcal"`).
+
+**Herkunft:** Thalias Eingang liegt in iCloud, und Gesundheitsdaten dürfen nicht nach iCloud (App Review Richtlinie
+5.1.3(ii)). Darum schreibt Maria **keine Werte, die aus Apple Health stammen**. Nur wenn sich ein Wert gar nicht
+anders trennen lässt, als eigene Tatsache mit `"origin":"health"` – Thalia verwirft solche Tatsachen, bevor sie
+gespeichert werden.
+
+**Datum:** ISO 8601 mit Zeitzone, **ohne Sekundenbruchteile**: `"2026-11-22T18:04:00+01:00"` (UTC: `"…Z"`). Thalia
+liest auch Bruchteile, `+0100` und `Z`. Der **Tag** einer Tatsache ist der Kalendertag des Ereignisses in der Zeitzone
+des Geräts (erledigt am, Ende des Workouts, Datum des Eintrags). Keine Tage in der Zukunft.
+
+## 5. Schreiben – Regeln
+
+1. **Eine Datei je Tag, immer vollständig** aus dem eigenen synchronisierten Speicher: alle Tatsachen des Tages, auch
+   die auf einem anderen Gerät erfassten, die per Sync angekommen sind – nie nur „was auf diesem Gerät passiert ist“.
+2. **Fehlt eine Tatsache** in einer vorhandenen Tagesdatei, ist sie für Thalia entfernt. Eine **fehlende Datei** heißt
+   „keine Information“ (Thalia behält, was sie hat). Darum: Ein Tag, der eine Datei hatte und jetzt nichts mehr hat,
+   bekommt `"facts":[]`; für Tage, die nie etwas hatten, keine Datei.
+3. **Neu schreiben**, sobald sich an einem Tag etwas ändert, auch rückwirkend (ein geändertes Datum: beide Tage) –
+   nach jedem eigenen Speichern (entprellt, etwa 2 s), **direkt nach dem eigenen CloudKit-Import**
+   (`NSPersistentCloudKitContainer.eventChangedNotification`, `event.type == .import`, `endDate != nil`), beim Wechsel
+   in den Vordergrund und beim Tageswechsel. Der einfachste sichere Weg: bei jedem Anlass alle Tage der letzten 62 Tage
+   aus dem Speicher bauen und nur die geänderten schreiben (§9).
+4. **Nur schreiben, wenn sich die Tatsachen geändert haben** (Vergleich ohne `generatedAt`); sonst bleibt die Datei, wie
+   sie ist. Tatsachen in fester Reihenfolge (nach `at`, dann `id`), damit jedes Gerät denselben Inhalt erzeugt.
+5. **Atomar:** in eine temporäre Datei im selben Ordner schreiben, dann umbenennen (`Data.write(to:options: .atomic)` tut
+   das). Ordner bei Bedarf anlegen. Thalia liest nur Dateien `JJJJ-MM-TT.json` und überspringt Dotfiles und Temp-Dateien.
+6. **JSON** in UTF-8, kompakt, Schlüssel sortiert, Schrägstriche nicht maskiert (`JSONEncoder` mit `.sortedKeys` und
+   `.withoutEscapingSlashes`).
+7. Danach – einmal je Schreibvorgang – die **Darwin-Benachrichtigung `at.binisoft.exchange.changed`** senden. Sie ist nur
+   ein Hinweis: Thalia liest auch beim Start, im Vordergrund, alle 5 Minuten, solange sie offen ist, und nach ihrem
+   eigenen iCloud-Import.
+8. **Aufräumen:** Tagesdateien, die älter als 62 Tage sind (heute − Tag > 62), löscht Maria selbst. Thalia behält ihre
+   Kopie im Eingang.
+9. Das Schreiben verzögert nie den Start oder das Speichern (abseits des Main-Threads, entprellt) und zeigt nie einen
+   Fehler – Probleme nur ins Log.
+10. Was Bini in Maria ausschaltet, zählt wie nicht vorhanden: Der normale Abgleich schreibt die betroffenen Tage ohne
+    diese Tatsachen neu, und Thalia nimmt sie für diese Tage heraus.
+
+## 6. source.json
+
+```json
+{
+  "v": 1,
+  "source": "theo",
+  "app": "Theo",
+  "appVersion": "2.4.0",
+  "generatedAt": "2026-11-22T18:04:05+01:00",
+  "refs": [
+    { "id": "grp-91AB", "title": "Arbeit/Kunden", "kind": "group" },
+    { "id": "grp-22CD", "title": "Haushalt", "kind": "group" }
+  ]
+}
+```
+
+- Felder: `v` (1), `source` (wie in den Tagesdateien), `app` (Anzeigename „Maria“), `appVersion`, `generatedAt`,
+  `refs` = alle stabilen ids, die Bini in Thalia auswählen können soll, je ein Objekt mit `id`, `title` und `kind`.
+- `kind` eines refs: `"group"` (Gruppe von Aufgaben, Power-Hours oder Ausgaben), `"workout"` (Workout-Vorlage),
+  `"habit"`, `"account"` (Konto oder Kontogruppe, ab Thalia 1.10.0), `"metric"` (Kennzahl). Thalias Editoren bieten
+  unter „Verbundene App → Art → Eintrag“ die passenden an: Workouts → `workout`, Aufgaben/Power-Hours/Ausgaben →
+  `group`, Gewohnheiten → `habit`, Kontostand → `account`; ein ref ohne `kind` passt zu allem. Andere Kennzahlen haben
+  kein „Eintrag“ (der `ref` ihrer Tatsachen ist die Kennzahl selbst) – ein ref mit `"kind":"metric"` schadet nicht,
+  Thalia bietet ihn aber nirgends an.
+- Schreiben: sofort, wenn sich `refs` oder die App-Version ändern, sonst höchstens einmal am Tag (Herzschlag – Thalia
+  zeigt daraus „zuletzt gesehen“). Atomar, danach die Darwin-Benachrichtigung. `source` muss zum Ordner passen.
+
+## 7. Thalias Katalog und „Thalia-Kategorie“
+
+Thalia schreibt `<Group>/Thalia/exchange/catalog.json` (solange „Thalia-Katalog bereitstellen“ an ist, Standard), nur
+wenn sich die Struktur ändert. **Nur Struktur** – keine Werte, kein Fortschritt. Maria liest ihn nur, tolerant:
+unbekannte Felder ignorieren; die Datei kann fehlen (Thalia war auf diesem Gerät noch nicht offen, oder der Katalog
+ist aus).
+
+| Feld | Inhalt |
+|---|---|
+| `v`, `source`, `generatedAt` | `1`, `"thalia"`, Zeitpunkt |
+| `week` | die Woche, aus der die Messwerte stammen (`"2026-W47"`) |
+| `segment` | aktueller Abschnitt der Jahresziele: `{"id":"seg-2","title":"Abschnitt 2"}` |
+| `goals` | `[{"key":"3","title":"Arbeit"}]` |
+| `categories` | `[{"key":"3.2","goal":"3","title":"Kunden","segment":"seg-2"}]` – `key` ist Text („1.1“, „5“) |
+| `measures` | Messwerte der Woche, je mit `code`, `title`, `unit`, `link` (die Quelle des Messwerts, z. B. `"app:george:workout=tpl-1"`) und `category` |
+| `results` | Ergebnisse der Jahresziele, je mit `id`, `title`, `kind` (`check` / `count` / `value`), `goal` und – ab Thalia 1.10.0 – `source`: woher der Wert kommt (`"app:finn:net_worth"`, `"app:finn:account_balance=acc-giro"`, `"list:buch"`); fehlt bei Ergebnissen mit eigenen Einträgen und in Katalogen von Thalia vor 1.10.0 |
+
+Ein vollständiges Beispiel steht bei den Testdateien (§10).
+
+**Auswahl „Thalia-Kategorie“** (ob Maria sie braucht, steht hier: nur für Gruppen, deren Aufgaben oder Power-Hours zu Thalias Kategorien gehören (§2)):
+
+- Zeilen „3.2 Kunden“, gruppiert nach Ziel („3 Arbeit“), oben „Keine“; auf iPhone, iPad und Mac gleich.
+- Die Wahl wird je Gruppe als JSON in einem **vorhandenen, synchronisierten Einstellungs-Datensatz** von Maria
+  gespeichert, z. B. unter dem Schlüssel `thalia.mapping`:
+  `{"v":1,"groups":{"grp-91AB":{"category":"3.2","categoryTitle":"Kunden"}}}` – unbekannte Felder beim Speichern
+  behalten. Synchronisiert, damit jedes Gerät dieselben Tagesdateien schreibt (nicht in `UserDefaults`). So braucht
+  Maria keine CloudKit-Schemaänderung; gibt es keinen solchen Datensatz, vorher bei Bini nachfragen.
+- Jede Tatsache einer zugeordneten Gruppe bekommt `"thalia":{"category":"3.2","categoryTitle":"Kunden"}`. Eine geänderte
+  Zuordnung schreibt die betroffenen Tage neu (der 62-Tage-Abgleich erledigt das).
+- Fehlt der Katalog: die gespeicherte Wahl zeigen und darunter „Thalias Katalog fehlt auf diesem Gerät – Thalia hier
+  einmal öffnen.“ Fehlt die gewählte Kategorie im Katalog oder heißt sie dort anders als `categoryTitle`: „Zuordnung
+  prüfen“.
+- Thalia nimmt `thalia.category` vor ihrer eigenen Zuordnung (Einstellungen → Verbundene Apps); eine Kategorie, die
+  Thalia nicht (mehr) hat, übergeht sie. Es reicht, wenn eine Tatsache der Gruppe am Tag die Kategorie trägt – besser
+  tragen sie alle. Ohne Kategorie steht die Tatsache in Thalia unter „Ohne Zuordnung“, bis Bini sie dort zuordnet.
+
+## 8. App Group und Entitlement
+
+- Jedes Ziel, das schreibt – iPhone/iPad-App und Mac-App –, hat in seinen Entitlements unter
+  `com.apple.security.application-groups` die Gruppe `group.at.binisoft.shared` (im Binisoft-Template über
+  `$(SHARED_APP_GROUP)`, in der Info.plist `SharedAppGroup`). Widgets und Watch schreiben nicht – dort nichts ändern.
+- Im Apple-Developer-Portal muss die Gruppe den App IDs zugewiesen sein. Das prüft Bini; nenne im Bericht die
+  Bundle-IDs, denen die Gruppe zugewiesen sein muss.
+- **Am Mac** zur Laufzeit prüfen, ob die signierte App die Gruppe wirklich hat (`SecTaskCopyValueForEntitlement`, §9) –
+  abseits des Main-Threads und nicht während des Starts. Ohne das Entitlement kann macOS sonst nach Zugriff auf Daten
+  anderer Apps fragen. Auf iPhone/iPad liefert `containerURL(forSecurityApplicationGroupIdentifier:)` ohne Gruppe `nil`
+  → nichts tun. Unsignierte CI-Builds: nichts tun.
+
+## 9. Referenzcode
+
+Thalias Referenz für das Format ist eine einzige Datei, nur Foundation, Swift 5 und 6, zum unveränderten Kopieren
+(z. B. ins Core-Paket von Maria; die Typen sind `public`):
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+– Testdateien: https://github.com/Binisoft-at/thalia/tree/main/Packages/ThaliaCore/Tests/ThaliaCoreTests/Fixtures/exchange
+(öffentlich auf `main`). **Stand Thalia 1.10.0:** die Datei hat nur Zusätze bekommen – die Kennzahl `account_balance`,
+das Katalog-Feld `results[].source` und toleranteres Lesen (eine Zahl, die nicht endlich ist oder dem Betrag nach ab
+10¹², gilt als fehlend; ein unlesbares `v` gilt als 1). Wer sie schon aus Thalia 1.9.0 kopiert hat, ersetzt sie durch
+die neue Fassung; eigener Code, der sie benutzt, bleibt gültig. Die Datei enthält `BinisoftExchange` (Pfade,
+Dateinamen, Aufräumen,
+atomares Schreiben, Kodieren), `ExchangeOrigin`, `ExchangeKind`, `ExchangeMetric.table`, `ExchangeFact`,
+`ExchangeDayFile`, `ExchangeRef`, `ExchangeSourceInfo`, `ExchangeCatalog`, `ExchangeReader` (tolerantes Lesen mit
+deutschen Gründen), `ExchangeDate` und `ExchangeHash` (FNV-1a 64 Bit). Ist sie nicht erreichbar, nach §4–§8 selbst
+schreiben – diese Beschreibung ist verbindlich. Die Skizze unten nutzt die Typen dieser Datei.
+
+Schreiber im Core (nur Foundation, unter Linux mit einem temporären Ordner testbar):
+
+```swift
+import Foundation
+
+/// Schreibt die Tagesdateien (Format v1) nach `appFolder` = <Group>/Maria.
+public enum ThaliaExchangeWriter {
+    /// `facts`: alle Tatsachen der letzten 62 Tage aus dem eigenen synchronisierten Speicher, nach Tag ("2026-11-22").
+    /// Schreibt nur Tage, deren Tatsachen sich geändert haben, und räumt alte Dateien auf. true = etwas geändert.
+    @discardableResult
+    public static func sync(_ facts: [String: [ExchangeFact]], source: String, appFolder: URL, today: String,
+                            now: Date = Date()) throws -> Bool {
+        let manager = FileManager.default
+        var changed = false
+        for offset in 0...BinisoftExchange.keepDays {
+            guard let day = BinisoftExchange.day(today, adding: -offset) else { continue }
+            let url = BinisoftExchange.dayFileURL(appFolder: appFolder, day: day)
+            let sorted = (facts[day] ?? []).sorted { ($0.at ?? "", $0.id) < ($1.at ?? "", $1.id) }
+            let old = try? Data(contentsOf: url)
+            if old == nil && sorted.isEmpty { continue }                 // nie eine Datei für einen Tag ohne alles
+            if let old, case .success(let read) = ExchangeReader.dayFile(old),
+               let same = try? ExchangeDayFile(source: source, day: day, generatedAt: read.file.generatedAt,
+                                               facts: sorted).encoded(),
+               same == old { continue }                                  // unverändert: generatedAt bleibt
+            let file = ExchangeDayFile(source: source, day: day, generatedAt: ExchangeDate.string(now), facts: sorted)
+            try BinisoftExchange.write(file.encoded(), to: url)          // atomar: temp + rename
+            changed = true
+        }
+        let days = BinisoftExchange.daysFolder(appFolder: appFolder)
+        let names = (try? manager.contentsOfDirectory(atPath: days.path)) ?? []
+        for name in BinisoftExchange.expiredDayFiles(names, today: today) {
+            try? manager.removeItem(at: days.appendingPathComponent(name))
+            changed = true
+        }
+        return changed
+    }
+}
+```
+
+App-Schicht (nicht auf der Watch):
+
+```swift
+#if !os(watchOS)
+import Foundation
+#if os(macOS)
+import Security
+#endif
+
+enum ThaliaExchange {
+    static let appName = "Maria"
+    static let source = BinisoftExchange.sourceID(appName)   // "maria"
+
+    /// <Group>/Maria – nil ohne App Group (unsignierter Build) und am Mac ohne Entitlement. Abseits des Main-Threads.
+    static func appFolder() -> URL? {
+        #if os(macOS)
+        guard hasAppGroupEntitlement() else { return nil }
+        #endif
+        guard let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: BinisoftExchange.appGroup)
+        else { return nil }
+        return root.appendingPathComponent(appName, isDirectory: true)
+    }
+
+    /// Thalias Katalog; nil, solange Thalia ihn auf diesem Gerät nicht geschrieben hat.
+    static func catalog() -> ExchangeCatalog? {
+        guard let folder = appFolder() else { return nil }
+        let thalia = folder.deletingLastPathComponent().appendingPathComponent("Thalia", isDirectory: true)
+        let url = BinisoftExchange.exchangeFolder(appFolder: thalia).appendingPathComponent(BinisoftExchange.catalogFileName)
+        guard let data = try? Data(contentsOf: url), case .success(let catalog) = ExchangeReader.catalog(data) else { return nil }
+        return catalog
+    }
+
+    /// Nach dem Schreiben: Thalia darf sofort nachsehen.
+    static func postChanged() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFNotificationName(BinisoftExchange.changedNotification as CFString), nil, nil, true)
+    }
+
+    #if os(macOS)
+    /// Hat die signierte App die Gruppe? Abseits des Main-Threads, nicht beim Start.
+    static func hasAppGroupEntitlement() -> Bool {
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        let value = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil)
+        return (value as? [String])?.contains(BinisoftExchange.appGroup) ?? false
+    }
+    #endif
+}
+#endif
+```
+
+Anstoßen (entprellt, etwa 2 s): nach jedem eigenen Speichern, beim Wechsel in den Vordergrund, beim Tageswechsel
+(`.NSCalendarDayChanged`) und nach dem eigenen CloudKit-Import (`import CoreData`):
+
+```swift
+NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
+                                       queue: .main) { note in
+    guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+            as? NSPersistentCloudKitContainer.Event,
+          event.type == .import, event.endDate != nil else { return }
+    scheduleThaliaSync()
+}
+// scheduleThaliaSync(): die Tatsachen der letzten 62 Tage aus dem Speicher bauen (reine Werte), dann abseits des
+// Main-Threads: ThaliaExchange.appFolder() → ThaliaExchangeWriter.sync(…, today: ExchangeDate.day(Date())) →
+// bei Änderung postChanged(); source.json nach §6. Nicht im Demo-Modus, nicht in der Vorschau, nicht auf der Watch.
+```
+
+## 10. Tests
+
+Logik (Tatsachen bauen, Dateien abgleichen) gehört ins Core-Paket, das unter Linux getestet wird; App-Group-Pfad,
+Darwin-Benachrichtigung und Entitlement-Prüfung in die App-Schicht. Tests (Swift Testing oder wie im Repo üblich):
+
+1. Tatsachen aus neutralen Beispieldatensätzen: richtige `kind`, `id` stabil (zweimal gebaut = gleich), `ref` und
+   `refTitle`, `origin` `"app"`, `at` als `JJJJ-MM-TTTHH:MM:SS+HH:MM` (oder `…Z`) ohne Bruchteile.
+2. Tag nach Zeitzone: ein Ereignis um `2026-11-22T23:30:00Z` gehört in `Europe/Vienna` zum `2026-11-23`.
+3. Schreiben und zurücklesen: `ExchangeReader.dayFile(data, folder: "Maria", fileName: "2026-11-22.json")` ist
+   erfolgreich und `skipped` leer; `ExchangeReader.source(data, folder: "Maria")` ebenso.
+4. Abgleich in einem temporären Ordner: unveränderte Tatsachen → Datei unverändert (gleiche Bytes, gleiches
+   `generatedAt`); eine entfernte Tatsache → Datei ohne sie; Tag ohne Tatsachen und ohne Datei → keine Datei; Tag mit
+   Datei und jetzt ohne Tatsachen → `"facts":[]`; `BinisoftExchange.expiredDayFiles(["2026-09-20.json",
+   "2026-09-21.json", "2026-11-22.json", ".x.json"], today: "2026-11-22")` ist `["2026-09-20.json"]` und genau diese
+   Datei wird gelöscht.
+5. Die Testdateien unten lesen sich (Tagesdatei, source.json, Katalog), und die eigene Ausgabe für denselben Inhalt
+   hat dieselbe Form.
+6. Keine Health-Werte: aus Apple Health stammende Datensätze ergeben keine Tatsache.
+7. Werden ids mit FNV-1a gebildet (`ExchangeHash.hex`): `""` → `cbf29ce484222325`, `"a"` → `af63dc4c8601ec8c`,
+   `"foobar"` → `85944171f73967e8`.
+8. Je gewählter Art: eine geänderte, eine gelöschte und eine auf einem anderen Gerät erfasste Sache landen richtig in
+   den Tagesdateien; ausgeschaltete Kennzahlen ergeben keine Tatsache.
+9. Maria: eine abgebrochene Sitzung ergibt keine Tatsache; eine Sitzung von 23:50 bis 00:20 gehört zum Tag des
+   Starts; zwei Sitzungen von 10 und 5 Minuten und eine Schlaf-Sitzung von 60 Minuten ergeben `mindful_min` 15;
+   `source.json` hat zwölf refs mit `"kind":"habit"`.
+
+Testdaten bleiben neutral wie diese (keine echten Namen, Beträge, Gewichte, Ziele). Testdateien aus Thalias Repo
+(Ordner wie in der App Group):
+
+`Theo/exchange/days/2026-11-22.json` – Beispiel einer Quelle mit Aufgaben und Power-Hours.
+
+```json
+{"v":1,"source":"theo","day":"2026-11-22","generatedAt":"2026-11-22T18:04:05+01:00","facts":[
+  {"id":"task-6F1A2C","kind":"task.done","ref":"grp-91AB","refTitle":"Arbeit/Kunden","title":"Rechnung schreiben",
+   "at":"2026-11-22T18:04:00+01:00","origin":"app","thalia":{"category":"3.2","categoryTitle":"Kunden"}},
+  {"id":"ph-77C0","kind":"ph","ref":"grp-91AB","refTitle":"Arbeit/Kunden","value":1.5,"unit":"PH","origin":"app"},
+  {"id":"task-0B3E11","kind":"task.done","ref":"grp-22CD","refTitle":"Haushalt","title":"Keller aufräumen",
+   "at":"2026-11-22T10:30:00+01:00","origin":"app"},
+  {"id":"ph-81D2","kind":"ph","ref":"grp-22CD","refTitle":"Haushalt","title":"Ablage","value":0.5,"unit":"PH","origin":"app"}]}
+```
+
+`Theo/exchange/source.json`
+
+```json
+{
+  "v": 1,
+  "source": "theo",
+  "app": "Theo",
+  "appVersion": "2.4.0",
+  "generatedAt": "2026-11-22T18:04:05+01:00",
+  "refs": [
+    { "id": "grp-91AB", "title": "Arbeit/Kunden", "kind": "group" },
+    { "id": "grp-22CD", "title": "Haushalt", "kind": "group" }
+  ]
+}
+```
+
+`George/exchange/days/2026-11-22.json` – Beispiel mit gezählten Tatsachen; `wo-HK01` (`origin: "health"`) zeigt, was Thalia verwirft.
+
+```json
+{
+  "v": 1,
+  "source": "george",
+  "day": "2026-11-22",
+  "generatedAt": "2026-11-22T19:30:00+01:00",
+  "facts": [
+    { "id": "wo-5A10", "kind": "workout.done", "ref": "tpl-1", "refTitle": "Push", "title": "Push",
+      "at": "2026-11-22T07:40:00+01:00", "origin": "app" },
+    { "id": "wo-5A11", "kind": "workout.done", "ref": "tpl-2", "refTitle": "Pull", "title": "Pull",
+      "at": "2026-11-22T17:10:00+01:00", "origin": "app" },
+    { "id": "wo-HK01", "kind": "workout.done", "ref": "tpl-1", "refTitle": "Push", "title": "Laufen aus Apple Health",
+      "at": "2026-11-22T12:00:00+01:00", "origin": "health" }
+  ]
+}
+```
+
+`Thalia/exchange/catalog.json` – Thalias Katalog (§7) – nur Struktur; ab Thalia 1.10.0 mit `results[].source`.
+
+```json
+{
+  "v": 1,
+  "source": "thalia",
+  "generatedAt": "2026-11-22T06:00:00+01:00",
+  "week": "2026-W47",
+  "segment": { "id": "seg-2", "title": "Abschnitt 2" },
+  "goals": [
+    { "key": "1", "title": "Gesundheit" },
+    { "key": "3", "title": "Arbeit" },
+    { "key": "5", "title": "Lesen" },
+    { "key": "8", "title": "Finanzen" }
+  ],
+  "categories": [
+    { "key": "1.2", "goal": "1", "title": "Sport / Verein", "segment": "seg-2" },
+    { "key": "3.2", "goal": "3", "title": "Kunden", "segment": "seg-2" },
+    { "key": "5", "goal": "5", "title": "Lesen", "segment": "seg-2" },
+    { "key": "8.1", "goal": "8", "title": "Ausgaben", "segment": "seg-2" }
+  ],
+  "measures": [
+    { "code": "workouts", "title": "Workouts", "unit": "Stück", "link": "app:george:workout=tpl-1", "category": "1.2" },
+    { "code": "kunden_aufgaben", "title": "Aufgaben Kunden", "unit": "Stück", "link": "app:theo:task", "category": "3.2" },
+    { "code": "seiten", "title": "Seiten", "unit": "Seiten", "link": "list:buch", "category": "5" },
+    { "code": "ausgaben", "title": "Ausgaben", "unit": "€", "link": "app:finn:spending", "category": "8.1" }
+  ],
+  "results": [
+    { "id": "res-web", "title": "Website online", "kind": "check", "goal": "3" },
+    { "id": "res-books", "title": "Bücher gelesen", "kind": "count", "goal": "5", "source": "list:buch" },
+    { "id": "res-worth", "title": "Vermögen", "kind": "value", "goal": "8", "source": "app:finn:net_worth" },
+    { "id": "res-giro", "title": "Puffer Girokonto", "kind": "value", "goal": "8", "source": "app:finn:account_balance=acc-giro" }
+  ]
+}
+```
+
+## 11. Regeln
+
+- **Keine CloudKit-Schemaänderung** in Maria: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz;
+  ein neues Feld oder eine neue Datensatzart nur nach Rückfrage bei Bini (das braucht „Deploy Schema Changes“).
+- **Keine Werte aus Apple Health** (§4, Herkunft).
+- **Öffentliches Repo:** keine persönlichen Daten in Code, Tests, Testdateien oder Doku – keine echten Namen, Beträge,
+  Gewichte oder Ziele; neutrale Beispiele wie „Arbeit/Kunden“, „Push“, „Lesen“.
+- Nie aus Demo- oder In-Memory-Speichern schreiben, nie auf der Watch.
+- Bestehendes Verhalten von Maria bleibt, wie es ist. Deutsche Texte kurz und schlicht, z. B. in den Einstellungen
+  ein Abschnitt „Thalia“ mit den Schaltern aus §2, „Zuletzt geschrieben: …“ und dem Hinweis „Thalia übernimmt die
+  Werte, sobald Thalia auf diesem Gerät geöffnet wird.“
+
+## 12. Bericht
+
+Am Ende kurz: was gebaut ist und wo (Dateien), Version, Tests und Prüfungen; die Bundle-IDs, die die App Group
+`group.at.binisoft.shared` brauchen; welche `refs` `source.json` liefert (Art und Anzahl, keine Inhalte); was Bini
+tun muss (z. B. Schalter einschalten, Zuordnung wählen); offene Fragen.
+````
+
 ## 4. Für Entwickler: was wo liegt
 
 | Teil | Datei |
@@ -2758,6 +3551,14 @@ aktualisieren …“).
 Titel „Cardio-Einheiten“, `ref` aus den Workout-Vorlagen in `source.json` – keine eigene ref-Art). Ältere Thalia-Versionen
 behalten die Tatsachen als „nicht verwendet“. Wer die Datei neu kopiert und `ExchangeKind` mit einem vollständigen
 `switch` abfragt, ergänzt dort den neuen Fall.
+
+**Thalia 1.12.0 – drei Kennzahlen und die ref-Familie** (nur Zusätze, Format bleibt v1): `mindful_min` (Maria),
+`training_min` und `cardio_min` (George) in `ExchangeMetric.table`, alle `agg: sum`, Einheit `min`. Ein `link`
+`app:<quelle>:<art>=X` zählt Tatsachen mit `ref` `X` **und** `X-…` (Georges `frei` zählt `frei-tennis` mit). Gruppen
+ohne Kategorie aus der App und ohne Zuordnung in Thalia ordnet Thalia der Kategorie mit gleichem Namen zu
+(`ExchangeSourceSummary.Mapping.Origin.byName`). Neue `habit.done`-refs: Finn `logged`, Nina `logged`,
+`kcal_in_band`, `protein_target`, `on_plan`, `water_target`, Maria `kind-<art>`. Ältere Thalia-Versionen behalten die
+neuen Kennzahlen als „nicht verwendet“.
 
 Ändert sich das Format, steigt `v`; Thalia liest jede Version ab 1 und übergeht unbekannte Arten, Kennzahlen und Felder.
 Eine neue Art oder Kennzahl kommt zuerst in `ExchangeFormat.swift` (Tabelle) und die Testdateien, dann in die Aufträge
