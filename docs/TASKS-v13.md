@@ -39,7 +39,8 @@ wird – praktisch das iPhone, das Bini täglich zum Tracken öffnet.
 3. Der Name der Person steht nur in Binis Daten (Planbasis, Punkt-Titel), nie im Code.
 
 ### 1.2 Automatisch eingerichtet
-1. **Zuordnung nach Namen:** Hat eine Gruppe (Theo `ph`/`task.done`, Finn `spending`) weder eine Kategorie aus der App
+1. **Zuordnung nach Namen:** Hat eine Gruppe (Theo `ph`/`task.done`; Finns Ausgaben-Gruppen ordnet Thalia keiner
+   Kategorie zu) weder eine Kategorie aus der App
    noch eine Zuordnung in Thalia, ordnet Thalia sie der Kategorie mit **gleichem Namen** zu (Groß/klein, Umlaute,
    Leerzeichen egal; der ganze Pfad oder ein Teil davon, „Firma/stammloop“ → „stammloop“; nur bei genau einer
    passenden Kategorie). Reihenfolge: App → Zuordnung in Thalia → gleicher Name. Verbundene Apps zeigt die Herkunft
