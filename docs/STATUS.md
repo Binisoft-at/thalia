@@ -24,6 +24,11 @@ Letzte Aktualisierung: 2026-12-06 · Arbeitsliste: [TASKS-v13.md](TASKS-v13.md) 
 - **Aufträge** an die anderen Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md#neu-mit-thalia-1120-was-du-jeder-app-sagst)
   – Nachträge Theo (Format-Datei, Tages-Summe prüfen, Hinweistext), Finn (`habit.done` `logged`, ohne Beträge), Nina
   (Tages-Prüfungen als `habit.done`), George (`training_min`, `cardio_min`, `frei-<art>`), ganzer Auftrag Maria (3.6).
+- **CI-Lauf 62** (`59cad7a`): grün beim ersten Versuch (macOS, iOS, 364 Core-Tests); Bilder geprüft – Rückmeldung
+  und „Noch offen diese Woche“, Erfassen ohne Power-Hours/Ausgabe, „Heute im Blick“ mit Finn-Kachel, Ausgaben-Blatt mit
+  „Finn: heute eingetragen“. Gefunden: in „Werte aus den Apps“ stand das Zustands-Symbol am iPhone auf eigener Zeile und
+  das Menü unter dem Text (Picker-Beschriftung) → eigene Zeile mit Menü rechts (`02e3d89`); **CI-Lauf 63** bestätigt.
+- **TestFlight 1.12.0 (62)** iOS und macOS hochgeladen (Diagnoselauf 12, Stand `02e3d89`).
 - Testliste: [TESTING.md](TESTING.md) „v13 Korrekturen“.
 
 ## Stand v13 – Gestaltung (Version 1.11.0, ab Build 61)
