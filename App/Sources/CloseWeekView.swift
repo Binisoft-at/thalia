@@ -104,7 +104,7 @@ struct CloseWeekForm: View {
         guard app.launch.isDemo, !app.isSandbox, app.launch.screen == "close-week-feedback" else { return }
         try? await Task.sleep(for: .seconds(1.5))
         guard !Task.isCancelled else { return }
-        withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: .top) }
+        withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
     }
 
     private func form(_ proxy: ScrollViewProxy) -> some View {

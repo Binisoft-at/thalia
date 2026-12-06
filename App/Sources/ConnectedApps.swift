@@ -591,23 +591,35 @@ struct CaptureModeRow: View {
     private var stateColor: Color { isOn ? Color.statusGreen : Color.secondary }
     private var stateSymbol: String { isOn ? "checkmark.circle.fill" : "circle" }
 
+    /// Title with the menu on the right, then the explanation and the state (icon and text on one line) – inside a
+    /// Picker label iOS 26 put the state's icon on a line of its own and the menu under the text.
     var body: some View {
-        Picker(selection: $selection) {
-            Text("Automatisch").tag(CaptureMode.auto)
-            Text("An").tag(CaptureMode.on)
-            Text("Aus").tag(CaptureMode.off)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(title)
-                Text(explanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Label(state, systemImage: stateSymbol)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(stateColor)
+                Spacer(minLength: 8)
+                Picker(title, selection: $selection) {
+                    Text("Automatisch").tag(CaptureMode.auto)
+                    Text("An").tag(CaptureMode.on)
+                    Text("Aus").tag(CaptureMode.off)
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
             }
+            Text(explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Image(systemName: stateSymbol)
+                Text(state)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(stateColor)
         }
+        .accessibilityElement(children: .contain)
     }
 }
 
