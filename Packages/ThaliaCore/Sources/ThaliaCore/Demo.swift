@@ -51,6 +51,7 @@ public enum Demo {
             fill(&doc, week: previous, through: previous.sunday, openDay: nil, closed: &closedDays)
             closedWeeks.append(previous)
             let answers = [
+                (ReflectionQuestion.feedbackField, "Rückmeldung: mehr Pausen einplanen. Nächster Schritt: zwei feste Pausen am Nachmittag."),
                 ("interpretation", "Viel Nachhilfe, stammloop knapp im Plan. Schlaf unter der Woche gut, am Freitag zu spät."),
                 ("wiederholen", "Erster Block vor 9:00 und Power-Hours sofort erfassen."),
                 ("reibung", "HAEB-Zahlen am Dienstagabend mitgenommen."),

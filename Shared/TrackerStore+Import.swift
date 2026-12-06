@@ -133,6 +133,8 @@ extension TrackerStore {
         for score in scores.values { if let record = score.record { state.scores[record.key] = record } }
         state.archiveGrades = storedArchives()
         if includeRecords { state.records = storedRecordRows() }
+        // v13: the period rules (those in the trash too) – compared with the file's `regel` rows.
+        for rule in periodRules(includeDeleted: true) { state.periodRules[rule.id] = rule }
         read.state = state
         return read
     }
@@ -677,6 +679,31 @@ extension TrackerStore {
             for key in preview.removedRecords { writeSetting(key, nil, now: now, change: &change) }
         }
 
+        // v13 §1.2.3: the file's `regel` rows – new and changed rules written (a stored rule keeps its `createdAt`), the
+        // rules with `löschen` to the trash; each noted in the plan basis's log like a change in the app.
+        let ruleChanges: PeriodRuleChanges = preview.periodRules
+        if ruleChanges.hasChanges {
+            var change = RecordChange()
+            let stored: [String: PeriodRule] = Dictionary(periodRules(includeDeleted: true).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            for rule in ruleChanges.created + ruleChanges.changed {
+                let old: PeriodRule? = stored[rule.id]
+                let written: PeriodRule = PeriodRuleChanges.stamped(rule, existing: old, now: now)
+                guard let action: PlanBasisLog.Action = TrackerStore.ruleAction(old: old, new: written) else { continue }
+                write(written, now: now, change: &change)
+                notePeriodRuleChange(action, rule: written, now: now, change: &change)
+                if old == nil || old?.deletedAt != nil { result.created += 1 } else { result.updated += 1 }
+            }
+            for rule in ruleChanges.deleted {
+                let current: PeriodRule = stored[rule.id] ?? rule
+                guard current.deletedAt == nil else { continue }
+                let trashed: PeriodRule = current.trashed(now: now)
+                write(trashed, now: now, change: &change)
+                notePeriodRuleChange(.removed, rule: trashed, now: now, change: &change)
+                result.updated += 1
+            }
+            AppLog.info("Import: period rules \(ruleChanges.created.count) new, \(ruleChanges.changed.count) changed, \(ruleChanges.deleted.count) removed", category: "import")
+        }
+
         // v11 P3.3: a closed week's stored score from the file (`wertung`), exactly – the week is closed if it is open,
         // keeps the file's `score.<week>` and is neither scored here nor asked for (`keeping`). P3.7: a week this restore
         // made (iCloud hadn't brought it yet) is only filled in (`filledAt`) – the real copy that arrives later keeps a
@@ -1138,8 +1165,14 @@ extension TrackerStore {
         return doc
     }
 
+    /// v13: an export of some weeks (a week for ChatGPT) carries the period rules touching them as `regel` rows; the
+    /// backup has them as `record` rows already.
     func exportCSV(weeks: Set<WeekKey>? = nil) -> String {
-        PlanCSV.export(exportDocument(weeks: weeks))
+        var doc: PlanCSV.Document = exportDocument(weeks: weeks)
+        if let weeks {
+            doc.rules = periodRules().filter { rule in weeks.contains { rule.touches($0) } }
+        }
+        return PlanCSV.export(doc)
     }
 
     // MARK: Past weeks (v8)

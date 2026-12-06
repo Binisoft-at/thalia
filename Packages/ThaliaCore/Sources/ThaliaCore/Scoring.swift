@@ -460,6 +460,32 @@ public enum Scorer {
         return remaining >= needed
     }
 
+    /// v13 §1.1.2, "Noch offen diese Woche": an "n× pro Woche" item still short of its quota – fewer than n days ✓ or ½
+    /// this week, the part that falls on sick or holiday days (`quotaShare`) left out – that still has a day to tick
+    /// (`dayToMark`). False for other items.
+    public static func isOpenWeekly(_ item: ItemRecord, today: DayKey, data: WeekData) -> Bool {
+        guard let target = item.schedule.weeklyTarget else { return false }
+        let done = data.week.days.filter { data.mark(item, on: $0) == .done || data.mark(item, on: $0) == .partial }.count
+        let required = Int((Double(target) - quotaShare(item, data: data) - 1e-9).rounded(.up))
+        guard done < min(target, required) else { return false }
+        return dayToMark(item, today: today, data: data) != nil
+    }
+
+    /// v13 §1.1.2: the day the "✓" of "Noch offen diese Woche" marks – the latest day of the week up to today (the
+    /// Sunday once the week is over) on which the item applies (not excused, not a free day for a work item) and has
+    /// no mark yet; nil when there is none.
+    public static func dayToMark(_ item: ItemRecord, today: DayKey, data: WeekData) -> DayKey? {
+        let last = min(today, data.week.sunday)
+        return data.week.days.reversed().first { day in
+            day <= last && data.applies(item, on: day) && data.recordedMark(item, on: day) == nil
+        }
+    }
+
+    /// v13: the open "n× pro Woche" items of the week (`isOpenWeekly`), in sheet order.
+    public static func openWeeklyItems(today: DayKey, data: WeekData) -> [ItemRecord] {
+        data.items.sortedForSheet().filter { isOpenWeekly($0, today: today, data: data) }
+    }
+
     /// An n×-per-week item whose quota was already met on other days: left out of the daily list.
     public static func isQuotaMetElsewhere(_ item: ItemRecord, on day: DayKey, data: WeekData) -> Bool {
         guard let target = item.schedule.weeklyTarget else { return false }

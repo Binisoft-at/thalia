@@ -147,6 +147,8 @@ struct WeekContext {
     /// The sources seen (`x.sources`) and their day files of this week (`x.<source>.<day>`).
     let exchangeSources: ExchangeSourceList
     let inbox: [ExchangeDayFile]
+    /// v13 §1.3: the capture switches (`capture.work`, `capture.spending`; "auto" without one).
+    let captureModes: [CaptureSetting: CaptureMode]
     /// What the connected apps and the reading list add – computed, never stored (Grundregel 1): own
     /// records always win. `entryRecords`, `workRecords` and the marks the scoring sees come from here.
     let extras: WeekExtras
@@ -162,7 +164,9 @@ struct WeekContext {
 
     /// `settings`: the week's archive setting (`ArchiveWeek.settingKey`); v10: the goal year (`goal.`),
     /// the reading list (`list.`), the mappings (`link.rule.`), the category week scores (`score.`), the
-    /// known sources (`x.sources`) and the week's day files from the inbox. Other settings are ignored.
+    /// known sources (`x.sources`) and the week's day files from the inbox. v13: the capture switches (`capture.`) and
+    /// the day files of the 30 days up to today (`CaptureDecision.inboxDays`: `WeekReader` always, the store for a week
+    /// next to today) – only the capture decisions read those. Other settings are ignored.
     init(week: WeekKey, today: DayKey, plans: [WeekPlan], goals: [AnnualGoal], categories: [TrackCategory], items: [PlanItem],
          measures: [MeasureDefinition], marks: [ItemMark], days: [PlanDay], entries: [MeasureEntry], health: [HealthValue],
          work: [WorkBlock], notes: [DayNote], overrides: [ScoreOverride], reflections: [Reflection], changes: [PlanChange] = [],
@@ -205,8 +209,16 @@ struct WeekContext {
         // Every copy of `x.sources` merged (two devices may each have written one before they synced).
         let sourceList: ExchangeSourceList = ExchangeSourceList.merged(settings.filter { $0.key == ExchangeInbox.sourcesKey }.map(\.value))
         exchangeSources = sourceList
-        let dayStrings = Set(week.days.map(\.string))
-        inbox = ExchangeInbox.files(from: storedSettings.filter { $0.key.hasPrefix(ExchangeInbox.prefix) }).filter { dayStrings.contains($0.day) }
+        // Only the week's day files are read here (v13: the 30 days up to today are read on first use, `recentInbox`).
+        inbox = ExchangeInbox.files(from: storedSettings.filter { setting in
+            ExchangeInbox.parse(settingKey: setting.key).map { week.contains($0.day) } ?? false
+        })
+        var modes: [CaptureSetting: CaptureMode] = [:]
+        for setting in CaptureSetting.allCases {
+            let stored: AppSetting? = settings.filter { $0.key == setting.settingKey }.max { $0.modifiedAt < $1.modifiedAt }
+            modes[setting] = CaptureMode(stored: stored?.value)
+        }
+        captureModes = modes
 
         var overrideValues: [String: Double] = [:]
         for (key, override) in self.overrides { overrideValues[key] = override.score }
@@ -1061,6 +1073,7 @@ final class WeekRecords: @unchecked Sendable {
     private var itemsValue: [ListItem]?
     private var progressValue: [ListProgress]?
     private var scoresValue: [GoalTrack.Week]?
+    private var recentInboxValue: [ExchangeDayFile]?
 
     /// v11 P2.12: the records `WeekContext.init` built, kept for its helpers – per `PlanItem` /
     /// `MeasureDefinition` instance (a duplicate copy must not get another copy's record), measures also by
@@ -1104,6 +1117,11 @@ final class WeekRecords: @unchecked Sendable {
     }
 
     var listProgress: [ListProgress] { cached(&progressValue) { SettingRecords.decode(ListProgress.self, from: settings) } }
+
+    /// v13: every day file among the settings – the week's and the 30 days up to today (`CaptureDecision.inboxDays`).
+    var recentInbox: [ExchangeDayFile] {
+        cached(&recentInboxValue) { ExchangeInbox.files(from: settings.filter { $0.key.hasPrefix(ExchangeInbox.prefix) }) }
+    }
 
     var categoryWeeks: [GoalTrack.Week] {
         cached(&scoresValue) {
@@ -1327,6 +1345,41 @@ extension WeekContext {
     /// Facts of the week this build can't use ("nicht verwendet") and those from Apple Health (never used).
     var unusedFactCount: Int { extras.effect.unused.count }
     var ignoredFactCount: Int { extras.effect.ignored }
+}
+
+// MARK: v13 – feedback in the weekly close, values only from the apps
+
+extension WeekContext {
+    /// v13 §1.1.2, "Noch offen diese Woche": the week's "n× pro Woche" items still short of their quota (sick and
+    /// holiday days left out) that still have a day to tick, in sheet order (`Scorer.openWeeklyItems`).
+    var openWeeklyItems: [ItemRecord] { Scorer.openWeeklyItems(today: today, data: data) }
+
+    /// v13 §1.1.2: the day "✓" marks an item on – the latest day of the week up to `today` (Sunday once the week is
+    /// over) on which the item applies and has no mark; nil when there is none (`Scorer.dayToMark`).
+    func dayToMark(_ item: ItemRecord, today: DayKey) -> DayKey? { Scorer.dayToMark(item, today: today, data: data) }
+
+    /// v13: the day files of the week and of the 30 days up to today (read by `WeekReader` for any week, by the store for
+    /// a week next to today; else only the week's).
+    var recentInbox: [ExchangeDayFile] { records.recentInbox }
+
+    /// v13: the capture switch `setting` ("auto" without one).
+    func captureMode(_ setting: CaptureSetting) -> CaptureMode { captureModes[setting] ?? .auto }
+
+    /// v13 §1.3.1: the power-hours come from the apps – switched on, or "auto" and a source delivered `ph` in the 30
+    /// days up to today. Then Erfassen, Fokus and Heute don't offer "Power-Hours erfassen".
+    var workFromApps: Bool {
+        CaptureDecision.workFromApps(mode: captureMode(.work), inbox: recentInbox, today: today)
+    }
+
+    /// v13 §1.3.2: spending is recorded in Finn – switched on, or "auto" and Finn delivered anything in the 30 days up to
+    /// today. Then Erfassen has no "Ausgabe" and "Heute im Blick" shows `finnLogged(on:)` instead of amounts.
+    var spendingInFinn: Bool {
+        CaptureDecision.spendingInFinn(mode: captureMode(.spending), inbox: recentInbox, today: today)
+    }
+
+    /// v13 §1.3.2: "Finn: heute eingetragen" (true) / "noch nicht eingetragen" (false) for `day`; nil when Finn never
+    /// delivered its `habit.done` `logged` (an older Finn).
+    func finnLogged(on day: DayKey) -> Bool? { CaptureDecision.finnLogged(on: day, inbox: recentInbox) }
 }
 
 // MARK: v11 P2.11 – a view input compared cheaply

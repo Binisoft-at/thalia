@@ -113,6 +113,6 @@ extension GoalResult {
         guard case .app(let source) = resultSource else { return nil }
         let goalCategories = categories.filter { $0.goalKey == goalKey }
         return ExchangeDerivation.series(source, inbox: inbox, rules: rules, categoryKey: goalCategories.count == 1 ? goalCategories[0].key : "",
-                                         known: Set(categories.map(\.key)))
+                                         known: Set(categories.map(\.key)), titles: CategoryNameMatch.titles(categories))
     }
 }

@@ -28,6 +28,9 @@ public struct ExistingState: Sendable {
     /// v11 P3.3: the stored final scores of closed weeks (`WeekPlan.finalScore`, `finalGoalScores`,
     /// `finalGoalsScored`) – compared with the file's `wertung` rows.
     public var finalScores: [WeekKey: PlanCSV.FinalScore] = [:]
+    /// v13: the stored period rules by id (`plan.rule.<id>`, the newest copy each, those in the trash too) – compared
+    /// with the file's `regel` rows.
+    public var periodRules: [String: PeriodRule] = [:]
 
     public init() {}
 
@@ -229,6 +232,8 @@ public struct ImportPreview: @unchecked Sendable {
     /// calls a work day (P3.4: "Fr 27.11.: bleibt „Urlaub“ – die Datei sagt „Arbeitstag“."), a goal year the
     /// app has otherwise (P3.7: "Zieljahr in der Datei: 1.6.2026–31.5.2027 – in der App bleibt …").
     public let notices: [String]
+    /// v13 §1.2.3: what the file's `regel` rows do to the period rules ("Zeitraum-Regeln: 1 neu").
+    public let periodRules: PeriodRuleChanges
 
     /// - Parameter replacing: "Archivdaten dieser Wochen ersetzen" – weeks whose data in the app goes to
     ///   the archive first; the preview compares the file with the app as it is afterwards. Weeks the
@@ -252,6 +257,9 @@ public struct ImportPreview: @unchecked Sendable {
         let resolvedDays = ImportPreview.resolvedDays(document.days, existing: existing.days, notices: &notices)
         let resolvedMarks = document.marks.map { ImportPreview.resolvedMark($0, existing: existing.marks[$0.key]) }
         if let goalYear = ImportPreview.goalYearNotice(document.records, existing: existing.records) { notices.append(goalYear) }
+        let rules = PeriodRuleChanges(rules: document.rules, deletions: document.ruleDeletions, existing: existing.periodRules)
+        periodRules = rules
+        notices.append(contentsOf: rules.missing.map { "Zeitraum-Regel \($0): nicht vorhanden – nichts zu löschen." })
         self.notices = notices
         replacingWeeks = replacingSet.sorted()
         grades = ImportPlan(incoming: document.grades.map { ($0.key, $0) }, existing: existing.gradeRecords)
@@ -445,6 +453,7 @@ public struct ImportPreview: @unchecked Sendable {
             if !removedMeasures.isEmpty { result.append("Messwerte entfallen: \(removedMeasures.count)") }
         }
         if let closings = closingsLine { result.append(closings) }
+        if let rules = periodRules.line { result.append(rules) }
         return result
     }
 
@@ -459,6 +468,7 @@ public struct ImportPreview: @unchecked Sendable {
     public var hasChanges: Bool {
         counts.contains { $0.1 + $0.2 > 0 } || !removedItems.isEmpty || !removedMeasures.isEmpty || !replacedWeeks.isEmpty
             || !newClosedDays.isEmpty || !newClosedWeeks.isEmpty || !archiveUpdates.isEmpty || !removedRecords.isEmpty
+            || periodRules.hasChanges
     }
 
     /// "KW45 2026 (2.–8. Nov.): 180 Punkte in 18 Kategorien · 22 Messwerte"
@@ -867,5 +877,72 @@ extension ImportPreview {
                 && (!existing.closedWeeks.contains(week) || document.closedWeeks.contains(week))
             return same
         }
+    }
+}
+
+/// v13 §1.2.3: what the `regel` rows of a file do to the stored period rules – compared by content (title, category,
+/// range, triggers, threshold, description), never by stamps.
+public struct PeriodRuleChanges: Equatable, Sendable {
+    /// New rules: no rule with the id – or one in the trash, which comes back with the file's content.
+    public var created: [PeriodRule] = []
+    /// Rules the file changes (same id, other content).
+    public var changed: [PeriodRule] = []
+    /// Ids whose rule stays as it is.
+    public var unchanged: [String] = []
+    /// Stored rules the file sends to the trash (`löschen`).
+    public var deleted: [PeriodRule] = []
+    /// `löschen` rows of ids without a rule outside the trash – nothing to do.
+    public var missing: [String] = []
+
+    public init() {}
+
+    /// - Parameters:
+    ///   - rules, deletions: `PlanCSV.Document.rules`, `.ruleDeletions`.
+    ///   - existing: the stored rules by id, those in the trash too.
+    public init(rules: [PeriodRule], deletions: [String], existing: [String: PeriodRule]) {
+        for rule in rules {
+            guard let stored = existing[rule.id], stored.deletedAt == nil else {
+                created.append(rule)
+                continue
+            }
+            if stored.hasSameContent(as: rule) { unchanged.append(rule.id) } else { changed.append(rule) }
+        }
+        for id in deletions {
+            if let stored = existing[id], stored.deletedAt == nil { deleted.append(stored) } else { missing.append(id) }
+        }
+    }
+
+    public var hasChanges: Bool { !created.isEmpty || !changed.isEmpty || !deleted.isEmpty }
+
+    /// "Zeitraum-Regeln: 1 neu", "Zeitraum-Regeln: 1 neu, 2 geändert, 1 gelöscht", "Zeitraum-Regeln: 2 unverändert";
+    /// nil without `regel` rows (or only rows deleting nothing).
+    public var line: String? {
+        var parts: [String] = []
+        if !created.isEmpty { parts.append("\(created.count) neu") }
+        if !changed.isEmpty { parts.append("\(changed.count) geändert") }
+        if !deleted.isEmpty { parts.append("\(deleted.count) gelöscht") }
+        if parts.isEmpty, !unchanged.isEmpty { parts.append("\(unchanged.count) unverändert") }
+        return parts.isEmpty ? nil : "Zeitraum-Regeln: " + parts.joined(separator: ", ")
+    }
+
+    /// The rule as the import writes it: the file's content with the stored rule's `createdAt` and unknown fields
+    /// (or `now` for a new one), stamped `now`, out of the trash.
+    public static func stamped(_ rule: PeriodRule, existing: PeriodRule?, now: Date) -> PeriodRule {
+        var copy = rule
+        copy.createdAt = existing?.createdAt ?? now
+        copy.modifiedAt = now
+        copy.deletedAt = nil
+        copy.unknown = existing?.unknown ?? [:]
+        return copy
+    }
+}
+
+extension PeriodRule {
+    /// The same rule for the owner: title, category, range, measure, threshold (as read), item and description –
+    /// stamps and unknown fields aside.
+    public func hasSameContent(as other: PeriodRule) -> Bool {
+        func text(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return text(title) == text(other.title) && categoryKey == other.categoryKey && start == other.start && end == other.end
+            && measureCode == other.measureCode && target == other.target && itemCode == other.itemCode && text(note) == text(other.note)
     }
 }

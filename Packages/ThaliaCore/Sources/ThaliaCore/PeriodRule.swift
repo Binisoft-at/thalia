@@ -143,6 +143,35 @@ public struct PeriodRule: SettingRecord, Equatable {
     /// "Di 12.01.2027"
     static func longDay(_ day: DayKey) -> String { "\(day.weekday.short) \(PlanBasis.dateLabel(day))" }
 
+    /// "„Titel“", with `showID` "„Titel“ (id r-thema-q1)".
+    static func promptTitle(_ rule: PeriodRule, showID: Bool) -> String {
+        "\u{201E}\(PeriodRuleStatus.title(rule))\u{201C}" + (showID && !rule.id.isEmpty ? " (id \(rule.id))" : "")
+    }
+
+    /// v13 §1.2.3, prompt section E: every rule not in the trash with its id – first those touching `week`, with their
+    /// status (`status`, up to the day the prompt is copied), then the others by start ("… · betrifft KW2 nicht"), so a
+    /// rule of the plan basis that is already there is never created twice. Empty without rules (no section E).
+    public static func promptLines(for week: WeekKey, rules: [PeriodRule], categoryTitles: [String: String] = [:],
+                                   status: (PeriodRule) -> PeriodRuleStatus) -> [String] {
+        let touching = PeriodRule.touching(week, rules: rules)
+        let touchingIDs = Set(touching.map(\.id))
+        let others = rules.filter { $0.deletedAt == nil && !touchingIDs.contains($0.id) }
+            .sorted { ($0.start, $0.title.lowercased(), $0.id) < ($1.start, $1.title.lowercased(), $1.id) }
+        var lines = touching.map { rule in
+            status(rule).promptLine(rule: rule, categoryTitle: categoryTitles[rule.categoryKey], showID: true)
+        }
+        for rule in others {
+            var parts = [promptTitle(rule, showID: true)]
+            let category = [rule.categoryKey, categoryTitles[rule.categoryKey] ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+            if !category.isEmpty { parts.append("Kategorie \(category)") }
+            parts.append(rule.rangeText)
+            parts.append("Auslöser: \(rule.triggerText)")
+            parts.append("betrifft \(week.label) nicht")
+            lines.append(parts.joined(separator: " · "))
+        }
+        return lines
+    }
+
     /// "12.01."
     static func shortDate(_ day: DayKey) -> String { "\(Format.pad(day.day, 2)).\(Format.pad(day.month, 2))." }
 }
@@ -317,8 +346,9 @@ public struct PeriodRuleStatus: Equatable, Sendable {
 
     /// The line of prompt section E (without "- "): "„Titel“ · Kategorie 1.3 Name · 01.01.–31.03.2027 · Auslöser: … ·
     /// ausgelöst: ja – erstes bestätigtes Ereignis Di 12.01.2027 („Titel“ 2 Stk.) · Tage ohne Angabe: 3 (Mi 06.01., …)".
-    public func promptLine(rule: PeriodRule, categoryTitle: String? = nil) -> String {
-        var parts = ["\u{201E}\(PeriodRuleStatus.title(rule))\u{201C}"]
+    /// v13: `showID` names the rule's id after the title – "„Titel“ (id r-thema-q1) · …" – for `regel` rows.
+    public func promptLine(rule: PeriodRule, categoryTitle: String? = nil, showID: Bool = false) -> String {
+        var parts = [PeriodRule.promptTitle(rule, showID: showID)]
         let category = [rule.categoryKey, categoryTitle ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         if !category.isEmpty { parts.append("Kategorie \(category)") }
         parts.append(rule.rangeText)

@@ -6,7 +6,8 @@ import Foundation
 // finished in segment 1, one running with readings on three days, one planned), category week scores
 // of the paper weeks, and the inbox of a connected app "Demo" (two power-hours – one without a
 // category –, a workout, kcal and protein) as the exchange fixtures `Fixtures/exchange/Demo` have it.
-// Neutral titles only.
+// v13: also Finn's "heute eingetragen" today (`habit.done`, ref `logged`, no amounts), so the demo shows power-hours
+// and spending coming from the apps. Neutral titles only.
 
 extension Demo {
     /// The v10 records of the demo, typed and as settings (`rows`, also the document's `record` rows).
@@ -172,9 +173,10 @@ extension Demo {
             }
         }
 
-        // The inbox of the connected app "Demo".
+        // The inbox of the connected app "Demo"; v13: Finn's "heute eingetragen".
         records.inbox = exchangeInbox(today: today, workout: workout, workDay: workDay(today: today, excused: excused))
-        records.sources = ExchangeSourceList(sources: [exchangeSourceInfo(today: today)])
+            + finnInbox(today: today)
+        records.sources = ExchangeSourceList(sources: [exchangeSourceInfo(today: today), finnSourceInfo(today: today)])
 
         var rows: [SettingRow] = []
         rows += records.segments.map { SettingRow(key: $0.settingKey, value: $0.settingValue) }
@@ -187,6 +189,11 @@ extension Demo {
             DayKey(file.day).map { SettingRow(key: ExchangeInbox.settingKey(source: file.source, day: $0), value: ExchangeInbox.value(file)) }
         }
         rows.append(SettingRow(key: ExchangeInbox.sourcesKey, value: records.sources.value))
+        // v13: the tour's practice page (no history) keeps Erfassen as its steps describe it – power-hours and spending
+        // typed in Thalia ("aus"); `-Demo` stays on "auto", so its screenshots show them coming from the apps.
+        if !history {
+            rows += CaptureSetting.allCases.map { SettingRow(key: $0.settingKey, value: CaptureMode.off.rawValue) }
+        }
         records.rows = rows.sorted { $0.key < $1.key }
         return records
     }
@@ -199,6 +206,22 @@ extension Demo {
                                ExchangeRef(id: "grp-projekt", title: "Projekt", kind: "group"),
                                ExchangeRef(id: "grp-verein", title: "Sport / Verein", kind: "group"),
                            ])
+    }
+
+    /// v13: Finn's `source.json` in the demo – one habit, "Heute eingetragen" (ref `logged`).
+    public static func finnSourceInfo(today: DayKey, timeZone: TimeZone = .current) -> ExchangeSourceInfo {
+        ExchangeSourceInfo(source: CaptureDecision.finnSource, app: "Finn", appVersion: "1.0",
+                           generatedAt: ExchangeDate.string(today.date(minutes: 20 * 60, timeZone: timeZone), timeZone: timeZone), refs: [
+                               ExchangeRef(id: CaptureDecision.loggedRef, title: "Heute eingetragen", kind: "habit"),
+                           ])
+    }
+
+    /// v13: Finn's day file in the demo – "heute eingetragen" today (a booking recorded by hand, no amounts).
+    public static func finnInbox(today: DayKey, timeZone: TimeZone = .current) -> [ExchangeDayFile] {
+        func at(_ minutes: Double) -> String { ExchangeDate.string(today.date(minutes: minutes, timeZone: timeZone), timeZone: timeZone) }
+        let fact = ExchangeFact(id: "finn-logged-\(today.string)", kind: ExchangeKind.habitDone.rawValue, ref: CaptureDecision.loggedRef,
+                                refTitle: "Heute eingetragen", title: "Buchung erfasst", at: at(12 * 60))
+        return [ExchangeDayFile(source: CaptureDecision.finnSource, day: today.string, generatedAt: at(20 * 60), facts: [fact])]
     }
 
     /// The demo app's day files: a workout ("Push") on `workout`, two power-hours on `workDay` (one

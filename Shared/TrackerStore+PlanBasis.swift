@@ -135,6 +135,12 @@ extension TrackerStore {
         writeSetting(SettingKeys.planBasisLog, planBasisLog().appending(entry).value, now: now, change: &change)
     }
 
+    /// v13: a period rule's change in the plan basis's log ("Zeitraum-Regel „…“") – also for one an import wrote.
+    func notePeriodRuleChange(_ action: PlanBasisLog.Action, rule: PeriodRule, now: Date, change: inout RecordChange) {
+        let title: String = "Zeitraum-Regel \u{201E}\(TrackerStore.logTitle(rule.title))\u{201C}"
+        notePlanBasisChange(action, title: title, now: now, change: &change)
+    }
+
     /// The app log's word for a change (English, without the title – the app log holds no contents).
     nonisolated static func logWord(_ action: PlanBasisLog.Action) -> String {
         switch action {
@@ -296,13 +302,14 @@ extension TrackerStore {
     }
 
     /// Prompt section E (§1.2): one line per rule touching the target week, status up to `today` (the day the prompt
-    /// is copied); empty without a rule (no section E).
+    /// is copied); empty without a rule (no section E). v13: every rule with its id, the others after them
+    /// (`PeriodRule.promptLines`) – a `regel` row with that id replaces it.
     func periodRulePromptLines(for week: WeekKey, today: DayKey) -> [String] {
-        let rules: [PeriodRule] = PeriodRule.touching(week, rules: periodRules())
+        let rules: [PeriodRule] = periodRules()
         guard !rules.isEmpty else { return [] }
         let titles: [String: String] = categoryTitles()
-        return rules.map { rule in
-            periodRuleStatus(rule, today: today).promptLine(rule: rule, categoryTitle: titles[rule.categoryKey])
+        return PeriodRule.promptLines(for: week, rules: rules, categoryTitles: titles) { rule in
+            self.periodRuleStatus(rule, today: today)
         }
     }
 

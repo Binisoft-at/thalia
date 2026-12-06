@@ -22,11 +22,14 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 12
+    public static let version = 13
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v13: 27 cards in the full tour (welcome, 25 steps, finish) – 26 without `health-share`; the steps with `since: 13`
+    /// (Rückmeldung im Wochenabschluss, Werte kommen aus deinen Apps) make up "Neu in Thalia" after 1.11; the cards
+    /// "Power-Hours" and "Werte und Ausgaben" name Theo and Finn.
     /// v12: 25 cards in the full tour (welcome, 23 steps, finish) – 24 without `health-share`; the step with
     /// `since: 12` (Planbasis) makes up "Neu in Thalia" after 1.10.
     /// v11: 24 cards in the full tour (welcome, 22 steps, finish) – 23 without `health-share`; the steps with
@@ -80,14 +83,14 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "work", since: 7, symbol: "bolt.fill", title: "Power-Hours mit „Wofür“",
-                body: "+ → Power-Hours: oben stehen deine letzten drei Einträge zum Antippen. Sonst Bereich, Menge und Wofür – Return sichert. In den Arbeits-Kategorien steht die Zeile „Menge · Wofür · +“ direkt unter dem Wochenziel, das von selbst mitzählt.",
-                macBody: "⌘N: oben die letzten drei Einträge zum Anklicken, sonst Bereich, Menge und Wofür – Return sichert. Das Wochenziel zählt von selbst mit.",
+                body: "+ → Power-Hours: oben stehen deine letzten drei Einträge zum Antippen. Sonst Bereich, Menge und Wofür – Return sichert. In den Arbeits-Kategorien steht die Zeile „Menge · Wofür · +“ direkt unter dem Wochenziel, das von selbst mitzählt. Liefert Theo die Power-Hours, entfällt das Erfassen hier: die Blöcke „aus Theo“ zählen von selbst.",
+                macBody: "⌘N: oben die letzten drei Einträge zum Anklicken, sonst Bereich, Menge und Wofür – Return sichert. Das Wochenziel zählt von selbst mit. Liefert Theo die Power-Hours, entfällt das Erfassen hier: die Blöcke „aus Theo“ zählen von selbst.",
                 goal: .increased(\.workCount)
             ),
             TourStep(
                 id: "measure", since: 7, symbol: "plus.forwardslash.minus", title: "Werte und Ausgaben eintragen",
-                body: "Bei einem Messwert die Zahl eintippen – „Fertig“ über dem Ziffernblock speichert sofort. Ausgaben: Betrag, „Weiter“, Wofür – Vorschläge kommen aus den letzten Monaten. Ein Tipp auf eine Ausgabe ändert sie.",
-                macBody: "Bei einem Messwert die Zahl eintippen, Return speichert. Ausgaben: Betrag und Wofür – Vorschläge aus den letzten Monaten; ein Klick auf eine Ausgabe ändert sie.",
+                body: "Bei einem Messwert die Zahl eintippen – „Fertig“ über dem Ziffernblock speichert sofort. Ausgaben: Betrag, „Weiter“, Wofür – Vorschläge kommen aus den letzten Monaten. Ein Tipp auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia nur „Finn: heute eingetragen“; Werte aus anderen Apps kommen von selbst.",
+                macBody: "Bei einem Messwert die Zahl eintippen, Return speichert. Ausgaben: Betrag und Wofür – Vorschläge aus den letzten Monaten; ein Klick auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia nur „Finn: heute eingetragen“; Werte aus anderen Apps kommen von selbst.",
                 goal: .changed(\.entrySummary)
             ),
             TourStep(
@@ -117,6 +120,11 @@ public enum ThaliaTour {
                 id: "plan-basis", since: 12, symbol: "doc.text", title: "Planbasis",
                 body: "Einstellungen → Jahresziele → „Planbasis“: Regeln, Termine und Hinweise einmal hinterlegen, auf Wunsch mit Zeitraum. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – der Wochentext bleibt kurz. Dort stehen auch die Zeitraum-Regeln.",
                 macBody: "Einstellungen (⌘,) → Jahresziele → „Planbasis“: Regeln, Termine und Hinweise einmal hinterlegen, auf Wunsch mit Zeitraum. „Prompt kopieren“ nimmt die Abschnitte der geplanten Woche von selbst mit – der Wochentext bleibt kurz. Dort stehen auch die Zeitraum-Regeln."
+            ),
+            TourStep(
+                id: "feedback", since: 13, symbol: "text.bubble", title: "Rückmeldung im Wochenabschluss",
+                body: "Sonntag → „Woche abschließen“: Oben steht „Rückmeldung“ – was von außen rückgemeldet wurde und der nächste Schritt. Darunter „Noch offen diese Woche“: Punkte mit n× pro Woche, denen noch etwas fehlt. „✓“ hakt sie am letzten passenden Tag ab, ohne zum Tag zu wechseln. Die Rückmeldung steht im Wochenbericht und geht in den nächsten Prompt.",
+                macBody: "„Woche abschließen“ (⇧⌘↩): Oben steht „Rückmeldung“ – was von außen rückgemeldet wurde und der nächste Schritt. Darunter „Noch offen diese Woche“: Punkte mit n× pro Woche, denen noch etwas fehlt. „✓“ hakt sie am letzten passenden Tag ab, ohne zum Tag zu wechseln. Die Rückmeldung steht im Wochenbericht und geht in den nächsten Prompt."
             ),
             TourStep(
                 id: "past-weeks", since: 8, symbol: "clock.arrow.circlepath", title: "Vergangene Wochen",
@@ -159,8 +167,13 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "connected-apps", since: 10, symbol: "arrow.left.arrow.right", title: "Verbundene Apps",
-                body: "Einstellungen → „Verbundene Apps“: Theo, George, Nina oder Finn liefern Erledigtes und Werte auf demselben Gerät. Power-Hours stehen in Heute „aus Theo“ – „Übernehmen“ macht einen eigenen Eintrag daraus. Verknüpfte Punkte bekommen den Haken „⇄ George · Push“, solange kein eigener gesetzt ist; eigene Einträge gewinnen immer. Gruppen ohne Kategorie stehen unter „Ohne Zuordnung“. Werte aus anderen Apps erscheinen, sobald Thalia auf diesem Gerät geöffnet war. Werte aus Apple Health gehen nie in den Austausch.",
-                macBody: "Einstellungen (⌘,) → „Verbundene Apps“: Theo, George, Nina oder Finn liefern Erledigtes und Werte auf demselben Mac. Power-Hours stehen in Heute „aus Theo“ – „Übernehmen“ macht einen eigenen Eintrag daraus. Verknüpfte Punkte bekommen den Haken „⇄ George · Push“, solange kein eigener gesetzt ist; eigene Einträge gewinnen immer. Gruppen ohne Kategorie stehen unter „Ohne Zuordnung“. Werte aus anderen Apps erscheinen, sobald Thalia auf diesem Gerät geöffnet war. Werte aus Apple Health gehen nie in den Austausch."
+                body: "Einstellungen → „Verbundene Apps“: Theo, George, Nina, Finn oder Maria liefern Erledigtes und Werte auf demselben Gerät. Power-Hours stehen in Heute „aus Theo“ – „Übernehmen“ macht einen eigenen Eintrag daraus. Verknüpfte Punkte bekommen den Haken „⇄ George · Push“, solange kein eigener gesetzt ist; eigene Einträge gewinnen immer. Gruppen ohne Kategorie stehen unter „Ohne Zuordnung“. Werte aus anderen Apps erscheinen, sobald Thalia auf diesem Gerät geöffnet war. Werte aus Apple Health gehen nie in den Austausch.",
+                macBody: "Einstellungen (⌘,) → „Verbundene Apps“: Theo, George, Nina, Finn oder Maria liefern Erledigtes und Werte auf demselben Mac. Power-Hours stehen in Heute „aus Theo“ – „Übernehmen“ macht einen eigenen Eintrag daraus. Verknüpfte Punkte bekommen den Haken „⇄ George · Push“, solange kein eigener gesetzt ist; eigene Einträge gewinnen immer. Gruppen ohne Kategorie stehen unter „Ohne Zuordnung“. Werte aus anderen Apps erscheinen, sobald Thalia auf diesem Gerät geöffnet war. Werte aus Apple Health gehen nie in den Austausch."
+            ),
+            TourStep(
+                id: "app-values", since: 13, symbol: "arrow.triangle.2.circlepath", title: "Werte kommen aus deinen Apps",
+                body: "Power-Hours kommen aus Theo, Ausgaben bleiben in Finn – Thalia zeigt dafür nur „Finn: heute eingetragen“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus.",
+                macBody: "Power-Hours kommen aus Theo, Ausgaben bleiben in Finn – Thalia zeigt dafür nur „Finn: heute eingetragen“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen (⌘,) → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus."
             ),
             TourStep(
                 id: "backup", since: 11, symbol: "externaldrive", title: "Sicherung",

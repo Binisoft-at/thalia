@@ -929,6 +929,15 @@ extension TrackerStore {
                                           today: today, days: days)
     }
 
+    /// v13 §1.2.2: the sources the connected apps delivered in the last 30 days, for the planning prompt's section C
+    /// ("Verbundene Apps – Quellen für link").
+    func exchangeLinkOffers(today: DayKey = .today(), days: Int = 30) -> [ExchangeLinkOffer] {
+        let categories = liveCategories().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
+        return ExchangeOverview.linkOffers(inbox: inboxFiles(from: today.adding(days: -(days - 1)), through: today),
+                                           sources: exchangeSources().sources, rules: linkRules(), categories: Array(categories),
+                                           today: today, days: days)
+    }
+
     /// "Was kommt an": the facts of the last days (read only).
     func exchangeArrivals(today: DayKey = .today(), days: Int = 7) -> [ExchangeArrival] {
         let categories = liveCategories().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
@@ -957,6 +966,18 @@ extension TrackerStore {
 
     func setProvidesCatalog(_ on: Bool) {
         setSetting(Self.catalogSettingKey, on ? "an" : "aus")
+    }
+
+    /// v13 §1.3: a capture switch – "Power-Hours aus Theo" (`capture.work`), "Ausgaben in Finn" (`capture.spending`);
+    /// synced, "auto" unless set. What it means for a day: `WeekContext.workFromApps`, `.spendingInFinn`.
+    func captureSetting(_ key: CaptureSetting) -> CaptureMode {
+        CaptureMode(stored: setting(key.settingKey))
+    }
+
+    /// v13: sets a capture switch (synced plain setting, backed up as a `record` row).
+    func setCaptureSetting(_ key: CaptureSetting, _ mode: CaptureMode) {
+        setSetting(key.settingKey, mode.rawValue)
+        AppLog.info("Capture setting \(key.rawValue): \(mode.rawValue)", category: "store")
     }
 
     /// Thalia's `catalog.json` (§1.5.1): structure only – goals, categories, the week's measures, the

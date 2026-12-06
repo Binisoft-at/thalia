@@ -230,12 +230,13 @@ struct TrackerStore {
     /// v10: `goalYear` false leaves out the goal year's records (segments, results, entries, category week
     /// scores) – for loops over many weeks that only need the score; the score is the same either way.
     func weekContext(for week: WeekKey, today: DayKey = .today(), goalYear: Bool = true) -> WeekContext {
-        weekInputs(for: week, goalYear: goalYear).context(today: today)
+        weekInputs(for: week, goalYear: goalYear, today: today).context(today: today)
     }
 
     /// v11 P2.14: everything a week reads, fetched once (`WeekInputs.context(today:)` builds and scores it –
     /// for two days of one week without fetching twice).
-    func weekInputs(for week: WeekKey, goalYear: Bool = true) -> WeekInputs {
+    /// v13: `today` – for a week next to it, the inbox of the 30 days up to it is read too (the capture decisions).
+    func weekInputs(for week: WeekKey, goalYear: Bool = true, today: DayKey = .today()) -> WeekInputs {
         let key = week.string
         let dayKeys = week.days.map(\.string)
         let weekItems = items(week)
@@ -254,20 +255,23 @@ struct TrackerStore {
             overrides: fetch(FetchDescriptor<ScoreOverride>(predicate: #Predicate<ScoreOverride> { dayKeys.contains($0.dayKey) && $0.deletedAt == nil })),
             reflections: fetch(FetchDescriptor<Reflection>(predicate: #Predicate<Reflection> { $0.scope == key || dayKeys.contains($0.scope) })),
             changes: changes(week),
-            settings: weekSettings(week, items: weekItems, measures: weekMeasures, goalYear: goalYear)
+            settings: weekSettings(week, items: weekItems, measures: weekMeasures, goalYear: goalYear, today: today)
         )
     }
 
     /// The settings a week reads (v9/v10): its archive grades, the goal year with its segments, results
     /// and entries and the stored category scores (`goalYear`), the mappings, the known sources and their
-    /// day files of the week; the reading list only when a measure or item of the week reads from it.
-    func weekSettings(_ week: WeekKey, items: [PlanItem], measures: [MeasureDefinition], goalYear: Bool = true) -> [AppSetting] {
+    /// day files of the week; the reading list only when a measure or item of the week reads from it. v13: the capture
+    /// switches, and for a week next to `today` also the day files of the 30 days up to it (`CaptureDecision.inboxDays`).
+    func weekSettings(_ week: WeekKey, items: [PlanItem], measures: [MeasureDefinition], goalYear: Bool = true,
+                      today: DayKey = .today()) -> [AppSetting] {
         let sources = settings(keys: [ExchangeInbox.sourcesKey])
         // Every copy of `x.sources` counts (two devices may have written one each before they synced).
         let sourceIDs: [String] = ExchangeSourceList.merged(sources.map(\.value)).ids
         // HEALTHSHARE: also the sharing's state and the week's shared days (`HealthShareWeek` counts them where the gate allows).
         let shareKeys: [String] = [HealthShare.stateKey] + HealthShare.keys(week: week)
-        var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + ExchangeInbox.keys(sources: sourceIDs, week: week) + shareKeys)
+        let inboxKeys: [String] = ExchangeInbox.keys(sources: sourceIDs, days: CaptureDecision.inboxDays(week: week, today: today))
+        var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + inboxKeys + shareKeys + CaptureSetting.keys)
         result += settings(prefix: LinkRule.prefix)
         if goalYear {
             result += settings(prefix: "goal.") + settings(prefix: GoalTrack.settingPrefix)
@@ -286,7 +290,7 @@ struct TrackerStore {
     /// instead of showing "Kein Plan" on Monday morning.
     func widgetSummary(today: DayKey) -> TodaySummary {
         let tomorrow = today.adding(days: 1)
-        let inputs: WeekInputs = weekInputs(for: today.week, goalYear: false)
+        let inputs: WeekInputs = weekInputs(for: today.week, goalYear: false, today: today)
         let current: WeekContext = inputs.context(today: today)
         let nextContext: WeekContext = tomorrow.week == today.week
             ? inputs.context(today: tomorrow)
@@ -357,11 +361,14 @@ struct TrackerStore {
         // above leaves its own rule lines out: section E has them in full.
         let basis: String? = planBasisSection(for: target, today: today)
         let ruleLines: [String] = periodRulePromptLines(for: target, today: today)
+        // v13 §1.2.2: section C names the sources the connected apps delivered in the last 30 days.
+        let appLinks: [ExchangeLinkOffer] = exchangeLinkOffers(today: today)
         AppLog.info("Planning prompt built for \(target.string)", category: "import")
         // v10 (§1.2.5): where the goals' results stand – for information, without Health values.
         return PlanPrompt.text(for: target, goals: goals, categories: categories, measures: measures, lastWeekReport: report,
                                changes: changes, currentPlan: currentPlan, currentPlanWeek: source, trend: trend,
-                               results: resultLines(today: today), setDays: setDays, basis: basis, ruleLines: ruleLines)
+                               results: resultLines(today: today), setDays: setDays, basis: basis, ruleLines: ruleLines,
+                               appLinks: appLinks)
     }
 
     /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–").
@@ -883,7 +890,9 @@ struct TrackerStore {
         var additive: Set<String> = []
         var reading: (items: [ListItem], progress: [ListProgress])?
         var appValues: [String: [DayKey: Double]] = [:]
-        let categories = Set(liveCategories().map(\.key))
+        let live = liveCategories().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
+        let categories = Set(live.map(\.key))
+        let titles = CategoryNameMatch.titles(live)
         for day in days {
             let record = definitions[day.week.string] ?? newest
             if record.source.listKind != nil {
@@ -894,7 +903,8 @@ struct TrackerStore {
                 let cacheKey = source.raw + "|" + record.categoryKey
                 if appValues[cacheKey] == nil {
                     appValues[cacheKey] = ExchangeDerivation.series(source, inbox: inboxFiles(source: source.source, from: first, through: last),
-                                                                    rules: linkRules(), categoryKey: record.categoryKey, known: categories)
+                                                                    rules: linkRules(), categoryKey: record.categoryKey, known: categories,
+                                                                    titles: titles)
                 }
                 if let value = appValues[cacheKey]?[day] { entries.append(EntryRecord(code: code, day: day, value: value)) }
                 if source.summedKind == .spending { additive.insert(code) }

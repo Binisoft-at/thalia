@@ -528,7 +528,8 @@ struct V10ExchangeFormatTests {
         #expect(BinisoftExchange.day("2026-03-01", adding: -1) == "2026-02-28")
         #expect(ExchangeMetric.named("kcal")?.agg == .sum && ExchangeMetric.named("body_weight_kg")?.agg == .last)
         #expect(ExchangeMetric.table.map(\.id) == ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "net_worth", "savings_rate", "body_weight_kg",
-                                                  "account_balance"], "v11 §1.5: account_balance")
+                                                  "account_balance", "mindful_min", "training_min", "cardio_min"],
+                "v11 §1.5: account_balance; v13: the minutes")
     }
 }
 
@@ -1037,11 +1038,13 @@ struct V10ContentTests {
     @Test func demoInboxIsTheFixture() throws {
         let vienna = try #require(TimeZone(identifier: "Europe/Vienna"))
         let content = Demo.content(today: V10.today)
+        // v13: Finn's "heute eingetragen" comes next to the demo app's files (V13Tests) – here only the demo app's.
+        let demoFiles = content.records.inbox.filter { $0.source == Demo.exchangeSource }
         // Friday is sick in the demo, so the workout ("Krafttraining" Mo, Mi, Fr) is on Wednesday and
         // the power-hours on Thursday.
-        #expect(content.records.inbox.map(\.day) == ["2026-11-18", "2026-11-19", "2026-11-22"])
+        #expect(demoFiles.map(\.day) == ["2026-11-18", "2026-11-19", "2026-11-22"])
         let built = Demo.exchangeInbox(today: V10.today, workout: V10.day(11, 18), workDay: V10.day(11, 19), timeZone: vienna)
-        #expect(built.map(\.day) == content.records.inbox.map(\.day))
+        #expect(built.map(\.day) == demoFiles.map(\.day))
         for file in built {
             #expect(try V10.dayFile("Demo/exchange/days/\(file.day).json", folder: "Demo") == file, "\(file.day)")
         }
@@ -1056,7 +1059,7 @@ struct V10ContentTests {
             }
             return copy
         }
-        #expect(content.records.inbox.map(timeless) == built.map(timeless))
+        #expect(demoFiles.map(timeless) == built.map(timeless))
         #expect(content.records.inbox.allSatisfy { file in file.facts.allSatisfy { $0.date.map { DayKey(date: $0).string } == file.day } })
 
         guard case .success(let source) = ExchangeReader.source(try V10.fixture("Demo/exchange/source.json"), folder: "Demo") else {
@@ -1064,6 +1067,6 @@ struct V10ContentTests {
             return
         }
         #expect(source == Demo.exchangeSourceInfo(today: V10.today, timeZone: vienna) && source.displayName == "Demo")
-        #expect(content.records.sources.sources.map(\.refs) == [source.refs])
+        #expect(content.records.sources.sources.filter { $0.source == Demo.exchangeSource }.map(\.refs) == [source.refs])
     }
 }

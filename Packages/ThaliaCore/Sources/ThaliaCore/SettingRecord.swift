@@ -349,6 +349,8 @@ public enum SettingKeys {
     public static let goalYearKeys: [String] = ["goal.start", "goal.end", "goal.review", "goal.motto"]
     /// The switch "Thalia-Katalog bereitstellen" (v11 P3.7, also a `record` row).
     public static let catalogSwitch = "exchange.catalog"
+    /// v13: `capture.work`, `capture.spending` – "auto" | "an" | "aus" (`CaptureSetting`, plain text, also `record` rows).
+    public static let capturePrefix = "capture."
 
     // v12 – the plan basis and period rules (TASKS-v12 §1.1, §1.4): in `all` and `records` (backup, `record` rows,
     // restore, "Zuletzt gelöscht"); no week's keys (`week(of:)` gives nil); older builds pass them over.

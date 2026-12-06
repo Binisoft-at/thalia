@@ -61,6 +61,11 @@ public enum PlanCSV {
         /// `parent` Punkt / Messwert, `title`, `description` the detail, `value` neu / geändert / gelöscht,
         /// `flags` dauerhaft / einmalig.
         case change
+        /// v13 §1.2.3: a period rule (`PeriodRule`, `plan.rule.<id>`) – `id` the rule's id (the same id replaces it),
+        /// `parent` the category, `title`, `description` its description, `period` "2027-01-01..2027-03-31", `link` a
+        /// measure code and/or `punkt:<item id>` (separated by ";"), `target` the threshold (empty: "> 0"), `flags`
+        /// `löschen` = to the trash.
+        case rule = "regel"
 
         public init?(token: String) {
             let t = token.trimmingCharacters(in: .whitespaces).lowercased()
@@ -86,6 +91,7 @@ public enum PlanCSV {
             case "backup", "sicherungsinfo": self = .backup
             case "finalscore", "final_score", "wochenwertung": self = .finalScore
             case "änderung", "aenderung", "planänderung", "planaenderung", "plan_change", "planchange": self = .change
+            case "rule", "zeitraum-regel", "zeitraumregel", "zeitraum_regel", "periodrule", "period_rule", "period-rule": self = .rule
             default: return nil
             }
         }
@@ -141,13 +147,18 @@ public enum PlanCSV {
         public var finalScores: [WeekKey: FinalScore] = [:]
         /// v11 P3.7: the plan changes of an archive snapshot (`change` rows), in file order.
         public var changes: [PlanChangeRecord] = []
+        /// v13: the period rules of `regel` rows (new or replacing the rule of the same id), in file order. Their
+        /// stamps are 1970 – the import keeps a stored rule's `createdAt` and stamps the change itself.
+        public var rules: [PeriodRule] = []
+        /// v13: the ids of `regel` rows with flag `löschen` – those rules go to the trash.
+        public var ruleDeletions: [String] = []
 
         public init() {}
 
         public var rowCount: Int {
             goals.count + categories.count + weeks.count + days.count + items.count + measures.count + marks.count
                 + entries.count + work.count + notes.count + reviews.count + scores.count + grades.count + records.count
-                + finalScores.count + changes.count + (backupInfo == nil ? 0 : 1)
+                + finalScores.count + changes.count + rules.count + ruleDeletions.count + (backupInfo == nil ? 0 : 1)
         }
 
         public var isEmpty: Bool { rowCount == 0 }
@@ -222,10 +233,10 @@ public enum PlanCSV {
 
     /// v11 P3.7: settings a backup carries as plain text `record` rows besides the v10 records – the goal year
     /// (`goal.start`, `goal.end`, `goal.review`, `goal.motto`) and "Thalia-Katalog bereitstellen"
-    /// (`exchange.catalog`). Written before the other records; the import only fills them in where the app
-    /// has no value (`ImportPreview`). Never a request or device record (`rescore.`, `sync.build.`, `backup.last`)
+    /// (`exchange.catalog`), since v13 the capture switches (`capture.work`, `capture.spending`). Written before the
+    /// other records; the import only fills them in where the app has no value (`ImportPreview`). Never a request or device record (`rescore.`, `sync.build.`, `backup.last`)
     /// and never shared Health values.
-    public static let plainSettings: [String] = SettingKeys.goalYearKeys + [SettingKeys.catalogSwitch]
+    public static let plainSettings: [String] = SettingKeys.goalYearKeys + [SettingKeys.catalogSwitch] + CaptureSetting.keys
 
     /// A key a `record` row may carry: a v10 record (`SettingKeys.isV10`) or one of `plainSettings`.
     public static func isBackupSetting(_ key: String) -> Bool {
@@ -888,6 +899,52 @@ public enum PlanCSV {
                 let carryOver = !flags.contains { ["einmalig", "nur", "once"].contains($0) }
                 doc.changes.append(PlanChangeRecord(week: week, kind: kind, target: target, code: id, title: col("title"),
                                                     detail: col("description"), carryOver: carryOver))
+
+            case .rule:
+                // v13 §1.2.3: a period rule – it belongs to no week; the same id replaces the stored rule.
+                let title = col("title")
+                guard !id.isEmpty else {
+                    doc.skipped.append("Zeile \(line): Zeitraum-Regel \u{201C}\(title)\u{201D} ohne id")
+                    continue
+                }
+                if repeated("regel:\(id)") {
+                    doc.rules.removeAll { $0.id == id }
+                    doc.ruleDeletions.removeAll { $0 == id }
+                }
+                warnDuplicate("regel:\(id)", line: line)
+                if flagSet(col("flags")).contains(where: { PlanCSV.deleteFlags.contains($0) }) {
+                    doc.ruleDeletions.append(id)
+                    continue
+                }
+                let periodText = col("period")
+                guard let range = PlanCSV.ruleRange(periodText) else {
+                    doc.skipped.append("Zeile \(line): Zeitraum-Regel \(id): Zeitraum \u{201C}\(periodText)\u{201D} nicht lesbar (period, z. B. 2027-01-01..2027-03-31)")
+                    continue
+                }
+                let category = col("parent")
+                guard !category.isEmpty else {
+                    doc.skipped.append("Zeile \(line): Zeitraum-Regel \(id) braucht eine Kategorie (parent)")
+                    continue
+                }
+                let triggers = PlanCSV.ruleTriggers(col("link"))
+                if triggers.extra > 0 {
+                    doc.warnings.append("Zeile \(line): Zeitraum-Regel \(id): mehr als ein Messwert bzw. Punkt im link – nur der erste gilt")
+                }
+                if triggers.measure == nil, triggers.item == nil {
+                    doc.warnings.append("Zeile \(line): Zeitraum-Regel \(id) ohne Auslöser (link: Messwert-id und/oder punkt:<Punkt-id>)")
+                }
+                var threshold = PeriodRule.defaultThreshold
+                let targetText = col("target")
+                if !targetText.isEmpty {
+                    if let read = PlanCSV.ruleThreshold(targetText) {
+                        threshold = read
+                    } else {
+                        doc.warnings.append("Zeile \(line): Zeitraum-Regel \(id): Schwelle \u{201C}\(targetText)\u{201D} nicht lesbar – es gilt > 0")
+                    }
+                }
+                doc.rules.append(PeriodRule(id: id, title: title, categoryKey: category, from: range.from, to: range.to,
+                                            measureCode: triggers.measure, threshold: threshold, itemCode: triggers.item,
+                                            note: col("description"), createdAt: Date(timeIntervalSince1970: 0)))
             }
         }
 
@@ -1024,6 +1081,8 @@ public enum PlanCSV {
         case "goal.start", "goal.end": return DayKey(value) != nil
         case "goal.review": return WeekKey(value) != nil
         case SettingKeys.catalogSwitch: return ["an", "aus"].contains(value.lowercased())
+        // v13: the capture switches – "auto", "an", "aus".
+        case _ where CaptureSetting.keys.contains(key): return CaptureMode(rawValue: value.lowercased()) != nil
         default: return true
         }
     }
@@ -1136,6 +1195,18 @@ public enum PlanCSV {
     static func validate(_ doc: inout Document, knownCategories: [String: String], knownMeasures: Set<String>) {
         var categoryTitles = knownCategories
         for category in doc.categories { categoryTitles[category.key] = category.title }
+        // v13: a rule a `record` row of the same file brings (a backup) comes from there, with its stamps; a rule
+        // of an unknown category is not read (like an item).
+        let recordKeys = Set(doc.records.map(\.key))
+        doc.rules.removeAll { recordKeys.contains(PeriodRule.prefix + $0.id) }
+        doc.ruleDeletions.removeAll { recordKeys.contains(PeriodRule.prefix + $0) }
+        var unknownRules: [String] = []
+        doc.rules.removeAll { rule in
+            guard categoryTitles[rule.categoryKey] == nil else { return false }
+            unknownRules.append("Zeitraum-Regel \(rule.id) \u{201C}\(rule.title)\u{201D}: Kategorie \(rule.categoryKey) gibt es nicht")
+            return true
+        }
+        doc.skipped.append(contentsOf: unknownRules)
         let goalKeys = Set(doc.goals.map(\.key))
         if !doc.goals.isEmpty, doc.goals.count != 10 {
             doc.warnings.append("Die Datei hat \(Format.count(doc.goals.count, "Jahresziel", "Jahresziele")) (bisher immer 10).")
@@ -1203,6 +1274,73 @@ public enum PlanCSV {
         text.lowercased().split(whereSeparator: { " ,;|+".contains($0) }).map(String.init)
     }
 
+    // MARK: Period rules (v13 §1.2.3)
+
+    /// Flags of a `regel` row that send the rule to the trash.
+    static let deleteFlags: Set<String> = ["löschen", "loeschen", "delete", "entfernen", "papierkorb"]
+
+    /// "2027-01-01..2027-03-31" (also with "–", " bis " or "/" between the days); nil when a day can't be read.
+    public static func ruleRange(_ text: String) -> (from: DayKey, to: DayKey)? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        for separator in ["..", "\u{2026}", "\u{2013}", " bis ", "/"] where trimmed.contains(separator) {
+            let parts = trimmed.components(separatedBy: separator).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2, let from = DayKey(parts[0]), let to = DayKey(parts[1]) else { return nil }
+            return (from, to)
+        }
+        return nil
+    }
+
+    /// The `link` of a `regel` row: a measure code and/or "punkt:<item id>", separated by ";" – the first of each
+    /// kind counts (`extra`: how many more there were).
+    static func ruleTriggers(_ text: String) -> (measure: String?, item: String?, extra: Int) {
+        var measure: String?
+        var item: String?
+        var extra = 0
+        for raw in text.split(whereSeparator: { $0 == ";" || $0 == "," }) {
+            let part = raw.trimmingCharacters(in: .whitespaces)
+            guard !part.isEmpty else { continue }
+            let lower = part.lowercased()
+            if let prefix = ["punkt:", "item:"].first(where: { lower.hasPrefix($0) }) {
+                let code = part.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+                guard !code.isEmpty else { continue }
+                if item == nil { item = code } else { extra += 1 }
+            } else if measure == nil {
+                measure = part
+            } else {
+                extra += 1
+            }
+        }
+        return (measure, item, extra)
+    }
+
+    /// A `regel` row's threshold as stored: a bare number means "more than" ("0" → "> 0", as `PeriodRule.target`
+    /// reads it), else a target ("> 2", ">=1"); nil when it can't be read.
+    static func ruleThreshold(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if let value = number(trimmed) { return "> " + csvNumber(value) }
+        var ignored: [String] = []
+        guard let target = target(trimmed, line: 0, warnings: &ignored) else { return nil }
+        return PlanCSV.ruleTargetText(target)
+    }
+
+    /// "> 0", ">= 1.5", "1-3" – a rule's threshold written back (empty for the default "> 0").
+    static func ruleTargetText(_ target: Target) -> String {
+        let text = csvTarget(target)
+        guard target.comparison != .range else { return text }
+        let symbol = target.comparison.rawValue
+        return text.hasPrefix(symbol) ? symbol + " " + text.dropFirst(symbol.count) : text
+    }
+
+    /// A rule's `regel` row values (export): `target` empty for the default "> 0".
+    static func ruleRow(_ rule: PeriodRule) -> [String: String] {
+        let links = [rule.measureCode, rule.itemCode.map { "punkt:\($0)" }].compactMap { $0 }
+        let target = rule.target
+        let isDefault = target == Target(.above, 0)
+        return ["type": RowType.rule.rawValue, "id": rule.id, "parent": rule.categoryKey, "title": rule.title, "description": rule.note,
+                "period": "\(rule.start.string)..\(rule.end.string)", "link": links.joined(separator: ";"),
+                "target": isDefault ? "" : ruleTargetText(target)]
+    }
+
     /// "Protein (g)" → "protein", "Bettzeit" → "bettzeit", "Ä" → "ae".
     public static func slug(_ text: String) -> String {
         var result = ""
@@ -1246,6 +1384,9 @@ public enum PlanCSV {
         for category in doc.categories.sortedByKey() {
             row(["type": "category", "id": category.key, "parent": category.goalKey, "title": category.title, "description": category.details])
         }
+        // v13: period rules belong to no week – after the structure, by start; then the rules to delete.
+        for rule in doc.rules.sorted(by: { ($0.start, $0.id) < ($1.start, $1.id) }) { row(PlanCSV.ruleRow(rule)) }
+        for id in doc.ruleDeletions { row(["type": RowType.rule.rawValue, "id": id, "flags": "löschen"]) }
 
         var weeks = Set(doc.weeks.map(\.week)).union(doc.closedWeeks)
         for day in doc.days.map(\.day) + doc.marks.map(\.day) + doc.entries.map(\.day) + doc.work.map(\.day) + doc.notes.map(\.day)

@@ -157,7 +157,7 @@ public struct AppSource: Equatable, Hashable, Sendable {
     /// empty). nil when no fact matches.
     public func dayValue(_ facts: [ExchangeFact], categoryKey: String = "", categoryOf: (ExchangeFact) -> String? = { _ in nil })
         -> (value: Double, facts: [ExchangeFact])? {
-        let own = facts.filter { $0.isFromApp && (ref == nil || $0.ref == ref) }
+        let own = facts.filter { $0.isFromApp && matchesRef($0.ref) }
         if let counted = countedKind {
             var matching = own.filter { $0.knownKind == counted }
             if counted == .taskDone, ref == nil, !categoryKey.isEmpty {
@@ -181,6 +181,18 @@ public struct AppSource: Equatable, Hashable, Sendable {
             return (value, matching)
         }
         return nil
+    }
+
+    /// v13 §1.3.4, the ref family: a link with ref "frei" counts facts with ref "frei" and "frei-…" ("frei-tennis"),
+    /// not "freizeit"; "tpl" doesn't count "tpl2". Without a ref every fact counts.
+    public func matchesRef(_ factRef: String) -> Bool {
+        guard let ref else { return true }
+        return AppSource.isInFamily(factRef, of: ref)
+    }
+
+    /// `ref` is `family` or starts with `family` + "-".
+    public static func isInFamily(_ ref: String, of family: String) -> Bool {
+        ref == family || ref.hasPrefix(family + "-")
     }
 
     /// Facts by their time (`at`), those without one in file order before the others.
@@ -302,10 +314,15 @@ public struct LinkRule: SettingRecord, Equatable {
 
     /// The category Thalia's mapping gives `ref` of `source` (the newest rule not in the trash).
     public static func category(source: String, ref: String, in rules: [LinkRule]) -> String? {
+        newest(source: source, ref: ref, in: rules).flatMap { $0.categoryKey.isEmpty ? nil : $0.categoryKey }
+    }
+
+    /// The newest rule for `ref` of `source` not in the trash – also one that ignores the group (no category):
+    /// it keeps the group from being mapped by name (v13).
+    public static func newest(source: String, ref: String, in rules: [LinkRule]) -> LinkRule? {
         let id = BinisoftExchange.sourceID(source)
         return rules.filter { $0.deletedAt == nil && $0.source == id && $0.ref == ref }
             .max { $0.modifiedAt < $1.modifiedAt }
-            .flatMap { $0.categoryKey.isEmpty ? nil : $0.categoryKey }
     }
 }
 
@@ -588,13 +605,24 @@ public enum ExchangeDerivation {
     /// The category of a fact: `thalia.category` from the source (when the app has that category, or
     /// nothing to check against) – on the fact itself, else on another fact of the same group (`choices`,
     /// `groupChoices`: a source may name the category once per group) – before Thalia's own mapping
-    /// (`LinkRule`); nil = "ohne Zuordnung".
+    /// (`LinkRule`), then (v13 §1.2.1) the one category whose title is the group's name (`titles`: key → title,
+    /// `CategoryNameMatch`); nil = "ohne Zuordnung". A rule that ignores the group keeps it unmapped.
     public static func category(of fact: ExchangeFact, source: String, rules: [LinkRule], known: Set<String> = [],
-                                choices: [String: String] = [:]) -> String? {
-        if let chosen = fact.thalia?.category, known.isEmpty || known.contains(chosen) { return chosen }
+                                choices: [String: String] = [:], titles: [String: String] = [:]) -> String? {
+        categoryAndOrigin(of: fact, source: source, rules: rules, known: known, choices: choices, titles: titles)?.key
+    }
+
+    /// `category(of:…)` and where it comes from: `.source` (the app's choice), `.thalia` (a `LinkRule`) or `.byName`.
+    public static func categoryAndOrigin(of fact: ExchangeFact, source: String, rules: [LinkRule], known: Set<String> = [],
+                                         choices: [String: String] = [:], titles: [String: String] = [:])
+        -> (key: String, origin: ExchangeSourceSummary.Mapping.Origin)? {
+        if let chosen = fact.thalia?.category, known.isEmpty || known.contains(chosen) { return (chosen, .source) }
         guard !fact.ref.isEmpty else { return nil }
-        if let chosen = choices[fact.ref], known.isEmpty || known.contains(chosen) { return chosen }
-        return LinkRule.category(source: source, ref: fact.ref, in: rules)
+        if let chosen = choices[fact.ref], known.isEmpty || known.contains(chosen) { return (chosen, .source) }
+        if let rule = LinkRule.newest(source: source, ref: fact.ref, in: rules) {
+            return rule.categoryKey.isEmpty ? nil : (rule.categoryKey, .thalia)
+        }
+        return CategoryNameMatch.category(named: fact.refTitle, titles: titles).map { ($0, .byName) }
     }
 
     /// The categories the sources chose per group (`ref`) in `files`: source → ref → category, the
@@ -658,6 +686,7 @@ public enum ExchangeDerivation {
                             workFreeDays: Set<DayKey> = [], sourceNames: [String: String] = [:]) -> ExchangeEffect {
         var effect = ExchangeEffect()
         let known = Set(categories.map(\.key))
+        let titles = CategoryNameMatch.titles(categories)
         let choices = groupChoices(inbox)
         let weekItems = items.filter { $0.week == week }
         let weekMeasures = measures.filter { $0.week == week }
@@ -692,7 +721,8 @@ public enum ExchangeDerivation {
                 for fact in factsByDay[source]?[day] ?? [] where fact.knownKind == .powerHours {
                     let id = importID(source: source, factID: fact.id)
                     guard !ownWorkIDs.contains(id), let hours = fact.powerHoursValue, hours > 0 else { continue }
-                    let category = self.category(of: fact, source: source, rules: rules, known: known, choices: choices[source] ?? [:])
+                    let category = self.category(of: fact, source: source, rules: rules, known: known, choices: choices[source] ?? [:],
+                                                 titles: titles)
                     let task = fact.title ?? (fact.refTitle.isEmpty ? (names[source] ?? source) : fact.refTitle)
                     let block = WorkRecord(id: id, day: day, categoryKey: category ?? "", task: task, powerHours: hours)
                     effect.workSources[id] = names[source] ?? source
@@ -712,7 +742,8 @@ public enum ExchangeDerivation {
                 if ownKeys.contains(key), !additive { continue }
                 let facts = factsByDay[source.source]?[day] ?? []
                 guard let found = source.dayValue(facts, categoryKey: measure.categoryKey, categoryOf: { fact in
-                    category(of: fact, source: source.source, rules: rules, known: known, choices: choices[source.source] ?? [:])
+                    category(of: fact, source: source.source, rules: rules, known: known, choices: choices[source.source] ?? [:],
+                             titles: titles)
                 }) else { continue }
                 let value = found.value
                 var parts: [EntryPart] = []
@@ -747,7 +778,8 @@ public enum ExchangeDerivation {
                 guard met else { continue }
                 let facts = factsByDay[source.source]?[day] ?? []
                 let label = markLabel(source: source, facts: source.dayValue(facts, categoryKey: measure.categoryKey, categoryOf: { fact in
-                    category(of: fact, source: source.source, rules: rules, known: known, choices: choices[source.source] ?? [:])
+                    category(of: fact, source: source.source, rules: rules, known: known, choices: choices[source.source] ?? [:],
+                             titles: titles)
                 })?.facts ?? [], fallback: measure.title, name: names[source.source])
                 effect.marks.append(MarkRecord(week: week, itemCode: item.code, day: day, mark: .done, note: label))
                 effect.markLabels[key] = label
@@ -771,15 +803,16 @@ public enum ExchangeDerivation {
     }
 
     /// The day values of an app source over any days – for results with an `app:` source
-    /// (`ResultProgress`) and series: per day as `AppSource.dayValue`.
+    /// (`ResultProgress`) and series: per day as `AppSource.dayValue`. `titles` (category key → title) maps
+    /// groups by name like the week (v13).
     public static func series(_ source: AppSource, inbox: [ExchangeDayFile], rules: [LinkRule] = [], categoryKey: String = "",
-                              known: Set<String> = []) -> [DayKey: Double] {
+                              known: Set<String> = [], titles: [String: String] = [:]) -> [DayKey: Double] {
         var result: [DayKey: Double] = [:]
         let choices = groupChoices(inbox)[source.source] ?? [:]
         for file in latest(inbox) where BinisoftExchange.sourceID(file.source) == source.source {
             guard let day = DayKey(file.day) else { continue }
             if let found = source.dayValue(file.facts, categoryKey: categoryKey, categoryOf: { fact in
-                category(of: fact, source: source.source, rules: rules, known: known, choices: choices)
+                category(of: fact, source: source.source, rules: rules, known: known, choices: choices, titles: titles)
             }) {
                 result[day] = found.value
             }
@@ -811,6 +844,8 @@ public struct ExchangeSourceSummary: Equatable, Sendable {
             case source
             /// A `LinkRule` in Thalia.
             case thalia
+            /// v13: the category with the group's name ("Zuordnung nach Namen").
+            case byName
         }
 
         public var ref: String
@@ -820,8 +855,11 @@ public struct ExchangeSourceSummary: Equatable, Sendable {
         /// The category's title no longer matches the one the source chose ("Zuordnung prüfen"),
         /// or the category is gone.
         public var needsCheck: Bool
-        /// "Zuordnung aus Theo" / "Zuordnung in Thalia".
+        /// "Zuordnung aus Theo" / "Zuordnung in Thalia" / "Zuordnung nach Namen".
         public var originLabel: String
+
+        /// v13: the origin label of a mapping by name.
+        public static let byNameLabel = "Zuordnung nach Namen"
 
         public init(ref: String, title: String, categoryKey: String, origin: Origin, needsCheck: Bool, originLabel: String) {
             self.ref = ref
@@ -920,6 +958,13 @@ public enum ExchangeOverview {
                         mappings[fact.ref] = ExchangeSourceSummary.Mapping(
                             ref: fact.ref, title: title, categoryKey: mapped, origin: .thalia,
                             needsCheck: !known.isEmpty && !known.contains(mapped), originLabel: "Zuordnung in Thalia")
+                    } else if LinkRule.newest(source: id, ref: fact.ref, in: rules) == nil,
+                              let named = CategoryNameMatch.category(named: fact.refTitle, titles: titles) {
+                        // v13 §1.2.1: the one category with the group's name – no longer "Ohne Zuordnung".
+                        guard mappings[fact.ref] == nil || mappings[fact.ref]?.origin == .byName else { continue }
+                        mappings[fact.ref] = ExchangeSourceSummary.Mapping(
+                            ref: fact.ref, title: title, categoryKey: named, origin: .byName, needsCheck: false,
+                            originLabel: ExchangeSourceSummary.Mapping.byNameLabel)
                     } else {
                         var entry = unassigned[fact.ref] ?? ExchangeSourceSummary.Unassigned(ref: fact.ref, title: title, count: 0)
                         entry.count += 1
@@ -990,6 +1035,7 @@ extension ExchangeOverview {
                                 days: Int = 7, sourceNames: [String: String] = [:]) -> [ExchangeArrival] {
         let first = today.adding(days: -(max(1, days) - 1))
         let known = Set(categories.map(\.key))
+        let titles = CategoryNameMatch.titles(categories)
         let files = ExchangeDerivation.latest(inbox).filter { file in
             guard let day = DayKey(file.day) else { return false }
             return day >= first && day <= today
@@ -1011,7 +1057,8 @@ extension ExchangeOverview {
                     result.append(ExchangeArrival(day: day, source: name, title: title, detail: "nicht verwendet", isUsed: false))
                     continue
                 }
-                let category = ExchangeDerivation.category(of: fact, source: source, rules: rules, known: known, choices: choices[source] ?? [:])
+                let category = ExchangeDerivation.category(of: fact, source: source, rules: rules, known: known, choices: choices[source] ?? [:],
+                                                           titles: titles)
                 let group = fact.refTitle.isEmpty ? "" : " · \(fact.refTitle)"
                 let detail: String
                 switch kind {
@@ -1036,5 +1083,147 @@ extension ExchangeOverview {
             }
         }
         return result
+    }
+}
+
+/// v13 §1.2.2: a source a connected app delivered lately, as the planning prompt offers it for the `link` column
+/// (section C, "Verbundene Apps – Quellen für link").
+public struct ExchangeLinkOffer: Equatable, Sendable {
+    /// What goes into `link`: "app:george:workout=tpl-1", "app:nina:kcal", "app:finn:habit=logged"; for Theo's
+    /// power-hours the category's "arbeit:3.2" (empty while the group has no category).
+    public var code: String
+    /// "George · Workouts · Push", "Theo · Power-Hours · Arbeit/Kunden"
+    public var label: String
+    /// "Zuordnung nach Namen", "ohne Kategorie – zählt nirgends" …; empty without one.
+    public var detail: String
+
+    public init(code: String, label: String, detail: String = "") {
+        self.code = code
+        self.label = label
+        self.detail = detail
+    }
+
+    /// "app:george:workout=tpl-1 – George · Workouts · Push", "Theo · Power-Hours · Privat – ohne Kategorie, zählt nirgends".
+    public var line: String {
+        let head = code.isEmpty ? label : "\(code) – \(label)"
+        return detail.isEmpty ? head : "\(head) (\(detail))"
+    }
+}
+
+extension ExchangeOverview {
+    /// The sources of the `days` days up to `today` the prompt offers for `link` (v13 §1.2.2): per source the counted
+    /// kinds by `ref` (workouts, cardio parts, tasks, habits), the metrics of `value` facts, and the power-hours groups
+    /// with the category they count for ("arbeit:<Kategorie>", the same mapping as the week). Spending (no amounts in
+    /// the plan) and result-only metrics (net worth, savings rate, balances) are left out. Sorted by source, then kind
+    /// (power-hours, tasks, workouts, cardio, habits, metrics), then label.
+    public static func linkOffers(inbox: [ExchangeDayFile], sources: [ExchangeSourceInfo] = [], rules: [LinkRule] = [],
+                                  categories: [CategoryRecord] = [], today: DayKey, days: Int = 30) -> [ExchangeLinkOffer] {
+        let first = today.adding(days: -(max(1, days) - 1))
+        let known = Set(categories.map(\.key))
+        let titles = CategoryNameMatch.titles(categories)
+        let files = ExchangeDerivation.latest(inbox).filter { file in
+            guard let day = DayKey(file.day) else { return false }
+            return day >= first && day <= today
+        }
+        let choices = ExchangeDerivation.groupChoices(files)
+        let kindOrder = ["ph", "task", "workout", "cardio", "habit"]
+        // Key → (sort key, offer); the latest file's titles win (files are sorted by source and day).
+        var found: [String: (sort: String, offer: ExchangeLinkOffer)] = [:]
+        for file in files {
+            let source = BinisoftExchange.sourceID(file.source)
+            let info = sources.first { BinisoftExchange.sourceID($0.source) == source }
+            let name = info?.displayName ?? ExchangeSourceInfo.displayName(source)
+            for fact in file.facts where fact.isFromApp && fact.isKnown {
+                guard let kind = fact.knownKind else { continue }
+                let refTitle = fact.refTitle.isEmpty ? (info?.refs.first { $0.id == fact.ref }?.title ?? fact.ref) : fact.refTitle
+                switch kind {
+                case .spending:
+                    continue
+                case .powerHours:
+                    let mapped = ExchangeDerivation.categoryAndOrigin(of: fact, source: source, rules: rules, known: known,
+                                                                      choices: choices[source] ?? [:], titles: titles)
+                    let group = refTitle.isEmpty ? (fact.title ?? "") : refTitle
+                    let label = ([name, "Power-Hours"] + (group.isEmpty ? [] : [group])).joined(separator: " · ")
+                    let offer: ExchangeLinkOffer
+                    if let mapped {
+                        let category = titles[mapped.key].map { "\(mapped.key) \($0)" } ?? mapped.key
+                        let origin = mapped.origin == .byName ? ExchangeSourceSummary.Mapping.byNameLabel : "Kategorie \(category)"
+                        offer = ExchangeLinkOffer(code: MeasureSource.work(category: mapped.key).raw, label: label,
+                                                  detail: mapped.origin == .byName ? "\(origin) → \(category)" : origin)
+                    } else {
+                        offer = ExchangeLinkOffer(code: "", label: label, detail: "ohne Kategorie – zählt nirgends")
+                    }
+                    found["\(source)|ph|\(fact.ref)|\(group)"] = ("\(source)|0|\(label)", offer)
+                case .taskDone, .workoutDone, .cardioDone, .habitDone:
+                    let app = AppSource(source: source, kind: kind.rawValue, ref: fact.ref.isEmpty ? nil : fact.ref)
+                    guard let order = kindOrder.firstIndex(of: app.kind) else { continue }
+                    let label = ([name, app.kindTitle] + (app.ref == nil ? [] : [refTitle])).joined(separator: " · ")
+                    found[app.raw] = ("\(source)|\(order)|\(label)", ExchangeLinkOffer(code: app.raw, label: label))
+                case .value:
+                    guard let metric = fact.knownMetric, !AppSource.resultOnlyKinds.contains(metric.id) else { continue }
+                    let app = AppSource(source: source, kind: metric.id)
+                    let label = [name, metric.title].joined(separator: " · ")
+                    found[app.raw] = ("\(source)|\(kindOrder.count)|\(label)", ExchangeLinkOffer(code: app.raw, label: label))
+                }
+            }
+        }
+        return found.values.sorted { ($0.sort, $0.offer.code) < ($1.sort, $1.offer.code) }.map(\.offer)
+    }
+}
+
+/// v13 §1.2.1, "Zuordnung nach Namen": a group of another app ("Arbeit/Kunden") without a category from the app or
+/// from Thalia goes to the one category with the same name – case, umlauts and spaces don't matter; the whole path
+/// first, then its parts from the last to the first ("Arbeit/Kunden" → "Kunden"). The first of these with any
+/// matching category decides: exactly one → that category, two or more → none.
+public enum CategoryNameMatch {
+    /// Category key → title (the first title of a key counts).
+    public static func titles(_ categories: [CategoryRecord]) -> [String: String] {
+        Dictionary(categories.map { ($0.key, $0.title) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// The key of the one category named like `name` (a group's `refTitle`); nil without one or with several.
+    public static func category(named name: String, titles: [String: String]) -> String? {
+        guard !titles.isEmpty else { return nil }
+        let candidates = self.candidates(name)
+        guard !candidates.isEmpty else { return nil }
+        let keyed = titles.map { (key: $0.key, forms: forms($0.value)) }.filter { !$0.forms.isEmpty }
+        for candidate in candidates {
+            let forms = self.forms(candidate)
+            guard !forms.isEmpty else { continue }
+            let matching = keyed.filter { !$0.forms.isDisjoint(with: forms) }.map(\.key)
+            if matching.isEmpty { continue }
+            return matching.count == 1 ? matching[0] : nil
+        }
+        return nil
+    }
+
+    /// "Arbeit / Kunden" → ["Arbeit/Kunden", "Kunden", "Arbeit"]: the whole path, then its parts last to first.
+    static func candidates(_ name: String) -> [String] {
+        let parts = name.split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return [] }
+        var result = [parts.joined(separator: "/")]
+        if parts.count > 1 {
+            for part in parts.reversed() where !result.contains(part) { result.append(part) }
+        }
+        return result
+    }
+
+    /// The normalized forms a name matches by: lowercase, single spaces, no spaces around "/", accents dropped
+    /// ("Büro" → "buro") and umlauts spelled out ("Büro" → "buero"); "ß" → "ss". Empty for a blank name.
+    public static func forms(_ name: String) -> Set<String> {
+        let words = name.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let compact = words.replacingOccurrences(of: " /", with: "/").replacingOccurrences(of: "/ ", with: "/")
+        guard !compact.isEmpty else { return [] }
+        let spelled = compact.replacingOccurrences(of: "ä", with: "ae").replacingOccurrences(of: "ö", with: "oe")
+            .replacingOccurrences(of: "ü", with: "ue")
+        return [stripped(compact), stripped(spelled)]
+    }
+
+    /// Without combining marks ("é" → "e"), "ß" → "ss".
+    static func stripped(_ text: String) -> String {
+        let decomposed = text.decomposedStringWithCanonicalMapping
+        var scalars = String.UnicodeScalarView()
+        for scalar in decomposed.unicodeScalars where !(0x0300...0x036F).contains(scalar.value) { scalars.append(scalar) }
+        return String(scalars).replacingOccurrences(of: "ß", with: "ss")
     }
 }

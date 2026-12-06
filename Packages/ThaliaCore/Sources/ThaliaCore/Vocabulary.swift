@@ -758,7 +758,11 @@ public struct ReflectionQuestion: Identifiable, Equatable, Sendable {
         title.lowercased().contains("journal")
     }
 
+    /// v13: the week's outside feedback comes first – what others said, and the next step it leads to.
+    public static let feedbackField = "rueckmeldung"
+
     public static let week: [ReflectionQuestion] = [
+        .init(id: ReflectionQuestion.feedbackField, question: "Rückmeldung von außen", hint: "Was wurde dir rückgemeldet – und was ist dein nächster Schritt?"),
         .init(id: "interpretation", question: "Meine Deutung der Woche", hint: "Was ist wirklich passiert – hinter den Zahlen?"),
         .init(id: "wiederholen", question: "Was hat gut genug funktioniert, um es zu wiederholen?", hint: "Wiederholen statt steigern."),
         .init(id: "reibung", question: "Was hat vermeidbare Reibung erzeugt?", hint: "Konkret: wann, wo, wodurch."),

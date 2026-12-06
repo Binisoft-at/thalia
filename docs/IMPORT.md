@@ -30,6 +30,7 @@ structure changes.
 | `category` | `1.1` | goal id | category | note | |
 | `measure` | stable id (`protein`) | category id | name | hint | `unit`, `target`, `period`, `link` (source), `flags` (aggregation), `days` |
 | `item` | `<category>-<nn>` (`1.1-03`) | category id | short, precise title | what counts as done | `days`, `schedule`, `target`, `link` (measure id), `flags` (`ko`) |
+| `regel` | stable rule id (`r-thema-q1`) | category id | name of the period rule | description | `period` `2027-01-04..2027-03-31`, `link` measure id and/or `punkt:<item id>`, `target` threshold (empty = `> 0`), `flags` `löschen` – since 1.12.0, see „Zeitraum-Regeln (`regel`)“ |
 
 Results (export, backup, history) use `date`, `value`, `note`:
 
@@ -39,7 +40,7 @@ Results (export, backup, history) use `date`, `value`, `note`:
 | `entry` | measure id | `date`, `value` (one value per measure and day), `flags` `schaetzung`, `unit` `text` for text values; single entries: one row each with `flags` `einzeln` and the time in `title` (`12:30`) |
 | `work` | block id | `parent` category, `title` task, `description` result, `unit` `PH` / `h` / `ersatz`, `date`, `value` minutes, `note` next step |
 | `note` | note id | `date`, `title` kind (beobachtung, ausloeser, erfolg, kontakt, idee), `description` |
-| `review` | day or week | `title` question (verhalten, geholfen, gestoert, morgen · interpretation, wiederholen, reibung, ausserhalb, aendern, beibehalten), `description` |
+| `review` | day or week | `title` question (verhalten, geholfen, gestoert, morgen · rueckmeldung, interpretation, wiederholen, reibung, ausserhalb, aendern, beibehalten), `description`; `rueckmeldung` („Rückmeldung von außen“, since 1.12.0) is the week's first question |
 | `score` | category id | `date`, `value` own score 0–10, `note` reason |
 | `category_score` | today's category or empty | `title` label as in the records, `date` (day grade) or empty (week grade), `value` 0–10, `note` source, `count` (since 1.8.0, see „Archiv-Wochen“) |
 | `goal_score` | annual goal `1` … `10` or empty | `title` label as in the records, `value` 0–10, `note` source, `count` (since 1.8.0) |
@@ -79,7 +80,7 @@ Results (export, backup, history) use `date`, `value`, `note`:
   app) – see „Verbundene Apps und Leseliste“. Since 1.9.0 an item may also link such a text directly
   (`app:theo:task`) instead of a measurement id. A source this version doesn't know (`health:carbs`, a newer
   version's text) is kept unchanged and acts as manual.
-- **flags**: item `ko` = personal zero rule. Measurement: `summe` · `letzter` · `schnitt` · `max` · `min`
+- **flags**: item `ko` = personal zero rule. `regel` `löschen` = the rule goes to „Zuletzt gelöscht“. Measurement: `summe` · `letzter` · `schnitt` · `max` · `min`
   (default `summe`; kg, Uhrzeit and % → `letzter`).
 
 ## Reading rules
@@ -344,12 +345,24 @@ Apple Health values come before them. How the other apps deliver: [CONNECTED_APP
 | `app:nina:kcal` | the day's value (also `protein_g`, `carbs_g`, `fat_g`, `water_ml`) |
 | `app:finn:spending` | the day's spending (unit `€`); Finn's rows show read-only, own spendings add up; `=<ref>` for one group |
 | `app:finn:net_worth` | the latest value of the day – give such a measurement the flag `letzter` (also `savings_rate`, `body_weight_kg`) |
+| `app:finn:habit=logged` | since 1.12.0: 1 on a day a booking was recorded in Finn („heute eingetragen“, no amounts) – the link of an item „In Finn eingetragen“ |
+| `app:maria:habit=<ref>` | since 1.12.0: sessions of one kind in Maria (`kind-<art>`); `app:maria:mindful_min` the mindful minutes (sum) |
+| `app:george:training_min` | since 1.12.0: training minutes (sum); `app:george:cardio_min` cardio minutes (sum) |
 
 The general form is `app:<source>:<kind|metric>[=<ref>]`: `<source>` is the app's id (`theo`, `george`, `nina`,
-`finn` …), `<kind>` one of `workout`, `cardio`, `task`, `habit`, `ph`, `spending` (counted or summed), or a metric of
-the table (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`, `net_worth`, `savings_rate`, `body_weight_kg`);
-`=<ref>` keeps only the facts with that id. A text that doesn't read as one stays unchanged as an unknown source.
+`finn`, `maria` …), `<kind>` one of `workout`, `cardio`, `task`, `habit`, `ph`, `spending` (counted or summed), or a
+metric of the table (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`, `net_worth`, `savings_rate`, `body_weight_kg`;
+since 1.12.0 also `mindful_min`, `training_min`, `cardio_min` – sums in minutes; older versions keep them as „nicht
+verwendet“); `=<ref>` keeps only the facts with that id – since 1.12.0 its **family** (`=frei` counts `frei` and
+`frei-tennis`, `frei-mobility`, not `freizeit`). A text that doesn't read as one stays unchanged as an unknown source.
 Power-hours from a connected app also count for the `arbeit:` measurement of their category, like own work blocks.
+
+**Which category a group counts for** (power-hours, `app:theo:task` without `ref`): the category the app chose from
+Thalia's catalog (`thalia.category`), else Thalia's own mapping (`link.rule.<id>`, also „ignorieren“), else – since
+1.12.0 – the category with **the group's name**: case, umlauts (`ue` = `ü`), accents and spaces don't matter; first the
+whole path, then its parts from the last to the first (`Firma/Kunden` → „Kunden“), and only when exactly one category
+has that name. Einstellungen → „Verbundene Apps“ shows such a group with „Zuordnung nach Namen“; nothing is stored, so a
+renamed category maps again by itself.
 
 ```csv
 type,id,parent,title,description,days,schedule,unit,target,period,link,flags,date,value,note
@@ -371,6 +384,12 @@ item,3.2-04,3.2,Kundenaufgabe erledigt,Mindestens eine Aufgabe aus Theo.,Mo-Fr,f
   the previous week's source anyway (see „Reading rules“).
 - Measurement sources are also set in the app: measure editor → „Quelle“ → Manuell / Power-Hours / Apple Health /
   Leseliste / Verbundene App (app → kind → entry from the app's `source.json`).
+- **In the planning prompt (since 1.12.0):** section C lists „Verbundene Apps – Quellen für link“ – every source that
+  delivered in the last 30 days with its code and name (`app:george:workout=tpl-1 – George · Workouts · Push`; a group's
+  power-hours as `arbeit:<category>`), so ChatGPT links them instead of planning a manual entry.
+- **Values only from the apps (since 1.12.0):** `capture.work` (power-hours from Theo) and `capture.spending`
+  (spending in Finn), each `auto` / `an` / `aus`. `auto` = on once a source delivered `ph` (Finn: anything) in the last
+  30 days. On: Erfassen has no tile for it; the values come from the apps.
 
 ## Datensätze (`record`, since 1.9.0)
 
@@ -401,9 +420,10 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
 | `exchange.catalog` | since 1.10.0: „Thalia-Katalog bereitstellen“, `an` / `aus` |
 | `plan.basis.<id>` | since 1.11.0: a section of the plan basis (title, text, kind `regel` / `termin` / `progression` / `hinweis`, optional `from` / `to`, order) |
 | `plan.basis.log` | since 1.11.0: the plan basis's change log (the last 100 changes: day, kind of device, `neu` / `geändert` / `entfernt`, title) – never read as a section |
-| `plan.rule.<id>` | since 1.11.0: a period rule (title, category, `from` / `to`, trigger measure with threshold and/or item, note) |
+| `plan.rule.<id>` | since 1.11.0: a period rule (title, category, `from` / `to`, trigger measure with threshold and/or item, note) – since 1.12.0 also as a `regel` row |
+| `capture.work`, `capture.spending` | since 1.12.0: power-hours from Theo / spending in Finn, plain text `auto` / `an` / `aus` |
 
-- **Reading:** only keys with these prefixes (and the five plain settings); anything else is skipped ("Zeile 12:
+- **Reading:** only keys with these prefixes (and the plain settings – five, since 1.12.0 seven); anything else is skipped ("Zeile 12:
   Datensatz “rescore.2026-W47” wird nicht gelesen (unbekannter Schlüssel)") – never a request to score a week again
   (`rescore.`), a device's build (`sync.build.`), the last backup (`backup.last`) or shared Health values (`hshare.`).
   So are an empty `note` ("… ohne Inhalt (note)"), a value that isn't a JSON object, except for `score.` and the plain
@@ -416,7 +436,8 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
   with `origin` `app` – values from Apple Health never come in; a row that isn't a day file of that source and day is
   skipped ("… ist kein lesbarer Tag einer verbundenen App"). The preview has the line „Datensätze“ (new, changed,
   same); importing the same file twice changes nothing. Fields this version doesn't know are kept.
-  Since 1.10.0: **the goal year and the catalog switch are only filled in** where the app has no value – they carry no
+  Since 1.10.0: **the goal year and the catalog switch are only filled in** where the app has no value (since 1.12.0 the
+  capture switches too; a value other than `auto` / `an` / `aus` is skipped) – they carry no
   time stamp, and an old backup must not replace a new goal year; when they differ the preview says so in orange
   ("Zieljahr in der Datei: 1.6.2026–31.5.2027 – in der App bleibt 1.6.2027–31.5.2028."). They are written before the
   results and segments. **An entry or reading moved to another day** (its key has the day) counts once: when the app
@@ -438,6 +459,40 @@ record,score.2026-W47,,,,,,,,,,,,,1.1=8.2;1.2=6.5
   Their contents are the owner's: they live in the app (iCloud) and in the backup only. 1.10.0 and earlier skip them
   ("unbekannter Schlüssel"). The plan basis never changes a week, a plan or a score; a period rule's status is never
   stored – both only feed the planning prompt (sections B and E) and the screens.
+
+## Zeitraum-Regeln (`regel`, since 1.12.0)
+
+A period rule (TASKS-v12) can come from the CSV too, so ChatGPT creates and updates the rules of the plan basis itself.
+One row per rule, the 15 columns stay:
+
+| Column | `regel` |
+|---|---|
+| `id` | the rule's stable id (`r-thema-q1`); the same id replaces the rule, also one in „Zuletzt gelöscht“ |
+| `parent` | the category id (required; a category the app doesn't have skips the row) |
+| `title`, `description` | name and description of the rule |
+| `period` | `JJJJ-MM-TT..JJJJ-MM-TT` (also `…`, `–`, ` bis `, `/`); unreadable = the row is skipped |
+| `link` | the trigger: a measure id and/or `punkt:<item id>`, separated by `;` – the first of each counts |
+| `target` | the measure's threshold: `> 0` when empty, a bare number `2` = `> 2`, else a target as in „Columns“ (`>= 1.5`, `1-3`) |
+| `flags` | `löschen` (also `loeschen`, `delete`, `entfernen`, `papierkorb`) = the rule goes to „Zuletzt gelöscht“; the other columns may stay empty |
+
+```csv
+type,id,parent,title,description,days,schedule,unit,target,period,link,flags,date,value,note
+regel,r-thema-q1,1.1,Thema im Quartal,Zwei Einheiten pro Woche.,,,,2,2027-01-04..2027-03-31,einheiten;punkt:1.1-02,,,,
+regel,r-alt,,,,,,,,,,löschen,,,
+```
+
+- **Preview:** the line „Zeitraum-Regeln: 1 neu, 2 geändert, 1 gelöscht“ (only unchanged: „… N unverändert“); a rule to
+  delete that the app doesn't have is a notice („Zeitraum-Regel r-alt: nicht vorhanden – nichts zu löschen.“). A rule
+  without trigger is imported with a warning. Two rows with the same id: the last one counts, with a warning.
+- **Importing:** a new or changed rule is written now (a stored rule keeps its creation date and fields this version
+  doesn't know), each change goes into the plan basis's change log like one made in the app. A row with the same
+  content changes nothing, so importing the same file twice changes nothing.
+- **A `record` row wins:** when the file also has the rule as `record` row `plan.rule.<id>` (a backup), the `regel` row
+  of that id is ignored.
+- **Export:** the week export for ChatGPT (*KW45 als CSV*) writes the rules touching its weeks as `regel` rows, after the
+  categories, by start; the backup keeps them as `record` rows. The planning prompt lists every rule with its id in
+  section E and tells ChatGPT to write a rule of the plan basis that is missing there as a `regel` row.
+- Versions before 1.12.0 skip the rows ("unbekannter Typ").
 
 ## Export
 

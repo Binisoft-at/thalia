@@ -363,33 +363,39 @@ struct ContentTests {
         // v12 (TASKS-v12 §1.7): tour version 12 – "Planbasis" after the planning card. v11 (TASKS-v11 P1.19):
         // "Sicherung" and "Genauer gerechnet"; "Health am Mac und auf der Watch" only with
         // `catalog(healthShare: true)` (V11Tests).
-        #expect(ThaliaTour.version == 12)
-        // v12 without the TestFlight step: welcome, 22 steps, finish.
-        #expect(ThaliaTour.catalog.allSteps.count == 24)
+        // v13 (TASKS-v13 §2): tour version 13 – "Rückmeldung im Wochenabschluss" after "Planbasis", "Werte kommen aus deinen
+        // Apps" after "Verbundene Apps".
+        #expect(ThaliaTour.version == 13)
+        // v13 without the TestFlight step: welcome, 24 steps, finish.
+        #expect(ThaliaTour.catalog.allSteps.count == 26)
         #expect(ThaliaTour.catalog.steps(newerThan: 0).first?.id == "welcome")
         #expect(ThaliaTour.catalog.steps(newerThan: ThaliaTour.version).isEmpty)
-        // v11 took the tour → "Neu in Thalia" with the v12 card.
+        // v12 took the tour → "Neu in Thalia" with the two v13 cards.
+        let v13 = ThaliaTour.catalog.steps(newerThan: 12).map(\.id)
+        #expect(v13 == ["whats-new", "feedback", "app-values", "finish"])
+        // v11 took the tour → the v12 card and the v13 cards.
         let v12 = ThaliaTour.catalog.steps(newerThan: 11).map(\.id)
-        #expect(v12 == ["whats-new", "plan-basis", "finish"])
-        // v10 took the tour → the v12 card and the two v11 cards.
+        #expect(v12 == ["whats-new", "plan-basis", "feedback", "app-values", "finish"])
+        // v10 took the tour → the v12 card, the two v11 cards and the v13 cards.
         let v11 = ThaliaTour.catalog.steps(newerThan: 10).map(\.id)
-        #expect(v11 == ["whats-new", "plan-basis", "backup", "rules-11", "finish"])
+        #expect(v11 == ["whats-new", "plan-basis", "feedback", "app-values", "backup", "rules-11", "finish"])
         // v9 took the tour → the four v10 cards and the newer cards.
         let v10 = ThaliaTour.catalog.steps(newerThan: 9).map(\.id)
-        #expect(v10 == ["whats-new", "plan-basis", "goal-results", "reading", "segments", "connected-apps", "backup", "rules-11", "finish"])
+        #expect(v10 == ["whats-new", "plan-basis", "feedback", "goal-results", "reading", "segments", "connected-apps", "app-values", "backup",
+                        "rules-11", "finish"])
         // v8 took the tour → the v9 card and the newer cards.
         let v9 = ThaliaTour.catalog.steps(newerThan: 8).map(\.id)
-        #expect(v9 == ["whats-new", "plan-basis", "archive", "goal-results", "reading", "segments", "connected-apps", "backup", "rules-11",
-                       "finish"])
+        #expect(v9 == ["whats-new", "plan-basis", "feedback", "archive", "goal-results", "reading", "segments", "connected-apps", "app-values",
+                       "backup", "rules-11", "finish"])
         // v7 took the tour → the three v8 cards and the newer cards.
         let v8 = ThaliaTour.catalog.steps(newerThan: 7).map(\.id)
-        #expect(v8 == ["whats-new", "excused", "plan-basis", "past-weeks", "archive", "goal-results", "reading", "segments", "range-pdf",
-                       "connected-apps", "backup", "rules-11", "finish"])
+        #expect(v8 == ["whats-new", "excused", "plan-basis", "feedback", "past-weeks", "archive", "goal-results", "reading", "segments",
+                       "range-pdf", "connected-apps", "app-values", "backup", "rules-11", "finish"])
         // v6 took the tour → the eight v7 steps and the newer cards, in tour order.
         let v7 = ThaliaTour.catalog.steps(newerThan: 6).map(\.id)
-        #expect(v7 == ["whats-new", "day", "excused", "mark", "work", "measure", "glance", "week", "plan-basis", "past-weeks", "archive",
-                       "review", "goal-results", "reading", "segments", "range-pdf", "everywhere", "connected-apps", "backup", "rules-11",
-                       "finish"])
+        #expect(v7 == ["whats-new", "day", "excused", "mark", "work", "measure", "glance", "week", "plan-basis", "feedback", "past-weeks",
+                       "archive", "review", "goal-results", "reading", "segments", "range-pdf", "everywhere", "connected-apps", "app-values",
+                       "backup", "rules-11", "finish"])
         // The new cards name the window's three ways and the sick-day rule in the app's words.
         let steps = Dictionary(uniqueKeysWithValues: ThaliaTour.catalog.allSteps.map { ($0.id, $0) })
         let pastWeeks = steps["past-weeks"]?.body ?? ""

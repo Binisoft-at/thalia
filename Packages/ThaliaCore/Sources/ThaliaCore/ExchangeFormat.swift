@@ -6,7 +6,7 @@ import Foundation
 // one app in here. Test files: Packages/ThaliaCore/Tests/ThaliaCoreTests/Fixtures/exchange/*.json.
 //
 // The way: the shared App Group `group.at.binisoft.shared`. Each app writes only into its own folder
-// (named like the app: "Theo", "George", "Nina", "Finn", "Thalia"):
+// (named like the app: "Theo", "George", "Nina", "Finn", "Maria", "Thalia"):
 //
 //     <group>/<App>/exchange/source.json            heartbeat: source, app version, format v, generatedAt, refs
 //     <group>/<App>/exchange/days/<YYYY-MM-DD>.json  one file per day, written anew from the app's own synced
@@ -35,6 +35,9 @@ import Foundation
 // Kinds v1: task.done, workout.done, cardio.done (a workout's cardio part – added later, older readers keep it
 // as unknown), habit.done, ph (power-hours), value (a day's figure with `metric`),
 // spending (a group's day total, `value` + `currency`). Unknown kinds and metrics are kept but not used.
+// Metrics (`ExchangeMetric.table`): kcal, protein_g, carbs_g, fat_g, water_ml, net_worth, savings_rate, body_weight_kg,
+// account_balance (Thalia 1.10); mindful_min, training_min, cardio_min (Thalia 1.12 – minutes of a day, summed).
+// A `ref` may name a family: Thalia counts "frei-tennis" and "frei-mobility" for a link to "frei" (Thalia 1.12).
 
 /// Constants and file helpers of the exchange.
 public enum BinisoftExchange {
@@ -202,6 +205,11 @@ public struct ExchangeMetric: Equatable, Sendable {
         // Thalia 1.10: an account's (or account group's) balance at the end of the day; `ref` = the account id,
         // `refTitle` its name (one fact per account and changed day). Older readers keep it as unknown.
         ExchangeMetric(id: "account_balance", agg: .last, unit: "€", title: "Kontostand"),
+        // Thalia 1.12 (v13): minutes of mindfulness, training and cardio of a day (summed). Older readers keep them
+        // as unknown.
+        ExchangeMetric(id: "mindful_min", agg: .sum, unit: "min", title: "Achtsame Minuten"),
+        ExchangeMetric(id: "training_min", agg: .sum, unit: "min", title: "Trainingsminuten"),
+        ExchangeMetric(id: "cardio_min", agg: .sum, unit: "min", title: "Cardio-Minuten"),
     ]
 
     public static func named(_ id: String) -> ExchangeMetric? {

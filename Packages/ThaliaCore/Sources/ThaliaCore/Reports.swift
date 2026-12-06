@@ -545,6 +545,9 @@ public enum PlanPrompt {
          "## E. Zeitraum-Regeln", "## F. Meine Angaben für \(week.label)"]
     }
 
+    /// v13: the heading of section C's block of connected sources.
+    public static let appLinksHeading = "Verbundene Apps – Quellen für link"
+
     /// Which statement wins (§1.2, stated in A).
     static func precedence(_ week: WeekKey) -> [String] {
         [
@@ -562,10 +565,13 @@ public enum PlanPrompt {
         "- Eine Woche in der Datei ist der vollständige Wochenplan: Was fehlt, entfällt für diese Woche. Frühere Wochen behalten ihre Punkte, Markierungen und Werte.",
         "- Dauerregeln der Planbasis, die ich nicht nenne, laufen weiter.",
         "- Schnell abhakbar formulieren: ein Punkt ist eine Ja/Nein-Frage über mein eigenes Verhalten („Training gemacht“, „30 Minuten gelesen“, „An Projekt A gearbeitet“) – nie über das Verhalten anderer. Abhaken statt protokollieren. Sensible Themen sachlich, ohne Moral.",
-        "- Messwerte (measure) nur für Dinge mit einer Zahl: Power-Hours, Anzahlen (z. B. Seiten, Trainingseinheiten), Ausgaben, Gewicht, Schlafdauer, Uhrzeiten.",
+        "- Messwerte (measure) nur für Dinge mit einer Zahl: Power-Hours, Anzahlen (z. B. Seiten, Trainingseinheiten), Gewicht, Schlafdauer, Uhrzeiten.",
         "- „Offen“ oder eine fehlende Angabe ist keine 0; „0“ ist eine ausdrückliche Menge. Fehlt ein nötiger Wochenwert (z. B. ein Budget), nenne ihn in der description der week-Zeile als „fehlt: …“, statt ihn zu erfinden.",
         "- Journal: nur ein Punkt „Ins Journal eingetragen“ – keine Fragen.",
         "- Arbeit in Power-Hours: 1 PH = 50 Fokusminuten. Arbeitsbudgets (Power-Hours je Bereich) setzen meine Angaben für die Woche; ohne Angabe gilt der Ausgangsplan. Wochenziele pro Bereich als measure mit link arbeit:<Kategorie> und period woche.",
+        "- Werte aus verbundenen Apps: Was eine App liefert (Abschnitt C, „Verbundene Apps – Quellen für link“), wird verknüpft, nicht von Hand erfasst – measure bzw. item mit genau diesem link, kein zweiter Messwert zum Eintippen. Die Power-Hours kommen aus Theo: Wochenziele je Bereich bleiben measure mit link arbeit:<Kategorie>, keine Punkte zum Erfassen von Arbeitszeit.",
+        "- Ausgaben ohne Beträge: kein Messwert zum Eintippen von Ausgaben. Sobald C app:finn:habit=logged anbietet, ein Punkt „In Finn eingetragen“ mit link app:finn:habit=logged (Thalia hakt ihn ab, sobald Finn den Tag meldet).",
+        "- Zeitraum-Regeln: Eine Zeitraum-Regel der Planbasis, die in Abschnitt E fehlt (oder ohne Abschnitt E), als regel-Zeile anlegen – mit stabiler id (z. B. r-thema-q1). Eine Regel aus E nur über ihre id ändern oder mit flags löschen entfernen; sonst nicht wiederholen.",
         "- Überlappende Zeiten (dieselbe Stunde für zwei Zwecke) nicht doppelt als Kapazität zählen.",
         "- **Jedes tagesübergreifende Ziel** (8 PH für Projekt A, 100 Seiten Lesen, 3 Einheiten Sport / Verein …) bekommt immer zwei verknüpfte Zeilen: einen measure mit period woche und target (die Zahl, die ich eintrage oder die aus den Power-Hours kommt) und einen item mit schedule fortschritt und link auf genau diesen measure („An Projekt A gearbeitet“). Den Fortschrittspunkt hake ich nicht ab: Thalia leitet ihn aus dem Messwert ab (Tag mit Wert = gearbeitet) und bewertet am Ende – oder sobald das Ziel erreicht ist – rückwirkend nach dem Wochenergebnis. So zeigt die App für jedes Wochenziel einen Fortschrittsbalken mit „heute +x“.",
         "- Gewichtung: Was für meine Ziele wirklich zählt, ist wichtig (Standard). Kleinkram, Details und Nice-to-have bekommen in flags „nebensache“: das zählt nur, wenn ich es ausfülle, und die App zeigt es beim schnellen Check-in eingeklappt. Lieber wenige wichtige Punkte als viele gleich laute.",
@@ -586,11 +592,15 @@ public enum PlanPrompt {
     ///   - setDays: v11 P3.4 – the target week's days already set in the app (type, note): "Schon eingetragen
     ///     für KW48: Fr 27.11. Urlaub – so übernehmen." – a plan doesn't turn a set "Urlaub" into "Arbeitstag".
     ///   - basis: v12, section B – `PlanBasis.section(for:entries:today:)` for this week; nil or empty: `noBasis`.
-    ///   - ruleLines: v12, section E – one line per period rule (`PeriodRuleStatus.promptLine`); empty: no section E.
+    ///   - ruleLines: v12, section E – one line per period rule (`PeriodRuleStatus.promptLine`; v13 `PeriodRule.promptLines`
+    ///     with the ids); empty: no section E.
+    ///   - appLinks: v13, section C – the sources the connected apps delivered lately (`ExchangeOverview.linkOffers`);
+    ///     empty: no block "Verbundene Apps – Quellen für link".
     public static func text(for week: WeekKey, goals: [GoalRecord], categories: [CategoryRecord], measures: [MeasureRecord],
                             lastWeekReport: String?, changes: [PlanChangeRecord] = [], currentPlan: String? = nil,
                             currentPlanWeek: WeekKey? = nil, trend: [String] = [], results: [GoalResultLine] = [],
-                            setDays: [DayRecord] = [], basis: String? = nil, ruleLines: [String] = []) -> String {
+                            setDays: [DayRecord] = [], basis: String? = nil, ruleLines: [String] = [],
+                            appLinks: [ExchangeLinkOffer] = []) -> String {
         let headings = headings(for: week)
         var out: [String] = []
         out.append("Du hilfst mir, meinen Wochenplan für \(week.longLabel) (\(week.rangeLabel)) in meine Tracking-App „Thalia“ zu übertragen. Der Prompt hat die Abschnitte A–F; meine Angaben für diese Woche stehen ganz unten unter F.")
@@ -610,7 +620,7 @@ public enum PlanPrompt {
         out.append(PlanCSV.header)
         out.append("Komma als Trennzeichen. Werte mit Komma, Anführungszeichen oder Zeilenumbruch in \"doppelte Anführungszeichen\". Leere Spalten leer lassen. Zahlen mit Dezimalpunkt (2.5) und ohne Tausenderpunkt (8000, nicht 8.000). Unter dem Codeblock höchstens fünf Zeilen mit Annahmen und aufgelösten Widersprüchen.")
         out.append("")
-        out.append("Reihenfolge: eine week-Zeile, sieben day-Zeilen (Mo–So), die measure-Zeilen, dann die item-Zeilen nach Kategorie. goal- und category-Zeilen nur, wenn sich die Struktur ändert.")
+        out.append("Reihenfolge: eine week-Zeile, sieben day-Zeilen (Mo–So), die measure-Zeilen, dann die item-Zeilen nach Kategorie. goal- und category-Zeilen nur, wenn sich die Struktur ändert; regel-Zeilen nur für neue oder geänderte Zeitraum-Regeln.")
         out.append("")
         out.append("### Zeilentypen")
         out.append("| type | id | parent | title | description |")
@@ -621,16 +631,17 @@ public enum PlanPrompt {
         out.append("| item | <Kategorie>-<Nr>, z. B. 1.1-01 | Kategorie-id | kurzer Titel als Ja/Nein | was als erledigt zählt |")
         out.append("| goal | 1 … 10 | | Jahresziel | Absicht |")
         out.append("| category | z. B. 1.1 | Ziel-id | Kategorie | |")
+        out.append("| regel | stabile id, z. B. r-thema-q1 | Kategorie-id | Name der Zeitraum-Regel | Beschreibung |")
         out.append("")
         out.append("### Spalten")
         out.append(contentsOf: [
             "- days: täglich | Mo-Fr | Mo,Mi,Fr | Sa,So – an welchen Tagen der Punkt gilt (leer = täglich). Nicht geplante Tage zählen nie als verpasst.",
             "- schedule (item): fix = an jedem seiner Tage fällig | woche:3 = 3× pro Woche an beliebigen seiner Tage (Fehlendes zählt am Wochenende als verpasst) | fortschritt = Tagesanteil an einem Wochenziel, link auf den Wochen-Messwert | bedingt = nur wenn die Situation eintritt, sonst N/A | optional = wird erfasst, nie bewertet.",
             "- unit (measure): PH, Stück, Seiten, €, kg, h, min, Uhrzeit, %.",
-            "- target: >=150 | <=6 | <50 | <=23:00 | 150-180. Bei measure das Tages- oder Wochenziel. Bei item die Schwelle für den verknüpften Messwert (Thalia schlägt dann ✓ oder ✗ vor).",
-            "- period (measure): tag | woche.",
-            "- link: bei item die id eines Messwerts. Bei measure die Quelle: leer = manuell | arbeit:3.2 = Power-Hours aus den Arbeitsblöcken dieser Kategorie | health:sleep, health:bedtime, health:bodyMass, health:steps … = Vorschlag aus Apple Health | list:buch = gelesene Seiten aus der Leseliste | app:<app>:<art>[=<ref>] = Werte aus einer verbundenen App (z. B. app:george:workout=tpl-1 zählt Workouts, app:george:cardio=tpl-1 deren Cardio-Teile, app:theo:task erledigte Aufgaben der Kategorie, app:nina:kcal den Tageswert). Verknüpfungen aus dem Ausgangsplan unverändert übernehmen – auch app:… und list:…; ohne link verliert der Messwert seine Quelle nicht.",
-            "- flags (kommagetrennt, in Anführungszeichen wenn mehrere): nebensache = zählt nur wenn ausgefüllt, eingeklappt | arbeit = nur an Arbeitstagen | frei = auch an freien Tagen | bei item ko = persönliche Null-Regel (✗ → Kategorie an diesem Tag 0) | bei measure zusätzlich summe | letzter | schnitt | max | min (Standard summe; kg, Uhrzeit, % → letzter). Beispiel: \"arbeit,ko\".",
+            "- target: >=150 | <=6 | <50 | <=23:00 | 150-180. Bei measure das Tages- oder Wochenziel. Bei item die Schwelle für den verknüpften Messwert (Thalia schlägt dann ✓ oder ✗ vor). Bei regel die Schwelle des Messwerts (leer = > 0).",
+            "- period (measure): tag | woche. Bei regel der Zeitraum: 2027-01-01..2027-03-31.",
+            "- link: bei item die id eines Messwerts. Bei measure die Quelle: leer = manuell | arbeit:3.2 = Power-Hours aus den Arbeitsblöcken dieser Kategorie | health:sleep, health:bedtime, health:bodyMass, health:steps … = Vorschlag aus Apple Health | list:buch = gelesene Seiten aus der Leseliste | app:<app>:<art>[=<ref>] = Werte aus einer verbundenen App (z. B. app:george:workout=tpl-1 zählt Workouts, app:george:cardio=tpl-1 deren Cardio-Teile, app:theo:task erledigte Aufgaben der Kategorie, app:nina:kcal den Tageswert; =X zählt auch X-…, z. B. app:george:workout=frei alle frei-…). Verknüpfungen aus dem Ausgangsplan unverändert übernehmen – auch app:… und list:…; ohne link verliert der Messwert seine Quelle nicht. Bei regel der Auslöser: Messwert-id und/oder punkt:<Punkt-id>, mit ; getrennt.",
+            "- flags (kommagetrennt, in Anführungszeichen wenn mehrere): nebensache = zählt nur wenn ausgefüllt, eingeklappt | arbeit = nur an Arbeitstagen | frei = auch an freien Tagen | bei item ko = persönliche Null-Regel (✗ → Kategorie an diesem Tag 0) | bei measure zusätzlich summe | letzter | schnitt | max | min (Standard summe; kg, Uhrzeit, % → letzter) | bei regel löschen = Regel entfernen. Beispiel: \"arbeit,ko\".",
             "- date, value, note: für den Plan leer lassen.",
         ])
         out.append("")
@@ -670,6 +681,13 @@ public enum PlanPrompt {
                 if !measure.source.raw.isEmpty { parts.append(measure.source.raw) }
                 out.append("- \(measure.code): \(measure.title) (\(parts.filter { !$0.isEmpty }.joined(separator: ", ")))")
             }
+            out.append("")
+        }
+        if !appLinks.isEmpty {
+            hasStructure = true
+            out.append("### \(appLinksHeading)")
+            out.append("Diese Apps haben in den letzten 30 Tagen geliefert. Den Code genau so in die Spalte link schreiben; die Werte kommen dann von selbst zum passenden Tag.")
+            out.append(contentsOf: appLinks.map { "- \($0.line)" })
             out.append("")
         }
         if !changes.isEmpty {
@@ -721,7 +739,7 @@ public enum PlanPrompt {
         let rules = ruleLines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         if !rules.isEmpty {
             out.append(headings[4])
-            out.append("Berechnet aus allen Tagen des Zeitraums bis heute. Fehlende Angaben sind kein Verstoß. Eine ausgelöste Regel setzt nur die Zeitraum-Wertung der Kategorie auf 0 – Tages- und Wochennoten bleiben. Den Messwert bzw. Punkt des Auslösers im Plan behalten.")
+            out.append("Berechnet aus allen Tagen des Zeitraums bis heute. Fehlende Angaben sind kein Verstoß. Eine ausgelöste Regel setzt nur die Zeitraum-Wertung der Kategorie auf 0 – Tages- und Wochennoten bleiben. Den Messwert bzw. Punkt des Auslösers im Plan behalten. Jede Regel steht mit ihrer id da: eine regel-Zeile mit dieser id ersetzt sie, flags löschen entfernt sie.")
             out.append(contentsOf: rules.map { $0.hasPrefix("- ") ? $0 : "- \($0)" })
             out.append("")
         }

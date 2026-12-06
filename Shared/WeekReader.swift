@@ -60,7 +60,9 @@ struct WeekReader<Content: View>: View {
         _reflections = Query(filter: #Predicate<Reflection> { $0.scope == key || dayKeys.contains($0.scope) })
         _changes = Query(filter: #Predicate<PlanChange> { $0.weekKey == key })
         // HEALTHSHARE: the sharing's state and the week's shared days (counted only where the gate allows, `HealthShareWeek`).
+        // v13: the capture switches (`capture.work`, `capture.spending`).
         let keys = [ArchiveWeek.settingKey(week), ExchangeInbox.sourcesKey, HealthShare.stateKey] + HealthShare.keys(week: week)
+            + CaptureSetting.keys
         _settings = Query(filter: #Predicate<AppSetting> { keys.contains($0.key) })
         let goalPrefix = "goal."
         let listPrefix = "list."
@@ -86,7 +88,10 @@ struct WeekReader<Content: View>: View {
     }
 
     var body: some View {
-        WeekInboxReader(keys: ExchangeInbox.keys(sources: sourceIDs, week: week)) { inbox in
+        // v13: also the 30 days up to today, whatever week is shown – the capture decisions (`workFromApps` …) look at
+        // today, not at the shown week (`CaptureDecision.inboxDays`).
+        WeekInboxReader(keys: ExchangeInbox.keys(sources: sourceIDs,
+                                                 days: CaptureDecision.inboxDays(week: week, today: today, always: true))) { inbox in
             content(WeekContext(
                 week: week, today: today, plans: plans, goals: goals, categories: categories, items: items, measures: measures,
                 marks: marks, days: days, entries: entries, health: health, work: work, notes: notes, overrides: overrides,
@@ -108,7 +113,8 @@ struct WeekReader<Content: View>: View {
 }
 
 /// v10: the week's day files in the synced inbox (`x.<source>.<day>`, an IN query over the known
-/// sources × the week's days), read live – a file another device stored shows up by itself.
+/// sources × the week's days; v13 also the 30 days up to today), read live – a file another device stored shows up by
+/// itself.
 struct WeekInboxReader<Content: View>: View {
     let content: ([AppSetting]) -> Content
     @Query private var inbox: [AppSetting]
