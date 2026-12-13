@@ -1563,6 +1563,10 @@ final class AppModel {
     /// `-Demo -DemoScreen <name>` opens a screen; `-Tour` / `-TourStep <id>` open the tour.
     private func applyLaunchOptions() {
         if launch.resetTour { TourSchedule().reset() }
+        // v15: the folded hints only for their screenshot – the simulator keeps device settings between launches.
+        if launch.isDemo, !isSandbox {
+            UserDefaults.standard.set(launch.screen == "today-hints-collapsed", forKey: TodaySettings.hintsCollapsedKey)
+        }
         switch launch.screen {
         case "week":
             tab = .week
@@ -1582,13 +1586,17 @@ final class AppModel {
             sidebar = .week
             selectedWeek = today.week.adding(weeks: -1)
             sheet = .closeWeek(today.week.adding(weeks: -1))
-        case "close-week-feedback":
+        case "close-week-feedback", "close-week-days", "catch-up-day":
             // v13 (TASKS-v13 §1.1.2): the running week's closing, scrolled to "Rückmeldung" and "Noch offen diese
-            // Woche" (`CloseWeekForm`).
+            // Woche" (`CloseWeekForm`); v15 (TASKS-v15 §2): scrolled to "Tage nachtragen", or its first open day pushed.
             tab = .week
             sidebar = .week
             selectedWeek = today.week
             sheet = .closeWeek(today.week)
+        case "today-hints-collapsed":
+            // v15 (TASKS-v15 §1): Today with the hints folded to one line.
+            tab = .today
+            sidebar = .today
         case "app-day":
             // v14 (TASKS-v14 §1.1): Today's last page with "Aus den Apps".
             tab = .today

@@ -27,6 +27,9 @@ func percent(_ fill: Double) -> Int {
 /// Bedingte Punkte zuerst abfragen (U12.9) – a device setting.
 enum TodaySettings {
     static let askConditionalsKey = "today.askConditionals"
+    /// v15 (TASKS-v15 §1): the hints above the pages ("Besonderheit", "Arbeitsfreier Tag") folded to one line – a device
+    /// setting for every category and day.
+    static let hintsCollapsedKey = "today.hintsCollapsed"
 }
 
 extension WeekContext {
@@ -459,6 +462,8 @@ struct TodayDayHints: View {
     /// Space around the lines – only taken when there is something to show.
     var insets = EdgeInsets()
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(TodaySettings.hintsCollapsedKey) private var collapsed = false
 
     var body: some View {
         let note: String = context.dayNote(day).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -472,17 +477,55 @@ struct TodayDayHints: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(insets)
         } else if !note.isEmpty || isFree {
-            VStack(alignment: .leading, spacing: 3) {
-                DayNoteLabel(note: note)
-                if isFree {
-                    Label(DayTypes.workFreeHint, systemImage: DayTypes.symbol(for: context.dayType(day)))
+            // v15 (TASKS-v15 §1): a tap folds the hints to one line and back – remembered for every page and day.
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy) { collapsed.toggle() }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    if collapsed {
+                        Label {
+                            Text(DayHintsText.collapsed(note: note, isFree: isFree))
+                                .lineLimit(1)
+                        } icon: {
+                            Image(systemName: note.isEmpty ? DayTypes.symbol(for: context.dayType(day)) : "pin.fill")
+                        }
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: 3) {
+                            DayNoteLabel(note: note)
+                            if isFree {
+                                Label(DayTypes.workFreeHint, systemImage: DayTypes.symbol(for: context.dayType(day)))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Spacer(minLength: Space.xs)
+                    Image(systemName: collapsed ? "chevron.down" : "chevron.up")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
             .padding(insets)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(collapsed ? "Hinweise aufklappen" : "Hinweise zuklappen")
         }
+    }
+}
+
+/// v15 (TASKS-v15 §1): the hints folded to one line.
+enum DayHintsText {
+    /// "Arbeitsfrei · Besonderheit: Sonntagmorgen …" · "Besonderheit: …" · the work-free hint alone.
+    static func collapsed(note: String, isFree: Bool) -> String {
+        let trimmed: String = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return DayTypes.workFreeHint }
+        let line: String = "Besonderheit: \(trimmed.replacingOccurrences(of: "\n", with: " "))"
+        return isFree ? "Arbeitsfrei · \(line)" : line
     }
 }
 

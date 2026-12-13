@@ -1130,9 +1130,9 @@ struct V11TourTests {
         // v12: tour 12 adds "Planbasis" (V12Tests), v13 two more cards (V13Tests); the v11 cards stay.
         #expect(plain.problems().isEmpty && shared.problems().isEmpty && ThaliaTour.version >= 13)
         #expect(ThaliaTour.catalog.allSteps.map(\.id) == plain.allSteps.map(\.id))
-        #expect(plain.allSteps.count == 27 && shared.allSteps.count == 28)
-        #expect(plain.steps(newerThan: 10).map(\.id) == ["whats-new", "plan-basis", "feedback", "app-values", "app-day", "backup", "rules-11", "finish"])
-        #expect(shared.steps(newerThan: 10).map(\.id) == ["whats-new", "plan-basis", "feedback", "app-values", "app-day", "backup", "rules-11", "health-share",
+        #expect(plain.allSteps.count == 29 && shared.allSteps.count == 30)
+        #expect(plain.steps(newerThan: 10).map(\.id) == ["whats-new", "day-hints", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "backup", "rules-11", "finish"])
+        #expect(shared.steps(newerThan: 10).map(\.id) == ["whats-new", "day-hints", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "backup", "rules-11", "health-share",
                                                           "finish"])
         let steps = Dictionary(uniqueKeysWithValues: shared.allSteps.map { ($0.id, $0) })
         let backup = try #require(steps["backup"])

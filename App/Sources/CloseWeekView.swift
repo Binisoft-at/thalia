@@ -39,6 +39,8 @@ struct CloseWeekForm: View {
     @State private var quietCloses = 0
     /// v13 (TASKS-v13 §1.1.2): counts the ✓ of "Noch offen diese Woche" – a light impact each (the row may go at once).
     @State private var openMarks = 0
+    /// v15 (TASKS-v15 §2): the day opened from "Tage nachtragen".
+    @State private var catchUpDay: DayKey?
 
     private var week: WeekKey { context.week }
     private var next: WeekKey { week.adding(weeks: 1) }
@@ -101,15 +103,37 @@ struct CloseWeekForm: View {
     /// v13: the CI screenshot `close-week-feedback` opens the running week scrolled to "Rückmeldung" and "Noch offen
     /// diese Woche" (demo only).
     private func showFeedbackForScreenshot(_ proxy: ScrollViewProxy) async {
-        guard app.launch.isDemo, !app.isSandbox, app.launch.screen == "close-week-feedback" else { return }
-        try? await Task.sleep(for: .seconds(1.5))
-        guard !Task.isCancelled else { return }
-        withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+        guard app.launch.isDemo, !app.isSandbox else { return }
+        switch app.launch.screen {
+        case "close-week-feedback":
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+        case "close-week-days":
+            // v15: the running week scrolled to "Tage nachtragen".
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.catchUpAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+        case "catch-up-day":
+            // v15: the first day with something open, pushed.
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            let days: [DayKey] = CatchUp.days(of: context.week, today: context.today)
+            catchUpDay = CatchUp.openDays(days, overall: context.score.days).first
+        default:
+            return
+        }
     }
 
     private func form(_ proxy: ScrollViewProxy) -> some View {
         Form {
             WeekSummarySections(context: context, celebrate: celebrates, showsReflection: false, heroNote: healthNote)
+
+            // v15 (TASKS-v15 §2): days not filled in yet – each opens as one list to catch up before closing.
+            if !closed {
+                CatchUpDaysSection(context: context, selection: $catchUpDay)
+                    .id(CloseWeekForm.catchUpAnchor)
+            }
 
             Section {
                 HStack {
@@ -194,6 +218,9 @@ struct CloseWeekForm: View {
                 .environment(app)
                 .toastHost(app)
         }
+        .navigationDestination(item: $catchUpDay) { day in
+            CatchUpDayView(week: week, day: day, selection: $catchUpDay)
+        }
         .formStyle(.grouped)
         .navigationTitle("Woche abschließen")
         .inlineNavigationTitle()
@@ -266,6 +293,9 @@ struct CloseWeekForm: View {
 
     /// The scroll anchor of "Rückmeldung" (CI screenshot `close-week-feedback`).
     static let feedbackAnchor = "feedback"
+
+    /// v15: the scroll anchor of "Tage nachtragen" (CI screenshot `close-week-days`).
+    static let catchUpAnchor = "catch-up"
 
     /// "Noch offen diese Woche": the n×-per-week items still short of their count – a ✓ marks one done on the latest
     /// free day of the week, without going to that day. Hidden when nothing is open.

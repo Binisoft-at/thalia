@@ -2,6 +2,15 @@
 
 Letzte Aktualisierung: 2026-12-13 · Arbeitsliste: [TASKS-v14.md](TASKS-v14.md) (davor [TASKS-v13.md](TASKS-v13.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
 
+## Stand v15 (Version 1.14.0, Tour-Version 15)
+- Anlass (13. Dez. 2026): Hinweise oben („Besonderheit“, „Arbeitsfreier Tag“) zuklappbar; im Wochenabschluss alle Tage
+  nachtragen. Plan: [TASKS-v15.md](TASKS-v15.md). `Shared/Models.swift` unverändert.
+- **Kern**: `CatchUp` (Tage bis heute, Status, nächster offener Tag); Tour 15 (`day-hints`, `catch-up`).
+  379 Core-Tests (`V15Tests.swift`).
+- **Oberfläche**: `TodayDayHints` klappt auf eine Zeile (`today.hintsCollapsed`, je Gerät); „Tage nachtragen“ in
+  `CloseWeekForm` mit `CatchUpDayView` (eine Liste je Tag, „Weiter“ zum nächsten offenen Tag).
+- **Maria** fragte, wo ihr Schalter „An Thalia liefern“ liegt: Antwort A (iCloud Key-Value, wie Theo).
+
 ## Stand v14 (Version 1.13.0, Tour-Version 14)
 - Anlass (13. Dez. 2026): Finns Ausgaben je Tag in der Liste wie Theos Power-Hours; Nina, Theo, George, Maria ebenso.
   Plan: [TASKS-v14.md](TASKS-v14.md). `Shared/Models.swift` unverändert, CSV weiter 15 Spalten.

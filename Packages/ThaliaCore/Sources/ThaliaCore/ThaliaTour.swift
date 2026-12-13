@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 14
+    public static let version = 15
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v15: 30 cards in the full tour (welcome, 28 steps, finish) – 29 without `health-share`; the steps with `since: 15`
+    /// (Hinweise zuklappen, Tage nachtragen) make up "Neu in Thalia" after 1.13.
     /// v14: 28 cards in the full tour (welcome, 26 steps, finish) – 27 without `health-share`; the step with `since: 14`
     /// (Aus den Apps) makes up "Neu in Thalia" after 1.12; "Werte und Ausgaben" and "Werte kommen aus deinen Apps" name
     /// Finn's amounts.
@@ -72,6 +74,11 @@ public enum ThaliaTour {
                 id: "day", since: 7, symbol: "calendar", title: "Welcher Tag gerade gilt",
                 body: "Oben stehen Datum, Tagestyp und die Besonderheit aus dem Plan. Um Mitternacht springt Thalia selbst auf den neuen Tag. Blätterst du zurück, zeigt die Leiste unten „Zu heute“. Ist gestern noch offen, erinnert dich morgens ein Hinweis mit „Nachtragen“ und „Abschließen“.",
                 macBody: "Oben stehen Datum, Tagestyp und die Besonderheit aus dem Plan. Um Mitternacht springt Thalia selbst auf den neuen Tag, ⌘T führt zu heute. Ist gestern noch offen, steht links unten „Nachtragen“ und „Abschließen“."
+            ),
+            TourStep(
+                id: "day-hints", since: 15, symbol: "pin", title: "Hinweise zuklappen",
+                body: "Die Hinweise oben auf jeder Seite von „Heute“ – „Besonderheit“ und „Arbeitsfreier Tag“ – klappen mit einem Tipp auf eine Zeile zu und wieder auf. Thalia merkt sich das für alle Kategorien und Tage.",
+                macBody: "Die Hinweise oben in der Liste von „Heute“ – „Besonderheit“ und „Arbeitsfreier Tag“ – klappen mit einem Klick auf eine Zeile zu und wieder auf. Thalia merkt sich das für alle Kategorien und Tage."
             ),
             TourStep(
                 id: "excused", since: 8, symbol: "cross.case", title: "Krank & Urlaub",
@@ -128,6 +135,11 @@ public enum ThaliaTour {
                 id: "feedback", since: 13, symbol: "text.bubble", title: "Rückmeldung im Wochenabschluss",
                 body: "Sonntag → „Woche abschließen“: Oben steht „Rückmeldung“ – was von außen rückgemeldet wurde und der nächste Schritt. Darunter „Noch offen diese Woche“: Punkte mit n× pro Woche, denen noch etwas fehlt. „✓“ hakt sie am letzten passenden Tag ab, ohne zum Tag zu wechseln. Die Rückmeldung steht im Wochenbericht und geht in den nächsten Prompt.",
                 macBody: "„Woche abschließen“ (⇧⌘↩): Oben steht „Rückmeldung“ – was von außen rückgemeldet wurde und der nächste Schritt. Darunter „Noch offen diese Woche“: Punkte mit n× pro Woche, denen noch etwas fehlt. „✓“ hakt sie am letzten passenden Tag ab, ohne zum Tag zu wechseln. Die Rückmeldung steht im Wochenbericht und geht in den nächsten Prompt."
+            ),
+            TourStep(
+                id: "catch-up", since: 15, symbol: "calendar.badge.clock", title: "Tage nachtragen",
+                body: "„Woche abschließen“ → „Tage nachtragen“: jeder Tag der Woche bis heute mit dem, was noch offen ist. Ein Tipp öffnet den Tag als eine Liste nach Kategorien – Punkte abhaken, Werte eintragen. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Für Tage, an denen das Eintragen nicht geklappt hat.",
+                macBody: "„Woche abschließen“ (⇧⌘↩) → „Tage nachtragen“: jeder Tag der Woche bis heute mit dem, was noch offen ist. Ein Klick öffnet den Tag als eine Liste nach Kategorien – Punkte abhaken, Werte eintragen. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Für Tage, an denen das Eintragen nicht geklappt hat."
             ),
             TourStep(
                 id: "past-weeks", since: 8, symbol: "clock.arrow.circlepath", title: "Vergangene Wochen",

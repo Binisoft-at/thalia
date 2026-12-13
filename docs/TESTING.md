@@ -65,6 +65,19 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v15 – Hinweise zuklappen, Tage nachtragen (ab Version 1.14.0)
+
+Plan: [TASKS-v15.md](TASKS-v15.md).
+
+- [ ] Heute, ein Tag mit „Besonderheit“: auf die Hinweise oben tippen – sie klappen auf eine Zeile zu, ein weiterer
+      Tipp klappt sie auf. Andere Kategorie und anderer Tag: bleibt so, wie zuletzt gewählt.
+- [ ] Woche → „Woche abschließen“ (laufende Woche mit offenen Tagen): unter der Wertung „Tage nachtragen“, je Tag bis
+      heute eine Zeile mit „x offen“ oder „Alles erfasst“.
+- [ ] Einen Tag antippen: alle Punkte und Werte nach Kategorien; einen Punkt abhaken und einen Wert eintragen – der
+      Ring oben ändert sich. „Weiter: …“ geht zum nächsten offenen Tag, am Ende „Zurück zum Abschluss“.
+- [ ] Zurück im Abschluss: Zeile und Wertung zeigen den neuen Stand; in „Heute“ steht dasselbe am jeweiligen Tag.
+- [ ] Tour: „Neu in Thalia“ zeigt „Hinweise zuklappen“ und „Tage nachtragen“.
+
 ## v14 – Aus den Apps, Finns Beträge (ab Version 1.13.0)
 
 Plan: [TASKS-v14.md](TASKS-v14.md); Aufträge für die anderen Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md#neu-mit-thalia-1130-was-du-jeder-app-sagst).

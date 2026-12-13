@@ -195,7 +195,7 @@ struct V14SpendingFeedTests {
 @Suite("v14 tour")
 struct V14TourTests {
     @Test func tourFourteen() throws {
-        #expect(ThaliaTour.version == 14)
+        #expect(ThaliaTour.version >= 14)
         let steps = Dictionary(uniqueKeysWithValues: ThaliaTour.catalog.allSteps.map { ($0.id, $0) })
         let day = try #require(steps["app-day"])
         #expect(day.since == 14 && day.title == "Aus den Apps")
