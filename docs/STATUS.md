@@ -1,6 +1,20 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-06 · Arbeitsliste: [TASKS-v13.md](TASKS-v13.md) (davor [TASKS-v12.md](TASKS-v12.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-13 · Arbeitsliste: [TASKS-v14.md](TASKS-v14.md) (davor [TASKS-v13.md](TASKS-v13.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand v14 (Version 1.13.0, Tour-Version 14)
+- Anlass (13. Dez. 2026): Finns Ausgaben je Tag in der Liste wie Theos Power-Hours; Nina, Theo, George, Maria ebenso.
+  Plan: [TASKS-v14.md](TASKS-v14.md). `Shared/Models.swift` unverändert, CSV weiter 15 Spalten.
+- **Kern** (`ThaliaCore/AppDay.swift`): `AppDayDigest.day` (je App die Werte eines Tages als Zeilen; Health, unbekannte
+  Arten, Vermögen/Sparquote/Kontostand bleiben draußen); `SpendingFeed` (der eine eigene Ausgaben-Messwert der Woche liest
+  `app:finn:spending`, außer der Schalter steht auf „Aus“, die Woche verknüpft Finn selbst oder hat mehrere) über
+  `WeekExtras.Input.feedsSpending`; Prompt-Grundsatz „genau ein measure Ausgaben“; Tour 14 (`app-day`); Demo mit Finns
+  Ausgaben zweier Gruppen. 375 Core-Tests (`V14Tests.swift`).
+- **Oberfläche**: `AppDaySection` auf der Tagesseite und in „Heute im Blick“; Ausgaben-Zeile, Kachel, Mac-Seitenleiste,
+  Menüleiste und Ausgaben-Blatt mit Finns Beträgen, sobald Finn sie liefert; Bildschirmfoto `app-day`.
+- **Aufträge**: Finn-Nachtrag neu für 1.13.0 („Alle Ausgaben je Tag“ Standard an, „heute eingetragen“, „Das bin ich“
+  bei einem Mitglied von selbst); Theo, Nina, George, Maria wie für 1.12.0 – keiner davon war am 13. Dez. umgesetzt.
+  Checkliste für Bini mit Kopier-Knöpfen (privat, nicht im Repo).
 
 ## Stand v13 Korrekturen (Version 1.12.0, Tour-Version 13)
 - Anlass (6. Dez. 2026), Binis „Korrekturen v9“: Rückmeldung von außen im Wochenabschluss; was Bini bisher als

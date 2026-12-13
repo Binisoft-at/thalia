@@ -65,6 +65,22 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v14 – Aus den Apps, Finns Beträge (ab Version 1.13.0)
+
+Plan: [TASKS-v14.md](TASKS-v14.md); Aufträge für die anderen Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md#neu-mit-thalia-1130-was-du-jeder-app-sagst).
+Die Werte erscheinen erst, wenn die jeweilige App ihren Auftrag umgesetzt hat und einmal geöffnet wurde.
+
+- [ ] Heute → letzte Seite (Mac: „Abschluss“): unter dem Kopf „Aus den Apps“ – je App eine Zeile mit Namen, darunter
+      ihre Werte des Tages (Theo Power-Hours und Aufgaben, Finn „Ausgaben“ mit den Gruppen, Nina Kalorien/Protein/Wasser,
+      George Workouts und Minuten, Maria achtsame Minuten und Sitzungen). Ohne Lieferung an dem Tag fehlt der Abschnitt.
+- [ ] „Heute im Blick“: derselbe Abschnitt unter „Messwerte“; die Kachel „Ausgaben“ zeigt Finns Betrag von heute und
+      „Woche … · Finn ✓“. Mac-Seitenleiste und Menüleiste: „Ausgaben … heute · … Woche (Finn)“.
+- [ ] Kategorie mit dem Messwert „Ausgaben“: „heute … €“ (✓, wenn in Finn eingetragen), darunter Finns Gruppen als
+      „aus Finn“. Ein Punkt wie „Unter 50 € ausgegeben“ hakt sich von selbst ab, solange der Betrag darunter bleibt.
+- [ ] Einstellungen → Verbundene Apps → „Ausgaben nur in Finn“ auf „Aus“: die Ausgaben-Zeile ist wieder zum Eintippen da,
+      Finns Beträge zählen nicht mehr für „Ausgaben“; „Aus den Apps“ zeigt sie weiter.
+- [ ] Tour: „Neu in Thalia“ zeigt die Karte „Aus den Apps“.
+
 ## v13 Korrekturen – Rückmeldung, Werte aus den Apps (ab Version 1.12.0)
 
 Plan: [TASKS-v13.md](TASKS-v13.md); Aufträge für die anderen Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md#neu-mit-thalia-1120-was-du-jeder-app-sagst).

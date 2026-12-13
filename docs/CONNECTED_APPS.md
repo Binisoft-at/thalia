@@ -3,42 +3,45 @@
 Ab Thalia 1.9.0 liefern andere Binisoft-Apps Thalia automatisch Daten: Theo erledigte Aufgaben und Power-Hours, George
 Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – ab Thalia 1.10.0 auch Kontostände, nach
 1.11.0 (59) auch die Cardio-Teile von George-Workouts (`cardio.done`); ab Thalia 1.12.0 auch Maria (Sitzungen und
-achtsame Minuten), Ninas Tages-Prüfungen, Georges Minuten und Finns „heute eingetragen“. Diese
+achtsame Minuten), Ninas Tages-Prüfungen, Georges Minuten und Finns „heute eingetragen“; ab Thalia 1.13.0 zeigt Thalia
+jeden Tag „Aus den Apps“ und Finns Ausgaben je Tag wieder mit Beträgen. Diese
 Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je App einen Auftrag zum Einfügen in deren
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
-Inhalt: [Neu mit 1.12.0: Was du jeder App sagst](#neu-mit-thalia-1120-was-du-jeder-app-sagst) ·
+Inhalt: [Neu mit 1.13.0: Was du jeder App sagst](#neu-mit-thalia-1130-was-du-jeder-app-sagst) ·
 [1. So funktioniert es](#1-so-funktioniert-es) · [2. Deine Aufgaben](#2-deine-aufgaben) ·
 [3. Aufträge für die anderen Apps](#3-aufträge-für-die-anderen-apps) · [4. Für Entwickler: was wo liegt](#4-für-entwickler-was-wo-liegt) ·
 [5. Offene Fragen](#5-offene-fragen)
 
-## Neu mit Thalia 1.12.0: Was du jeder App sagst
+## Neu mit Thalia 1.13.0: Was du jeder App sagst
 
-Ab Thalia 1.12.0 trägst du in Thalia keine Werte mehr ein, die eine andere App schon kennt: Power-Hours kommen aus
-Theo, aus Finn nur „heute eingetragen“ (keine Beträge), Werte und Haken aus Nina, Maria und George – automatisch zum
-richtigen Tag. Thalia blendet dafür ihre eigene Power-Hours- und Ausgaben-Erfassung aus, sobald die App liefert
-(Einstellungen → Verbundene Apps → „Werte aus den Apps“). Gruppen ordnet Thalia selbst nach gleichem Namen zu, und
-der Planungs-Prompt nennt ChatGPT die Codes aller Apps, so dass ChatGPT die Punkte jede Woche selbst verknüpft.
-Plan: [TASKS-v13.md](TASKS-v13.md).
+Ab Thalia 1.13.0 steht an jedem Tag unter **„Aus den Apps“** (letzte Seite von „Heute“ und „Heute im Blick“), was die
+Apps für diesen Tag geliefert haben: Theos Power-Hours und Aufgaben, **Finns Ausgaben je Gruppe mit Beträgen**, Ninas
+Ernährung, Georges Workouts und Minuten, Marias Sitzungen. Finns Beträge zählen außerdem von selbst für den
+Ausgaben-Messwert der Woche – wie Theos Power-Hours für ihre Kategorie. Du trägst in Thalia nichts mehr ein, was eine
+App schon kennt. Plan: [TASKS-v14.md](TASKS-v14.md) (davor [TASKS-v13.md](TASKS-v13.md)).
+
+**Stand am 13. Dez. 2026:** Keine der fünf Apps hat die Nachträge für 1.12.0/1.13.0 schon umgesetzt. Theo, Finn, Nina
+und George liefern das Ältere (Theo Power-Hours und Aufgaben, Nina Kalorien und Makros, George Workouts, Finn nur
+Kategorien, die einzeln eingeschaltet sind); Maria liefert noch gar nichts.
 
 | App | Was sie Thalia dann liefert | Was du in ihren Chat kopierst |
 |---|---|---|
-| **Theo** | erledigte Aufgaben und Power-Hours je Tag (wie bisher) – Thalia ordnet jetzt selbst nach Namen zu | [Nachtrag Theo](#nachtrag-theo) (kurz: Format-Datei, Prüfung der Tages-Summe, ein Hinweistext) |
-| **Finn** | **nur „heute eingetragen“** – keine Beträge | [Nachtrag Finn](#nachtrag-finn) |
-| **Nina** | Kalorien, Makros, Wasser, Gewicht (wie bisher) **und neu die Tages-Prüfungen** („Protein-Ziel erreicht“, „Kalorien im Zielbereich“, „Nach Plan“, „Tag erfasst“) | [Nachtrag Nina](#nachtrag-nina) |
-| **George** | Workouts und Cardio (wie bisher) **und neu Trainings- und Cardio-Minuten je Tag**, freie Workouts nach Art | [Nachtrag George](#nachtrag-george) |
+| **Theo** | erledigte Aufgaben und Power-Hours je Tag – Thalia ordnet jetzt selbst nach Namen zu | [Nachtrag Theo](#nachtrag-theo) |
+| **Finn** | **alle Ausgaben je Tag und Kategorie mit Betrag** (Standard an, nichts einzuschalten) und „heute eingetragen“ | [Nachtrag Finn](#nachtrag-finn) (neu für 1.13.0) |
+| **Nina** | Kalorien, Makros, Wasser, Gewicht **und neu die Tages-Prüfungen** („Protein-Ziel erreicht“ …) | [Nachtrag Nina](#nachtrag-nina) |
+| **George** | Workouts und Cardio **und neu Trainings- und Cardio-Minuten je Tag**, freie Workouts nach Art | [Nachtrag George](#nachtrag-george) |
 | **Maria** | **neu:** jede Sitzung nach Art (z. B. „Pause“, „Meditation“) und achtsame Minuten je Tag | [ganzer Auftrag 3.6](#36-maria) |
 
 So gehst du vor:
 
-1. **Thalia 1.12.0** aus TestFlight auf allen Geräten installieren (iPhone, iPad, Mac; die Watch über die
-   Watch-App des iPhones).
+1. **Thalia 1.13.0** aus TestFlight auf dem iPhone installieren (iPad, Mac und Watch, wenn du sie nutzt).
 2. **Je App einen Block kopieren** – von der ersten bis zur letzten Zeile – und in den Chat dieser App einfügen. Ein Block
    = ein Auftrag. Die Reihenfolge der Apps ist egal.
 3. **Nach ihren Builds:** die neuen Versionen auf demselben iPhone installieren, jede App einmal öffnen, danach Thalia.
-   In Finn die Betrags-Zeilen aus lassen.
-4. Mehr nicht: die nächste Wochenplanung mit ChatGPT verknüpft die Punkte von selbst (z. B. „In Finn eingetragen“ mit
-   `app:finn:habit=logged`, eine Pause mit `app:maria:habit=kind-break`).
+   In Finn musst du nichts einschalten. Nur falls Finn unter Einstellungen → Thalia „Das bin ich“ fragt: dich wählen.
+4. Mehr nicht: die nächste Wochenplanung mit ChatGPT legt den Messwert „Ausgaben“ und den Punkt „In Finn eingetragen“
+   von selbst an.
 
 ### Nachtrag Theo
 
@@ -92,16 +95,19 @@ Version und Build; ob die Tages-Summen schon stimmten oder was angepasst wurde (
 ### Nachtrag Finn
 
 ````markdown
-# Nachtrag: Finn und Thalia 1.12.0 (Binisoft-Austausch, Format v1)
+# Nachtrag: Finn und Thalia 1.13.0 (Binisoft-Austausch, Format v1)
 
-Dieser Nachtrag ergänzt den schon umgesetzten Auftrag „Finn liefert Thalia Daten“. Arbeite nach dem Binisoft-Handbuch
-und den Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale Prüfung vor dem Push, Version
+Dieser Nachtrag ergänzt den schon umgesetzten Auftrag „Finn liefert Thalia Daten“ und **ersetzt den Nachtrag „Finn und
+Thalia 1.12.0“** (wurde der schon umgesetzt, ist nur Teil 3 und 4 neu). Arbeite nach dem Binisoft-Handbuch und den
+Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale Prüfung vor dem Push, Version
 erhöhen, TestFlight, am Ende ein kurzer Bericht. Bei Unklarem: fragen, nicht raten.
 
 ## Worum es geht
 
-Bini trägt in Thalia ab Version 1.12.0 keine Werte mehr von Hand ein, die eine andere Binisoft-App schon kennt. Thalia
-holt sie aus dem Austausch und ordnet sie dem passenden Tag zu. Für Finn heißt das: **Bini will in Thalia keine Beträge sehen, nur ob heute in Finn eingetragen wurde.**
+Thalia zeigt ab Version 1.13.0 an jedem Tag Finns Ausgaben je Kategorie mit Betrag – in der Tagesliste, wie Theos
+Power-Hours – und zählt sie für den Ausgaben-Messwert der Woche. Bini trägt Ausgaben nur in Finn ein und will in Finn
+**nichts einschalten müssen**. Dafür liefert Finn ab jetzt von selbst die Ausgaben jedes Tages und zusätzlich, ob an
+dem Tag in Finn eingetragen wurde.
 
 ## 1. Format-Datei erneuern
 
@@ -114,40 +120,57 @@ https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/Thal
 
 - An jedem Tag, an dem Bini in Finn **von Hand** mindestens eine Buchung angelegt hat, eine Tatsache: `kind`
   `habit.done`, `ref` `logged`, `refTitle` „In Finn eingetragen“, `id` `logged-JJJJ-MM-TT`, `origin` `"app"`, `at`
-  die erste solche Buchung des Tages. **Kein `value`, keine `currency`, kein Betrag, kein Titel.**
+  die erste solche Buchung des Tages. Kein `value`, keine `currency`.
 - Der Tag ist der Tag des **Anlegens** (`Transaction.createdAt` in der Zeitzone des Geräts), nicht das Buchungsdatum –
   wer heute die Ausgabe von gestern nachträgt, hat heute eingetragen.
 - „Von Hand“ = Herkunft manuell, Watch, Widget oder Kurzbefehl; nicht Import, Bank-Abgleich oder wiederkehrende
-  Buchungen. Gelöschte Buchungen zählen nicht (die Tagesdatei wird wie immer neu geschrieben).
-- Nur eigene Buchungen, nicht die anderer Personen eines geteilten Haushalts.
+  Buchungen. Gelöschte Buchungen zählen nicht. Nur eigene Buchungen.
+- `source.json` → `refs`: `{"id":"logged","title":"In Finn eingetragen","kind":"habit"}`.
 
-## 3. Schalter
+## 3. Alle Ausgaben je Tag – Standard an
 
-Neue Zeile ganz oben in Einstellungen → „Thalia“: „Ob du heute eingetragen hast (ohne Beträge)“ – **Standard an**,
-unabhängig von den Betrags-Zeilen (die bleiben Standard aus; die Euro-Prüfung gilt nur für sie). Gespeichert im
-synchronisierten `Member.thalia` (`ThaliaShare`) als neues Feld, beim Lesen tolerant: fehlt es (ältere Fassung), gilt
-an. Keine Schemaänderung. Daneben wie bei den anderen Zeilen „→ Thalia: …“. `source.json` → `refs`:
-`{"id":"logged","title":"In Finn eingetragen","kind":"habit"}`.
+- `ThaliaShare` bekommt das Feld `allSpending` (JSON-Schlüssel `allSpending`, Bool). Beim Lesen tolerant: **fehlt es,
+  gilt `true`** – auch für Mitglieder, die schon einen `ThaliaShare` gespeichert haben. Keine Schemaänderung.
+- Ist es an, zählt **jede eigene Ausgaben-Kategorie** (auch neu angelegte), ohne sie einzeln einzuschalten. Ist es aus,
+  gilt wie bisher `spendingCategoryIDs`. `isOn` ist auch an, wenn `allSpending` an ist.
+- Sonst bleibt alles, wie es ist: eine `spending`-Tatsache je Kategorie und Tag (`sp-<ref>-<Tag>`), `value` = Summe
+  des Tages **in Euro** mit zwei Nachkommastellen, `currency` `EUR`; nur eigene Buchungen und eigene Teile; Umbuchungen,
+  ignorierte Buchungen, Einnahmen und Sparen zählen nicht; nur Haushalte in EUR; Tag = Buchungsdatum.
+- `source.json` → `refs`: alle eigenen Ausgaben-Kategorien als `kind` `group`.
+- `docs/THALIA.md` korrigieren: dort steht „cents“, geschrieben werden Euro.
 
-Was Thalia daraus macht: „Heute im Blick“ zeigt „Finn: heute eingetragen“ statt Beträgen; ein Punkt mit
-`link` `app:finn:habit=logged` bekommt den Haken von selbst.
+## 4. Einstellungen → Thalia
 
-## 4. Tests
+- Ganz oben zwei Schalter, beide **Standard an**: „Alle Ausgaben je Tag“ (Fußzeile: „Thalia zeigt sie je Tag und zählt
+  sie für ‚Ausgaben‘.“) und „Ob du heute eingetragen hast“. Daneben wie bei den anderen Zeilen „→ Thalia: …“.
+- Ist „Alle Ausgaben je Tag“ an, steht die Liste „Spending per category“ ausgegraut mit dem Hinweis „Alle Kategorien“;
+  aus, ist sie wie bisher schaltbar.
+- „Das bin ich“: Hat ein eigener Haushalt genau ein Mitglied, gilt es ohne Wahl als „ich“ (für Thalia). Sonst bleibt
+  die Wahl wie bisher; dann zeigt Einstellungen → Thalia oben deutlich „Wähle, wer du bist – sonst geht nichts an
+  Thalia.“
+- Texte in den Sprachen der App wie die anderen Zeilen.
 
-Eine von Hand angelegte Buchung heute ergibt eine Tatsache für heute, auch mit Buchungsdatum gestern; eine importierte
-oder wiederkehrende ergibt keine; zwei Buchungen an einem Tag ergeben eine Tatsache; Schalter aus ergibt keine; ein
-`Member` ohne das neue Feld liest sich mit „an“; die Tatsache hat kein `value` und keine `currency`.
+## 5. Tests
+
+- Ein `ThaliaShare` ohne `allSpending` liest sich mit „an“; ein gespeicherter mit leerem `spendingCategoryIDs` liefert
+  danach die Ausgaben aller Kategorien; aus + eine gewählte Kategorie liefert nur diese.
+- Eine neue Kategorie zählt bei „an“ sofort mit; die Werte sind Euro mit zwei Nachkommastellen.
+- „Heute eingetragen“: eine von Hand angelegte Buchung heute ergibt eine Tatsache für heute, auch mit Buchungsdatum
+  gestern; eine importierte oder wiederkehrende ergibt keine; zwei Buchungen an einem Tag ergeben eine Tatsache;
+  Schalter aus ergibt keine; die Tatsache hat kein `value`.
+- Ein Haushalt mit genau einem Mitglied liefert ohne „Das bin ich“; mit zwei Mitgliedern ohne Wahl nichts.
 
 ## Regeln
 
-- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz.
-- Öffentliches Repo: keine persönlichen Daten in Code, Tests oder Doku – neutrale Beispiele.
+- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON im vorhandenen `Member.thalia`.
+- Öffentliche Beispiele neutral (Lebensmittel, Freizeit); keine echten Beträge oder Kategorien in Tests oder Doku.
 - Nie auf der Watch schreiben, nie aus Demo- oder In-Memory-Speichern, nichts aus Apple Health.
 - ids, `ref`s und Tage, die es schon gibt, bleiben gleich. Was nicht genannt ist, bleibt, wie es ist.
 
 ## Bericht
 
-Version und Build; wie Finn die Herkunft einer Buchung erkennt; dass keine Beträge in der Tatsache stehen.
+Version und Build; dass „Alle Ausgaben je Tag“ nach dem Update ohne Zutun an ist; wie Finn die Herkunft einer Buchung
+erkennt; ob „Das bin ich“ bei Bini schon gesetzt war oder automatisch gilt.
 ````
 
 ### Nachtrag Nina
