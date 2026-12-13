@@ -21,15 +21,18 @@ Ernährung, Georges Workouts und Minuten, Marias Sitzungen. Finns Beträge zähl
 Ausgaben-Messwert der Woche – wie Theos Power-Hours für ihre Kategorie. Du trägst in Thalia nichts mehr ein, was eine
 App schon kennt. Plan: [TASKS-v14.md](TASKS-v14.md) (davor [TASKS-v13.md](TASKS-v13.md)).
 
-**Stand am 13. Dez. 2026:** Keine der fünf Apps hat die Nachträge für 1.12.0/1.13.0 schon umgesetzt. Theo, Finn, Nina
-und George liefern das Ältere (Theo Power-Hours und Aufgaben, Nina Kalorien und Makros, George Workouts, Finn nur
-Kategorien, die einzeln eingeschaltet sind); Maria liefert noch gar nichts.
+**Stand am 13. Dez. 2026:** **Nina ist fertig** – Nina 1.6.0 (Build 40) liefert den Nachtrag 1.12.0: zusätzlich zu
+Kalorien, Makros, Wasser und Gewicht die Tages-Prüfungen `logged`, `kcal_in_band`, `protein_target`, `on_plan` und
+`water_target` (Nina hat immer ein Wasser-Ziel, darum alle fünf); ihre `ExchangeFormat.swift` ist identisch mit der von
+Thalia 1.13.0. Theo, Finn und George liefern das Ältere (Theo Power-Hours und Aufgaben, George Workouts, Finn nur
+Kategorien, die einzeln eingeschaltet sind) – ihre Nachträge stehen noch aus; Maria baut gerade ihren Auftrag (Schalter
+„An Thalia liefern“ in iCloud Key-Value, Antwort A).
 
 | App | Was sie Thalia dann liefert | Was du in ihren Chat kopierst |
 |---|---|---|
 | **Theo** | erledigte Aufgaben und Power-Hours je Tag – Thalia ordnet jetzt selbst nach Namen zu | [Nachtrag Theo](#nachtrag-theo) |
 | **Finn** | **alle Ausgaben je Tag und Kategorie mit Betrag** (Standard an, nichts einzuschalten) und „heute eingetragen“ | [Nachtrag Finn](#nachtrag-finn) (neu für 1.13.0) |
-| **Nina** | Kalorien, Makros, Wasser, Gewicht **und neu die Tages-Prüfungen** („Protein-Ziel erreicht“ …) | [Nachtrag Nina](#nachtrag-nina) |
+| **Nina** | Kalorien, Makros, Wasser, Gewicht **und neu die Tages-Prüfungen** („Protein-Ziel erreicht“ …) | ✓ erledigt mit Nina 1.6.0 (Build 40) – nichts mehr kopieren ([Nachtrag Nina](#nachtrag-nina) zum Nachlesen) |
 | **George** | Workouts und Cardio **und neu Trainings- und Cardio-Minuten je Tag**, freie Workouts nach Art | [Nachtrag George](#nachtrag-george) |
 | **Maria** | **neu:** jede Sitzung nach Art (z. B. „Pause“, „Meditation“) und achtsame Minuten je Tag | [ganzer Auftrag 3.6](#36-maria) |
 
@@ -37,7 +40,7 @@ So gehst du vor:
 
 1. **Thalia 1.13.0** aus TestFlight auf dem iPhone installieren (iPad, Mac und Watch, wenn du sie nutzt).
 2. **Je App einen Block kopieren** – von der ersten bis zur letzten Zeile – und in den Chat dieser App einfügen. Ein Block
-   = ein Auftrag. Die Reihenfolge der Apps ist egal.
+   = ein Auftrag. Die Reihenfolge der Apps ist egal. Nina ist schon fertig (oben).
 3. **Nach ihren Builds:** die neuen Versionen auf demselben iPhone installieren, jede App einmal öffnen, danach Thalia.
    In Finn musst du nichts einschalten. Nur falls Finn unter Einstellungen → Thalia „Das bin ich“ fragt: dich wählen.
 4. Mehr nicht: die nächste Wochenplanung mit ChatGPT legt den Messwert „Ausgaben“ und den Punkt „In Finn eingetragen“
@@ -174,6 +177,9 @@ erkennt; ob „Das bin ich“ bei Bini schon gesetzt war oder automatisch gilt.
 ````
 
 ### Nachtrag Nina
+
+**Erledigt:** Nina 1.6.0 (Build 40), 13. Dez. 2026 – alle fünf Prüfungen (`water_target` immer, Nina hat stets ein
+Wasser-Ziel), `ExchangeFormat.swift` identisch mit Thalia 1.13.0. Nicht mehr kopieren; der Block bleibt zum Nachlesen.
 
 ````markdown
 # Nachtrag: Nina und Thalia 1.12.0 (Binisoft-Austausch, Format v1)
@@ -348,6 +354,7 @@ Was wo in Thalia ankommt:
 | George | Workouts (`workout.done`, je Vorlage; bei Kraft + Cardio der Kraftteil) | Messwert `app:george:workout=<Vorlage>` zählt sie; ein verknüpfter Punkt wie „Krafttraining“ bekommt ✓ „⇄ George · Push“ |
 | George | Cardio-Teile (`cardio.done`, je Vorlage; Thalia nach 1.11.0 (59)) | Messwert `app:george:cardio=<Vorlage>` zählt die Cardio-Teile der Vorlage, `app:george:cardio` alle („George · Cardio-Einheiten · Ganzkörper A“); ein verknüpfter Punkt bekommt ✓ „⇄ George · Cardio · Ganzkörper A“ |
 | Nina | Tageswerte (`kcal`, `protein_g`, `carbs_g`, `fat_g`, `water_ml`) | Messwert `app:nina:kcal` usw. zeigt den Tageswert; ein eigener Eintrag ersetzt ihn |
+| Nina | Tages-Prüfungen (`habit.done`, ab Nina 1.6.0 (40)): `logged` „Tag erfasst“, `kcal_in_band` „Kalorien im Zielbereich“, `protein_target` „Protein-Ziel erreicht“, `on_plan` „Nach Plan“, `water_target` „Wasser-Ziel erreicht“ – nur an Tagen, an denen sie erfüllt sind | Ein Punkt mit `app:nina:habit=protein_target` usw. bekommt ✓ „⇄ Nina · Protein-Ziel erreicht“; `app:nina:habit=logged` zählt erfasste Tage; „Aus den Apps“ zeigt die erfüllten Prüfungen |
 | Finn | Ausgaben je Gruppe (`spending`, jede Gruppe einzeln) | Ausgaben-Messwert `app:finn:spending` (alle Gruppen) oder `app:finn:spending=<Gruppe>`: Zeilen „aus Finn – in Finn ändern“, eigene Ausgaben kommen dazu |
 | Finn | Vermögen (`net_worth`, an jedem Tag mit Änderung) | Ergebnis eines Jahresziels (Art „Zielwert“) mit Quelle `app:finn:net_worth` – der letzte Wert zählt |
 | Finn | Sparquote (`savings_rate`, je Monat) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:savings_rate` (letzter Wert) |

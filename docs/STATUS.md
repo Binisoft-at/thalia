@@ -9,7 +9,11 @@ Letzte Aktualisierung: 2026-12-13 · Arbeitsliste: [TASKS-v14.md](TASKS-v14.md) 
   379 Core-Tests (`V15Tests.swift`).
 - **Oberfläche**: `TodayDayHints` klappt auf eine Zeile (`today.hintsCollapsed`, je Gerät); „Tage nachtragen“ in
   `CloseWeekForm` mit `CatchUpDayView` (eine Liste je Tag, „Weiter“ zum nächsten offenen Tag).
-- **Maria** fragte, wo ihr Schalter „An Thalia liefern“ liegt: Antwort A (iCloud Key-Value, wie Theo).
+- **Verbundene Apps (13. Dez.):** **Nina 1.6.0 (Build 40)** liefert den Nachtrag 1.12.0 – `habit.done` für `logged`,
+  `kcal_in_band`, `protein_target`, `on_plan`, `water_target` (immer, Nina hat stets ein Wasser-Ziel);
+  `ExchangeFormat.swift` identisch mit Thalia 1.13.0. Thalia braucht dafür nichts Neues (`app:nina:habit=<ref>` seit
+  1.12.0, „Aus den Apps“ seit 1.13.0). **Maria** fragte, wo ihr Schalter „An Thalia liefern“ liegt: Antwort A (iCloud
+  Key-Value, wie Theo). Theo, Finn und George: Nachträge noch offen.
 
 ## Stand v14 (Version 1.13.0, Tour-Version 14)
 - Anlass (13. Dez. 2026): Finns Ausgaben je Tag in der Liste wie Theos Power-Hours; Nina, Theo, George, Maria ebenso.
