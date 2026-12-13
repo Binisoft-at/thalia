@@ -15,6 +15,8 @@ Letzte Aktualisierung: 2026-12-13 · Arbeitsliste: [TASKS-v14.md](TASKS-v14.md) 
 - **Aufträge**: Finn-Nachtrag neu für 1.13.0 („Alle Ausgaben je Tag“ Standard an, „heute eingetragen“, „Das bin ich“
   bei einem Mitglied von selbst); Theo, Nina, George, Maria wie für 1.12.0 – keiner davon war am 13. Dez. umgesetzt.
   Checkliste für Bini mit Kopier-Knöpfen (privat, nicht im Repo).
+- **Geprüft**: CI-Lauf 65 (`2ae4756`) grün, Bildschirmfotos `app-day` (iPhone, Mac) zeigen „Aus den Apps“ mit Finns
+  Ausgaben je Gruppe; Kachel „Ausgaben“ mit Wochensumme. TestFlight Build 63 (iOS + macOS) hochgeladen.
 
 ## Stand v13 Korrekturen (Version 1.12.0, Tour-Version 13)
 - Anlass (6. Dez. 2026), Binis „Korrekturen v9“: Rückmeldung von außen im Wochenabschluss; was Bini bisher als
