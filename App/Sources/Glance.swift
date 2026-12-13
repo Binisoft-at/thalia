@@ -558,8 +558,8 @@ struct GlanceTiles: View {
                 // v14 (TASKS-v14 §1.2): Finn's amounts once Finn delivers them; before that (v13) its "eingetragen";
                 // nothing while Finn delivers neither.
                 if context.finnDeliversSpending {
-                    GlanceTile(symbol: "eurosign.circle", title: "Ausgaben", value: Format.euro(context.finnSpending(on: day)),
-                               detail: finnSpendingDetail) {
+                    // The week's "Ausgaben" holds Finn's amounts (and own older ones); without one, Finn's own totals.
+                    GlanceTile(symbol: "eurosign.circle", title: "Ausgaben", value: finnSpendingValue, detail: finnSpendingDetail) {
                         open(.expenses)
                     }
                 } else if let logged = context.finnLogged(on: day) {
@@ -593,10 +593,16 @@ struct GlanceTiles: View {
         .accessibilityLabel(GlanceText.finnLine(logged, day: day, today: context.today))
     }
 
-    /// v14: "Woche 312 € · Finn ✓" – ✓ when the day was entered in Finn.
+    /// v14: the day's spending – the week's "Ausgaben" (Finn's amounts included), else Finn's own total.
+    private var finnSpendingValue: String {
+        guard context.expenseMeasure != nil else { return Format.euro(context.finnSpending(on: day)) }
+        return expensesValue
+    }
+
+    /// v14: "Woche 293,40 €" – the week's "Ausgaben", else Finn's own week.
     private var finnSpendingDetail: String {
-        let mark: String = context.finnLogged(on: day) == true ? " ✓" : ""
-        return "Woche \(Format.euro(context.finnSpendingWeek)) · Finn\(mark)"
+        if let measure = context.expenseMeasure, let week = context.weekValue(measure) { return "Woche \(Format.euro(week))" }
+        return "Woche \(Format.euro(context.finnSpendingWeek))"
     }
 
     private var focusValue: String {
@@ -1066,7 +1072,7 @@ private struct SidebarGlanceText: View {
                     SidebarLink(help: "Ausgaben öffnen") {
                         app.sheet = .expenses(day)
                     } content: {
-                        Text(AppDayTexts.finnLine(today: context.finnSpending(on: day), week: context.finnSpendingWeek))
+                        Text(AppDayTexts.finnLine(context, day: day))
                     }
                 } else if let logged = context.finnLogged(on: day) {
                     SidebarLink(help: "Ausgaben öffnen") {

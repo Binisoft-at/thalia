@@ -1507,8 +1507,15 @@ enum AppDayTexts {
         }
     }
 
-    /// "Ausgaben 42,30 € heute · 312 € Woche (Finn)"
-    static func finnLine(today: Double, week: Double) -> String {
-        "Ausgaben \(Format.euro(today)) heute · \(Format.euro(week)) Woche (Finn)"
+    /// "Ausgaben 35,40 € heute · 293,40 € Woche (Finn)" – the week's "Ausgaben" (Finn's amounts included), else Finn's
+    /// own totals.
+    static func finnLine(_ context: WeekContext, day: DayKey) -> String {
+        var today: Double = context.finnSpending(on: day)
+        var week: Double = context.finnSpendingWeek
+        if let measure = context.expenseMeasure {
+            today = context.dayValue(measure, on: day) ?? 0
+            week = context.weekValue(measure) ?? 0
+        }
+        return "Ausgaben \(Format.euro(today)) heute · \(Format.euro(week)) Woche (Finn)"
     }
 }
