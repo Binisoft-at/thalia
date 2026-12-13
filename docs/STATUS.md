@@ -9,6 +9,8 @@ Letzte Aktualisierung: 2026-12-13 · Arbeitsliste: [TASKS-v14.md](TASKS-v14.md) 
   379 Core-Tests (`V15Tests.swift`).
 - **Oberfläche**: `TodayDayHints` klappt auf eine Zeile (`today.hintsCollapsed`, je Gerät); „Tage nachtragen“ in
   `CloseWeekForm` mit `CatchUpDayView` (eine Liste je Tag, „Weiter“ zum nächsten offenen Tag).
+- **Geprüft**: CI-Lauf 66 (`a586c44`) grün; Bildschirmfotos `close-week-days`, `catch-up-day`, `today-hints-collapsed`
+  (iPhone, Mac) zeigen beides. TestFlight Build 64 (iOS + macOS) hochgeladen.
 - **Verbundene Apps (13. Dez.):** **Nina 1.6.0 (Build 40)** liefert den Nachtrag 1.12.0 – `habit.done` für `logged`,
   `kcal_in_band`, `protein_target`, `on_plan`, `water_target` (immer, Nina hat stets ein Wasser-Ziel);
   `ExchangeFormat.swift` identisch mit Thalia 1.13.0. Thalia braucht dafür nichts Neues (`app:nina:habit=<ref>` seit
