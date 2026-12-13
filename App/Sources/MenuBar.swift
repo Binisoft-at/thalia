@@ -89,6 +89,13 @@ struct MenuBarContent: View {
             if !context.spendingInFinn {
                 Divider()
                 expenseSection
+            } else if context.finnDeliversSpending {
+                // v14 (TASKS-v14 §1.2): Finn's amounts of today and the week.
+                Divider()
+                Label(AppDayTexts.finnLine(today: context.finnSpending(on: app.today), week: context.finnSpendingWeek),
+                      systemImage: "eurosign.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             } else if let logged = context.finnLogged(on: app.today) {
                 Divider()
                 Label(GlanceText.finnLine(logged, day: app.today, today: app.today),

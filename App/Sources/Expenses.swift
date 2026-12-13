@@ -145,6 +145,17 @@ struct ExpensesContent: View {
     /// v13: instead of "Neue Ausgabe" while spending is entered in Finn – Finn's "eingetragen" for the day.
     private var finnSection: some View {
         Section {
+            // v14 (TASKS-v14 §1.2): Finn's amount of the day once Finn delivers its spending.
+            if context.finnDeliversSpending {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("Aus Finn", systemImage: "arrow.left.arrow.right")
+                    Spacer(minLength: 6)
+                    Text(Format.euro(context.finnSpending(on: day)))
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
             if let logged = context.finnLogged(on: day) {
                 Label(GlanceText.finnLine(logged, day: day, today: app.today),
                       systemImage: logged ? "checkmark.circle.fill" : "circle")
@@ -152,7 +163,7 @@ struct ExpensesContent: View {
             }
         } footer: {
             InfoNote("Ausgaben trägst du in Finn ein.",
-                     detail: "Ausgaben trägst du in Finn ein – Thalia zeigt hier nur noch, was da ist. Eigene ältere Ausgaben bleiben und lassen sich mit einem Tipp ändern. Umstellen: Einstellungen → Verbundene Apps → „Ausgaben nur in Finn“.",
+                     detail: "Ausgaben trägst du in Finn ein – Thalia zeigt Finns Beträge je Tag und zählt sie für den Ausgaben-Messwert der Woche. Eigene ältere Ausgaben bleiben und lassen sich mit einem Tipp ändern. Umstellen: Einstellungen → Verbundene Apps → „Werte aus den Apps“.",
                      symbol: "arrow.left.arrow.right")
         }
     }

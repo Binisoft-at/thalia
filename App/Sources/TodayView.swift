@@ -2852,6 +2852,9 @@ struct DayPageSections: View {
             }
         }
 
+        // v14 (TASKS-v14 §1.1): what every connected app delivered for the day, read only.
+        AppDaySection(context: context, day: day)
+
         // v10 (§1.5.3): power-hours from another app without a category – shown, counted nowhere.
         UnassignedWorkSection(context: context, day: day)
 
@@ -3189,19 +3192,33 @@ struct ExpenseInputRow: View {
         }
     }
 
-    /// v13 (TASKS-v13 §1.3.2): spending is entered in Finn – no amount field; Finn's "eingetragen" instead of amounts.
-    /// Own older spendings stay below and open here again when tapped.
+    /// v13 (TASKS-v13 §1.3.2): spending is entered in Finn – no amount field. v14 (TASKS-v14 §1.2): once Finn delivers
+    /// its amounts, the day's total ("heute 42,30 €", Finn's groups below as "aus Finn") like Theo's power-hours; before
+    /// that Finn's "eingetragen". Own older spendings stay below and open here again when tapped.
+    @ViewBuilder
     private var finnRow: some View {
+        let logged: Bool? = context.finnLogged(on: day)
         HStack(alignment: .firstTextBaseline) {
             Text(measure.title)
                 .font(.body.weight(.medium))
             Spacer(minLength: 6)
-            Label(GlanceText.finnStatus(context.finnLogged(on: day), day: day, today: context.today),
-                  systemImage: context.finnLogged(on: day) == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            if context.finnDeliversSpending {
+                if logged == true {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("In Finn eingetragen")
+                }
+                Text("heute \(Format.euro(context.dayValue(measure, on: day) ?? 0))")
+                    .font(.callout.weight(.semibold))
+                    .monospacedDigit()
+            } else {
+                Label(GlanceText.finnStatus(logged, day: day, today: context.today),
+                      systemImage: logged == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             Button {
                 app.sheet = .expenses(day)
             } label: {

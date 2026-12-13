@@ -531,7 +531,7 @@ struct V13OpenWeeklyTests {
 @Suite("v13 tour and demo")
 struct V13TourDemoTests {
     @Test func tourThirteen() throws {
-        #expect(ThaliaTour.version == 13)
+        #expect(ThaliaTour.version >= 13)
         let steps = Dictionary(uniqueKeysWithValues: ThaliaTour.catalog.allSteps.map { ($0.id, $0) })
         let feedback = try #require(steps["feedback"])
         let values = try #require(steps["app-values"])

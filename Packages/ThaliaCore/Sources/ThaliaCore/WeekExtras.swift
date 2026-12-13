@@ -30,12 +30,15 @@ public struct WeekExtras: Equatable, Sendable {
         public var listProgress: [ListProgress]
         /// Source id → the app's name from its `source.json` ("aus TimeTracker").
         public var sourceNames: [String: String]
+        /// v14 §1.2: the week's one own expense measure reads Finn's spending (`SpendingFeed`) – the spending switch
+        /// isn't "aus".
+        public var feedsSpending: Bool
 
         public init(week: WeekKey, items: [ItemRecord], measures: [MeasureRecord], categories: [CategoryRecord] = [],
                     ownMarks: [MarkRecord] = [], ownEntries: [EntryRecord] = [], health: [EntryRecord] = [], ownWork: [WorkRecord] = [],
                     ownWorkImportIDs: Set<String> = [], excusedDays: Set<DayKey> = [], workFreeDays: Set<DayKey> = [],
                     inbox: [ExchangeDayFile] = [], rules: [LinkRule] = [], listItems: [ListItem] = [], listProgress: [ListProgress] = [],
-                    sourceNames: [String: String] = [:]) {
+                    sourceNames: [String: String] = [:], feedsSpending: Bool = false) {
             self.week = week
             self.items = items
             self.measures = measures
@@ -52,6 +55,7 @@ public struct WeekExtras: Equatable, Sendable {
             self.listItems = listItems
             self.listProgress = listProgress
             self.sourceNames = sourceNames
+            self.feedsSpending = feedsSpending
         }
     }
 
@@ -84,8 +88,10 @@ public struct WeekExtras: Equatable, Sendable {
     }
 
     public static func compute(_ input: Input) -> WeekExtras {
-        let weekMeasures = input.measures.filter { $0.week == input.week }
         let weekItems = input.items.filter { $0.week == input.week }
+        let ownWeekMeasures = input.measures.filter { $0.week == input.week }
+        // v14 §1.2: Finn's spending counts for the one own expense measure, like Theo's power-hours for their category.
+        let weekMeasures = input.feedsSpending ? SpendingFeed.applied(ownWeekMeasures, items: weekItems) : ownWeekMeasures
         let measures = weekMeasures + ExchangeDerivation.virtualMeasures(items: weekItems, measures: weekMeasures)
         let listEntries = ListMath.entries(for: measures, items: input.listItems, progress: input.listProgress, days: input.week.days)
         // Own values for the apps' rule "own wins": own entries and confirmed Health values.

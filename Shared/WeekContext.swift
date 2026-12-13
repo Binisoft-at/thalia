@@ -271,7 +271,9 @@ struct WeekContext {
             health: healthInput, ownWork: ownWork,
             ownWorkImportIDs: Set(self.work.map(\.importID).filter { !$0.isEmpty }), excusedDays: excused, workFreeDays: free,
             inbox: inbox, rules: linkRules, listItems: readsList ? yearRecords.listItems : [],
-            listProgress: readsList ? yearRecords.listProgress : [], sourceNames: sourceList.names))
+            listProgress: readsList ? yearRecords.listProgress : [], sourceNames: sourceList.names,
+            // v14 §1.2: Finn's spending counts for the week's one own expense measure unless the switch says "aus".
+            feedsSpending: modes[.spending] != .off))
         self.extras = extras
         let records: [EntryRecord] = extras.entries
         entryRecords = records
@@ -1380,6 +1382,28 @@ extension WeekContext {
     /// v13 §1.3.2: "Finn: heute eingetragen" (true) / "noch nicht eingetragen" (false) for `day`; nil when Finn never
     /// delivered its `habit.done` `logged` (an older Finn).
     func finnLogged(on day: DayKey) -> Bool? { CaptureDecision.finnLogged(on: day, inbox: recentInbox) }
+}
+
+// MARK: v14 – "Aus den Apps", Finn's amounts
+
+extension WeekContext {
+    /// v14 §1.1: what the connected apps delivered for `day` (a day of this week), in plain lines, Theo first.
+    func appDay(_ day: DayKey) -> [AppDayDigest] {
+        AppDayDigest.day(day, inbox: inbox, sourceNames: exchangeSources.names)
+    }
+
+    /// v14 §1.2: Finn delivers its spending (in the 30 days up to today) – screens show Finn's amounts.
+    var finnDeliversSpending: Bool { SpendingFeed.finnDelivers(inbox: recentInbox, today: today) }
+
+    /// v14: Finn's spending of `day` (0 on a day without one).
+    func finnSpending(on day: DayKey) -> Double {
+        appDay(day).first { $0.source == CaptureDecision.finnSource }?.spending ?? 0
+    }
+
+    /// v14: Finn's spending of the week up to today.
+    var finnSpendingWeek: Double {
+        week.days.filter { $0 <= today }.map { finnSpending(on: $0) }.reduce(0, +)
+    }
 }
 
 // MARK: v11 P2.11 – a view input compared cheaply

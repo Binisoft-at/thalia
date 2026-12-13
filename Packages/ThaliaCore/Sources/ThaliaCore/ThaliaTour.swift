@@ -22,11 +22,14 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 13
+    public static let version = 14
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v14: 28 cards in the full tour (welcome, 26 steps, finish) – 27 without `health-share`; the step with `since: 14`
+    /// (Aus den Apps) makes up "Neu in Thalia" after 1.12; "Werte und Ausgaben" and "Werte kommen aus deinen Apps" name
+    /// Finn's amounts.
     /// v13: 27 cards in the full tour (welcome, 25 steps, finish) – 26 without `health-share`; the steps with `since: 13`
     /// (Rückmeldung im Wochenabschluss, Werte kommen aus deinen Apps) make up "Neu in Thalia" after 1.11; the cards
     /// "Power-Hours" and "Werte und Ausgaben" name Theo and Finn.
@@ -89,8 +92,8 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "measure", since: 7, symbol: "plus.forwardslash.minus", title: "Werte und Ausgaben eintragen",
-                body: "Bei einem Messwert die Zahl eintippen – „Fertig“ über dem Ziffernblock speichert sofort. Ausgaben: Betrag, „Weiter“, Wofür – Vorschläge kommen aus den letzten Monaten. Ein Tipp auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia nur „Finn: heute eingetragen“; Werte aus anderen Apps kommen von selbst.",
-                macBody: "Bei einem Messwert die Zahl eintippen, Return speichert. Ausgaben: Betrag und Wofür – Vorschläge aus den letzten Monaten; ein Klick auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia nur „Finn: heute eingetragen“; Werte aus anderen Apps kommen von selbst.",
+                body: "Bei einem Messwert die Zahl eintippen – „Fertig“ über dem Ziffernblock speichert sofort. Ausgaben: Betrag, „Weiter“, Wofür – Vorschläge kommen aus den letzten Monaten. Ein Tipp auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia Finns Beträge je Tag und zählt sie für „Ausgaben“; Werte aus anderen Apps kommen von selbst.",
+                macBody: "Bei einem Messwert die Zahl eintippen, Return speichert. Ausgaben: Betrag und Wofür – Vorschläge aus den letzten Monaten; ein Klick auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia Finns Beträge je Tag und zählt sie für „Ausgaben“; Werte aus anderen Apps kommen von selbst.",
                 goal: .changed(\.entrySummary)
             ),
             TourStep(
@@ -172,8 +175,13 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "app-values", since: 13, symbol: "arrow.triangle.2.circlepath", title: "Werte kommen aus deinen Apps",
-                body: "Power-Hours kommen aus Theo, Ausgaben bleiben in Finn – Thalia zeigt dafür nur „Finn: heute eingetragen“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus.",
-                macBody: "Power-Hours kommen aus Theo, Ausgaben bleiben in Finn – Thalia zeigt dafür nur „Finn: heute eingetragen“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen (⌘,) → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus."
+                body: "Power-Hours kommen aus Theo, Ausgaben aus Finn – Thalia zeigt Finns Beträge je Tag und zählt sie für „Ausgaben“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus.",
+                macBody: "Power-Hours kommen aus Theo, Ausgaben aus Finn – Thalia zeigt Finns Beträge je Tag und zählt sie für „Ausgaben“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen (⌘,) → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus."
+            ),
+            TourStep(
+                id: "app-day", since: 14, symbol: "square.stack.3d.up", title: "Aus den Apps",
+                body: "Was die Apps an einem Tag geliefert haben, steht auf der letzten Seite von „Heute“ und in „Heute im Blick“ unter „Aus den Apps“: Theos Power-Hours und Aufgaben, Finns Ausgaben je Gruppe, Ninas Kalorien und Wasser, Georges Workouts, Marias Sitzungen. Ändern geht in der jeweiligen App – Thalia zeigt und zählt.",
+                macBody: "Was die Apps an einem Tag geliefert haben, steht auf der Seite „Abschluss“ von „Heute“ und in der Spalte „Heute im Blick“ (⌘0) unter „Aus den Apps“: Theos Power-Hours und Aufgaben, Finns Ausgaben je Gruppe, Ninas Kalorien und Wasser, Georges Workouts, Marias Sitzungen. Ändern geht in der jeweiligen App – Thalia zeigt und zählt."
             ),
             TourStep(
                 id: "backup", since: 11, symbol: "externaldrive", title: "Sicherung",

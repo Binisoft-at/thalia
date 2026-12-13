@@ -445,10 +445,10 @@ struct V12KeysAndTextsTests {
 
     @Test func tourTwelve() throws {
         // v13 adds two cards after it (V13Tests).
-        #expect(ThaliaTour.version == 13)
+        #expect(ThaliaTour.version >= 13)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            #expect(catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "plan-basis", "feedback", "app-values", "finish"])
+            #expect(catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "plan-basis", "feedback", "app-values", "app-day", "finish"])
         }
         #expect(ThaliaTour.catalog.allSteps.map(\.id) == ThaliaTour.catalog(healthShare: false).allSteps.map(\.id))
         #expect(ThaliaTour.catalog(healthShare: true).allSteps.last?.id == "finish")

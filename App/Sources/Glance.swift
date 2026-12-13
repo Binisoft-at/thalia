@@ -189,6 +189,8 @@ struct GlanceList: View {
             targetsSection
             categoriesSection
             measuresSection
+            // v14 (TASKS-v14 §1.1): what every connected app delivered for the day.
+            AppDaySection(context: context, day: day)
             notesSection
         }
         .compactListSections()
@@ -553,9 +555,14 @@ struct GlanceTiles: View {
                 open(.focus)
             }
             if context.spendingInFinn {
-                // v13 (TASKS-v13 §1.3.2): spending is entered in Finn – "eingetragen" instead of amounts; nothing while
-                // Finn doesn't deliver it yet.
-                if let logged = context.finnLogged(on: day) {
+                // v14 (TASKS-v14 §1.2): Finn's amounts once Finn delivers them; before that (v13) its "eingetragen";
+                // nothing while Finn delivers neither.
+                if context.finnDeliversSpending {
+                    GlanceTile(symbol: "eurosign.circle", title: "Ausgaben", value: Format.euro(context.finnSpending(on: day)),
+                               detail: finnSpendingDetail) {
+                        open(.expenses)
+                    }
+                } else if let logged = context.finnLogged(on: day) {
                     finnTile(logged)
                 }
             } else {
@@ -584,6 +591,12 @@ struct GlanceTiles: View {
             open(.expenses)
         }
         .accessibilityLabel(GlanceText.finnLine(logged, day: day, today: context.today))
+    }
+
+    /// v14: "Woche 312 € · Finn ✓" – ✓ when the day was entered in Finn.
+    private var finnSpendingDetail: String {
+        let mark: String = context.finnLogged(on: day) == true ? " ✓" : ""
+        return "Woche \(Format.euro(context.finnSpendingWeek)) · Finn\(mark)"
     }
 
     private var focusValue: String {
@@ -1047,8 +1060,15 @@ private struct SidebarGlanceText: View {
                 Text(focusLine)
             }
             if context.spendingInFinn {
-                // v13 (TASKS-v13 §1.3.2): Finn's "eingetragen" instead of amounts; nothing while Finn doesn't deliver it.
-                if let logged = context.finnLogged(on: day) {
+                // v14 (TASKS-v14 §1.2): Finn's amounts once Finn delivers them; before that (v13) Finn's "eingetragen";
+                // nothing while Finn delivers neither.
+                if context.finnDeliversSpending {
+                    SidebarLink(help: "Ausgaben öffnen") {
+                        app.sheet = .expenses(day)
+                    } content: {
+                        Text(AppDayTexts.finnLine(today: context.finnSpending(on: day), week: context.finnSpendingWeek))
+                    }
+                } else if let logged = context.finnLogged(on: day) {
                     SidebarLink(help: "Ausgaben öffnen") {
                         app.sheet = .expenses(day)
                     } content: {

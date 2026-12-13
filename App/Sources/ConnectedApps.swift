@@ -32,8 +32,9 @@ enum ConnectedAppsTexts {
     static let valuesSummary = "Was eine App liefert, erfasst du hier nicht mehr."
     static let valuesFooter = "Was eine App liefert, erfasst du hier nicht mehr: Erfassen, Heute und Fokus zeigen dann kein „Power-Hours erfassen“ bzw. keine „Ausgabe“. Eigene ältere Einträge bleiben sichtbar und lassen sich ändern. „Automatisch“ schaltet ein, sobald die App in den letzten 30 Tagen etwas geliefert hat. Gilt auf allen Geräten."
     static let workExplanation = "Erledigte Aufgaben in Theo zählen als Power-Hours."
-    static let spendingExplanation = "„Heute im Blick“ zeigt, ob du heute in Finn eingetragen hast."
-    static let finnWithoutLogged = "Finn liefert noch kein „eingetragen“ – dafür braucht Finn ein Update."
+    /// v14 (TASKS-v14 §1.2): Finn's amounts count for the week's "Ausgaben".
+    static let spendingExplanation = "Thalia zeigt Finns Beträge je Tag und zählt sie für den Ausgaben-Messwert der Woche."
+    static let finnWithoutLogged = "Finn liefert noch keine Beträge und kein „eingetragen“ – dafür braucht Finn ein Update."
 
     /// The effective state under a picker: "Gerade an – Theo hat geliefert", "An – von dir gewählt" ….
     static func captureState(mode: CaptureMode, isOn: Bool, app name: String) -> String {
@@ -140,6 +141,8 @@ struct ConnectedAppsData {
     var spendingMode: CaptureMode = .auto
     var workFromApps = false
     var spendingInFinn = false
+    /// v14: Finn delivers its amounts (`WeekContext.finnDeliversSpending`).
+    var finnDeliversSpending = false
     /// Finn delivers "heute eingetragen" (`WeekContext.finnLogged` isn't nil).
     var finnDeliversLogged = false
 
@@ -163,6 +166,7 @@ struct ConnectedAppsData {
         data.workFromApps = week.workFromApps
         data.spendingInFinn = week.spendingInFinn
         data.finnDeliversLogged = week.finnLogged(on: app.today) != nil
+        data.finnDeliversSpending = week.finnDeliversSpending
         return data
     }
 
@@ -226,7 +230,7 @@ struct ConnectedAppsView: View {
             CaptureModeRow(title: "Ausgaben nur in Finn", explanation: ConnectedAppsTexts.spendingExplanation,
                            state: ConnectedAppsTexts.captureState(mode: data.spendingMode, isOn: data.spendingInFinn, app: "Finn"),
                            isOn: data.spendingInFinn, selection: captureBinding(.spending))
-            if data.spendingInFinn && !data.finnDeliversLogged {
+            if data.spendingInFinn && !data.finnDeliversLogged && !data.finnDeliversSpending {
                 Label(ConnectedAppsTexts.finnWithoutLogged, systemImage: "info.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -1404,5 +1408,107 @@ enum TourShowcase {
         case "app-values": return .connectedApps
         default: return nil
         }
+    }
+}
+
+// MARK: v14 – "Aus den Apps"
+
+/// "Aus den Apps" (TASKS-v14 §1.1): what every connected app delivered for the day, read only – on the day page and in
+/// "Heute im Blick". Theo's power-hours and tasks, Finn's spending by group, Nina's values, George's workouts, Maria's
+/// sessions; nothing while no app delivered anything that day.
+struct AppDaySection: View {
+    let context: WeekContext
+    let day: DayKey
+
+    var body: some View {
+        let digests: [AppDayDigest] = context.appDay(day)
+        if !digests.isEmpty {
+            Section {
+                ForEach(digests) { digest in
+                    AppDayRow(digest: digest)
+                }
+            } header: {
+                SectionHeader("Aus den Apps")
+            } footer: {
+                InfoNote("Kommt von selbst – ändern in der jeweiligen App.")
+            }
+        }
+    }
+}
+
+/// One app's day: its name, then a line per value ("Power-Hours 2,5 PH", "Lebensmittel 23,40 €", "✓ Meditation").
+struct AppDayRow: View {
+    let digest: AppDayDigest
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text(digest.name)
+                    .font(.body.weight(.semibold))
+            } icon: {
+                Image(systemName: AppDayTexts.symbol(digest.source))
+                    .foregroundStyle(Brand.accent)
+            }
+            ForEach(digest.lines) { line in
+                AppDayLineRow(line: line)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AppDayLineRow: View {
+    let line: AppDayDigest.Line
+
+    private var isGroup: Bool { line.kind == .spendingGroup }
+
+    private var title: String {
+        guard let detail = line.detail else { return line.title }
+        return "\(line.title) · \(detail)"
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if line.kind == .habit {
+                Image(systemName: "checkmark.circle.fill")
+                    .imageScale(.small)
+                    .foregroundStyle(Brand.accent)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .foregroundStyle(isGroup ? .secondary : .primary)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            if let value = line.value {
+                Text(value)
+                    .fontWeight(isGroup ? .regular : .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(isGroup ? .secondary : .primary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+        }
+        .font(isGroup ? .footnote : .callout)
+        .padding(.leading, isGroup ? 16 : 0)
+    }
+}
+
+enum AppDayTexts {
+    /// The app's symbol in "Aus den Apps".
+    static func symbol(_ source: String) -> String {
+        switch source {
+        case "theo": return "checklist"
+        case "finn": return "eurosign.circle"
+        case "nina": return "fork.knife"
+        case "george": return "dumbbell"
+        case "maria": return "leaf"
+        default: return "arrow.left.arrow.right"
+        }
+    }
+
+    /// "Ausgaben 42,30 € heute · 312 € Woche (Finn)"
+    static func finnLine(today: Double, week: Double) -> String {
+        "Ausgaben \(Format.euro(today)) heute · \(Format.euro(week)) Woche (Finn)"
     }
 }

@@ -1506,6 +1506,13 @@ final class AppModel {
         case "goals":
             tab = .goals
             sidebar = .goals
+        case "app-day":
+            // v14 (TASKS-v14 §1.1): Today's last page with "Aus den Apps".
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+            todayPageDay = today
+            todayPage = .day
         case "import":
             sheet = .importPlan(prompt: true)
         case "work":

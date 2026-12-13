@@ -173,7 +173,7 @@ extension Demo {
             }
         }
 
-        // The inbox of the connected app "Demo"; v13: Finn's "heute eingetragen".
+        // The inbox of the connected app "Demo"; v13: Finn's "heute eingetragen"; v14: Finn's spending.
         records.inbox = exchangeInbox(today: today, workout: workout, workDay: workDay(today: today, excused: excused))
             + finnInbox(today: today)
         records.sources = ExchangeSourceList(sources: [exchangeSourceInfo(today: today), finnSourceInfo(today: today)])
@@ -213,15 +213,23 @@ extension Demo {
         ExchangeSourceInfo(source: CaptureDecision.finnSource, app: "Finn", appVersion: "1.0",
                            generatedAt: ExchangeDate.string(today.date(minutes: 20 * 60, timeZone: timeZone), timeZone: timeZone), refs: [
                                ExchangeRef(id: CaptureDecision.loggedRef, title: "Heute eingetragen", kind: "habit"),
+                               ExchangeRef(id: "grp-food", title: "Lebensmittel", kind: "group"),
+                               ExchangeRef(id: "grp-leisure", title: "Freizeit", kind: "group"),
                            ])
     }
 
-    /// v13: Finn's day file in the demo – "heute eingetragen" today (a booking recorded by hand, no amounts).
+    /// v13: Finn's day file in the demo – "heute eingetragen" today (a booking recorded by hand). v14: and the day's
+    /// spending of two groups (`spending`, in €).
     public static func finnInbox(today: DayKey, timeZone: TimeZone = .current) -> [ExchangeDayFile] {
         func at(_ minutes: Double) -> String { ExchangeDate.string(today.date(minutes: minutes, timeZone: timeZone), timeZone: timeZone) }
-        let fact = ExchangeFact(id: "finn-logged-\(today.string)", kind: ExchangeKind.habitDone.rawValue, ref: CaptureDecision.loggedRef,
-                                refTitle: "Heute eingetragen", title: "Buchung erfasst", at: at(12 * 60))
-        return [ExchangeDayFile(source: CaptureDecision.finnSource, day: today.string, generatedAt: at(20 * 60), facts: [fact])]
+        let logged = ExchangeFact(id: "finn-logged-\(today.string)", kind: ExchangeKind.habitDone.rawValue, ref: CaptureDecision.loggedRef,
+                                  refTitle: "Heute eingetragen", title: "Buchung erfasst", at: at(12 * 60))
+        let food = ExchangeFact(id: "sp-grp-food-\(today.string)", kind: ExchangeKind.spending.rawValue, ref: "grp-food",
+                                refTitle: "Lebensmittel", title: "Lebensmittel", value: 23.4, currency: "EUR", at: at(12 * 60))
+        let leisure = ExchangeFact(id: "sp-grp-leisure-\(today.string)", kind: ExchangeKind.spending.rawValue, ref: "grp-leisure",
+                                   refTitle: "Freizeit", title: "Freizeit", value: 12, currency: "EUR", at: at(17 * 60))
+        return [ExchangeDayFile(source: CaptureDecision.finnSource, day: today.string, generatedAt: at(20 * 60),
+                                facts: [logged, food, leisure])]
     }
 
     /// The demo app's day files: a workout ("Push") on `workout`, two power-hours on `workDay` (one
