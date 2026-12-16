@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 15
+    public static let version = 16
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
+    /// (Alles zu einer Kategorie, Erinnerungen mit Zahl) make up "Neu in Thalia" after 1.14.
     /// v15: 30 cards in the full tour (welcome, 28 steps, finish) – 29 without `health-share`; the steps with `since: 15`
     /// (Hinweise zuklappen, Tage nachtragen) make up "Neu in Thalia" after 1.13.
     /// v14: 28 cards in the full tour (welcome, 26 steps, finish) – 27 without `health-share`; the step with `since: 14`
@@ -92,6 +94,11 @@ public enum ThaliaTour {
                 goal: .changed(\.markSummary)
             ),
             TourStep(
+                id: "today-head", since: 16, symbol: "ellipsis.circle", title: "Alles zu einer Kategorie",
+                body: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, steht dort „Weiter“. Alle Kategorien auf einen Blick: oben links.",
+                macBody: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, steht dort „Weiter“."
+            ),
+            TourStep(
                 id: "work", since: 7, symbol: "bolt.fill", title: "Power-Hours mit „Wofür“",
                 body: "+ → Power-Hours: oben stehen deine letzten drei Einträge zum Antippen. Sonst Bereich, Menge und Wofür – Return sichert. In den Arbeits-Kategorien steht die Zeile „Menge · Wofür · +“ direkt unter dem Wochenziel, das von selbst mitzählt. Liefert Theo die Power-Hours, entfällt das Erfassen hier: die Blöcke „aus Theo“ zählen von selbst.",
                 macBody: "⌘N: oben die letzten drei Einträge zum Anklicken, sonst Bereich, Menge und Wofür – Return sichert. Das Wochenziel zählt von selbst mit. Liefert Theo die Power-Hours, entfällt das Erfassen hier: die Blöcke „aus Theo“ zählen von selbst.",
@@ -114,6 +121,10 @@ public enum ThaliaTour {
                 body: "Abends: „Tag abschließen“. Erst dann rechnet Thalia die Tageswertung. Danach kannst du den Tag als Bild teilen oder als PDF ansehen.",
                 macBody: "Abends: „Tag abschließen“ (⌘↩, zum Bestätigen nochmal ⌘↩). Danach als Bild teilen oder als PDF sichern (⌘S) und drucken (⌘P).",
                 goal: .isTrue(\.isCloseDayOpen)
+            ),
+            TourStep(
+                id: "reminder-counts", since: 16, symbol: "bell.badge", title: "Erinnerungen mit Zahl",
+                body: "Die Erinnerungen sagen, wie viel noch offen ist: abends „Tagesabschluss · noch 3 offen“, morgens, was von gestern fehlt, und zum Wochenabschluss, an wie vielen Tagen noch etwas fehlt. Ist alles erfasst, steht dort „alles erfasst“."
             ),
             TourStep(
                 id: "glance", since: 7, symbol: "eye", title: "Heute im Blick",
@@ -216,7 +227,7 @@ public enum ThaliaTour {
     )
 }
 
-/// v16 (TASKS-v16 §2): a day's numbers for the reminders' text, taken when Thalia plans them (it plans them again each
+/// v16 (TASKS-v16 §5): a day's numbers for the reminders' text, taken when Thalia plans them (it plans them again each
 /// time it comes to the front or goes to the background, so the evening's count is the one of the last look).
 public struct ReminderDayCount: Equatable, Sendable {
     /// Points due that day (items that must be marked).
@@ -230,7 +241,7 @@ public struct ReminderDayCount: Equatable, Sendable {
     }
 }
 
-/// v16 (TASKS-v16 §2): what the reminders say – with the open points when they are known, the old sentences without.
+/// v16 (TASKS-v16 §5): what the reminders say – with the open points when they are known, the old sentences without.
 public enum ReminderText {
     /// "Tagesabschluss · noch 6 offen" / "Tagesabschluss · alles erfasst".
     public static func evening(_ count: ReminderDayCount?) -> (title: String, body: String) {

@@ -936,7 +936,7 @@ private struct CategoryChips: View {
                      tint: Brand.accent, ink: Brand.accent, complete: isClosed, selected: page == .day,
                      selectedFill: Color.accentFill, namespace: selection)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.thaliaPress)
         .accessibilityLabel("Abschluss & Notizen")
         .accessibilityValue(closingValue)
         .accessibilityAddTraits(page == .day ? .isSelected : [])
@@ -961,7 +961,7 @@ private struct CategoryChip: View {
                      ink: GoalPalette.ink(goal: category.key), complete: isComplete, selected: selected,
                      selectedFill: GoalPalette.fill(goal: category.key), namespace: namespace)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.thaliaPress)
         .accessibilityLabel("\(category.key) \(category.title), \(percent(entry.fill)) Prozent erfasst")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1750,7 +1750,7 @@ struct CategoryPage: View {
             .background(CategoryPage.headControlSurface, in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.thaliaPress)
     }
 
     /// v13 (H2): the title in the display role; below it the key and the progress sentence. v16: the key as coloured,
@@ -2208,7 +2208,8 @@ private struct MarkOptionButton: View {
                 }
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        // v16: the segment gives a little under the finger – the thumb with it, like the system's segmented control.
+        .buttonStyle(.thaliaPress(scale: 0.95))
         .sensoryFeedback(.impact(weight: .light), trigger: setCount)
         .help(helpText)
         .accessibilityLabel(word)

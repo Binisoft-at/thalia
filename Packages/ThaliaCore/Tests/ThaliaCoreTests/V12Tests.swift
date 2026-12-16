@@ -448,7 +448,7 @@ struct V12KeysAndTextsTests {
         #expect(ThaliaTour.version >= 13)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            #expect(catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "day-hints", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "finish"])
+            #expect(catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "day-hints", "today-head", "reminder-counts", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "finish"])
         }
         #expect(ThaliaTour.catalog.allSteps.map(\.id) == ThaliaTour.catalog(healthShare: false).allSteps.map(\.id))
         #expect(ThaliaTour.catalog(healthShare: true).allSteps.last?.id == "finish")

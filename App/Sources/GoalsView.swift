@@ -136,7 +136,8 @@ struct GoalsContent: View {
                              recentAverage: recentAverage(for: goal.key, closed: scores[goal.key] ?? []), resultLine: table.cardLine(goal),
                              measureTitles: measureTitles(goal), ruleLines: goalRuleLines(goal))
                 }
-                .buttonStyle(.plain)
+                // v16: a big card gives only a little under the finger.
+                .buttonStyle(.thaliaPress(scale: 0.98))
             }
         }
     }

@@ -385,7 +385,7 @@ final class AppModel {
         // v11 P4.17: no "Wochenabschluss" for a closed week; "Nächste Woche planen" when the next one has no plan.
         ReminderScheduler.isWeekClosed = { [weak self] week in self?.store.plan(week)?.isClosed ?? false }
         ReminderScheduler.weekHasPlan = { [weak self] week in !(self?.store.items(week).isEmpty ?? true) }
-        // v16 (TASKS-v16 §2): the reminders say how much is still open.
+        // v16 (TASKS-v16 §5): the reminders say how much is still open.
         ReminderScheduler.dayCounts = { [weak self] start in self?.reminderCounts(from: start) ?? [:] }
         applyLaunchOptions()
         startDayWatch()
@@ -883,7 +883,7 @@ final class AppModel {
         isDayClosed(day) || isDayExcused(day)
     }
 
-    /// v16 (TASKS-v16 §2): due and open points of every day the reminders can be about – the week before `start` to two
+    /// v16 (TASKS-v16 §5): due and open points of every day the reminders can be about – the week before `start` to two
     /// weeks after it; a closed, sick or holiday day has nothing open. Weeks without a plan have no entry.
     func reminderCounts(from start: DayKey) -> [DayKey: ReminderDayCount] {
         var counts: [DayKey: ReminderDayCount] = [:]

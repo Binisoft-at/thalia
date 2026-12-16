@@ -58,10 +58,10 @@ struct V15CatchUpTests {
 @Suite("v15 tour")
 struct V15TourTests {
     @Test func tourFifteen() throws {
-        #expect(ThaliaTour.version == 15)
+        #expect(ThaliaTour.version >= 15)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            #expect(catalog.steps(newerThan: 14).map(\.id) == ["whats-new", "day-hints", "catch-up", "finish"])
+            #expect(catalog.steps(newerThan: 14).map(\.id) == ["whats-new", "day-hints", "today-head", "reminder-counts", "catch-up", "finish"])
         }
         #expect(ThaliaTour.catalog.allSteps.filter { $0.since == 15 }.map(\.id) == ["day-hints", "catch-up"])
         let steps = Dictionary(uniqueKeysWithValues: ThaliaTour.catalog.allSteps.map { ($0.id, $0) })

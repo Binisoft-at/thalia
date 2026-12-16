@@ -49,7 +49,7 @@ enum ReminderScheduler {
     @MainActor static var isWeekClosed: ((WeekKey) -> Bool)?
     @MainActor static var weekHasPlan: ((WeekKey) -> Bool)?
 
-    /// v16 (TASKS-v16 §2): the open points of the days the reminders are about (from `start` minus a week to two weeks
+    /// v16 (TASKS-v16 §5): the open points of the days the reminders are about (from `start` minus a week to two weeks
     /// on), so evening, morning and the weekly review say how much is still open (set by `AppModel`).
     @MainActor static var dayCounts: ((DayKey) -> [DayKey: ReminderDayCount])?
 

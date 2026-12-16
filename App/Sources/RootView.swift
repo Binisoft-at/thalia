@@ -32,7 +32,7 @@ struct RootView: View {
                     app.clearRemindersOfClosedDays()
                 case .background:
                     app.publishWidgetNow()
-                    // v16 (TASKS-v16 §2): the reminders carry the open points as they stand when Thalia goes away.
+                    // v16 (TASKS-v16 §5): the reminders carry the open points as they stand when Thalia goes away.
                     app.scheduleReminders()
                 case .inactive:
                     app.publishWidgetNow()
@@ -135,7 +135,7 @@ private struct TodayAccessory: View {
                             .frame(width: 40, height: 40)
                             .foregroundStyle(Brand.accent)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.thaliaPress(scale: 0.9))
                     .accessibilityLabel("Zu heute")
                 }
                 Button {
@@ -148,7 +148,7 @@ private struct TodayAccessory: View {
                         .frame(width: 40, height: 40)
                         .foregroundStyle(Brand.accent)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.thaliaPress(scale: 0.9))
                 // v11 P5.6: says what the button does on a closed day.
                 .accessibilityLabel(context.isClosed(day) ? "Tagesabschluss ansehen" : "Tag abschließen")
                 Button {
@@ -160,7 +160,7 @@ private struct TodayAccessory: View {
                         .foregroundStyle(.white)
                         .background(Color.accentFill, in: .circle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.thaliaPress(scale: 0.9))
                 .accessibilityLabel("Erfassen")
             }
             .padding(.leading, 16)
@@ -201,7 +201,7 @@ private struct TodayAccessory: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.thaliaPress(scale: 0.98))
         .accessibilityHint("Öffnet „Heute im Blick“")
     }
 
@@ -223,7 +223,7 @@ private struct TodayAccessory: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.thaliaPress(scale: 0.98))
     }
 
     /// "Heute 73 %" · "So · 80 %" · "Tag abgeschlossen" · "Alles erfasst" (R5, R7).

@@ -82,6 +82,30 @@ enum Motion {
     static let reveal: Animation = .spring(response: 0.7, dampingFraction: 0.86)
     /// A page or a section that moves.
     static let page: Animation = .smooth(duration: 0.35)
+    /// v16: a finger on a surface – quick in, a soft spring back out.
+    static let press: Animation = .spring(response: 0.22, dampingFraction: 0.7)
+}
+
+/// v16: the press of a tappable surface (chips, mark segments, the head's controls, the accessory). It gives a
+/// little under the finger and springs back, so the tap is felt before the answer arrives. With "Bewegung
+/// reduzieren" only the opacity answers. Same hit area and layout as `.plain`: the scale is a pure effect.
+struct ThaliaPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(reduceMotion ? nil : Motion.press, value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == ThaliaPressStyle {
+    /// A tappable surface that gives a little under the finger (`ThaliaPressStyle`).
+    static var thaliaPress: ThaliaPressStyle { ThaliaPressStyle() }
+    /// The same with a stronger or lighter give – small targets take a little more (0.94), wide ones less (0.98).
+    static func thaliaPress(scale: CGFloat) -> ThaliaPressStyle { ThaliaPressStyle(scale: scale) }
 }
 
 // MARK: Surfaces – only here, so `Color.x` and `.background(.x, in:)` both work (§5.7)
