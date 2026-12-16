@@ -10,7 +10,10 @@ Letzte Aktualisierung: 2026-12-16 · Arbeitsliste: [TASKS-v16.md](TASKS-v16.md) 
   `reminder-counts`). 384 Core-Tests (`V16Tests.swift`).
 - **Oberfläche**: eine Fläche für „Heute“ (`todayPageMargins`), Kapsel-Leiste, „Alle Kategorien“ in der Titelzeile,
   neuer Kategorie-Kopf mit ⋯ und „Weiter“, `MarkBar` als Spur mit gleitendem Daumen, `ThaliaPressStyle`.
-- **Geprüft**: steht aus (CI-Lauf für `100a55d`).
+- **Geprüft**: CI-Lauf 70 (`3e5c841`) grün (Lauf 69 zeigte zwei Feinheiten, behoben: der Kopf sprang beim Abschluss
+  einer Kategorie – jetzt wird aus ⋯ ein gleich großer Pfeil, der Mac schreibt „Weiter“ aus; die Wörter der
+  Bewertungsspur standen nicht auf einer Linie). Bildschirmfotos `today`, `today-end`, `today-done` (iPhone hell/dunkel,
+  Mac) zeigen eine Fläche, Kapseln, den Kopf und die Spur. TestFlight Build 65 (iOS + macOS): läuft.
 
 ## Stand v15 (Version 1.14.0, Tour-Version 15)
 - Anlass (13. Dez. 2026): Hinweise oben („Besonderheit“, „Arbeitsfreier Tag“) zuklappbar; im Wochenabschluss alle Tage
