@@ -65,6 +65,23 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v16 – „Heute“ neu geordnet, Erinnerungen mit Zahl (ab Version 1.15.0)
+
+Plan: [TASKS-v16.md](TASKS-v16.md).
+
+- [ ] Heute (iPhone): ein durchgehender grauer Hintergrund, keine weiße Fläche hinter dem Kopf; Leiste, Kopf und Karten
+      beginnen an derselben Kante. Ganz nach unten scrollen: der letzte Punkt und „Neu in …“ stehen frei über der
+      unteren Leiste.
+- [ ] Kategorie-Leiste: eine Zeile je Kategorie (Ring, „1.2“, Name); beim Wechseln gleitet die Farbe mit. Oben links
+      das Raster-Symbol → „Alle Kategorien“ (halbe Höhe, hochziehbar).
+- [ ] Kopf einer Kategorie: ⋯ → „Alle offenen (n)“ ✓ / ½ / ✗ setzt alles auf einmal; „Details zu …“ blendet den Text ein
+      und aus; „Alle leeren“. Ist alles erfasst, steht dort „Weiter: …“ und führt zur nächsten Kategorie.
+- [ ] Bewertung: ✓ / ½ / ✗ / Entfällt sind eine Spur; die Farbe gleitet zur neuen Wahl, nochmal tippen leert.
+      Kurz drücken und halten: das Segment gibt leicht nach (auch Kapseln, „Weiter“, „+“ und Ziel-Karten).
+- [ ] Erinnerung am Abend mit offenen Punkten: „Tagesabschluss · noch n offen“. Am Morgen mit Offenem von gestern:
+      „Von gestern sind noch n offen …“. (Zum Testen: Einstellungen → Erinnerungen, Uhrzeit kurz nach jetzt.)
+- [ ] Tour: „Neu in Thalia“ zeigt „Alles zu einer Kategorie“ und „Erinnerungen mit Zahl“.
+
 ## v15 – Hinweise zuklappen, Tage nachtragen (ab Version 1.14.0)
 
 Plan: [TASKS-v15.md](TASKS-v15.md).

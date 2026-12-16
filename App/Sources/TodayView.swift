@@ -1287,12 +1287,13 @@ struct CategoryPage: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            page
+            pageList
                 .task { await showEndForScreenshot(proxy) }
         }
     }
 
-    private var page: some View {
+    /// The page's list (`page` is the pager's binding).
+    private var pageList: some View {
         Group {
             if selectable {
                 List(selection: $selectedItemCode) { sections }

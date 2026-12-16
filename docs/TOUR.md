@@ -74,6 +74,22 @@ ticks off with „Weiter“.
 Removed in v7 (content moved into the cards above): `colours` (words on the buttons → mark),
 `described` (→ work, measure), `weekly-goals` (→ work, glance), `share` and `pdf` (→ close).
 
+## Steps since tour 13 (short)
+
+The table above is the state of tour 12. Later steps, each in „Neu in Thalia“ after the version before:
+
+| since | id | Title | Where |
+|---|---|---|---|
+| 13 | feedback | Rückmeldung im Wochenabschluss | after plan-basis |
+| 13 | app-values | Werte kommen aus deinen Apps | after connected-apps |
+| 14 | app-day | Aus den Apps | after app-values |
+| 15 | day-hints | Hinweise zuklappen | after day |
+| 15 | catch-up | Tage nachtragen | after feedback |
+| 16 | today-head | Alles zu einer Kategorie | after mark |
+| 16 | reminder-counts | Erinnerungen mit Zahl | after close |
+
+All of them tick off with „Weiter“. `V16Tests` checks tour 16 (`steps(newerThan: 15)`, texts, placement).
+
 ## Adding a step for a new feature
 
 1. Add a `TourStep` with `since: ThaliaTour.version + 1` (touch `body`, Mac `macBody`) and a goal over

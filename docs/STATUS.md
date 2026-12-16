@@ -1,6 +1,16 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-13 · Arbeitsliste: [TASKS-v14.md](TASKS-v14.md) (davor [TASKS-v13.md](TASKS-v13.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-16 · Arbeitsliste: [TASKS-v16.md](TASKS-v16.md) (davor [TASKS-v15.md](TASKS-v15.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand v16 (Version 1.15.0, Tour-Version 16)
+- Anlass (16. Dez. 2026): „Heute“ wirkte unordentlich (weiße Flächen, uneinheitliche Abstände); Erinnerungen sollen
+  sagen, wie viel offen ist; Design-Durchsicht mit Umsetzung. Plan: [TASKS-v16.md](TASKS-v16.md).
+  `Shared/Models.swift` unverändert.
+- **Kern**: `ReminderDayCount`, `ReminderText` (abends, morgens, Wochenabschluss mit Zahl); Tour 16 (`today-head`,
+  `reminder-counts`). 384 Core-Tests (`V16Tests.swift`).
+- **Oberfläche**: eine Fläche für „Heute“ (`todayPageMargins`), Kapsel-Leiste, „Alle Kategorien“ in der Titelzeile,
+  neuer Kategorie-Kopf mit ⋯ und „Weiter“, `MarkBar` als Spur mit gleitendem Daumen, `ThaliaPressStyle`.
+- **Geprüft**: steht aus (CI-Lauf für `100a55d`).
 
 ## Stand v15 (Version 1.14.0, Tour-Version 15)
 - Anlass (13. Dez. 2026): Hinweise oben („Besonderheit“, „Arbeitsfreier Tag“) zuklappbar; im Wochenabschluss alle Tage
