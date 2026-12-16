@@ -49,6 +49,10 @@ enum ReminderScheduler {
     @MainActor static var isWeekClosed: ((WeekKey) -> Bool)?
     @MainActor static var weekHasPlan: ((WeekKey) -> Bool)?
 
+    /// v16 (TASKS-v16 §2): the open points of the days the reminders are about (from `start` minus a week to two weeks
+    /// on), so evening, morning and the weekly review say how much is still open (set by `AppModel`).
+    @MainActor static var dayCounts: ((DayKey) -> [DayKey: ReminderDayCount])?
+
     /// The "In 30 Min." action on the evening reminder.
     static func registerCategories() {
         let snooze = UNNotificationAction(identifier: ReminderSettings.snoozeActionID, title: "In 30 Min.", options: [])
@@ -85,11 +89,13 @@ enum ReminderScheduler {
         let weekClosed: ((WeekKey) -> Bool)? = isWeekClosed
         let weekPlanned: ((WeekKey) -> Bool)? = weekHasPlan
         let start: DayKey = DayKey.today()
-        let evenings = settings.eveningRequests(from: start, isClosed: { isClosed($0) || (skips?($0) ?? false) })
+        // v16: the open points as they stand now – Thalia plans again whenever it comes to the front or goes away.
+        let counts: [DayKey: ReminderDayCount] = dayCounts?(start) ?? [:]
+        let evenings = settings.eveningRequests(from: start, isClosed: { isClosed($0) || (skips?($0) ?? false) }, counts: counts)
         // v11 P4.17: mornings and the weekly review as dated notifications (no morning on a sick or holiday day).
-        let mornings = settings.morningRequests(from: start, isSkipped: { skips?($0) ?? false })
+        let mornings = settings.morningRequests(from: start, isSkipped: { skips?($0) ?? false }, counts: counts)
         let weeklies = settings.weeklyRequests(from: start, isClosed: { weekClosed?($0) ?? false },
-                                               hasPlan: { weekPlanned?($0) ?? false })
+                                               hasPlan: { weekPlanned?($0) ?? false }, counts: counts)
         // Every pending reminder of Thalia goes first – also the repeating ones of earlier versions.
         let old = await center.pendingNotificationRequests().map(\.identifier)
             .filter { $0.hasPrefix("thalia.") && !$0.hasSuffix(snoozeSuffix) }

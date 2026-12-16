@@ -115,6 +115,8 @@ struct TodayContent: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
+    /// v16 (TASKS-v16 §2): "Alle Kategorien" – the button sits in the iPhone's title bar, the sheet on the pager.
+    @State private var showsCategoryPicker = false
 
     private var day: DayKey { app.selectedDay }
 
@@ -171,13 +173,16 @@ struct TodayContent: View {
             } else if usesSplit {
                 TodaySplit(context: context, day: day, pages: pages, page: page(pages))
             } else {
-                TodayPager(context: context, day: day, pages: pages, page: page(pages))
+                TodayPager(context: context, day: day, pages: pages, page: page(pages), showsPicker: $showsCategoryPicker)
             }
         }
         .navigationTitle(title)
         .inlineNavigationTitle()
         .todayTitleMenu(context: context, day: day, today: app.today)
-        .toolbar { TodayToolbar(context: context, day: day, usesSplit: usesSplit) }
+        .toolbar {
+            TodayToolbar(context: context, day: day, usesSplit: usesSplit,
+                         showsCategoryPicker: context.hasPlan && !usesSplit ? $showsCategoryPicker : nil)
+        }
         .onChange(of: day) { _, new in
             if app.todayPageDay != new { app.todayPage = nil }
             app.todayPageDay = nil
@@ -289,38 +294,111 @@ private func macSubtitle(_ context: WeekContext, day: DayKey, today: DayKey) -> 
 
 /// iPhone: the date sits in the title bar (R38); yesterday's banner, category chips, the day's note,
 /// then one page per category (swipe or tap a chip).
+/// v16 (TASKS-v16 §1): one canvas – the grouped background runs behind the title bar, the chips, the hints and the
+/// pages (before, the head stood on white above the grey list). Everything outside the cards starts on the cards' edge
+/// (16 pt); the pages run on beneath the bottom accessory and the tab bar and keep that much room at their end, the
+/// top edge fades the content softly as it scrolls away under the chips.
 private struct TodayPager: View {
     let context: WeekContext
     let day: DayKey
     let pages: [TrackCategory]
     @Binding var page: TodayPage
+    @Binding var showsPicker: Bool
     @Environment(AppModel.self) private var app
+    /// v16: how far the tab bar and the bottom accessory reach into the pages.
+    @State private var bottomInset: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
             if day == app.today {
                 YesterdayBanner(today: app.today, context: context)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, Space.s)
             }
             CategoryChips(context: context, day: day, pages: pages, page: $page)
-                .padding(.vertical, 8)
             TodayDayHints(context: context, day: day,
-                          insets: EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+                          insets: EdgeInsets(top: Space.m, leading: Space.l, bottom: 0, trailing: Space.l))
             #if os(iOS)
-            TabView(selection: $page) {
-                ForEach(Array(pages.enumerated()), id: \.element.key) { index, category in
-                    CategoryPage(context: context, category: category, day: day,
-                                 next: index + 1 < pages.count ? pages[index + 1] : nil, page: $page)
-                        .tag(TodayPage.category(category.key))
-                }
-                DayPage(context: context, day: day)
-                    .tag(TodayPage.day)
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .animation(.snappy, value: page)
+            pager
+                .padding(.top, Space.xs)
             #endif
         }
+        .padding(.top, Space.xs)
+        .background(Color.surfaceBackground.ignoresSafeArea())
+        .sheet(isPresented: $showsPicker) {
+            CategoryPicker(context: context, day: day, pages: pages, page: $page)
+                .toastHost(app)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    #if os(iOS)
+    private var pager: some View {
+        TabView(selection: $page) {
+            ForEach(Array(pages.enumerated()), id: \.element.key) { index, category in
+                CategoryPage(context: context, category: category, day: day,
+                             next: index + 1 < pages.count ? pages[index + 1] : nil, page: $page)
+                    .tag(TodayPage.category(category.key))
+            }
+            DayPage(context: context, day: day)
+                .tag(TodayPage.day)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .animation(.snappy, value: page)
+        .environment(\.todayPageBottomInset, bottomInset)
+        .overlay(alignment: .top) {
+            // v16: content fades out under the chips instead of being cut at a hard line.
+            LinearGradient(colors: [Color.surfaceBackground, Color.surfaceBackground.opacity(0)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: TodayPageLayout.fade)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.safeAreaInsets.bottom
+        } action: { inset in
+            if abs(bottomInset - inset) >= 1 { bottomInset = inset }
+        }
+    }
+    #endif
+}
+
+/// v16 (TASKS-v16 §1): the shared measures of the iPhone's Today pages.
+enum TodayPageLayout {
+    /// The soft edge under the chips.
+    static let fade: CGFloat = 10
+    /// Room above a page's first element – a little more than the fade, so nothing starts faded.
+    static let top: CGFloat = 14
+}
+
+/// v16: how far the tab bar and the bottom accessory reach into a Today page that runs beneath them (iPhone); 0 where
+/// the page ends above them (iPad, Mac).
+private struct TodayPageBottomInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var todayPageBottomInset: CGFloat {
+        get { self[TodayPageBottomInsetKey.self] }
+        set { self[TodayPageBottomInsetKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// v16: the room a Today page keeps at its top (iPhone) and at its end beneath the bars – the system's own where
+    /// the page doesn't run beneath them (`nil` keeps the list's default margin).
+    func todayPageMargins(bottomInset: CGFloat) -> some View {
+        #if os(iOS)
+        let bottom: CGFloat? = bottomInset > 0 ? bottomInset + Space.l : nil
+        let indicators: CGFloat? = bottomInset > 0 ? bottomInset : nil
+        return self
+            .contentMargins(.top, TodayPageLayout.top, for: .scrollContent)
+            .contentMargins(.bottom, bottom, for: .scrollContent)
+            .contentMargins(.bottom, indicators, for: .scrollIndicators)
+        #else
+        return self.contentMargins(.top, 4, for: .scrollContent)
+        #endif
     }
 }
 
@@ -624,11 +702,11 @@ struct TodayHeader: View {
                         // the 270-pt list column has no room for title2 beside the value and the ring.
                         Text(day.shortLabel)
                             .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(Color.primary)
                         Image(systemName: "chevron.down")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
-                    .foregroundStyle(.primary)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
@@ -785,22 +863,19 @@ struct FillRing: View {
 
 // MARK: Category navigation
 
-/// The categories of the day as tiles; the selected one is filled, a finished one gets a check.
-/// v13 (H1): every tile carries a small signature ring in its goal's colour; the chosen fill glides from tile to tile
+/// The categories of the day as chips; the selected one is filled, a finished one gets a check.
+/// v13 (H1): every chip carries a small signature ring in its goal's colour; the chosen fill glides from chip to chip
 /// (`matchedGeometryEffect`) and a change of page answers with the selection tick.
+/// v16 (TASKS-v16 §2): one line per chip (ring, key, name) as a capsule on the card surface; the row scrolls from edge
+/// to edge and starts on the cards' edge. "Alle Kategorien" moved into the title bar.
 private struct CategoryChips: View {
     let context: WeekContext
     let day: DayKey
     let pages: [TrackCategory]
     @Binding var page: TodayPage
-    @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsPicker = false
-    /// v13 (H1): the one chosen fill, shared by all tiles.
+    /// v13 (H1): the one chosen fill, shared by all chips.
     @Namespace private var selection
-    /// R67: grows with the system text size; identical at the standard size.
-    @ScaledMetric(relativeTo: .caption) private var chipHeight: CGFloat = 44
-    @ScaledMetric(relativeTo: .caption) private var gridWidth: CGFloat = 42
 
     private var tapAnimation: Animation? { reduceMotion ? nil : Motion.tap }
     private var scrollAnimation: Animation? { reduceMotion ? nil : Motion.page }
@@ -825,56 +900,33 @@ private struct CategoryChips: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            gridButton
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(pages) { category in
-                            CategoryChip(category: category, entry: context.score.category(category.key, on: day),
-                                         selected: page == .category(category.key), namespace: selection) {
-                                select(.category(category.key))
-                            }
-                            .id(TodayPage.category(category.key))
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.s) {
+                    ForEach(pages) { category in
+                        CategoryChip(category: category, entry: context.score.category(category.key, on: day),
+                                     selected: page == .category(category.key), namespace: selection) {
+                            select(.category(category.key))
                         }
-                        closingChip
-                            .id(TodayPage.day)
+                        .id(TodayPage.category(category.key))
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.trailing, 8)
-                    // v13 (H1): a swipe moves the fill too, not only a tap.
-                    .animation(tapAnimation, value: page)
+                    closingChip
+                        .id(TodayPage.day)
                 }
-                .onChange(of: page) { _, value in
-                    withAnimation(scrollAnimation) { proxy.scrollTo(value, anchor: .center) }
-                }
-                .onAppear { proxy.scrollTo(page, anchor: .center) }
+                // v13 (H1): a swipe moves the fill too, not only a tap.
+                .animation(tapAnimation, value: page)
             }
+            // v16: the first chip on the cards' edge; the row itself runs to the screen's edges.
+            .contentMargins(.horizontal, Space.l, for: .scrollContent)
+            .onChange(of: page) { _, value in
+                withAnimation(scrollAnimation) { proxy.scrollTo(value, anchor: .center) }
+            }
+            .onAppear { proxy.scrollTo(page, anchor: .center) }
         }
         .sensoryFeedback(.selection, trigger: page)
-        .sheet(isPresented: $showsPicker) {
-            CategoryPicker(context: context, day: day, pages: pages, page: $page)
-                .toastHost(app)
-                .presentationDetents([.medium, .large])
-        }
     }
 
-    private var gridButton: some View {
-        Button {
-            showsPicker = true
-        } label: {
-            Image(systemName: "square.grid.2x2.fill")
-                .font(.subheadline.weight(.semibold))
-                .frame(width: gridWidth, height: chipHeight)
-                .foregroundStyle(Brand.accent)
-                .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padding(.leading, 16)
-        .accessibilityLabel("Alle Kategorien zeigen")
-    }
-
-    /// v13 (H1): "Abschluss" built like the category tiles – the day's ring in the accent (a check once closed), the
+    /// v13 (H1): "Abschluss" built like the category chips – the day's ring in the accent (a check once closed), the
     /// moon where the key stands; chosen = `accentFill`.
     private var closingChip: some View {
         Button {
@@ -930,15 +982,17 @@ private func chipTitle(_ category: TrackCategory) -> String {
     return name.isEmpty ? category.title : name
 }
 
-/// v13 (H1): one tile of the category bar – a small ring (a check inside once complete, with a bounce), the key (or a
-/// symbol) above the name. Chosen: a full fill that glides between the tiles with white on it; else the inset surface.
+/// v13 (H1): one chip of the category bar – a small ring (a check inside once complete, with a bounce), the key (or a
+/// symbol) and the name. Chosen: a full fill that glides between the chips with white on it.
+/// v16 (TASKS-v16 §2): one line in a capsule, unchosen on the card surface (the bar stands on the screen's background,
+/// like the cards below it).
 private struct ChipTile: View {
     let top: Text
     let title: String
     let progress: Double
-    /// The ring on the inset surface (the goal's colour, the accent for "Abschluss").
+    /// The ring on the card surface (the goal's colour, the accent for "Abschluss").
     let tint: Color
-    /// The check on the inset surface – the readable variant of `tint`.
+    /// The check on the card surface – the readable variant of `tint`.
     let ink: Color
     let complete: Bool
     let selected: Bool
@@ -946,51 +1000,46 @@ private struct ChipTile: View {
     let selectedFill: Color
     let namespace: Namespace.ID
     /// R67: grows with the system text size; identical at the standard size.
-    @ScaledMetric(relativeTo: .caption) private var ringSize: CGFloat = 22
-    @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 44
+    @ScaledMetric(relativeTo: .subheadline) private var ringSize: CGFloat = 18
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 36
 
     static let selectionID = "today.chip.selection"
-
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-    }
 
     private var textColor: Color { selected ? Color.white : Color.primary }
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            MiniFill(fill: progress, inverted: selected, tint: tint, size: ringSize, lineWidth: 3,
+        HStack(spacing: 7) {
+            MiniFill(fill: progress, inverted: selected, tint: tint, size: ringSize, lineWidth: 2.5,
                      complete: complete, checkColor: ink)
-            VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
                 top
-                    .font(.system(.caption, design: .rounded).weight(.heavy))
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .monospacedDigit()
-                // v13: full white on the fill – 90 % white could fall under 4.5:1 for 11-pt text.
+                // v13: full white on the fill – 90 % white could fall under 4.5:1 for small text.
                 Text(title)
-                    .font(.badgeLabel)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .opacity(selected ? 1 : 0.75)
+                    .font(.subheadline.weight(.medium))
             }
+            .lineLimit(1)
+            .fixedSize()
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, Space.xs)
+        .padding(.leading, 9)
+        .padding(.trailing, 14)
         .frame(minHeight: height)
         .foregroundStyle(textColor)
         .background { surface }
-        .contentShape(shape)
+        .contentShape(.capsule)
     }
 
-    /// The chosen fill is one view that moves from tile to tile.
+    /// The chosen fill is one view that moves from chip to chip.
     @ViewBuilder
     private var surface: some View {
         if selected {
-            shape
+            Capsule()
                 .fill(selectedFill)
                 .matchedGeometryEffect(id: ChipTile.selectionID, in: namespace)
         } else {
-            shape
-                .fill(Color.surfaceInset)
+            Capsule()
+                .fill(Color.surfaceCard)
         }
     }
 }
@@ -1187,6 +1236,8 @@ struct CategoryPage: View {
     @FocusState private var listFocused: Bool
     /// The spending being changed in the input row (R46).
     @State private var editingExpense: MeasureEntry?
+    /// v16: the room the bars below take (iPhone pager).
+    @Environment(\.todayPageBottomInset) private var bottomInset
 
     /// Everything due today in this category except derived progress items (they live in the
     /// weekly card) and unanswered conditionals when they're asked first.
@@ -1235,6 +1286,13 @@ struct CategoryPage: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .task { await showEndForScreenshot(proxy) }
+        }
+    }
+
+    private var page: some View {
         Group {
             if selectable {
                 List(selection: $selectedItemCode) { sections }
@@ -1244,7 +1302,7 @@ struct CategoryPage: View {
             }
         }
         .compactListSections()
-        .contentMargins(.top, 4, for: .scrollContent)
+        .todayPageMargins(bottomInset: bottomInset)
         .scrollDismissesKeyboard(.interactively)
         .onKeyPress(characters: CharacterSet(charactersIn: "1234")) { press in
             handleKey(press.characters)
@@ -1262,6 +1320,18 @@ struct CategoryPage: View {
         .onChange(of: listFocused) { _, focused in
             if focused { selectFirstOpenIfNeeded() }
         }
+    }
+
+    /// v16: the last row's anchor – the CI screenshot `today-end` scrolls there.
+    static let endAnchor = "today.page.end"
+
+    /// v16 (TASKS-v16 §1): the CI screenshot `today-end` shows the page's end above the bottom accessory and the tab
+    /// bar (demo only).
+    private func showEndForScreenshot(_ proxy: ScrollViewProxy) async {
+        guard app.launch.isDemo, !app.isSandbox, app.launch.screen == "today-end" else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.page) { proxy.scrollTo(CategoryPage.endAnchor, anchor: .bottom) }
     }
 
     // MARK: Focus (v11 P5.12)
@@ -1303,11 +1373,16 @@ struct CategoryPage: View {
         let secondaryCount: Int = secondary.count + secondaryGroups.reduce(0) { $0 + $1.measures.count }
         let waiting: [PlanItem] = askConditionals ? context.unansweredConditionals(on: day).filter { $0.categoryKey == category.key } : []
         let workSection: Bool = showsWorkSection
+        // v16 (TASKS-v16 §3): the head stands on the screen's background, on the cards' edge (iPhone, iPad) or on the
+        // rows' edge (Mac) – before, a tinted card 16 pt further in than the cards below it.
         Section {
             header(entry, tickable: context.tickable(main, on: day))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                #if os(iOS)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.xs, trailing: 0))
+                #endif
         }
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
 
         if !goals.isEmpty {
             Section {
@@ -1457,6 +1532,7 @@ struct CategoryPage: View {
             .menuIndicator(.hidden)
             .tint(Brand.accent)
             .listRowBackground(Color.clear)
+            .id(CategoryPage.endAnchor)
         }
     }
 
@@ -1556,69 +1632,155 @@ struct CategoryPage: View {
         return lines.joined(separator: "\n")
     }
 
-    /// The category head in its goal's colour (R38): the ring with "3/4", the title, the key and a sentence, ⓘ for
-    /// details, and "Alle …" – or, once everything is recorded, "Weiter: 1.2" / "Zum Abschluss" (R74).
-    /// "Alle leeren" sits in the head's context menu. v11 P5.18 (KR2-9): a long title takes more lines instead of
-    /// being cut ("Ernährung und Gewicht" whole). v13 (H2): the title in the display role, the 44-pt signature ring
-    /// leading; the category becoming complete answers with `.success` (H3).
+    /// The category head (R38): the ring with "3/4", the title, the key and a sentence; one menu with "Alle offenen …",
+    /// the details and "Alle leeren" – once everything is recorded "Weiter: 1.2" / "Zum Abschluss" in its place (R74;
+    /// the menu's entries stay in the context menu). v11 P5.18 (KR2-9): a long title takes another line instead of
+    /// being cut. v13 (H2): the title in the display role, the 44-pt signature ring leading; the category becoming
+    /// complete answers with `.success` (H3).
+    /// v16 (TASKS-v16 §3): no tinted card – the head stands on the screen's background, aligned with the cards below
+    /// it, the key as coloured text instead of a second filled badge, ⓘ and "Alle …" folded into one menu.
     private func header(_ entry: CategoryDay, tickable: [PlanItem]) -> some View {
         let isComplete: Bool = entry.due > 0 && entry.isComplete
+        let open: [PlanItem] = tickable.filter { context.mark($0, on: day) == nil }
         let marked: [PlanItem] = tickable.filter { context.recordedMark($0, on: day) != nil }
         let info: String = infoText
         let completion: CategoryCompletion = CategoryCompletion(day: day, complete: isComplete)
+        let hasMenu: Bool = !tickable.isEmpty || !info.isEmpty
         return VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center, spacing: Space.m) {
                 CategoryHeadRing(entry: entry, tint: category.color)
                 headTitle(entry)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .layoutPriority(1)
-                headActions(tickable: tickable, info: info, isComplete: isComplete)
+                if isComplete {
+                    headNextButton
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                } else if hasMenu {
+                    Menu {
+                        headMenuItems(open: open, marked: marked, info: info)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 34, height: 34)
+                            .background(CategoryPage.headControlSurface, in: .circle)
+                            .contentShape(.circle)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel("Mehr zu \(category.title)")
+                    .accessibilityHint("Alle offenen Punkte auf einmal setzen, Details zeigen")
+                }
             }
             if showsInfo, !info.isEmpty {
                 Text(info)
                     .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    // Under the title, not under the ring.
+                    .padding(.leading, CategoryHeadRing.standardSize + Space.m)
                     .transition(.opacity)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, Space.m)
-        .frame(minHeight: 48)
-        // v12 (H1): the goal's colour as a calm surface – no gradient, no coloured shadow; the text stays primary.
-        .background(GoalPalette.soft(goal: category.key), in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .padding(.vertical, 2)
+        .padding(.vertical, Space.xs)
+        .animation(numberAnimation, value: isComplete)
         .sensoryFeedback(.success, trigger: completion) { old, new in
             old.day == new.day && new.complete && !old.complete
         }
         .contextMenu {
-            if !marked.isEmpty {
-                Button("Alle leeren (\(marked.count))", systemImage: "circle.dashed", role: .destructive) {
-                    app.setAll(nil, items: marked, day: day, scope: category.title)
+            headMenuItems(open: open, marked: marked, info: info)
+        }
+    }
+
+    /// v16: the head's menu (and context menu) – "Alle offenen (n)" with three marks, the details, "Alle leeren".
+    @ViewBuilder
+    private func headMenuItems(open: [PlanItem], marked: [PlanItem], info: String) -> some View {
+        if !open.isEmpty {
+            Section("Alle offenen (\(open.count))") {
+                Button("✓ Erledigt", systemImage: "checkmark.circle") {
+                    app.setAll(.done, items: open, day: day, scope: category.title)
                 }
+                Button("½ Teilweise", systemImage: "circle.lefthalf.filled") {
+                    app.setAll(.partial, items: open, day: day, scope: category.title)
+                }
+                Button("✗ Nicht erledigt", systemImage: "xmark.circle") {
+                    app.setAll(.missed, items: open, day: day, scope: category.title)
+                }
+            }
+        }
+        if !info.isEmpty {
+            Button(showsInfo ? "Details ausblenden" : "Details zu \(category.key)",
+                   systemImage: showsInfo ? "info.circle.fill" : "info.circle") {
+                withAnimation(.snappy) { showsInfo.toggle() }
+            }
+        }
+        if !marked.isEmpty {
+            Button("Alle leeren (\(marked.count))", systemImage: "circle.dashed", role: .destructive) {
+                app.setAll(nil, items: marked, day: day, scope: category.title)
             }
         }
     }
 
-    /// v13 (H2): the title in the display role; below it the key and the progress sentence.
+    /// v16: the round controls of the head – on the iPhone's and iPad's grey background the card surface, in the Mac's
+    /// white list the inset grey.
+    static var headControlSurface: Color {
+        #if os(macOS)
+        Color.surfaceInset
+        #else
+        Color.surfaceCard
+        #endif
+    }
+
+    /// "Weiter: 1.2" / "Zum Abschluss" once everything is recorded (R74).
+    private var headNextButton: some View {
+        Button(action: goToNextPage) {
+            HStack(spacing: Space.xs) {
+                Text(headNextTitle)
+                    .lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Brand.accent)
+            .fixedSize()
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: 34)
+            .background(CategoryPage.headControlSurface, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// v13 (H2): the title in the display role; below it the key and the progress sentence. v16: the key as coloured,
+    /// rounded text ("1.1 · Noch 1 offen") – the ring already carries the goal's colour.
     private func headTitle(_ entry: CategoryDay) -> some View {
         let sentence: String = progressSentence(entry)
         return VStack(alignment: .leading, spacing: Space.xxs) {
             Text(category.title)
                 .font(.displayTitle)
                 .foregroundStyle(.primary)
-                .lineLimit(3)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                KeyBadge(key: category.key, filled: true)
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Text(category.key)
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(GoalPalette.ink(goal: category.key))
+                    .fixedSize()
                 if entry.knockedOut || entry.overridden {
                     Image(systemName: entry.overridden ? "hand.raised.fill" : "exclamationmark.octagon.fill")
                         .font(.caption)
                         .foregroundStyle(GoalPalette.ink(goal: category.key))
                         .accessibilityLabel(entry.overridden ? "Eigene Wertung" : "Null-Regel")
                 }
+                Text("·")
+                    .font(.rowDetail)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
                 Text(sentence)
                     .font(.rowDetail)
                     .foregroundStyle(.secondary)
@@ -1626,41 +1788,6 @@ struct CategoryPage: View {
                     .contentTransition(.numericText())
                     .animation(numberAnimation, value: sentence)
                     .accessibilityLabel(spokenStatus(entry))
-            }
-        }
-    }
-
-    /// v13: ⓘ and "Alle …" – or "Weiter: 1.2" / "Zum Abschluss" once everything is recorded (R74).
-    private func headActions(tickable: [PlanItem], info: String, isComplete: Bool) -> some View {
-        HStack(spacing: Space.s) {
-            if !info.isEmpty {
-                Button {
-                    withAnimation(.snappy) { showsInfo.toggle() }
-                } label: {
-                    Image(systemName: showsInfo ? "info.circle.fill" : "info.circle")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Details zu \(category.title)")
-            }
-            if isComplete {
-                Button(action: goToNextPage) {
-                    Text(headNextTitle)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Brand.accent)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(.surfaceCard, in: .capsule)
-                }
-                .buttonStyle(.plain)
-            } else if !tickable.isEmpty {
-                QuickAllMenu(items: tickable, day: day, context: context, scope: category.title, title: "Alle …",
-                             onTint: true, offersClear: false)
-                    .frame(width: 34, height: 28)
             }
         }
     }
@@ -1678,7 +1805,9 @@ private struct CategoryCompletion: Equatable {
 private struct CategoryHeadRing: View {
     let entry: CategoryDay
     var tint: Color = Brand.accent
-    var size: CGFloat = 44
+    var size: CGFloat = CategoryHeadRing.standardSize
+
+    static let standardSize: CGFloat = 44
 
     private var fill: Double { entry.due > 0 ? entry.fill : 0 }
 
@@ -1767,7 +1896,7 @@ struct ItemMarkRow: View {
     }
 
     private func narrowRow(mark: Mark?, options: [Mark]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             details
             #if os(macOS)
             // v11 P4.1 (Mac): the flat 300-pt buttons below the title – the large ones need 580 pt side by side
@@ -1796,13 +1925,16 @@ struct ItemMarkRow: View {
                         .accessibilityLabel("Null-Regel")
                 }
                 Spacer(minLength: 4)
+                // v16 (TASKS-v16 §4): grey and plain – the borderless style tinted the symbol like a link in every row.
                 Button {
                     app.sheet = .item(item, day)
                 } label: {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                        .font(.body)
+                        .foregroundStyle(Color.secondary)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Details zu \(item.title)")
             }
             meta
@@ -1894,51 +2026,63 @@ struct ItemMarkRow: View {
     }
 }
 
-/// Erledigt · Teilweise · Nicht erledigt · Entfällt as equal buttons. Tapping the selected one clears
-/// it. A measurement's suggestion is outlined. Progress items: "Gearbeitet" / "Nicht heute" – the week
-/// decides the result (U19). Once the row has an answer the other buttons turn grey but stay tappable
-/// (R36). From accessibility text sizes on, the buttons stand 2 × 2 (R67).
+/// Erledigt · Teilweise · Nicht erledigt · Entfällt as equal choices. Tapping the selected one clears it. A
+/// measurement's suggestion is outlined. Progress items: "Gearbeitet" / "Nicht heute" – the week decides the result
+/// (U19). Once the row has an answer the other choices turn grey but stay tappable (R36). From accessibility text sizes
+/// on, the choices stand 2 × 2 (R67).
+/// v16 (TASKS-v16 §4): one track on the inset surface instead of four separate boxes – the chosen mark is a thumb in
+/// its colour that slides from choice to choice (`matchedGeometryEffect`, `Motion.tap`), its corners concentric with
+/// the track's.
 struct MarkBar: View {
     let mark: Mark?
     let options: [Mark]
     var suggestion: Mark?
     var isProgress = false
-    /// R61: flat buttons with symbol and word side by side, for the wide row.
+    /// R61: flat choices with symbol and word side by side, for the wide row.
     var compact = false
     let onSet: (Mark?) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// v13 (H3): counts the taps that clear the mark – they answer with the selection tick (setting one answers in
-    /// the button with a light impact).
+    /// the choice with a light impact).
     @State private var clearCount = 0
+    /// v16: the one thumb, shared by the choices of this row.
+    @Namespace private var thumb
+
+    /// v16: the room between the track's edge and the thumb.
+    static let inset: CGFloat = 3
 
     /// R67: 2 × 2 from AX1 on, so no word is cut off.
     private var usesGrid: Bool {
         typeSize >= .accessibility1 && options.count > 2
     }
 
-    private var spacing: CGFloat { compact ? 4 : 6 }
+    /// v16: the track's corners; the thumb's are smaller by the inset, so both curves run parallel.
+    private var trackRadius: CGFloat { compact ? 9 : 12 }
 
     var body: some View {
         Group {
             if usesGrid {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)],
-                          spacing: spacing) {
-                    buttons
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
+                    choices
                 }
             } else {
-                HStack(spacing: spacing) {
-                    buttons
+                HStack(spacing: 0) {
+                    choices
                 }
             }
         }
+        .background(Color.surfaceInset, in: .rect(cornerRadius: trackRadius, style: .continuous))
+        .animation(reduceMotion ? nil : Motion.tap, value: mark)
         .sensoryFeedback(.selection, trigger: clearCount)
     }
 
-    private var buttons: some View {
+    private var choices: some View {
         ForEach(options, id: \.self) { option in
             MarkOptionButton(option: option, selected: mark == option, answered: mark != nil,
                              suggested: suggestion == option && mark == nil,
-                             isProgress: isProgress, compact: compact) {
+                             isProgress: isProgress, compact: compact,
+                             thumbRadius: trackRadius - MarkBar.inset, thumb: thumb) {
                 choose(option)
             }
         }
@@ -1955,7 +2099,7 @@ struct MarkBar: View {
     }
 }
 
-/// R35: where 1–4 mark the selected item (Mac, iPad), the buttons name their key in the tooltip.
+/// R35: where 1–4 mark the selected item (Mac, iPad), the choices name their key in the tooltip.
 private struct MarkKeyHintsKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -1967,10 +2111,9 @@ extension EnvironmentValues {
     }
 }
 
-/// One choice: symbol and word (W2.2 – it says what tapping does). Selected = filled, a
-/// measurement's suggestion = dashed outline, answered rows grey (R36). Tapping the selected one
-/// clears it. v12 (A4): no gradients – chosen = the mark's readable colour as a fill with `.onStatusFill` on it
-/// (≥ 5.2:1), unanswered = the inset surface with the symbol in the mark's colour, the word as a text style.
+/// One choice: symbol and word (W2.2 – it says what tapping does). Selected = the thumb in the mark's readable colour
+/// with `.onStatusFill` on it (≥ 5.2:1, v12 A4), a measurement's suggestion = dashed outline, answered rows grey (R36),
+/// unanswered = the symbol in the mark's colour on the track. Tapping the selected one clears it.
 private struct MarkOptionButton: View {
     let option: Mark
     let selected: Bool
@@ -1978,10 +2121,13 @@ private struct MarkOptionButton: View {
     let suggested: Bool
     let isProgress: Bool
     let compact: Bool
+    /// v16: the thumb's corners (the track's minus the inset).
+    let thumbRadius: CGFloat
+    /// v16: the row's one thumb.
+    let thumb: Namespace.ID
     let action: () -> Void
     @Environment(\.markKeyHints) private var showsKeyHints
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// v13 (H3): counts the taps that set this mark – the symbol bounces and a light impact answers (clearing is
     /// answered by `MarkBar`).
     @State private var setCount = 0
@@ -1993,13 +2139,16 @@ private struct MarkOptionButton: View {
     @ScaledMetric(relativeTo: .body) private var compactHeight: CGFloat = 34
     #endif
 
-    /// R44: the mark's readable colour (assets "Mark…Text") – symbol, outline, and the fill once chosen.
+    static let thumbID = "today.mark.thumb"
+
+    /// R44: the mark's readable colour (assets "Mark…Text") – symbol, outline, and the thumb once chosen.
     private var textTint: Color { Optional(option).textColor }
 
-    /// R36: another button of this row is chosen.
+    /// R36: another choice of this row is chosen.
     private var isMuted: Bool { answered && !selected }
 
-    /// R61: 34 pt in the wide row (a little flatter on the Mac), else 44 pt.
+    /// R61: 34 pt in the wide row (a little flatter on the Mac), else 44 pt – the whole track's height, so every
+    /// choice keeps a full touch target.
     private var height: CGFloat {
         compact ? compactHeight : regularHeight
     }
@@ -2009,21 +2158,20 @@ private struct MarkOptionButton: View {
         typeSize >= .accessibility1 ? 2 : 1
     }
 
-    /// The symbol: on the fill once chosen, grey in an answered row, else in the mark's colour.
+    /// The symbol: on the thumb once chosen, grey in an answered row, else in the mark's colour.
     private var symbolColor: Color {
         if selected { return Color.onStatusFill }
         return isMuted ? Color.secondary : textTint
     }
 
-    /// The word: on the fill once chosen, grey in an answered row, else primary.
+    /// The word: on the thumb once chosen, grey in an answered row, else primary.
     private var wordColor: Color {
         if selected { return Color.onStatusFill }
         return isMuted ? Color.secondary : Color.primary
     }
 
-    /// Chosen: the mark's colour ("Entfällt" grey); else the inset surface.
+    /// The thumb: the mark's colour ("Entfällt" grey).
     private var fill: Color {
-        guard selected else { return Color.surfaceInset }
         // Audit v12: "Entfällt" in an opaque grey – `.secondary` is translucent, and white on it fell to about 3:1
         // (#6E6E73: white 5.1:1; dark #AEAEB2: black 9.5:1).
         if option == .notApplicable { return Color.notApplicableFill }
@@ -2035,21 +2183,29 @@ private struct MarkOptionButton: View {
         return suggested ? "Vorschlag aus dem Messwert" : ""
     }
 
-    /// v13 (H3): the chosen fill glides in with the tap's motion – not with "Bewegung reduzieren".
-    private var fillAnimation: Animation? { reduceMotion ? nil : Motion.tap }
+    private var thumbShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: thumbRadius, style: .continuous)
+    }
 
     var body: some View {
         Button(action: tap) {
             face
                 .frame(maxWidth: .infinity, minHeight: height)
-                .background(fill, in: .rect(cornerRadius: Radius.control, style: .continuous))
-                .overlay {
-                    if suggested {
-                        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                            .strokeBorder(textTint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .background {
+                    if selected {
+                        thumbShape
+                            .fill(fill)
+                            .padding(MarkBar.inset)
+                            .matchedGeometryEffect(id: MarkOptionButton.thumbID, in: thumb)
                     }
                 }
-                .animation(fillAnimation, value: selected)
+                .overlay {
+                    if suggested {
+                        thumbShape
+                            .strokeBorder(textTint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            .padding(MarkBar.inset)
+                    }
+                }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -2080,7 +2236,7 @@ private struct MarkOptionButton: View {
                     .lineLimit(wordLines)
                     .minimumScaleFactor(0.7)
             }
-            .padding(.horizontal, Space.xs)
+            .padding(.horizontal, Space.s)
         } else {
             VStack(spacing: Space.xxs) {
                 Image(systemName: symbol)
@@ -2094,7 +2250,8 @@ private struct MarkOptionButton: View {
                     .minimumScaleFactor(0.7)
                     .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, Space.xxs)
+            .padding(.horizontal, Space.xs)
+            .padding(.vertical, MarkBar.inset + Space.xxs)
         }
     }
 
@@ -2804,12 +2961,16 @@ struct GoalBar: View {
 struct DayPage: View {
     let context: WeekContext
     let day: DayKey
+    /// v16: the room the bars below take (iPhone pager).
+    @Environment(\.todayPageBottomInset) private var bottomInset
 
     var body: some View {
         List {
             DayPageSections(context: context, day: day, showsMeasures: true)
         }
         .compactListSections()
+        // v16 (TASKS-v16 §1): its first card starts where a category's head starts – no extra gap above it.
+        .todayPageMargins(bottomInset: bottomInset)
     }
 }
 
@@ -3138,12 +3299,8 @@ struct QuickAllMenu: View {
     let day: DayKey
     let context: WeekContext
     let scope: String
-    /// Shown as a labelled row (day page) instead of the icon (category header).
+    /// Shown as a labelled row (day page) instead of the icon.
     var title: String?
-    /// The small capsule of the category head.
-    var onTint = false
-    /// The category head keeps "Alle leeren" in its context menu instead (R74).
-    var offersClear = true
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -3156,22 +3313,12 @@ struct QuickAllMenu: View {
                 Button("✗ Nicht erledigt", systemImage: "xmark.circle") { app.setAll(.missed, items: open, day: day, scope: scope) }
             }
             .disabled(open.isEmpty)
-            if offersClear {
-                Button("Alle leeren (\(marked.count))", systemImage: "circle.dashed", role: .destructive) {
-                    app.setAll(nil, items: marked, day: day, scope: scope)
-                }
-                .disabled(marked.isEmpty)
+            Button("Alle leeren (\(marked.count))", systemImage: "circle.dashed", role: .destructive) {
+                app.setAll(nil, items: marked, day: day, scope: scope)
             }
+            .disabled(marked.isEmpty)
         } label: {
-            if onTint {
-                // A small fixed capsule in the one-line category head (R38): the menu label grew to
-                // a tall pill and pushed the category title out (CI run 21). v12: the card's surface on the soft head.
-                Image(systemName: "checklist")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Brand.accent)
-                    .frame(width: 34, height: 28)
-                    .background(.surfaceCard, in: .capsule)
-            } else if let title {
+            if let title {
                 Label(title, systemImage: "checklist")
             } else {
                 Image(systemName: "checklist")
@@ -3661,6 +3808,8 @@ struct TodayToolbar: ToolbarContent {
     let day: DayKey
     /// iPad (wide) and Mac: list and page side by side.
     var usesSplit = false
+    /// v16 (TASKS-v16 §2): the iPhone's pager – "Alle Kategorien" leads the title bar (it stood before the chips).
+    var showsCategoryPicker: Binding<Bool>?
     @Environment(AppModel.self) private var app
 
     private var closeTitle: String { context.isClosed(day) ? "Abgeschlossen" : "Tag abschließen" }
@@ -3713,6 +3862,16 @@ struct TodayToolbar: ToolbarContent {
             .help(glanceHelp)
         }
         #else
+        if let showsCategoryPicker {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    showsCategoryPicker.wrappedValue = true
+                } label: {
+                    Label("Alle Kategorien", systemImage: "square.grid.2x2")
+                }
+                .accessibilityLabel("Alle Kategorien zeigen")
+            }
+        }
         ToolbarItem(placement: .principal) {
             if usesSplit {
                 Text(day == app.today ? "Heute" : day.weekday.name)
@@ -3778,6 +3937,8 @@ private struct TodayTitleMenu: View {
 
     var body: some View {
         let line: String = todayDateLine(context, day: day)
+        // v16 (TASKS-v16 §2): label colours as colours – the hierarchical `.primary`/`.secondary` took the menu's tint,
+        // and the title read teal like a link.
         Menu {
             TodayDayMenu(context: context, day: day)
         } label: {
@@ -3785,17 +3946,18 @@ private struct TodayTitleMenu: View {
                 HStack(spacing: 3) {
                     Text(headline)
                         .font(.headline)
+                        .foregroundStyle(Color.primary)
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
                 Text(line)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
-            .foregroundStyle(.primary)
         }
+        .tint(Color.primary)
         .accessibilityLabel("\(headline), \(day.longLabel), \(context.dayType(day))")
         .accessibilityHint("Anderen Tag wählen, Tagestyp und Besonderheit ändern")
     }

@@ -216,6 +216,62 @@ public enum ThaliaTour {
     )
 }
 
+/// v16 (TASKS-v16 §2): a day's numbers for the reminders' text, taken when Thalia plans them (it plans them again each
+/// time it comes to the front or goes to the background, so the evening's count is the one of the last look).
+public struct ReminderDayCount: Equatable, Sendable {
+    /// Points due that day (items that must be marked).
+    public var due: Int
+    /// Of them still without a mark – 0 on a closed, sick or holiday day.
+    public var open: Int
+
+    public init(due: Int, open: Int) {
+        self.due = due
+        self.open = open
+    }
+}
+
+/// v16 (TASKS-v16 §2): what the reminders say – with the open points when they are known, the old sentences without.
+public enum ReminderText {
+    /// "Tagesabschluss · noch 6 offen" / "Tagesabschluss · alles erfasst".
+    public static func evening(_ count: ReminderDayCount?) -> (title: String, body: String) {
+        guard let count, count.due > 0 else {
+            return ("Tagesabschluss", "Belege prüfen, Fehlendes ergänzen, kurz reflektieren.")
+        }
+        if count.open > 0 {
+            return ("Tagesabschluss · noch \(count.open) offen", "Fehlendes ergänzen, Belege prüfen, kurz reflektieren.")
+        }
+        return ("Tagesabschluss · alles erfasst", "Nur noch abschließen und kurz reflektieren.")
+    }
+
+    /// "Guten Morgen · heute 12 Punkte" and, if yesterday has some left, "Von gestern sind noch 3 offen – …".
+    public static func morning(today: ReminderDayCount?, yesterday: ReminderDayCount?) -> (title: String, body: String) {
+        let left: Int = yesterday?.open ?? 0
+        guard let today, today.due > 0 else {
+            if left > 0 { return ("Guten Morgen", "Von gestern \(left == 1 ? "ist" : "sind") noch \(left) offen – kurz nachtragen.") }
+            return ("Guten Morgen", "Kurz in Thalia schauen: was heute ansteht – und ob gestern noch offen ist.")
+        }
+        let title: String = "Guten Morgen · heute \(today.due) \(today.due == 1 ? "Punkt" : "Punkte")"
+        if left > 0 {
+            return (title, "Von gestern \(left == 1 ? "ist" : "sind") noch \(left) offen – kurz nachtragen, dann in den Tag.")
+        }
+        return (title, "Gestern ist alles erfasst – kurz schauen, was heute ansteht.")
+    }
+
+    /// "Wochenabschluss · noch 14 offen" with the days that have something open – `days` are the week's days up to the
+    /// reminder's day.
+    public static func weekly(_ days: [ReminderDayCount]) -> (title: String, body: String) {
+        let generic: (title: String, body: String) = ("Wochenabschluss", "Woche abschließen und die nächste planen – wiederholen statt steigern.")
+        guard days.contains(where: { $0.due > 0 }) else { return generic }
+        let open: Int = days.reduce(0) { $0 + $1.open }
+        let openDays: Int = days.filter { $0.open > 0 }.count
+        guard open > 0 else {
+            return ("Wochenabschluss · alles erfasst", "Woche abschließen und die nächste planen – wiederholen statt steigern.")
+        }
+        let dayText: String = openDays == 1 ? "1 Tag" : "\(openDays) Tagen"
+        return ("Wochenabschluss · noch \(open) offen", "An \(dayText) fehlt noch etwas – unter „Tage nachtragen“ ergänzen, dann abschließen.")
+    }
+}
+
 /// The small snapshot widgets and the watch read from the shared App Group – never the full data.
 public struct TodaySummary: Codable, Equatable, Sendable {
     public static let fileName = "today-v3.json"
@@ -527,13 +583,15 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
     }
 
     /// The evening reminder as one notification per day from `start` for `count` days, closed days
-    /// left out; empty when the evening reminder is off (R80).
-    public func eveningRequests(from start: DayKey, count: Int = 7, isClosed: (DayKey) -> Bool) -> [DatedRequest] {
+    /// left out; empty when the evening reminder is off (R80). v16: with `counts`, the title says how much of the day is
+    /// still open ("Tagesabschluss · noch 6 offen").
+    public func eveningRequests(from start: DayKey, count: Int = 7, isClosed: (DayKey) -> Bool,
+                                counts: [DayKey: ReminderDayCount] = [:]) -> [DatedRequest] {
         guard evening, count > 0 else { return [] }
         return (0..<count).map { start.adding(days: $0) }.filter { !isClosed($0) }.map { day in
-            DatedRequest(id: ReminderSettings.eveningID(day), day: day, hour: eveningMinutes / 60, minute: eveningMinutes % 60,
-                         title: "Tagesabschluss", body: "Belege prüfen, Fehlendes ergänzen, kurz reflektieren.",
-                         destination: "close-day:\(day.string)")
+            let text = ReminderText.evening(counts[day])
+            return DatedRequest(id: ReminderSettings.eveningID(day), day: day, hour: eveningMinutes / 60, minute: eveningMinutes % 60,
+                                title: text.title, body: text.body, destination: "close-day:\(day.string)")
         }
     }
 
@@ -563,13 +621,15 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
 
     /// The morning reminder as one notification per day from `start` for `count` days (v11 P4.17): only on
     /// `morningDays`, days `isSkipped` (sick and holiday days) left out; empty when it is off.
-    public func morningRequests(from start: DayKey, count: Int = 7, isSkipped: (DayKey) -> Bool) -> [DatedRequest] {
+    /// v16: with `counts`, it says how much is due today and what of yesterday is still open.
+    public func morningRequests(from start: DayKey, count: Int = 7, isSkipped: (DayKey) -> Bool,
+                                counts: [DayKey: ReminderDayCount] = [:]) -> [DatedRequest] {
         guard morning, count > 0 else { return [] }
         let mask = DayMask(rawValue: morningDays)
         return (0..<count).map { start.adding(days: $0) }.filter { mask.contains($0.weekday) && !isSkipped($0) }.map { day in
-            DatedRequest(id: ReminderSettings.morningID(day), day: day, hour: morningMinutes / 60, minute: morningMinutes % 60,
-                         title: "Guten Morgen", body: "Kurz in Thalia schauen: was heute ansteht – und ob gestern noch offen ist.",
-                         destination: "today")
+            let text = ReminderText.morning(today: counts[day], yesterday: counts[day.adding(days: -1)])
+            return DatedRequest(id: ReminderSettings.morningID(day), day: day, hour: morningMinutes / 60, minute: morningMinutes % 60,
+                                title: text.title, body: text.body, destination: "today")
         }
     }
 
@@ -577,8 +637,9 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
     /// reminder day's week on Friday to Sunday, else the week before. Left out when that week is closed and
     /// the next one has a plan; closed without a next plan → "Nächste Woche planen" (opens the import);
     /// otherwise "Wochenabschluss" for that week (`close-week:<week>`). Empty when it is off.
+    /// v16: with `counts`, "Wochenabschluss" says how much of the week (up to the reminder's day) is still open.
     public func weeklyRequests(from start: DayKey, count: Int = 7, isClosed: (WeekKey) -> Bool,
-                               hasPlan: (WeekKey) -> Bool) -> [DatedRequest] {
+                               hasPlan: (WeekKey) -> Bool, counts: [DayKey: ReminderDayCount] = [:]) -> [DatedRequest] {
         guard weekly, count > 0, let weekday = Weekday(rawValue: weeklyDay) else { return [] }
         var result: [DatedRequest] = []
         for day in (0..<count).map({ start.adding(days: $0) }) where day.weekday == weekday {
@@ -592,9 +653,9 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
                                            title: "Nächste Woche planen", body: "Planungs-Prompt kopieren und den Plan importieren.",
                                            destination: "import"))
             } else {
+                let text = ReminderText.weekly(week.days.filter { $0 <= day }.compactMap { counts[$0] })
                 result.append(DatedRequest(id: ReminderSettings.weeklyID(week), day: day, hour: hour, minute: minute,
-                                           title: "Wochenabschluss", body: "Woche abschließen und die nächste planen – wiederholen statt steigern.",
-                                           destination: "close-week:\(week.string)"))
+                                           title: text.title, body: text.body, destination: "close-week:\(week.string)"))
             }
         }
         return result

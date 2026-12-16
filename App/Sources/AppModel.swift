@@ -385,6 +385,8 @@ final class AppModel {
         // v11 P4.17: no "Wochenabschluss" for a closed week; "Nächste Woche planen" when the next one has no plan.
         ReminderScheduler.isWeekClosed = { [weak self] week in self?.store.plan(week)?.isClosed ?? false }
         ReminderScheduler.weekHasPlan = { [weak self] week in !(self?.store.items(week).isEmpty ?? true) }
+        // v16 (TASKS-v16 §2): the reminders say how much is still open.
+        ReminderScheduler.dayCounts = { [weak self] start in self?.reminderCounts(from: start) ?? [:] }
         applyLaunchOptions()
         startDayWatch()
         startWindowWatch()
@@ -879,6 +881,23 @@ final class AppModel {
     /// v8: no evening reminder for this day – closed, or sick / on holiday.
     func skipsEveningReminder(_ day: DayKey) -> Bool {
         isDayClosed(day) || isDayExcused(day)
+    }
+
+    /// v16 (TASKS-v16 §2): due and open points of every day the reminders can be about – the week before `start` to two
+    /// weeks after it; a closed, sick or holiday day has nothing open. Weeks without a plan have no entry.
+    func reminderCounts(from start: DayKey) -> [DayKey: ReminderDayCount] {
+        var counts: [DayKey: ReminderDayCount] = [:]
+        for offset in -1...2 {
+            let week: WeekKey = start.week.adding(weeks: offset)
+            guard !store.items(week).isEmpty else { continue }
+            let context: WeekContext = store.weekContext(for: week, today: today, goalYear: false)
+            for day in week.days {
+                let due: Int = context.score.days[day]?.due ?? 0
+                let open: Int = context.isClosed(day) ? 0 : context.openCount(on: day)
+                counts[day] = ReminderDayCount(due: due, open: open)
+            }
+        }
+        return counts
     }
 
     /// v8: sets only the day's type (the quick choice in Today's title menu, the week, closing the day).
@@ -1597,6 +1616,18 @@ final class AppModel {
             // v15 (TASKS-v15 §1): Today with the hints folded to one line.
             tab = .today
             sidebar = .today
+        case "today-end":
+            // v16 (TASKS-v16 §1): Today's first page scrolled to its end – it runs on beneath the bars (CategoryPage).
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+        case "today-done":
+            // v16 (TASKS-v16 §3): a finished category – its head offers "Weiter" (the demo's 1.2 is complete).
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+            todayPageDay = today
+            todayPage = .category("1.2")
         case "app-day":
             // v14 (TASKS-v14 §1.1): Today's last page with "Aus den Apps".
             tab = .today

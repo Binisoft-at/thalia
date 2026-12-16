@@ -30,7 +30,11 @@ struct RootView: View {
                     app.drainWidgetActions()
                     app.scheduleReminders()
                     app.clearRemindersOfClosedDays()
-                case .background, .inactive:
+                case .background:
+                    app.publishWidgetNow()
+                    // v16 (TASKS-v16 §2): the reminders carry the open points as they stand when Thalia goes away.
+                    app.scheduleReminders()
+                case .inactive:
                     app.publishWidgetNow()
                 @unknown default:
                     break
