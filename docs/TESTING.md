@@ -75,7 +75,8 @@ Plan: [TASKS-v16.md](TASKS-v16.md).
 - [ ] Kategorie-Leiste: eine Zeile je Kategorie (Ring, „1.2“, Name); beim Wechseln gleitet die Farbe mit. Oben links
       das Raster-Symbol → „Alle Kategorien“ (halbe Höhe, hochziehbar).
 - [ ] Kopf einer Kategorie: ⋯ → „Alle offenen (n)“ ✓ / ½ / ✗ setzt alles auf einmal; „Details zu …“ blendet den Text ein
-      und aus; „Alle leeren“. Ist alles erfasst, steht dort „Weiter: …“ und führt zur nächsten Kategorie.
+      und aus; „Alle leeren“. Den letzten offenen Punkt erfassen: aus ⋯ wird ein Pfeil →, nichts verrutscht; der Pfeil
+      führt zur nächsten Kategorie (Mac: „Weiter: …“).
 - [ ] Bewertung: ✓ / ½ / ✗ / Entfällt sind eine Spur; die Farbe gleitet zur neuen Wahl, nochmal tippen leert.
       Kurz drücken und halten: das Segment gibt leicht nach (auch Kapseln, „Weiter“, „+“ und Ziel-Karten).
 - [ ] Erinnerung am Abend mit offenen Punkten: „Tagesabschluss · noch n offen“. Am Morgen mit Offenem von gestern:

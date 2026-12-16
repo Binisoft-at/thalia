@@ -95,8 +95,8 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "today-head", since: 16, symbol: "ellipsis.circle", title: "Alles zu einer Kategorie",
-                body: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, steht dort „Weiter“. Alle Kategorien auf einen Blick: oben links.",
-                macBody: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, steht dort „Weiter“."
+                body: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, wird aus ⋯ ein Pfeil → zur nächsten Kategorie. Alle Kategorien auf einen Blick: oben links.",
+                macBody: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, steht dort „Weiter“ zur nächsten Kategorie."
             ),
             TourStep(
                 id: "work", since: 7, symbol: "bolt.fill", title: "Power-Hours mit „Wofür“",

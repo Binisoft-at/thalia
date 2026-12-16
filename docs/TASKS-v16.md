@@ -30,14 +30,17 @@ Anlass (16. Dez. 2026), Binis Wünsche:
 
 - Ring (44 pt), Titel, darunter „1.2 · Noch 3 offen“ – der Schlüssel in der Farbe des Ziels.
 - Rechts **⋯**: „Alle offenen (n)“ mit ✓ / ½ / ✗, „Details zu 1.2“ und „Alle leeren (n)“. Dasselbe im Kontextmenü.
-- Ist alles erfasst, steht dort **„Weiter: 1.3“** (bei der letzten Kategorie „Zum Abschluss“).
+- Ist alles erfasst, wird aus ⋯ auf iPhone und iPad ein **Pfeil →** in der Akzentfarbe, gleich groß und an derselben
+  Stelle – der Kopf springt nicht mehr, wenn der letzte Punkt erfasst ist (VoiceOver: „Weiter: 1.3“). Der Mac hat Platz
+  und schreibt **„Weiter: 1.3“** aus; unten auf jeder Seite steht „Weiter: …“ wie bisher.
 - Code: `CategoryPage.head`, `headMenuItems`, `headNextButton`, `CategoryHeadRing` (`App/Sources/TodayView.swift`).
 
 ## 4. Bewertungsknöpfe
 
 - ✓ / ½ / ✗ / Entfällt sind **eine Spur** (wie ein Segment-Schalter) statt vier grauer Kästen. Die gewählte Bewertung
   ist ein farbiger Daumen, der zur neuen Wahl gleitet (`matchedGeometryEffect`); ein Vorschlag aus dem Messwert ist
-  gestrichelt umrandet. Ab den Bedienungshilfe-Schriftgrößen 2 × 2.
+  gestrichelt umrandet. Ab den Bedienungshilfe-Schriftgrößen 2 × 2. Jedes Symbol steht in einem gleich hohen Feld,
+  damit die vier Wörter auf einer Linie stehen.
 - Gilt überall, wo `MarkBar` steht: „Heute“, Tagesabschluss, Bearbeiten.
 
 ## 5. Erinnerungen mit Zahl

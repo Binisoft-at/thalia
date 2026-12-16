@@ -85,8 +85,10 @@ struct V16TourTests {
         let head = try #require(steps["today-head"])
         let reminders = try #require(steps["reminder-counts"])
         for text in [head.body, head.macBody] {
-            #expect(text.contains("⋯") && text.contains("„Alle offenen …“") && text.contains("„Weiter“"))
+            #expect(text.contains("⋯") && text.contains("„Alle offenen …“"))
         }
+        // iPhone and iPad: ⋯ turns into an arrow; the Mac's wide page spells out „Weiter“.
+        #expect(head.body.contains("Pfeil →") && head.macBody.contains("„Weiter“"))
         // Only the iPhone and iPad have the button top left; the Mac lists the categories.
         #expect(head.body.contains("oben links") && !head.macBody.contains("oben links"))
         #expect(reminders.body.contains("„Tagesabschluss · noch 3 offen“") && reminders.body.contains("„alles erfasst“"))

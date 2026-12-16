@@ -1511,6 +1511,8 @@ struct CategoryPage: View {
             .controlSize(.large)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
+            // v16: no hairline between two actions that stand on the screen's background.
+            .listRowSeparator(.hidden)
             Menu {
                 Button("Punkt anlegen", systemImage: "checklist") {
                     app.sheet = .newItem(day.week, categoryKey: category.key)
@@ -1533,6 +1535,7 @@ struct CategoryPage: View {
             .menuIndicator(.hidden)
             .tint(Brand.accent)
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             .id(CategoryPage.endAnchor)
         }
     }
@@ -1655,7 +1658,7 @@ struct CategoryPage: View {
                     .layoutPriority(1)
                 if isComplete {
                     headNextButton
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 } else if hasMenu {
                     Menu {
                         headMenuItems(open: open, marked: marked, info: info)
@@ -1663,7 +1666,7 @@ struct CategoryPage: View {
                         Image(systemName: "ellipsis")
                             .font(.body.weight(.semibold))
                             .foregroundStyle(Color.primary)
-                            .frame(width: 34, height: 34)
+                            .frame(width: CategoryPage.headControlSize, height: CategoryPage.headControlSize)
                             .background(CategoryPage.headControlSurface, in: .circle)
                             .contentShape(.circle)
                     }
@@ -1734,9 +1737,16 @@ struct CategoryPage: View {
         #endif
     }
 
-    /// "Weiter: 1.2" / "Zum Abschluss" once everything is recorded (R74).
+    /// v16: the size of the head's round controls (⋯ and the arrow).
+    static let headControlSize: CGFloat = 34
+
+    /// "Weiter: 1.2" / "Zum Abschluss" once everything is recorded (R74). v16: on the iPhone and iPad a round arrow in
+    /// the accent that takes ⋯'s place at ⋯'s size, the words as its label – the wide capsule wrapped a longer title
+    /// onto a second line and pushed the list down under the finger that had just marked the last item. The Mac's wide
+    /// page keeps the words; the spelled-out "Weiter: …" also stays at the page's end.
     private var headNextButton: some View {
         Button(action: goToNextPage) {
+            #if os(macOS)
             HStack(spacing: Space.xs) {
                 Text(headNextTitle)
                     .lineLimit(1)
@@ -1747,11 +1757,21 @@ struct CategoryPage: View {
             .foregroundStyle(Brand.accent)
             .fixedSize()
             .padding(.horizontal, Space.m)
-            .frame(minHeight: 34)
+            .frame(minHeight: CategoryPage.headControlSize)
             .background(CategoryPage.headControlSurface, in: .capsule)
             .contentShape(.capsule)
+            #else
+            Image(systemName: "arrow.right")
+                .font(.body.weight(.bold))
+                .foregroundStyle(Color.white)
+                .frame(width: CategoryPage.headControlSize, height: CategoryPage.headControlSize)
+                .background(Color.accentFill, in: .circle)
+                .contentShape(.circle)
+            #endif
         }
-        .buttonStyle(.thaliaPress)
+        .buttonStyle(.thaliaPress(scale: 0.92))
+        .help(headNextTitle)
+        .accessibilityLabel(headNextTitle)
     }
 
     /// v13 (H2): the title in the display role; below it the key and the progress sentence. v16: the key as coloured,
@@ -2134,6 +2154,8 @@ private struct MarkOptionButton: View {
     @State private var setCount = 0
     /// R67: the height grows with the system text size, identical at the standard size.
     @ScaledMetric(relativeTo: .body) private var regularHeight: CGFloat = 44
+    /// v16: the symbol's box in the regular choice – as tall as the tallest symbol (½).
+    @ScaledMetric(relativeTo: .subheadline) private var symbolBox: CGFloat = 18
     #if os(macOS)
     @ScaledMetric(relativeTo: .body) private var compactHeight: CGFloat = 30
     #else
@@ -2245,6 +2267,8 @@ private struct MarkOptionButton: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(symbolColor)
                     .symbolEffect(.bounce, value: setCount)
+                    // v16: one box for ✓, ½, ✗ and – (their heights differ), so the four words share one line.
+                    .frame(height: symbolBox)
                 Text(word)
                     .font(.badgeLabel)
                     .foregroundStyle(wordColor)
