@@ -65,6 +65,20 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v17 – Feinschliff (ab Version 1.16.0)
+
+Plan: [TASKS-v17.md](TASKS-v17.md).
+
+- [ ] Heute → Titel antippen → Tagestyp: das Blatt öffnet mit halber Höhe, „Heute“ bleibt dahinter sichtbar; nach oben
+      ziehen → volle Höhe. Ebenso Woche → ⋯ → „Wochenkontext bearbeiten…“ und „Bedingte Punkte“.
+- [ ] Ausgaben (mit Tages- oder Wochenziel): zwei Kacheln „Heute“ und „KW“, darunter die Zeile „Tagesziel < … €“ mit
+      „noch … €“ ganz lesbar und einem Balken. Eine Ausgabe eintragen: Betrag und Balken wandern mit.
+- [ ] Woche und ein Archiv-Wochenblatt: „KW51“ oben schwarz (dunkel: weiß), nicht türkis.
+- [ ] Messwert mit − / +: jeder Tipp tickt spürbar; die Knöpfe geben leicht nach. „Erfassen“: Kacheln geben nach,
+      Zeilen leuchten kurz auf.
+- [ ] Ziele: langsam scrollen – Karten am Rand werden leicht kleiner und blasser, in der Mitte wieder voll.
+- [ ] iPhone auf Englisch gestellt (falls zur Hand): Uhrzeiten bei Ausgaben stehen als „07:00“, nicht „7:00 AM“.
+
 ## v16 – „Heute“ neu geordnet, Erinnerungen mit Zahl (ab Version 1.15.0)
 
 Plan: [TASKS-v16.md](TASKS-v16.md).

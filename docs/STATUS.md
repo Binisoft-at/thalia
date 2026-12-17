@@ -1,6 +1,15 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-16 · Arbeitsliste: [TASKS-v16.md](TASKS-v16.md) (davor [TASKS-v15.md](TASKS-v15.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-17 · Arbeitsliste: [TASKS-v17.md](TASKS-v17.md) (davor [TASKS-v16.md](TASKS-v16.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand v17 (Version 1.16.0, Tour-Version 16)
+- Anlass (17. Dez. 2026): die Punkte der Design-Durchsicht bauen und „so viel verbessern wie möglich“. Plan:
+  [TASKS-v17.md](TASKS-v17.md). `Shared/Models.swift` unverändert, Tour unverändert (keine neue Funktion).
+- **Oberfläche**: kurze Formulare mit halber Höhe (`AppSheet.detents`), Ausgaben-Ziel als Zeile mit Balken
+  (`ExpenseGoalRow`), „KW“-Titel in Primärfarbe, zweifarbige Symbole, kontinuierliche Ecken, deutsche Uhrzeiten
+  (`thaliaTime`), `ThaliaRowPressStyle`, Druckgefühl und Haptik bei Chips, Kacheln, Wochen-Zellen und − / +,
+  `scrollTransition` bei den Ziel-Karten. Bildschirmfoto `day-info`.
+- **Geprüft**: lokal 384 Core-Tests grün, `swiftc -parse`; CI-Lauf ausstehend.
 
 ## Stand v16 (Version 1.15.0, Tour-Version 16)
 - Anlass (16. Dez. 2026): „Heute“ wirkte unordentlich (weiße Flächen, uneinheitliche Abstände); Erinnerungen sollen
