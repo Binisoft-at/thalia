@@ -6,7 +6,7 @@ import Foundation
 // one app in here. Test files: Packages/ThaliaCore/Tests/ThaliaCoreTests/Fixtures/exchange/*.json.
 //
 // The way: the shared App Group `group.at.binisoft.shared`. Each app writes only into its own folder
-// (named like the app: "Theo", "George", "Nina", "Finn", "Maria", "Thalia"):
+// (named like the app: "Theo", "George", "Nina", "Finn", "Maria", "Serena", "Thalia"):
 //
 //     <group>/<App>/exchange/source.json            heartbeat: source, app version, format v, generatedAt, refs
 //     <group>/<App>/exchange/days/<YYYY-MM-DD>.json  one file per day, written anew from the app's own synced
@@ -37,6 +37,8 @@ import Foundation
 // spending (a group's day total, `value` + `currency`). Unknown kinds and metrics are kept but not used.
 // Metrics (`ExchangeMetric.table`): kcal, protein_g, carbs_g, fat_g, water_ml, net_worth, savings_rate, body_weight_kg,
 // account_balance (Thalia 1.10); mindful_min, training_min, cardio_min (Thalia 1.12 – minutes of a day, summed).
+// Sleep (Thalia 1.17): sleep_h, bedtime, wake_time (clock times: minutes after midnight, unit "Uhrzeit"), sleep_quality
+// (1–5) – a night counts for the day it ends (the wake-up day), like Thalia's own Apple Health reading.
 // A `ref` may name a family: Thalia counts "frei-tennis" and "frei-mobility" for a link to "frei" (Thalia 1.12).
 
 /// Constants and file helpers of the exchange.
@@ -210,6 +212,14 @@ public struct ExchangeMetric: Equatable, Sendable {
         ExchangeMetric(id: "mindful_min", agg: .sum, unit: "min", title: "Achtsame Minuten"),
         ExchangeMetric(id: "training_min", agg: .sum, unit: "min", title: "Trainingsminuten"),
         ExchangeMetric(id: "cardio_min", agg: .sum, unit: "min", title: "Cardio-Minuten"),
+        // Thalia 1.17 (v18): a night's sleep (Serena), counted for the day the night ends – the wake-up day, like Thalia's
+        // own Apple Health reading. Hours asleep (summed: a night split in two parts adds up, naps stay out), the clock
+        // times of falling asleep and waking up as minutes after midnight (0–1439; 23:20 = 1400, 00:40 = 40) with the
+        // unit "Uhrzeit", and a rating from 1 to 5. Older readers keep them as unknown.
+        ExchangeMetric(id: "sleep_h", agg: .sum, unit: "h", title: "Schlafdauer"),
+        ExchangeMetric(id: "bedtime", agg: .last, unit: "Uhrzeit", title: "Einschlafzeit"),
+        ExchangeMetric(id: "wake_time", agg: .last, unit: "Uhrzeit", title: "Aufwachzeit"),
+        ExchangeMetric(id: "sleep_quality", agg: .last, unit: "", title: "Schlafqualität"),
     ]
 
     public static func named(_ id: String) -> ExchangeMetric? {

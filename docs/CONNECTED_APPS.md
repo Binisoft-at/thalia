@@ -4,7 +4,8 @@ Ab Thalia 1.9.0 liefern andere Binisoft-Apps Thalia automatisch Daten: Theo erle
 Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – ab Thalia 1.10.0 auch Kontostände, nach
 1.11.0 (59) auch die Cardio-Teile von George-Workouts (`cardio.done`); ab Thalia 1.12.0 auch Maria (Sitzungen und
 achtsame Minuten), Ninas Tages-Prüfungen, Georges Minuten und Finns „heute eingetragen“; ab Thalia 1.13.0 zeigt Thalia
-jeden Tag „Aus den Apps“ und Finns Ausgaben je Tag wieder mit Beträgen. Diese
+jeden Tag „Aus den Apps“ und Finns Ausgaben je Tag wieder mit Beträgen; ab Thalia 1.17.0 liefert Serena den Schlaf
+(Schlafdauer, Einschlaf- und Aufwachzeit, Schlafqualität, Schlaf-Gewohnheiten – Auftrag [3.7](#37-serena)). Diese
 Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je App einen Auftrag zum Einfügen in deren
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
@@ -359,6 +360,7 @@ Was wo in Thalia ankommt:
 | Finn | Vermögen (`net_worth`, an jedem Tag mit Änderung) | Ergebnis eines Jahresziels (Art „Zielwert“) mit Quelle `app:finn:net_worth` – der letzte Wert zählt |
 | Finn | Sparquote (`savings_rate`, je Monat) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:savings_rate` (letzter Wert) |
 | Finn | Kontostände (`account_balance`, je Konto oder Kontogruppe, ab Thalia 1.10.0) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:account_balance=<Konto>` („Finn · Kontostand · Girokonto“, letzter Wert) – immer ein bestimmtes Konto, kein „alle“ |
+| Serena | eine Nacht, gezählt für den Tag des Aufwachens (ab Thalia 1.17.0): `sleep_h` (Schlafdauer, h), `bedtime` und `wake_time` (Uhrzeit, Minuten nach Mitternacht), `sleep_quality` (1–5), Schlaf-Gewohnheiten (`habit.done`, z. B. `sleep_goal`) | Messwert `app:serena:sleep_h` („Schlaf“ in h), `app:serena:bedtime` (Einheit „Uhrzeit“); ein Punkt mit `app:serena:habit=sleep_goal` bekommt ✓ „⇄ Serena · Schlafziel erreicht“; „Aus den Apps“ zeigt die Nacht |
 
 **Workouts mit Teilen (George ab 1.3.0):** Ein Workout mit Kraft- und Cardio-Teil (Gym, dann Cardio, ein Termin)
 liefert je durchgeführtem Teil eine Tatsache – den Kraftteil als `workout.done` (`wo-<UUID>`, wie bisher), den
@@ -3546,6 +3548,601 @@ Testdaten bleiben neutral wie diese (keine echten Namen, Beträge, Gewichte, Zie
 Am Ende kurz: was gebaut ist und wo (Dateien), Version, Tests und Prüfungen; die Bundle-IDs, die die App Group
 `group.at.binisoft.shared` brauchen; welche `refs` `source.json` liefert (Art und Anzahl, keine Inhalte); was Bini
 tun muss (z. B. Schalter einschalten, Zuordnung wählen); offene Fragen.
+````
+
+### 3.7 Serena
+
+Neu mit Thalia 1.17.0 – kann sofort eingefügt werden: die Schlaf-Kennzahlen stehen schon in `ExchangeFormat.swift` auf
+`main`. Thalia 1.16.0 bewahrt Serenas Werte auf, zeigt und zählt sie ab 1.17.0.
+
+````markdown
+# Auftrag: Serena liefert Thalia Schlaf-Daten (Binisoft-Austausch, Format v1, ab Thalia 1.17.0)
+
+Dieser Auftrag ist vollständig – alles Nötige steht hier, kein anderes Repo muss gelesen werden. Arbeite in diesem Repo
+(Serena) nach dem Binisoft-Handbuch und den Regeln des Repos (HOW_WE_WORK, CONVENTIONS, SETUP_CHECKLIST): zuerst ein
+kurzer Plan in `docs/`, die Logik im Core-Paket mit Tests unter Linux, lokale Prüfung vor dem Push, Version erhöhen,
+am Ende ein Bericht (§12). Bei Unklarem: fragen, nicht raten.
+
+## 1. Worum es geht
+
+Thalia ist Binis Planer für Wochenpläne und Jahresziele (ebenfalls eine Binisoft-App). Ab Thalia 1.9.0 können andere
+Binisoft-Apps Thalia automatisch Tatsachen liefern: erledigte Aufgaben, Power-Hours, Workouts, Tageswerte, Ausgaben –
+ab Thalia 1.17.0 auch den Schlaf. Serena schreibt dafür kleine JSON-Dateien in die gemeinsame App Group. Thalia liest sie auf demselben Gerät, legt sie
+in ihren eigenen iCloud-Eingang und **rechnet** daraus Werte – Thalia legt dafür nie eigene Einträge an, und Binis eigene
+Einträge in Thalia gewinnen immer. Serena liest von Thalia nur einen Katalog mit Thalias Struktur (§7). Keine App
+ändert die Daten der anderen; es gibt kein Netz, keinen Server, keine Berechtigungsabfrage.
+
+## 2. Was Serena liefert
+
+`Serena` ist hier **Serena** (Anzeigename und Ordner `Serena/exchange/`), die Quellen-id **`serena`**.
+
+**Welcher Tag:** Alles, was zu einer Nacht gehört, zählt für den Tag, an dem die Nacht **endet** (der Tag des
+Aufwachens) – so liest Thalia auch Apple Health. Die Nacht vom 21. auf den 22. November steht in
+`days/2026-11-22.json`, auch die Gewohnheiten des Abends davor. Ein Nickerchen am Tag ist keine Nacht und ergibt keine
+Tatsache. Als Nacht gilt, was zwischen 18:00 am Vorabend und 12:00 endet; die Zeitzone ist die des Geräts.
+
+Je Nacht, die in Serena selbst erfasst wurde (fehlt Serena ein Wert, die Tatsache weglassen – nichts schätzen):
+
+- **`value` mit `metric` `sleep_h`** (Schlafdauer, `agg: sum`): geschlafene Stunden, ohne Wachphasen, wenn Serena sie
+  kennt (sonst Einschlafen bis Aufwachen), auf eine Nachkommastelle gerundet (`7.4`). `id` `sleep_h-JJJJ-MM-TT`,
+  `ref` `sleep_h`, `unit` `"h"`, `at` das Aufwachen. Hat eine Nacht zwei Teile (nachts aufgestanden), die Summe als
+  **eine** Tatsache.
+- **`value` mit `metric` `bedtime`** (Einschlafzeit, `agg: last`): die Uhrzeit des Einschlafens als **Minuten nach
+  Mitternacht**, 0–1439 (23:20 → `1400`, 00:40 → `40`). Kennt Serena nur „ins Bett gegangen“, diese Zeit (im Bericht
+  nennen). `id` `bedtime-JJJJ-MM-TT`, `ref` `bedtime`, `unit` `"Uhrzeit"`, `at` der Zeitpunkt selbst (darf am Vortag
+  liegen: `2026-11-21T23:20:00+01:00`).
+- **`value` mit `metric` `wake_time`** (Aufwachzeit, `agg: last`): ebenso in Minuten nach Mitternacht (06:50 → `410`).
+  `id` `wake_time-JJJJ-MM-TT`, `ref` `wake_time`, `unit` `"Uhrzeit"`, `at` das Aufwachen.
+- **`value` mit `metric` `sleep_quality`** (Schlafqualität, `agg: last`) – nur, wenn Serena eine Bewertung hat: ganze
+  Zahl 1–5 (5 = sehr gut); eine andere Skala vorher auf 1–5 umrechnen und die Umrechnung im Bericht nennen.
+  `id` `sleep_quality-JJJJ-MM-TT`, `ref` `sleep_quality`, kein `unit`, `at` das Aufwachen.
+- **`habit.done` für Schlaf-Gewohnheiten**, die Serena prüft oder abhaken lässt – nur an Tagen, an denen sie erfüllt
+  sind (nicht erfüllt = keine Tatsache), eine je Gewohnheit und Tag: `id` `<ref>-JJJJ-MM-TT`, `ref` eine stabile id,
+  `refTitle` der deutsche Name, `at` der Zeitpunkt. Beispiele, **wenn Serena sie hat**: `in_bed_on_time` „Rechtzeitig
+  im Bett“ (vor Serenas Zielzeit eingeschlafen), `sleep_goal` „Schlafziel erreicht“ (`sleep_h` mindestens Serenas
+  Schlafziel), `wind_down` „Abendroutine erledigt“; eigene Routinen als `routine-<uuid>` (die synchronisierte id) mit
+  ihrem Namen. Was Serena nicht kennt, nicht erfinden.
+- Keine „Thalia-Kategorie“ (§7 nur lesen, nichts anbieten): Bini verknüpft Messwerte und Punkte in Thalia über die
+  Kennzahl oder den `ref`.
+- `source.json` → `refs`: **jede** Gewohnheit als `{"id":"<ref>","title":"<deutscher Name>","kind":"habit"}` – auch
+  solche ohne erfüllten Tag, damit sie sich in Thalia schon vorher verknüpfen lassen. Die vier Kennzahlen brauchen
+  keinen ref.
+- Einstellungen: Abschnitt „Thalia“ mit dem Schalter „An Thalia liefern“, **Standard an**, synchronisiert – in einem
+  vorhandenen Einstellungs-Datensatz (JSON) oder in `NSUbiquitousKeyValueStore`, nicht in `UserDefaults` und nicht als
+  neues Feld (keine CloudKit-Schemaänderung).
+- **Nur Nächte, die in Serena selbst erfasst wurden** (von Hand eingetragen, Serenas eigene Aufzeichnung, „Schlafen
+  gehen“/„Aufgewacht“ in Serena …). **Nichts aus Apple Health** – auch nicht die Schlafphasen der Apple Watch. Liest
+  Serena Schlaf aus Health, gehen diese Nächte nicht in den Austausch: Thalia liest Apple Health auf dem iPhone selbst
+  (`health:sleep`, `health:bedtime`). Schreibt Serena eigene Nächte zusätzlich nach Health, ist das in Ordnung – sie
+  kommen aus Serenas eigenem Speicher. Kann Serena gar keine eigenen Nächte erfassen: nur die Gewohnheiten liefern und
+  das im Bericht sagen.
+
+Was Thalia daraus macht (ab Thalia 1.17.0): `app:serena:sleep_h` ist die Schlafdauer des Tages (für einen Messwert
+„Schlaf“ in h, Ziel z. B. `>=7`), `app:serena:bedtime` die Einschlafzeit (Messwert mit Einheit „Uhrzeit“, Ziel z. B.
+`<=23:00`), ebenso `app:serena:wake_time` und `app:serena:sleep_quality`; `app:serena:habit=sleep_goal` gibt einem
+verknüpften Punkt ✓ „⇄ Serena · Schlafziel erreicht“, `app:serena:habit` zählt alle Gewohnheiten des Tages. „Aus den
+Apps“ zeigt am Tag z. B. „Schlafdauer 7,4 h · Einschlafzeit 23:20 · Aufwachzeit 06:50 · Schlafziel erreicht“. Ältere
+Thalia-Versionen bewahren die vier Kennzahlen auf und zeigen sie nach dem Update. Thalias Planungs-Prompt nennt
+ChatGPT die Codes, sobald Serena geliefert hat – Bini muss nichts von Hand verknüpfen.
+
+## 3. Weg und Ordner
+
+- App Group **`group.at.binisoft.shared`** (alle Binisoft-Apps haben sie). Laut Handbuch §6 liegen dort nur kleine
+  Ereignisse und Zusammenfassungen, nie die Daten der App selbst.
+- Ordner von Serena: `<Group>/Serena/exchange/` – der Ordnername ist der Anzeigename „Serena“, genau wie
+  `AppGroupFolder.url(appName: "Serena")` aus BinisoftKit (ohne BinisoftKit:
+  `FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.at.binisoft.shared")?
+  .appendingPathComponent("Serena")`; am Mac beides erst nach der Entitlement-Prüfung, §8). Darin:
+  - `source.json` – Herzschlag und Verzeichnis der stabilen ids (§6)
+  - `days/JJJJ-MM-TT.json` – eine Datei je Tag (§4, §5)
+- Serena schreibt **nur** in seinen eigenen Ordner. Thalia schreibt nur `<Group>/Thalia/exchange/catalog.json`;
+  Serena liest ihn nur.
+- Die App Group ist ein Ordner **auf einem Gerät**. Thalia sieht nur Dateien, die auf demselben Gerät geschrieben wurden.
+  Darum schreibt Serena auf **jedem iPhone, iPad und Mac**, auf dem es läuft – immer aus dem eigenen synchronisierten
+  Speicher, so dass jedes Gerät denselben Inhalt schreibt. Thalia legt jede Tagesdatei in ihren iCloud-Eingang; ab da
+  sehen alle Geräte mit Thalia die Werte.
+- **Nie auf der Apple Watch** – dort weder lesen noch schreiben (`#if !os(watchOS)`). Was auf der Watch erfasst wird,
+  kommt über den Sync von Serena auf iPhone/iPad/Mac und von dort in die Tagesdatei.
+- **Nur aus dem echten Speicher** – nie aus Demo-, Screenshot-, Vorschau-, Test- oder In-Memory-Speichern (z. B. beim
+  Start mit `-Demo`): Beispieldaten dürfen nie bei Thalia ankommen.
+
+## 4. Tagesdatei – Format v1
+
+Beispiel (eine Tagesdatei von Theo):
+
+```json
+{"v":1,"source":"theo","day":"2026-11-22","generatedAt":"2026-11-22T18:04:05+01:00","facts":[
+  {"id":"task-6F1A2C","kind":"task.done","ref":"grp-91AB","refTitle":"Arbeit/Kunden","title":"Rechnung schreiben",
+   "at":"2026-11-22T18:04:00+01:00","origin":"app","thalia":{"category":"3.2","categoryTitle":"Kunden"}},
+  {"id":"ph-77C0","kind":"ph","ref":"grp-91AB","refTitle":"Arbeit/Kunden","value":1.5,"unit":"PH","origin":"app"}]}
+```
+
+Felder der Datei (alle Pflicht):
+
+| Feld | Inhalt |
+|---|---|
+| `v` | `1` (Zahl). Thalia liest Version 1 und höher; kleiner als 1 wird abgelehnt. |
+| `source` | Quellen-id: der Ordnername klein, nur `a–z`, `0–9`, `-` – hier `"serena"`. Passt sie nicht zum Ordner, lehnt Thalia die Datei ab. |
+| `day` | `"JJJJ-MM-TT"`, ein echter Kalendertag; muss zum Dateinamen passen (`days/2026-11-22.json`), sonst abgelehnt. |
+| `generatedAt` | Zeitpunkt des Schreibens (Datumsform unten). Hat Thalia für Quelle und Tag schon eine Fassung, gewinnt die mit dem neueren `generatedAt`. |
+| `facts` | Liste der Tatsachen des Tages (darf leer sein: `[]`). |
+
+Felder einer Tatsache:
+
+| Feld | | Inhalt |
+|---|---|---|
+| `id` | Pflicht | Stabil und auf allen Geräten gleich, in der Datei eindeutig. Aus der **synchronisierten** id des Datensatzes (z. B. sein UUID-Feld) – nie `persistentModelID` oder `NSManagedObjectID` (je Gerät verschieden). Präfix je Art, z. B. `"task-…"`. |
+| `kind` | Pflicht | Art, siehe unten. |
+| `origin` | Pflicht | `"app"` = in Serena selbst erfasst, `"health"` = aus Apple Health. Ohne `origin` (oder mit anderem Wert) verwendet Thalia die Tatsache nicht. |
+| `ref` | empfohlen | Stabile id in der Quelle, auf die sich die Tatsache bezieht: Gruppe, Workout-Vorlage, Kennzahl, Konto. Über `ref` ordnet Bini in Thalia zu. |
+| `refTitle` | empfohlen | Anzeigename von `ref` („Arbeit/Kunden“). |
+| `title` | optional | Titel der Sache („Rechnung schreiben“); Thalia zeigt ihn an. |
+| `value` | je nach Art | JSON-Zahl mit Punkt (`1.5`), keine Zeichenkette. |
+| `unit` | optional | `"PH"`, `"min"`, `"kcal"`, `"g"`, `"ml"` … |
+| `metric` | bei `value` | Kennzahl aus der Tabelle unten. |
+| `currency` | bei Geld | ISO 4217, `"EUR"`. |
+| `at` | empfohlen | Zeitpunkt des Ereignisses (Datumsform unten). |
+| `thalia` | optional | Was in Serena aus Thalias Katalog gewählt wurde: `{"category":"3.2","categoryTitle":"Kunden"}` (§7). `measure` und `result` sind für später reserviert – weglassen. |
+
+Kein Verweis auf Thalias Wochen-Punkte (deren Codes gelten nur eine Woche). Unbekannte Felder liest Thalia nicht,
+stören aber nicht.
+
+Arten (v1) und was Thalia damit tut:
+
+| `kind` | Bedeutung | Felder | In Thalia |
+|---|---|---|---|
+| `task.done` | eine erledigte Aufgabe | `ref` = Gruppe | zählt für Messwerte `app:serena:task` (Aufgaben, deren Kategorie die des Messwerts ist) und `app:serena:task=<ref>` (Aufgaben dieser Gruppe) |
+| `workout.done` | ein abgeschlossenes Workout | `ref` = Vorlage | zählt für `app:serena:workout` (alle) und `app:serena:workout=<ref>` |
+| `cardio.done` | der Cardio-Teil eines Workouts mit Kraft- und Cardio-Teil (George; Thalia nach 1.11.0 (59)) | `ref` = Vorlage des Workouts | zählt für `app:serena:cardio` (alle) und `app:serena:cardio=<ref>` |
+| `habit.done` | eine erledigte Gewohnheit | `ref` = Gewohnheit | zählt für `app:serena:habit[=<ref>]` |
+| `ph` | Power-Hours (1 PH = 50 konzentrierte Minuten) | `value` in PH mit `unit` `"PH"`; mit `unit` `"min"` ist `value` in Minuten (Thalia teilt durch 50); `ref` = Gruppe | ein Arbeitsblock „aus Serena“ in der Kategorie aus `thalia.category`, sonst aus Thalias Zuordnung, sonst „ohne Zuordnung“; Summe für `app:serena:ph[=<ref>]` |
+| `value` | Kennzahl eines Tages | `metric`, `value` | Tageswert für `app:serena:<metric>[=<ref>]` – bei `agg: sum` die Summe der Tatsachen des Tages, bei `agg: last` die letzte nach `at` (ohne `at` davor, in Dateireihenfolge) |
+| `spending` | Ausgaben einer Gruppe an dem Tag (Tagessumme) | `value` (positiv), `currency`, `ref` = Gruppe | Summe für `app:serena:spending[=<ref>]` |
+
+Bei gezählten Arten (`*.done`) zählt jede Tatsache als 1; `value` wird dort nicht gelesen. Unbekannte Arten und
+Kennzahlen behält Thalia und zeigt sie als „nicht verwendet“ – kein Fehler, aber keine Wirkung. Neue Arten nicht
+erfinden, sondern im Bericht vorschlagen.
+
+Kennzahlen für `value` (Tabelle v1 – sie wächst nur; eine neue Kennzahl behalten ältere Thalia-Versionen als „nicht
+verwendet“):
+
+| `metric` | `agg` | Einheit | Name |
+|---|---|---|---|
+| `kcal` | sum | kcal | Kalorien |
+| `protein_g` | sum | g | Protein |
+| `carbs_g` | sum | g | Kohlenhydrate |
+| `fat_g` | sum | g | Fett |
+| `water_ml` | sum | ml | Wasser |
+| `net_worth` | last | € | Vermögen |
+| `savings_rate` | last | % | Sparquote |
+| `body_weight_kg` | last | kg | Gewicht |
+| `account_balance` | last | € | Kontostand (ab Thalia 1.10.0) |
+| `mindful_min` | sum | min | Achtsame Minuten (ab Thalia 1.12.0) |
+| `training_min` | sum | min | Trainingsminuten (ab Thalia 1.12.0) |
+| `cardio_min` | sum | min | Cardio-Minuten (ab Thalia 1.12.0) |
+| `sleep_h` | sum | h | Schlafdauer (ab Thalia 1.17.0) |
+| `bedtime` | last | Uhrzeit (Minuten nach Mitternacht) | Einschlafzeit (ab Thalia 1.17.0) |
+| `wake_time` | last | Uhrzeit (Minuten nach Mitternacht) | Aufwachzeit (ab Thalia 1.17.0) |
+| `sleep_quality` | last | – (1–5) | Schlafqualität (ab Thalia 1.17.0) |
+
+`account_balance` ist der Stand eines Kontos oder einer Kontogruppe am Ende des Tages: `ref` = id des Kontos bzw. der
+Gruppe, `refTitle` = ihr Name, eine Tatsache je Konto. Thalia liest ihn nur für ein bestimmtes Konto
+(`app:serena:account_balance=<ref>`). Bei allen anderen Kennzahlen ist `ref` die Kennzahl selbst (`"kcal"`).
+
+**Herkunft:** Thalias Eingang liegt in iCloud, und Gesundheitsdaten dürfen nicht nach iCloud (App Review Richtlinie
+5.1.3(ii)). Darum schreibt Serena **keine Werte, die aus Apple Health stammen**. Nur wenn sich ein Wert gar nicht
+anders trennen lässt, als eigene Tatsache mit `"origin":"health"` – Thalia verwirft solche Tatsachen, bevor sie
+gespeichert werden.
+
+**Datum:** ISO 8601 mit Zeitzone, **ohne Sekundenbruchteile**: `"2026-11-22T18:04:00+01:00"` (UTC: `"…Z"`). Thalia
+liest auch Bruchteile, `+0100` und `Z`. Der **Tag** einer Tatsache ist der Kalendertag des Ereignisses in der Zeitzone
+des Geräts (erledigt am, Ende des Workouts, Datum des Eintrags). Keine Tage in der Zukunft. **Für Serena:** alles
+einer Nacht zählt für den Tag des Aufwachens (§2).
+
+## 5. Schreiben – Regeln
+
+1. **Eine Datei je Tag, immer vollständig** aus dem eigenen synchronisierten Speicher: alle Tatsachen des Tages, auch
+   die auf einem anderen Gerät erfassten, die per Sync angekommen sind – nie nur „was auf diesem Gerät passiert ist“.
+2. **Fehlt eine Tatsache** in einer vorhandenen Tagesdatei, ist sie für Thalia entfernt. Eine **fehlende Datei** heißt
+   „keine Information“ (Thalia behält, was sie hat). Darum: Ein Tag, der eine Datei hatte und jetzt nichts mehr hat,
+   bekommt `"facts":[]`; für Tage, die nie etwas hatten, keine Datei.
+3. **Neu schreiben**, sobald sich an einem Tag etwas ändert, auch rückwirkend (ein geändertes Datum: beide Tage) –
+   nach jedem eigenen Speichern (entprellt, etwa 2 s), **direkt nach dem eigenen CloudKit-Import**
+   (`NSPersistentCloudKitContainer.eventChangedNotification`, `event.type == .import`, `endDate != nil`), beim Wechsel
+   in den Vordergrund und beim Tageswechsel. Der einfachste sichere Weg: bei jedem Anlass alle Tage der letzten 62 Tage
+   aus dem Speicher bauen und nur die geänderten schreiben (§9).
+4. **Nur schreiben, wenn sich die Tatsachen geändert haben** (Vergleich ohne `generatedAt`); sonst bleibt die Datei, wie
+   sie ist. Tatsachen in fester Reihenfolge (nach `at`, dann `id`), damit jedes Gerät denselben Inhalt erzeugt.
+5. **Atomar:** in eine temporäre Datei im selben Ordner schreiben, dann umbenennen (`Data.write(to:options: .atomic)` tut
+   das). Ordner bei Bedarf anlegen. Thalia liest nur Dateien `JJJJ-MM-TT.json` und überspringt Dotfiles und Temp-Dateien.
+6. **JSON** in UTF-8, kompakt, Schlüssel sortiert, Schrägstriche nicht maskiert (`JSONEncoder` mit `.sortedKeys` und
+   `.withoutEscapingSlashes`).
+7. Danach – einmal je Schreibvorgang – die **Darwin-Benachrichtigung `at.binisoft.exchange.changed`** senden. Sie ist nur
+   ein Hinweis: Thalia liest auch beim Start, im Vordergrund, alle 5 Minuten, solange sie offen ist, und nach ihrem
+   eigenen iCloud-Import.
+8. **Aufräumen:** Tagesdateien, die älter als 62 Tage sind (heute − Tag > 62), löscht Serena selbst. Thalia behält ihre
+   Kopie im Eingang.
+9. Das Schreiben verzögert nie den Start oder das Speichern (abseits des Main-Threads, entprellt) und zeigt nie einen
+   Fehler – Probleme nur ins Log.
+10. Was Bini in Serena ausschaltet, zählt wie nicht vorhanden: Der normale Abgleich schreibt die betroffenen Tage ohne
+    diese Tatsachen neu, und Thalia nimmt sie für diese Tage heraus.
+
+## 6. source.json
+
+```json
+{
+  "v": 1,
+  "source": "theo",
+  "app": "Theo",
+  "appVersion": "2.4.0",
+  "generatedAt": "2026-11-22T18:04:05+01:00",
+  "refs": [
+    { "id": "grp-91AB", "title": "Arbeit/Kunden", "kind": "group" },
+    { "id": "grp-22CD", "title": "Haushalt", "kind": "group" }
+  ]
+}
+```
+
+- Felder: `v` (1), `source` (wie in den Tagesdateien), `app` (Anzeigename „Serena“), `appVersion`, `generatedAt`,
+  `refs` = alle stabilen ids, die Bini in Thalia auswählen können soll, je ein Objekt mit `id`, `title` und `kind`.
+- `kind` eines refs: `"group"` (Gruppe von Aufgaben, Power-Hours oder Ausgaben), `"workout"` (Workout-Vorlage),
+  `"habit"`, `"account"` (Konto oder Kontogruppe, ab Thalia 1.10.0), `"metric"` (Kennzahl). Thalias Editoren bieten
+  unter „Verbundene App → Art → Eintrag“ die passenden an: Workouts → `workout`, Aufgaben/Power-Hours/Ausgaben →
+  `group`, Gewohnheiten → `habit`, Kontostand → `account`; ein ref ohne `kind` passt zu allem. Andere Kennzahlen haben
+  kein „Eintrag“ (der `ref` ihrer Tatsachen ist die Kennzahl selbst) – ein ref mit `"kind":"metric"` schadet nicht,
+  Thalia bietet ihn aber nirgends an.
+- Schreiben: sofort, wenn sich `refs` oder die App-Version ändern, sonst höchstens einmal am Tag (Herzschlag – Thalia
+  zeigt daraus „zuletzt gesehen“). Atomar, danach die Darwin-Benachrichtigung. `source` muss zum Ordner passen.
+
+## 7. Thalias Katalog und „Thalia-Kategorie“
+
+Thalia schreibt `<Group>/Thalia/exchange/catalog.json` (solange „Thalia-Katalog bereitstellen“ an ist, Standard), nur
+wenn sich die Struktur ändert. **Nur Struktur** – keine Werte, kein Fortschritt. Serena liest ihn nur, tolerant:
+unbekannte Felder ignorieren; die Datei kann fehlen (Thalia war auf diesem Gerät noch nicht offen, oder der Katalog
+ist aus).
+
+| Feld | Inhalt |
+|---|---|
+| `v`, `source`, `generatedAt` | `1`, `"thalia"`, Zeitpunkt |
+| `week` | die Woche, aus der die Messwerte stammen (`"2026-W47"`) |
+| `segment` | aktueller Abschnitt der Jahresziele: `{"id":"seg-2","title":"Abschnitt 2"}` |
+| `goals` | `[{"key":"3","title":"Arbeit"}]` |
+| `categories` | `[{"key":"3.2","goal":"3","title":"Kunden","segment":"seg-2"}]` – `key` ist Text („1.1“, „5“) |
+| `measures` | Messwerte der Woche, je mit `code`, `title`, `unit`, `link` (die Quelle des Messwerts, z. B. `"app:george:workout=tpl-1"`) und `category` |
+| `results` | Ergebnisse der Jahresziele, je mit `id`, `title`, `kind` (`check` / `count` / `value`), `goal` und – ab Thalia 1.10.0 – `source`: woher der Wert kommt (`"app:finn:net_worth"`, `"app:finn:account_balance=acc-giro"`, `"list:buch"`); fehlt bei Ergebnissen mit eigenen Einträgen und in Katalogen von Thalia vor 1.10.0 |
+
+Ein vollständiges Beispiel steht bei den Testdateien (§10).
+
+**Auswahl „Thalia-Kategorie“** (ob Serena sie braucht, steht hier: nur für Gruppen, deren Aufgaben oder Power-Hours zu Thalias Kategorien gehören (§2)):
+
+- Zeilen „3.2 Kunden“, gruppiert nach Ziel („3 Arbeit“), oben „Keine“; auf iPhone, iPad und Mac gleich.
+- Die Wahl wird je Gruppe als JSON in einem **vorhandenen, synchronisierten Einstellungs-Datensatz** von Serena
+  gespeichert, z. B. unter dem Schlüssel `thalia.mapping`:
+  `{"v":1,"groups":{"grp-91AB":{"category":"3.2","categoryTitle":"Kunden"}}}` – unbekannte Felder beim Speichern
+  behalten. Synchronisiert, damit jedes Gerät dieselben Tagesdateien schreibt (nicht in `UserDefaults`). So braucht
+  Serena keine CloudKit-Schemaänderung; gibt es keinen solchen Datensatz, vorher bei Bini nachfragen.
+- Jede Tatsache einer zugeordneten Gruppe bekommt `"thalia":{"category":"3.2","categoryTitle":"Kunden"}`. Eine geänderte
+  Zuordnung schreibt die betroffenen Tage neu (der 62-Tage-Abgleich erledigt das).
+- Fehlt der Katalog: die gespeicherte Wahl zeigen und darunter „Thalias Katalog fehlt auf diesem Gerät – Thalia hier
+  einmal öffnen.“ Fehlt die gewählte Kategorie im Katalog oder heißt sie dort anders als `categoryTitle`: „Zuordnung
+  prüfen“.
+- Thalia nimmt `thalia.category` vor ihrer eigenen Zuordnung (Einstellungen → Verbundene Apps); eine Kategorie, die
+  Thalia nicht (mehr) hat, übergeht sie. Es reicht, wenn eine Tatsache der Gruppe am Tag die Kategorie trägt – besser
+  tragen sie alle. Ohne Kategorie steht die Tatsache in Thalia unter „Ohne Zuordnung“, bis Bini sie dort zuordnet.
+
+## 8. App Group und Entitlement
+
+- Jedes Ziel, das schreibt – iPhone/iPad-App und Mac-App –, hat in seinen Entitlements unter
+  `com.apple.security.application-groups` die Gruppe `group.at.binisoft.shared` (im Binisoft-Template über
+  `$(SHARED_APP_GROUP)`, in der Info.plist `SharedAppGroup`). Widgets und Watch schreiben nicht – dort nichts ändern.
+- Im Apple-Developer-Portal muss die Gruppe den App IDs zugewiesen sein. Das prüft Bini; nenne im Bericht die
+  Bundle-IDs, denen die Gruppe zugewiesen sein muss.
+- **Am Mac** zur Laufzeit prüfen, ob die signierte App die Gruppe wirklich hat (`SecTaskCopyValueForEntitlement`, §9) –
+  abseits des Main-Threads und nicht während des Starts. Ohne das Entitlement kann macOS sonst nach Zugriff auf Daten
+  anderer Apps fragen. Auf iPhone/iPad liefert `containerURL(forSecurityApplicationGroupIdentifier:)` ohne Gruppe `nil`
+  → nichts tun. Unsignierte CI-Builds: nichts tun.
+
+## 9. Referenzcode
+
+Thalias Referenz für das Format ist eine einzige Datei, nur Foundation, Swift 5 und 6, zum unveränderten Kopieren
+(z. B. ins Core-Paket von Serena; die Typen sind `public`):
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+– Testdateien: https://github.com/Binisoft-at/thalia/tree/main/Packages/ThaliaCore/Tests/ThaliaCoreTests/Fixtures/exchange
+(öffentlich auf `main`). **Stand Thalia 1.17.0:** die Datei enthält die Schlaf-Kennzahlen `sleep_h`, `bedtime`,
+`wake_time` und `sleep_quality`, die Testdateien den Ordner `Serena/`. Davor, **Stand Thalia 1.10.0:** die Datei hat nur Zusätze bekommen – die Kennzahl `account_balance`,
+das Katalog-Feld `results[].source` und toleranteres Lesen (eine Zahl, die nicht endlich ist oder dem Betrag nach ab
+10¹², gilt als fehlend; ein unlesbares `v` gilt als 1). Wer sie schon aus Thalia 1.9.0 kopiert hat, ersetzt sie durch
+die neue Fassung; eigener Code, der sie benutzt, bleibt gültig. Die Datei enthält `BinisoftExchange` (Pfade,
+Dateinamen, Aufräumen,
+atomares Schreiben, Kodieren), `ExchangeOrigin`, `ExchangeKind`, `ExchangeMetric.table`, `ExchangeFact`,
+`ExchangeDayFile`, `ExchangeRef`, `ExchangeSourceInfo`, `ExchangeCatalog`, `ExchangeReader` (tolerantes Lesen mit
+deutschen Gründen), `ExchangeDate` und `ExchangeHash` (FNV-1a 64 Bit). Ist sie nicht erreichbar, nach §4–§8 selbst
+schreiben – diese Beschreibung ist verbindlich. Die Skizze unten nutzt die Typen dieser Datei.
+
+Schreiber im Core (nur Foundation, unter Linux mit einem temporären Ordner testbar):
+
+```swift
+import Foundation
+
+/// Schreibt die Tagesdateien (Format v1) nach `appFolder` = <Group>/Serena.
+public enum ThaliaExchangeWriter {
+    /// `facts`: alle Tatsachen der letzten 62 Tage aus dem eigenen synchronisierten Speicher, nach Tag ("2026-11-22").
+    /// Schreibt nur Tage, deren Tatsachen sich geändert haben, und räumt alte Dateien auf. true = etwas geändert.
+    @discardableResult
+    public static func sync(_ facts: [String: [ExchangeFact]], source: String, appFolder: URL, today: String,
+                            now: Date = Date()) throws -> Bool {
+        let manager = FileManager.default
+        var changed = false
+        for offset in 0...BinisoftExchange.keepDays {
+            guard let day = BinisoftExchange.day(today, adding: -offset) else { continue }
+            let url = BinisoftExchange.dayFileURL(appFolder: appFolder, day: day)
+            let sorted = (facts[day] ?? []).sorted { ($0.at ?? "", $0.id) < ($1.at ?? "", $1.id) }
+            let old = try? Data(contentsOf: url)
+            if old == nil && sorted.isEmpty { continue }                 // nie eine Datei für einen Tag ohne alles
+            if let old, case .success(let read) = ExchangeReader.dayFile(old),
+               let same = try? ExchangeDayFile(source: source, day: day, generatedAt: read.file.generatedAt,
+                                               facts: sorted).encoded(),
+               same == old { continue }                                  // unverändert: generatedAt bleibt
+            let file = ExchangeDayFile(source: source, day: day, generatedAt: ExchangeDate.string(now), facts: sorted)
+            try BinisoftExchange.write(file.encoded(), to: url)          // atomar: temp + rename
+            changed = true
+        }
+        let days = BinisoftExchange.daysFolder(appFolder: appFolder)
+        let names = (try? manager.contentsOfDirectory(atPath: days.path)) ?? []
+        for name in BinisoftExchange.expiredDayFiles(names, today: today) {
+            try? manager.removeItem(at: days.appendingPathComponent(name))
+            changed = true
+        }
+        return changed
+    }
+}
+```
+
+App-Schicht (nicht auf der Watch):
+
+```swift
+#if !os(watchOS)
+import Foundation
+#if os(macOS)
+import Security
+#endif
+
+enum ThaliaExchange {
+    static let appName = "Serena"
+    static let source = BinisoftExchange.sourceID(appName)   // "serena"
+
+    /// <Group>/Serena – nil ohne App Group (unsignierter Build) und am Mac ohne Entitlement. Abseits des Main-Threads.
+    static func appFolder() -> URL? {
+        #if os(macOS)
+        guard hasAppGroupEntitlement() else { return nil }
+        #endif
+        guard let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: BinisoftExchange.appGroup)
+        else { return nil }
+        return root.appendingPathComponent(appName, isDirectory: true)
+    }
+
+    /// Thalias Katalog; nil, solange Thalia ihn auf diesem Gerät nicht geschrieben hat.
+    static func catalog() -> ExchangeCatalog? {
+        guard let folder = appFolder() else { return nil }
+        let thalia = folder.deletingLastPathComponent().appendingPathComponent("Thalia", isDirectory: true)
+        let url = BinisoftExchange.exchangeFolder(appFolder: thalia).appendingPathComponent(BinisoftExchange.catalogFileName)
+        guard let data = try? Data(contentsOf: url), case .success(let catalog) = ExchangeReader.catalog(data) else { return nil }
+        return catalog
+    }
+
+    /// Nach dem Schreiben: Thalia darf sofort nachsehen.
+    static func postChanged() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFNotificationName(BinisoftExchange.changedNotification as CFString), nil, nil, true)
+    }
+
+    #if os(macOS)
+    /// Hat die signierte App die Gruppe? Abseits des Main-Threads, nicht beim Start.
+    static func hasAppGroupEntitlement() -> Bool {
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        let value = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil)
+        return (value as? [String])?.contains(BinisoftExchange.appGroup) ?? false
+    }
+    #endif
+}
+#endif
+```
+
+Anstoßen (entprellt, etwa 2 s): nach jedem eigenen Speichern, beim Wechsel in den Vordergrund, beim Tageswechsel
+(`.NSCalendarDayChanged`) und nach dem eigenen CloudKit-Import (`import CoreData`):
+
+```swift
+NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
+                                       queue: .main) { note in
+    guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+            as? NSPersistentCloudKitContainer.Event,
+          event.type == .import, event.endDate != nil else { return }
+    scheduleThaliaSync()
+}
+// scheduleThaliaSync(): die Tatsachen der letzten 62 Tage aus dem Speicher bauen (reine Werte), dann abseits des
+// Main-Threads: ThaliaExchange.appFolder() → ThaliaExchangeWriter.sync(…, today: ExchangeDate.day(Date())) →
+// bei Änderung postChanged(); source.json nach §6. Nicht im Demo-Modus, nicht in der Vorschau, nicht auf der Watch.
+```
+
+## 10. Tests
+
+Logik (Tatsachen bauen, Dateien abgleichen) gehört ins Core-Paket, das unter Linux getestet wird; App-Group-Pfad,
+Darwin-Benachrichtigung und Entitlement-Prüfung in die App-Schicht. Tests (Swift Testing oder wie im Repo üblich):
+
+1. Tatsachen aus neutralen Beispieldatensätzen: richtige `kind`, `id` stabil (zweimal gebaut = gleich), `ref` und
+   `refTitle`, `origin` `"app"`, `at` als `JJJJ-MM-TTTHH:MM:SS+HH:MM` (oder `…Z`) ohne Bruchteile.
+2. Tag nach Zeitzone: ein Ereignis um `2026-11-22T23:30:00Z` gehört in `Europe/Vienna` zum `2026-11-23`.
+3. Schreiben und zurücklesen: `ExchangeReader.dayFile(data, folder: "Serena", fileName: "2026-11-22.json")` ist
+   erfolgreich und `skipped` leer; `ExchangeReader.source(data, folder: "Serena")` ebenso.
+4. Abgleich in einem temporären Ordner: unveränderte Tatsachen → Datei unverändert (gleiche Bytes, gleiches
+   `generatedAt`); eine entfernte Tatsache → Datei ohne sie; Tag ohne Tatsachen und ohne Datei → keine Datei; Tag mit
+   Datei und jetzt ohne Tatsachen → `"facts":[]`; `BinisoftExchange.expiredDayFiles(["2026-09-20.json",
+   "2026-09-21.json", "2026-11-22.json", ".x.json"], today: "2026-11-22")` ist `["2026-09-20.json"]` und genau diese
+   Datei wird gelöscht.
+5. Die Testdateien unten lesen sich (Tagesdatei, source.json, Katalog), und die eigene Ausgabe für denselben Inhalt
+   hat dieselbe Form.
+6. Keine Health-Werte: aus Apple Health stammende Datensätze ergeben keine Tatsache.
+7. Werden ids mit FNV-1a gebildet (`ExchangeHash.hex`): `""` → `cbf29ce484222325`, `"a"` → `af63dc4c8601ec8c`,
+   `"foobar"` → `85944171f73967e8`.
+8. Je gewählter Art: eine geänderte, eine gelöschte und eine auf einem anderen Gerät erfasste Sache landen richtig in
+   den Tagesdateien; ausgeschaltete Kennzahlen ergeben keine Tatsache.
+9. Serena: eine Nacht von 23:20 bis 06:50 (Zeitzone `Europe/Vienna`) landet in der Datei des Aufwachtags mit
+   `bedtime` 1400, `wake_time` 410 und `sleep_h` 7.5; eine Nacht, die erst um 00:40 beginnt, hat `bedtime` 40 und
+   gehört ebenfalls zum Tag des Aufwachens; eine Nacht in zwei Teilen (4,0 h und 3,2 h) ergibt **eine** Tatsache
+   `sleep_h` 7.2; ein Nickerchen am Nachmittag, eine aus Apple Health gelesene Nacht und eine nicht erfüllte
+   Gewohnheit ergeben keine Tatsache; die Abendroutine vom 21. steht in der Datei des 22.; `source.json` hat je
+   Gewohnheit einen ref mit `"kind":"habit"`.
+
+Testdaten bleiben neutral wie diese (keine echten Namen, Beträge, Gewichte, Ziele). Testdateien aus Thalias Repo
+(Ordner wie in der App Group):
+
+`Serena/exchange/days/2026-11-22.json` – so soll Serenas Tagesdatei aussehen (die Nacht vom 21. auf den 22.).
+
+```json
+{
+  "v": 1,
+  "source": "serena",
+  "day": "2026-11-22",
+  "generatedAt": "2026-11-22T07:05:00+01:00",
+  "facts": [
+    { "id": "wind_down-2026-11-22", "kind": "habit.done", "ref": "wind_down", "refTitle": "Abendroutine erledigt",
+      "at": "2026-11-21T22:40:00+01:00", "origin": "app" },
+    { "id": "bedtime-2026-11-22", "kind": "value", "ref": "bedtime", "metric": "bedtime", "value": 1400, "unit": "Uhrzeit",
+      "at": "2026-11-21T23:20:00+01:00", "origin": "app" },
+    { "id": "in_bed_on_time-2026-11-22", "kind": "habit.done", "ref": "in_bed_on_time", "refTitle": "Rechtzeitig im Bett",
+      "at": "2026-11-21T23:20:00+01:00", "origin": "app" },
+    { "id": "sleep_goal-2026-11-22", "kind": "habit.done", "ref": "sleep_goal", "refTitle": "Schlafziel erreicht",
+      "at": "2026-11-22T06:50:00+01:00", "origin": "app" },
+    { "id": "sleep_h-2026-11-22", "kind": "value", "ref": "sleep_h", "metric": "sleep_h", "value": 7.4, "unit": "h",
+      "at": "2026-11-22T06:50:00+01:00", "origin": "app" },
+    { "id": "sleep_quality-2026-11-22", "kind": "value", "ref": "sleep_quality", "metric": "sleep_quality", "value": 4,
+      "at": "2026-11-22T06:50:00+01:00", "origin": "app" },
+    { "id": "wake_time-2026-11-22", "kind": "value", "ref": "wake_time", "metric": "wake_time", "value": 410, "unit": "Uhrzeit",
+      "at": "2026-11-22T06:50:00+01:00", "origin": "app" }
+  ]
+}
+```
+
+`Serena/exchange/source.json`
+
+```json
+{
+  "v": 1,
+  "source": "serena",
+  "app": "Serena",
+  "appVersion": "1.0.0",
+  "generatedAt": "2026-11-22T07:05:00+01:00",
+  "refs": [
+    { "id": "in_bed_on_time", "title": "Rechtzeitig im Bett", "kind": "habit" },
+    { "id": "sleep_goal", "title": "Schlafziel erreicht", "kind": "habit" },
+    { "id": "wind_down", "title": "Abendroutine erledigt", "kind": "habit" }
+  ]
+}
+```
+
+`Theo/exchange/days/2026-11-22.json` – Beispiel einer Quelle mit Aufgaben und Power-Hours.
+
+```json
+{"v":1,"source":"theo","day":"2026-11-22","generatedAt":"2026-11-22T18:04:05+01:00","facts":[
+  {"id":"task-6F1A2C","kind":"task.done","ref":"grp-91AB","refTitle":"Arbeit/Kunden","title":"Rechnung schreiben",
+   "at":"2026-11-22T18:04:00+01:00","origin":"app","thalia":{"category":"3.2","categoryTitle":"Kunden"}},
+  {"id":"ph-77C0","kind":"ph","ref":"grp-91AB","refTitle":"Arbeit/Kunden","value":1.5,"unit":"PH","origin":"app"},
+  {"id":"task-0B3E11","kind":"task.done","ref":"grp-22CD","refTitle":"Haushalt","title":"Keller aufräumen",
+   "at":"2026-11-22T10:30:00+01:00","origin":"app"},
+  {"id":"ph-81D2","kind":"ph","ref":"grp-22CD","refTitle":"Haushalt","title":"Ablage","value":0.5,"unit":"PH","origin":"app"}]}
+```
+
+`Theo/exchange/source.json`
+
+```json
+{
+  "v": 1,
+  "source": "theo",
+  "app": "Theo",
+  "appVersion": "2.4.0",
+  "generatedAt": "2026-11-22T18:04:05+01:00",
+  "refs": [
+    { "id": "grp-91AB", "title": "Arbeit/Kunden", "kind": "group" },
+    { "id": "grp-22CD", "title": "Haushalt", "kind": "group" }
+  ]
+}
+```
+
+`George/exchange/days/2026-11-22.json` – Beispiel mit gezählten Tatsachen; `wo-HK01` (`origin: "health"`) zeigt, was Thalia verwirft.
+
+```json
+{
+  "v": 1,
+  "source": "george",
+  "day": "2026-11-22",
+  "generatedAt": "2026-11-22T19:30:00+01:00",
+  "facts": [
+    { "id": "wo-5A10", "kind": "workout.done", "ref": "tpl-1", "refTitle": "Push", "title": "Push",
+      "at": "2026-11-22T07:40:00+01:00", "origin": "app" },
+    { "id": "wo-5A11", "kind": "workout.done", "ref": "tpl-2", "refTitle": "Pull", "title": "Pull",
+      "at": "2026-11-22T17:10:00+01:00", "origin": "app" },
+    { "id": "wo-HK01", "kind": "workout.done", "ref": "tpl-1", "refTitle": "Push", "title": "Laufen aus Apple Health",
+      "at": "2026-11-22T12:00:00+01:00", "origin": "health" }
+  ]
+}
+```
+
+`Thalia/exchange/catalog.json` – Thalias Katalog (§7) – nur Struktur; ab Thalia 1.10.0 mit `results[].source`.
+
+```json
+{
+  "v": 1,
+  "source": "thalia",
+  "generatedAt": "2026-11-22T06:00:00+01:00",
+  "week": "2026-W47",
+  "segment": { "id": "seg-2", "title": "Abschnitt 2" },
+  "goals": [
+    { "key": "1", "title": "Gesundheit" },
+    { "key": "3", "title": "Arbeit" },
+    { "key": "5", "title": "Lesen" },
+    { "key": "8", "title": "Finanzen" }
+  ],
+  "categories": [
+    { "key": "1.2", "goal": "1", "title": "Sport / Verein", "segment": "seg-2" },
+    { "key": "3.2", "goal": "3", "title": "Kunden", "segment": "seg-2" },
+    { "key": "5", "goal": "5", "title": "Lesen", "segment": "seg-2" },
+    { "key": "8.1", "goal": "8", "title": "Ausgaben", "segment": "seg-2" }
+  ],
+  "measures": [
+    { "code": "workouts", "title": "Workouts", "unit": "Stück", "link": "app:george:workout=tpl-1", "category": "1.2" },
+    { "code": "kunden_aufgaben", "title": "Aufgaben Kunden", "unit": "Stück", "link": "app:theo:task", "category": "3.2" },
+    { "code": "seiten", "title": "Seiten", "unit": "Seiten", "link": "list:buch", "category": "5" },
+    { "code": "ausgaben", "title": "Ausgaben", "unit": "€", "link": "app:finn:spending", "category": "8.1" }
+  ],
+  "results": [
+    { "id": "res-web", "title": "Website online", "kind": "check", "goal": "3" },
+    { "id": "res-books", "title": "Bücher gelesen", "kind": "count", "goal": "5", "source": "list:buch" },
+    { "id": "res-worth", "title": "Vermögen", "kind": "value", "goal": "8", "source": "app:finn:net_worth" },
+    { "id": "res-giro", "title": "Puffer Girokonto", "kind": "value", "goal": "8", "source": "app:finn:account_balance=acc-giro" }
+  ]
+}
+```
+
+## 11. Regeln
+
+- **Keine CloudKit-Schemaänderung** in Serena: neue Einstellungen als JSON in einem vorhandenen Einstellungs-Datensatz;
+  ein neues Feld oder eine neue Datensatzart nur nach Rückfrage bei Bini (das braucht „Deploy Schema Changes“).
+- **Keine Werte aus Apple Health** (§2, §4 Herkunft) – auch keine Schlafphasen der Apple Watch.
+- **Öffentliches Repo:** keine persönlichen Daten in Code, Tests, Testdateien oder Doku – keine echten Namen, Beträge,
+  Gewichte oder Ziele; neutrale Beispiele wie „Arbeit/Kunden“, „Push“, „Lesen“.
+- Nie aus Demo- oder In-Memory-Speichern schreiben, nie auf der Watch.
+- Bestehendes Verhalten von Serena bleibt, wie es ist. Deutsche Texte kurz und schlicht, z. B. in den Einstellungen
+  ein Abschnitt „Thalia“ mit den Schaltern aus §2, „Zuletzt geschrieben: …“ und dem Hinweis „Thalia übernimmt die
+  Werte, sobald Thalia auf diesem Gerät geöffnet wird.“
+
+## 12. Bericht
+
+Am Ende kurz: was gebaut ist und wo (Dateien), Version, Tests und Prüfungen; die Bundle-IDs, die die App Group
+`group.at.binisoft.shared` brauchen; welche `refs` `source.json` liefert (Art und Anzahl, keine Inhalte); was Bini
+tun muss (z. B. Schalter einschalten, Zuordnung wählen); offene Fragen. Dazu für Serena: woher Serenas Nächte
+kommen (eigene Erfassung oder Apple Health), welche der vier Kennzahlen und welche Gewohnheiten Serena liefert
+(mit ihren `ref`), ob `bedtime` Einschlafen oder „ins Bett gegangen“ ist und wie die Schlafqualität auf 1–5
+umgerechnet wird.
 ````
 
 ## 4. Für Entwickler: was wo liegt

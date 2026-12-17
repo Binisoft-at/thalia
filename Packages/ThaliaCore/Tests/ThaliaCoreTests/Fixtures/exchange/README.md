@@ -17,6 +17,9 @@ Test files for every app that writes or reads the exchange – laid out like the
   account group (`account_balance`, `ref` = the account id, `kb-<ref>-<YYYY-MM-DD>`), and the savings rate once a
   month in the file of the month's last day (`sr-<YYYY-MM>`, `2026-10-31.json`). A test compares them with what
   the writer builds (`V11Tests.swift`).
+- `Serena` (v18, Thalia 1.17.0) – sleep: one night (21 → 22 Nov.) in the file of the wake-up day: `sleep_h`, `bedtime`
+  and `wake_time` (clock times as minutes after midnight, unit `Uhrzeit`), `sleep_quality` (1–5) and three sleep
+  habits (`habit.done`, the evening's wind-down included); `source.json` lists the habits (`SleepExchangeTests.swift`).
 - `Demo` – the connected app of Thalia's `-Demo` and the tour's practice page (`Demo.exchangeInbox`,
   here for Sunday 22 Nov. 2026): a workout (`Push`), two `ph` (one with a category chosen in the app,
   one without), `kcal` and `protein_g`. The demo builds the same files for its own day; a test keeps

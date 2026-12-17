@@ -61,8 +61,8 @@ public struct AppDayDigest: Equatable, Sendable, Identifiable {
     /// The day's power-hours (nil without a `ph` fact).
     public var powerHours: Double? { lines.first { $0.kind == .powerHours }?.amount }
 
-    /// The order on screens: Theo, Finn, Nina, George, Maria, then the others by name.
-    public static let preferredOrder: [String] = ["theo", "finn", "nina", "george", "maria"]
+    /// The order on screens: Theo, Finn, Nina, George, Maria, Serena, then the others by name.
+    public static let preferredOrder: [String] = ["theo", "finn", "nina", "george", "maria", "serena"]
 
     /// Every source with something for `day`, in `preferredOrder`. `inbox` may hold other days (they are skipped)
     /// and older copies of a file (the preferred one counts, as everywhere).

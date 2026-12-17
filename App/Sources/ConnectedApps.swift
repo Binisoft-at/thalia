@@ -1503,6 +1503,7 @@ enum AppDayTexts {
         case "nina": return "fork.knife"
         case "george": return "dumbbell"
         case "maria": return "leaf"
+        case "serena": return "moon.zzz"
         default: return "arrow.left.arrow.right"
         }
     }
