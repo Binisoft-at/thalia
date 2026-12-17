@@ -9,7 +9,11 @@ Letzte Aktualisierung: 2026-12-17 · Arbeitsliste: [TASKS-v17.md](TASKS-v17.md) 
   (`ExpenseGoalRow`), „KW“-Titel in Primärfarbe, zweifarbige Symbole, kontinuierliche Ecken, deutsche Uhrzeiten
   (`thaliaTime`), `ThaliaRowPressStyle`, Druckgefühl und Haptik bei Chips, Kacheln, Wochen-Zellen und − / +,
   `scrollTransition` bei den Ziel-Karten. Bildschirmfoto `day-info`.
-- **Geprüft**: lokal 384 Core-Tests grün, `swiftc -parse`; CI-Lauf ausstehend.
+- **Geprüft**: CI-Lauf 73 (`a138f76`) grün (Lauf 72 zeigte zwei Feinheiten, behoben: `Text(date, format:)` setzte die
+  Gerätesprache wieder ein – „7:00 AM“, jetzt wird die Zeit vorher zu Text; der Titel des Tagestyp-Blatts war
+  abgeschnitten – jetzt „Do, 17. Dez.“). Bildschirmfotos `expenses` (zwei Kacheln, Ziel-Zeile mit Balken, „07:00“),
+  `day-info` (halbe Höhe), `week` und `archive` („KW“ in Primärfarbe), `goals`, `create`, `today-done` geprüft.
+  TestFlight Build 66 (iOS + macOS) läuft (Lauf 16).
 
 ## Stand v16 (Version 1.15.0, Tour-Version 16)
 - Anlass (16. Dez. 2026): „Heute“ wirkte unordentlich (weiße Flächen, uneinheitliche Abstände); Erinnerungen sollen

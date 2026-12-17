@@ -13,6 +13,8 @@ Funktion – die Tour bleibt bei Version 16.
   dahinter bleibt sichtbar – und lassen sich ganz hochziehen. Alle anderen Blätter öffnen wie bisher in voller Höhe;
   iPad und Mac kennen keine halbe Höhe.
 - Code: `AppSheet.detents` und `.presentationDetents(sheet.detents)` in `AppChrome` (`App/Sources/RootView.swift`).
+- Das Tagestyp-Blatt heißt auf iPhone und iPad kurz „Do, 17. Dez.“ – das lange Datum war zwischen „Abbrechen“ und
+  „Sichern“ abgeschnitten; der Mac schreibt es weiter aus.
 - Bildschirmfoto `day-info` (iPhone): der Tagestyp über „Heute“.
 
 ## 2. Ausgaben: Ziel als Zeile mit Balken
@@ -33,7 +35,8 @@ Funktion – die Tour bleibt bei Version 16.
 - **Ecken** überall „kontinuierlich“ (die weichere Apple-Rundung), auch bei Archiv-Feldern, Wochen-Zellen und dem
   Import-Hinweis (`Radius.card`).
 - **Uhrzeiten** deutsch auf jedem Gerät: „07:00“ statt „7:00 AM“ bei Einträgen und Ausgaben, Archiv-Daten ebenso
-  (`Date.FormatStyle.thaliaTime`).
+  (`Date.FormatStyle.thaliaTime`). Die Zeit wird vorher zu Text (`date.formatted(.thaliaTime)`) – `Text(date,
+  format:)` setzt sonst die Gerätesprache wieder ein.
 
 ## 4. Druckgefühl und Haptik
 
