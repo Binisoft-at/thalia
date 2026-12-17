@@ -1,0 +1,3 @@
+run 74 (push) commit 86081cf83f98f31633b3ff39c1de6c297d4f3c49
+core-tests=success build=success
+details: https://github.com/Binisoft-at/thalia/actions/runs/50159539590
