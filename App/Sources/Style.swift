@@ -240,6 +240,13 @@ extension View {
     }
 }
 
+extension FormatStyle where Self == Date.FormatStyle {
+    /// v17: a time of day the German way ("07:00") – on a device set to English the entries said "7:00 AM".
+    static var thaliaTime: Date.FormatStyle {
+        .dateTime.hour().minute().locale(Locale(identifier: "de_AT"))
+    }
+}
+
 /// The one section head (§2 "Abschnittsköpfe"): sentence case, no symbol, on the right optionally a value or a text
 /// action ("Alle", "Leseliste"). In lists: `Section { … } header: { SectionHeader("Ergebnisse") }`.
 struct SectionHeader: View {

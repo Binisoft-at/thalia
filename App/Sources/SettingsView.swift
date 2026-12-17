@@ -1543,7 +1543,9 @@ struct ArchiveView: View {
 
     /// "24 Punkte · 96 Markierungen · archiviert …"; v9: a week without items "ohne Punkte · …".
     static func detail(_ archive: WeekArchive) -> String {
-        let date: String = "archiviert " + archive.archivedAt.formatted(date: .abbreviated, time: .shortened)
+        // v17: German dates on any device language ("16. Dez. 2026, 20:00", not "Dec 16, 2026 at 8:00 PM").
+        let date: String = "archiviert " + archive.archivedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened,
+                                                                                         locale: Locale(identifier: "de_AT")))
         guard archive.itemCount > 0 || archive.markCount > 0 else { return "ohne Punkte · " + date }
         return "\(archive.itemCount) Punkte · \(archive.markCount) Markierungen · " + date
     }

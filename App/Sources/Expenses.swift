@@ -684,7 +684,7 @@ private struct ExpenseLine: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .foregroundStyle(titleColor)
-                    Text(entry.recordedAt, format: .dateTime.hour().minute())
+                    Text(entry.recordedAt, format: .thaliaTime)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

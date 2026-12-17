@@ -623,7 +623,7 @@ struct MeasureForm: View {
                                 Text("geschätzt").font(.caption2).foregroundStyle(.orange)
                             }
                             Spacer()
-                            Text(entry.recordedAt, format: .dateTime.hour().minute())
+                            Text(entry.recordedAt, format: .thaliaTime)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

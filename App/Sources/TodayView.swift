@@ -2474,6 +2474,9 @@ struct MeasureInput: View {
     @State private var text = ""
     @State private var draftTime = Date()
     @FocusState private var focused: Bool
+    /// v17: count the steps up and down – each one ticks under the finger.
+    @State private var stepsUp = 0
+    @State private var stepsDown = 0
 
     private var record: MeasureRecord? { measure.record }
     private var value: Double? { context.dayValue(measure, on: day) }
@@ -2605,6 +2608,8 @@ struct MeasureInput: View {
         .onChange(of: value) { _, newValue in
             if !focused { text = newValue.map { Format.number($0) } ?? "" }
         }
+        .sensoryFeedback(.increase, trigger: stepsUp)
+        .sensoryFeedback(.decrease, trigger: stepsDown)
     }
 
     /// The typed text as a value (to the cent); nil when empty or unreadable.
@@ -2628,6 +2633,7 @@ struct MeasureInput: View {
         let result: Double = max(0, ((base + delta) * 100).rounded() / 100)
         text = Format.number(result)
         set(result)
+        if delta > 0 { stepsUp += 1 } else { stepsDown += 1 }
     }
 
     /// v11 P5.19 (KR1-7): compared with the value as the field shows it, not the exact one – clicking into a field
@@ -2737,7 +2743,8 @@ struct StepButton: View {
                 .foregroundStyle(prominent ? Color.white : Color.primary)
                 .background(fill, in: .rect(cornerRadius: 9, style: .continuous))
         }
-        .buttonStyle(.plain)
+        // v17: a step gives a little under the finger (and ticks, `MeasureInput`).
+        .buttonStyle(.thaliaPress(scale: 0.92))
     }
 }
 
@@ -3627,7 +3634,7 @@ struct ExpenseEntryRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(purpose)
                     .foregroundStyle(entry.note.isEmpty ? Color.statusOrange : Color.primary)
-                Text(entry.recordedAt, format: .dateTime.hour().minute())
+                Text(entry.recordedAt, format: .thaliaTime)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
