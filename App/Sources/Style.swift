@@ -101,6 +101,19 @@ struct ThaliaPressStyle: ButtonStyle {
     }
 }
 
+/// v17: a row inside a card lights up under the finger, like a list row, instead of shrinking inside its card.
+struct ThaliaRowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Color.primary.opacity(configuration.isPressed ? 0.06 : 0))
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == ThaliaRowPressStyle {
+    static var thaliaRowPress: ThaliaRowPressStyle { ThaliaRowPressStyle() }
+}
+
 extension ButtonStyle where Self == ThaliaPressStyle {
     /// A tappable surface that gives a little under the finger (`ThaliaPressStyle`).
     static var thaliaPress: ThaliaPressStyle { ThaliaPressStyle() }

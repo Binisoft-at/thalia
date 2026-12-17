@@ -659,7 +659,7 @@ struct ImportApplyingHint: View {
             }
             .padding(24)
             .background {
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                     .fill(.regularMaterial)
             }
         }

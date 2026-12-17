@@ -503,20 +503,23 @@ private struct WeekTitleMenu: View {
             }
             .disabled(context.week == app.today.week)
         } label: {
+            // v17: label colours as colours, like Today's title (TASKS-v16 §2) – the hierarchical `.primary`/
+            // `.secondary` took the menu's tint and "KW51" read teal like a link.
             VStack(spacing: 0) {
                 HStack(spacing: 3) {
                     Text(context.week.label)
                         .font(.headline)
+                        .foregroundStyle(Color.primary)
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
                 Text(context.week.rangeLabel)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
-            .foregroundStyle(.primary)
         }
+        .tint(Color.primary)
         .accessibilityLabel("\(context.week.label), \(context.week.rangeLabel)")
         .accessibilityHint("Andere Woche wählen")
     }
@@ -674,7 +677,8 @@ struct WeekDayHeader: View {
         Button(action: openInToday) {
             label
         }
-        .buttonStyle(.plain)
+        // v17: a day gives a little under the finger.
+        .buttonStyle(.thaliaPress(scale: 0.92))
         .help(tooltip)
         .contextMenu {
             if day <= context.today {
@@ -800,10 +804,11 @@ struct WeekValueCell: View {
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(WeekValues.color(value, measure: measure))
                 .frame(width: width, height: 26)
-                .background(applies ? Color.cardBackground : Color.clear, in: .rect(cornerRadius: 6))
+                .background(applies ? Color.cardBackground : Color.clear, in: .rect(cornerRadius: 6, style: .continuous))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        // v17: a value cell gives a little under the finger.
+        .buttonStyle(.thaliaPress(scale: 0.9))
         .help(helpText)
         .accessibilityLabel("\(day.weekday.name), \(measure.title): \(WeekValues.spoken(value, measure: measure))")
     }
@@ -874,7 +879,7 @@ struct DayHeaderRow: View {
                     }
                 }
                 .frame(width: 30)
-                .background(columnFill(day), in: .rect(cornerRadius: 5))
+                .background(columnFill(day), in: .rect(cornerRadius: 5, style: .continuous))
             }
         }
         .accessibilityHidden(true)

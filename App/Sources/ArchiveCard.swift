@@ -630,7 +630,7 @@ private struct ArchiveGradeCell: View {
             .foregroundStyle(textColor)
             .opacity(isDimmed ? 0.55 : 1)
             .frame(width: width, height: 24)
-            .background(fill, in: .rect(cornerRadius: 6))
+            .background(fill, in: .rect(cornerRadius: 6, style: .continuous))
             .help(helpText)
             .accessibilityLabel(spoken)
     }

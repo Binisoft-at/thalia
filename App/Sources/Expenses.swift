@@ -59,6 +59,9 @@ struct ExpensesContent: View {
     @State private var editing: MeasureEntry?
     @State private var suggestions: [String] = []
     @FocusState private var focus: Field?
+    /// v17: the amount and its "€" grow with the text size (34 and 28 pt at the standard size).
+    @ScaledMetric(relativeTo: .largeTitle) private var amountSize: CGFloat = 34
+    @ScaledMetric(relativeTo: .title) private var euroSize: CGFloat = 28
 
     private enum Field: Hashable {
         case amount, what
@@ -175,7 +178,7 @@ struct ExpensesContent: View {
             CaptureDayRow(day: $day, today: app.today)
             HStack(spacing: 8) {
                 TextField("Betrag", text: $amount)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: amountSize, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .decimalKeyboard()
                     .focused($focus, equals: .amount)
@@ -183,7 +186,7 @@ struct ExpensesContent: View {
                     .onSubmit { amountSubmitted(measure) }
                     .keypadButton("Weiter", isActive: focus == .amount) { focus = .what }
                 Text("€")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(.system(size: euroSize, weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
             }
             TextField("Wofür? (Pflicht)", text: $what)
@@ -224,16 +227,19 @@ struct ExpensesContent: View {
         let goal: ExpenseGoal? = ExpenseGoal(measure: measure, dayTotal: dayTotal, weekTotal: weekTotal)
         let perDay: [DayAmount] = context.week.days.map { DayAmount(day: $0, value: context.dayValue(measure, on: $0) ?? 0) }
         return Section {
-            HStack(spacing: Space.s) {
-                SummaryTile(label: day.relativeLabel(today: app.today), value: Format.euro(dayTotal),
-                            tint: GoalPalette.color(goal: "8"))
-                SummaryTile(label: context.week.label, value: Format.euro(weekTotal), tint: Brand.accent)
+            VStack(spacing: Space.s) {
+                HStack(spacing: Space.s) {
+                    SummaryTile(label: day.relativeLabel(today: app.today), value: Format.euro(dayTotal),
+                                tint: GoalPalette.color(goal: "8"))
+                    SummaryTile(label: context.week.label, value: Format.euro(weekTotal), tint: Brand.accent)
+                }
+                // v13 (S3): the tiles share one height.
+                .fixedSize(horizontal: false, vertical: true)
+                // v17: the target as a slim row with a bar – as a third tile "noch 14,60 €" didn't fit on an iPhone.
                 if let goal {
-                    SummaryTile(label: goal.label, value: goal.value, tint: .orange, valueColor: goal.color, spoken: goal.spoken)
+                    ExpenseGoalRow(goal: goal)
                 }
             }
-            // v13 (S3): the tiles share one height.
-            .fixedSize(horizontal: false, vertical: true)
             .listRowInsets(EdgeInsets(top: Space.s, leading: Space.m, bottom: Space.s, trailing: Space.m))
             ExpenseChart(days: perDay, selected: day, dayTarget: dayTarget(measure)) { picked in
                 day = picked
@@ -435,6 +441,8 @@ private struct ExpenseGoal {
     let color: Color
     /// VoiceOver at the limit: "genau 50 €, Ziel unter 50 €"; nil reads label and value.
     var spoken: String? = nil
+    /// v17: how much of the target the sum fills (0…1) – the bar under the tiles.
+    var fraction: Double = 0
 
     init?(measure: MeasureDefinition, dayTotal: Double, weekTotal: Double) {
         guard let record = measure.record, let target = record.target else { return nil }
@@ -445,6 +453,7 @@ private struct ExpenseGoal {
         let totalCents: Int = ExpenseGoal.cents(total)
         let limitCents: Int = ExpenseGoal.cents(limit)
         label = "\(kind) \(ExpenseGoal.targetText(target))"
+        fraction = limitCents > 0 ? min(1, max(0, Double(totalCents) / Double(limitCents))) : (totalCents > 0 ? 1 : 0)
         if target.isLimit {
             if totalCents == limitCents {
                 let below: Bool = target.comparison == .below
@@ -489,6 +498,47 @@ private struct ExpenseGoal {
         case .equal: return "= \(amount)"
         case .range: return "\(Format.number(target.value))–\(Format.euro(target.upper ?? target.value))"
         }
+    }
+}
+
+/// v17: "Tagesziel < 50 €   noch 14,60 €" over a thin bar of what is spent – under the day and week tiles, in their
+/// surface. Green while under a limit, orange at it or below a minimum, red above a limit (`ExpenseGoal.color`).
+private struct ExpenseGoalRow: View {
+    let goal: ExpenseGoal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(goal.label)
+                    .font(.eyebrow)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: Space.s)
+                Text(goal.value)
+                    .font(.callout.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(goal.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
+            }
+            Capsule()
+                .fill(Color.secondary.opacity(0.15))
+                .overlay(alignment: .leading) {
+                    GeometryReader { geometry in
+                        Capsule()
+                            .fill(goal.color)
+                            .frame(width: goal.fraction > 0 ? max(6, geometry.size.width * goal.fraction) : 0)
+                    }
+                }
+                .frame(height: 6)
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .animation(Motion.tap, value: goal.value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(goal.spoken ?? "\(goal.label), \(goal.value)")
     }
 }
 

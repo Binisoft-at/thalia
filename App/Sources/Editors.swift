@@ -296,7 +296,8 @@ struct ChipButton: View {
             .background(isSelected ? Color.accentFill : Color.secondary.opacity(0.14), in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        // v17: chips give under the finger (a custom style keeps each chip's own tap inside a form row).
+        .buttonStyle(.thaliaPress(scale: 0.95))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -451,6 +452,8 @@ struct MeasureForm: View {
     /// The spending being changed in the spending row (R3, R46).
     @State private var editingExpense: MeasureEntry? = nil
     @FocusState private var valueFocused: Bool
+    /// v17: counts the quick "+1"/"+5" taps – each one ticks under the finger.
+    @State private var quickAdds = 0
     /// v11 P5.4: chosen in "Messwert eintragen" – the value field takes the focus; Today's ⓘ and "Verlauf und
     /// Einträge…" open without.
     private let autofocus: Bool
@@ -762,10 +765,14 @@ struct MeasureForm: View {
                 if isSum {
                     HStack {
                         ForEach(quickSteps, id: \.self) { step in
-                            Button("+\(Format.number(step))") { app.add(step, to: measure, day: day) }
-                                .buttonStyle(.bordered)
+                            Button("+\(Format.number(step))") {
+                                app.add(step, to: measure, day: day)
+                                quickAdds += 1
+                            }
+                            .buttonStyle(.bordered)
                         }
                     }
+                    .sensoryFeedback(.increase, trigger: quickAdds)
                 }
             }
             Toggle("Schätzung", isOn: $estimate)
@@ -2059,7 +2066,8 @@ private struct CaptureTile: View {
             .thaliaCard(padding: Space.m)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        // v17: the tile gives a little under the finger.
+        .buttonStyle(.thaliaPress(scale: 0.97))
         .accessibilityHint(option.subtitle)
     }
 }
@@ -2079,6 +2087,8 @@ private struct CaptureRowList: View {
                     }
                 }
             }
+            // v17: a pressed row's light stays inside the card's corners.
+            .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
             .thaliaCard(padding: 0)
         }
     }
@@ -2121,7 +2131,8 @@ private struct CaptureRow: View {
             .padding(.vertical, Space.m)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        // v17: the row lights up under the finger, like a list row.
+        .buttonStyle(.thaliaRowPress)
         .accessibilityHint(option.subtitle)
     }
 }

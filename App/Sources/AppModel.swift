@@ -1598,6 +1598,12 @@ final class AppModel {
             sidebar = .review
         case "create":
             sheet = .create
+        case "day-info":
+            // v17 (TASKS-v17 §1): the day's type and note – a short form at half height over Today.
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+            sheet = .dayInfo(today)
         case "close-day":
             sheet = .closeDay(today)
         case "close-week":

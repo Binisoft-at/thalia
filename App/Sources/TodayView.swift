@@ -932,7 +932,8 @@ private struct CategoryChips: View {
         Button {
             select(.day)
         } label: {
-            ChipTile(top: Text(Image(systemName: "moon.stars.fill")), title: "Abschluss", progress: closingProgress,
+            ChipTile(top: Text(Image(systemName: "moon.stars.fill").symbolRenderingMode(.hierarchical)), title: "Abschluss",
+                     progress: closingProgress,
                      tint: Brand.accent, ink: Brand.accent, complete: isClosed, selected: page == .day,
                      selectedFill: Color.accentFill, namespace: selection)
         }
@@ -3150,6 +3151,7 @@ struct DayPageSections: View {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     if closed {
                         Image(systemName: "checkmark.seal.fill")
+                            .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(Brand.accent)
                             .accessibilityHidden(true)
                     }
@@ -3768,17 +3770,34 @@ struct NoPlanView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Noch kein Plan für \(week.label)", systemImage: "calendar.badge.plus")
-                .font(.headline)
+            Label {
+                Text("Noch kein Plan für \(week.label)")
+            } icon: {
+                // v17: the calendar in the accent, its badge a step lighter.
+                Image(systemName: "calendar.badge.plus")
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Brand.accent)
+            }
+            .font(.headline)
             Text("Sonntags: Reflexion und Zusagen an ChatGPT schicken – mit dem Planungs-Prompt aus Thalia kommt eine CSV zurück, die du hier einfügst.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if let syncLine {
-                // v11 P3.16 (KR2-27): a plan from another device may still be on its way – don't plan twice.
-                Label(syncLine, systemImage: "icloud")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // v11 P3.16 (KR2-27): a plan from another device may still be on its way – don't plan twice. v17: while
+                // iCloud is busy, a small spinner instead of the cloud.
+                Label {
+                    Text(syncLine)
+                } icon: {
+                    if app.sync.state.isSyncing {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Image(systemName: "icloud")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Button {
                 app.sheet = .planWeek(week)

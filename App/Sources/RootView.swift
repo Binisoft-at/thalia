@@ -144,6 +144,8 @@ private struct TodayAccessory: View {
                     // v13: the moon turns into the seal once the day is closed.
                     Image(systemName: context.isClosed(day) ? "checkmark.seal.fill" : "moon.stars")
                         .font(.title3)
+                        // v17: two tones – the stars and the check a step lighter than the moon and the seal.
+                        .symbolRenderingMode(.hierarchical)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 40, height: 40)
                         .foregroundStyle(Brand.accent)
@@ -420,6 +422,18 @@ struct SyncProblemBar: View {
     }
 }
 
+extension AppSheet {
+    /// v17: the short forms (day type, week context, conditional items) open at half height – the page stays in view
+    /// behind them – and pull up to full height. Everything else opens at full height as before; iPad and Mac
+    /// ignore detents.
+    var detents: Set<PresentationDetent> {
+        switch self {
+        case .dayInfo, .weekInfo, .conditionals: [.medium, .large]
+        default: [.large]
+        }
+    }
+}
+
 /// The sheets any screen can open, toasts and undo. Shared by the window and the tour's practice page.
 struct AppChrome: ViewModifier {
     @Bindable var app: AppModel
@@ -429,6 +443,7 @@ struct AppChrome: ViewModifier {
         content
             .sheet(item: $app.sheet) { sheet in
                 SheetContent(sheet: sheet)
+                    .presentationDetents(sheet.detents)
                     .environment(app)
                     .environment(health)
                     .modelContainer(app.container)

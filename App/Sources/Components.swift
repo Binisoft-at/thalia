@@ -197,7 +197,8 @@ struct MarkCell: View {
             Button(action: tap) {
                 face
             }
-            .buttonStyle(.plain)
+            // v17: a cell gives a little under the finger before its mark changes.
+            .buttonStyle(.thaliaPress(scale: 0.88))
             .opacity(dimming)
             .onHover { hovering = $0 }
             .help(help)

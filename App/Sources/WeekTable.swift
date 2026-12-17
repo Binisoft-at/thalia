@@ -507,7 +507,7 @@ private struct WeekTableRow: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 3)
-        .background(rowBackground, in: .rect(cornerRadius: Radius.cell))
+        .background(rowBackground, in: .rect(cornerRadius: Radius.cell, style: .continuous))
         .onHover { hovering = $0 }
         .contextMenu {
             WeekItemMenu(app: app, item: item, detailDay: detailDay, confirmsDelete: $confirmsDelete)

@@ -515,8 +515,8 @@ struct ShareCard: View {
                 ForEach(Array(content.goalScores.enumerated()), id: \.offset) { index, score in
                     VStack(spacing: 3) {
                         ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 4).fill(accent.opacity(0.15))
-                            RoundedRectangle(cornerRadius: 4).fill(accent.opacity(score == nil ? 0 : 0.95))
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(accent.opacity(0.15))
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(accent.opacity(score == nil ? 0 : 0.95))
                                 .frame(height: 70 * CGFloat((score ?? 0) / 10))
                         }
                         .frame(height: 70)

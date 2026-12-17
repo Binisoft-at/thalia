@@ -21,6 +21,7 @@ struct GoalsView: View {
 struct GoalsContent: View {
     let context: WeekContext
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Observed so the cards refresh when a week is closed or scored again (R11).
     @Query(filter: #Predicate<WeekPlan> { $0.deletedAt == nil }, sort: \WeekPlan.weekKey) private var plans: [WeekPlan]
 
@@ -138,6 +139,13 @@ struct GoalsContent: View {
                 }
                 // v16: a big card gives only a little under the finger.
                 .buttonStyle(.thaliaPress(scale: 0.98))
+                // v17: cards settle in as they scroll in from an edge, following the finger (not with "Bewegung
+                // reduzieren").
+                .scrollTransition { [reduceMotion] content, phase in
+                    content
+                        .opacity(reduceMotion ? 1 : 1 - 0.25 * abs(phase.value))
+                        .scaleEffect(reduceMotion ? 1 : 1 - 0.03 * abs(phase.value))
+                }
             }
         }
     }
@@ -1164,7 +1172,7 @@ struct GoalDetailContent: View {
                         .font(.system(.caption2, design: .rounded).weight(day == context.today ? .heavy : .semibold))
                         .foregroundStyle(day == context.today ? GoalPalette.ink(goal: goal.key) : Color.secondary)
                         .frame(width: dayCellWidth)
-                        .background(todayBackground(day), in: .rect(cornerRadius: 3))
+                        .background(todayBackground(day), in: .rect(cornerRadius: 3, style: .continuous))
                 }
             }
         }
@@ -1177,7 +1185,7 @@ struct GoalDetailContent: View {
             .font(.system(.caption, design: .rounded).weight(.bold))
             .foregroundStyle(mark.textColor)
             .frame(width: dayCellWidth)
-            .background(todayBackground(day), in: .rect(cornerRadius: 3))
+            .background(todayBackground(day), in: .rect(cornerRadius: 3, style: .continuous))
             .accessibilityLabel(cellDescription(mark, item: item, day: day))
     }
 
