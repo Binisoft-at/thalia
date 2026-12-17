@@ -3634,7 +3634,7 @@ struct ExpenseEntryRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(purpose)
                     .foregroundStyle(entry.note.isEmpty ? Color.statusOrange : Color.primary)
-                Text(entry.recordedAt, format: .thaliaTime)
+                Text(entry.recordedAt.formatted(.thaliaTime))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

@@ -241,7 +241,8 @@ extension View {
 }
 
 extension FormatStyle where Self == Date.FormatStyle {
-    /// v17: a time of day the German way ("07:00") – on a device set to English the entries said "7:00 AM".
+    /// v17: a time of day the German way ("07:00") – on a device set to English the entries said "7:00 AM". Format it
+    /// to a string first (`date.formatted(.thaliaTime)`): `Text(date, format:)` would put the device's language back.
     static var thaliaTime: Date.FormatStyle {
         .dateTime.hour().minute().locale(Locale(identifier: "de_AT"))
     }

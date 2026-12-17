@@ -623,7 +623,7 @@ struct MeasureForm: View {
                                 Text("geschätzt").font(.caption2).foregroundStyle(.orange)
                             }
                             Spacer()
-                            Text(entry.recordedAt, format: .thaliaTime)
+                            Text(entry.recordedAt.formatted(.thaliaTime))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1823,7 +1823,7 @@ struct DayInfoEditor: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(day.longLabel)
+            .navigationTitle(Self.title(day))
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
@@ -1847,6 +1847,16 @@ struct DayInfoEditor: View {
         }
         .unsavedInput(isDirty, in: app)
         .thaliaSheetFrame(width: 440, height: 500)
+    }
+
+    /// v17: "Do, 17. Dez." between "Abbrechen" and "Sichern" on iPhone and iPad – the long date was cut off there; the
+    /// Mac has room for "Donnerstag, 17. Dezember 2026".
+    private static func title(_ day: DayKey) -> String {
+        #if os(macOS)
+        return day.longLabel
+        #else
+        return day.shortLabel
+        #endif
     }
 
     /// A tap on the chosen type clears it again.
