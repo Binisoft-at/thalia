@@ -13,7 +13,8 @@ Letzte Aktualisierung: 2026-12-17 · Arbeitsliste: [TASKS-v17.md](TASKS-v17.md) 
   Gerätesprache wieder ein – „7:00 AM“, jetzt wird die Zeit vorher zu Text; der Titel des Tagestyp-Blatts war
   abgeschnitten – jetzt „Do, 17. Dez.“). Bildschirmfotos `expenses` (zwei Kacheln, Ziel-Zeile mit Balken, „07:00“),
   `day-info` (halbe Höhe), `week` und `archive` („KW“ in Primärfarbe), `goals`, `create`, `today-done` geprüft.
-  TestFlight Build 66 (iOS + macOS) läuft (Lauf 16).
+  TestFlight Build 66 (iOS + macOS) hochgeladen (Lauf 18; die Läufe 16 und 17 bekamen von GitHub keinen Mac-Runner –
+  „not acquired … capacity constraints“ – und brachen nach 15 Minuten Warten ab, ohne etwas zu bauen).
 
 ## Stand v16 (Version 1.15.0, Tour-Version 16)
 - Anlass (16. Dez. 2026): „Heute“ wirkte unordentlich (weiße Flächen, uneinheitliche Abstände); Erinnerungen sollen
