@@ -23,6 +23,8 @@ struct CloseWeekView: View {
 struct CloseWeekForm: View {
     let context: WeekContext
     @Environment(AppModel.self) private var app
+    /// v19: Thalia above the reflection (Einstellungen → Darstellung → Thalia).
+    @AppStorage(BuddyPresence.storageKey) private var presence: BuddyPresence = .compact
     @Environment(\.dismiss) private var dismiss
     @State private var sharing: ShareRequest?
     @State private var answers: [String: String] = [:]
@@ -312,6 +314,10 @@ struct CloseWeekForm: View {
             openWeeklySection
 
             Section {
+                if presence.showsBuddy && !closed {
+                    // v19 (Unison Buddy, reflection): Thalia listens – flag lowered, an open question, skipping is fine.
+                    BuddyCard(pose: .rest, title: BuddyText.weekTitle, message: BuddyText.weekMessage)
+                }
                 ForEach(reflectionQuestions) { question in
                     reflectionRow(question)
                 }

@@ -902,7 +902,7 @@ enum WeekValues {
         guard let value else { return "kein Wert" }
         let shown: String = Format.measure(value, unit: measure.unit)
         guard let record = measure.record, let met = Measures.isMet(record, value: value) else { return shown }
-        return met ? "\(shown), erfüllt" : "\(shown), verfehlt"
+        return met ? "\(shown), erfüllt" : "\(shown), nicht erreicht"
     }
 }
 

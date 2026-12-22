@@ -320,11 +320,26 @@ extension ShapeStyle where Self == Color {
         #endif
     }
 
-    /// v18: the warm "Papier" canvas behind lists (`thaliaCanvas()`), light #F5F3EF, dark #0E0D0C. Cards stay
-    /// `.surfaceCard`.
+    /// v18: the warm "Papier" canvas behind lists (`thaliaCanvas()`). v19 (Unison Buddy): light #F8F7F4, the suite's
+    /// warm background; dark stays #0E0D0C, under the system's dark cards. Cards stay `.surfaceCard`.
     static var paper: Color {
-        Color.adaptive(light: Color(red: 0.961, green: 0.953, blue: 0.937),
+        Color.adaptive(light: Color(red: 0xF8 / 255, green: 0xF7 / 255, blue: 0xF4 / 255),
                        dark: Color(red: 0.055, green: 0.051, blue: 0.047))
+    }
+
+    /// v19 (Unison Buddy): Thalia's brand gold for graphics – rings, bars, the progress arc – never for text (light
+    /// #B28216 is 3.4:1 on white, enough for a graphic; dark #F1CD79). Text and controls take the accent (#8A5A00 light,
+    /// 5.9:1 on white; #F1CD79 dark).
+    static var brandGold: Color {
+        Color.adaptive(light: Color(red: 0xB2 / 255, green: 0x82 / 255, blue: 0x16 / 255),
+                       dark: Color(red: 0xF1 / 255, green: 0xCD / 255, blue: 0x79 / 255))
+    }
+
+    /// v19 (Unison Buddy): the information status („im Plan“, „auf Kurs“, „im Rahmen“) – blue, so it can't be mixed up
+    /// with the gold accent or the amber "behind". Light #2459AE (6.7:1 on white), dark #A8C8FF (10:1 on the dark card).
+    static var statusInfo: Color {
+        Color.adaptive(light: Color(red: 0x24 / 255, green: 0x59 / 255, blue: 0xAE / 255),
+                       dark: Color(red: 0xA8 / 255, green: 0xC8 / 255, blue: 0xFF / 255))
     }
 
     /// Text and symbols on a status fill (a chosen mark): white in light mode, black in dark mode.
@@ -429,12 +444,12 @@ struct AdaptiveLineLimit: ViewModifier {
 }
 
 /// v18 "Papier & Tinte": the warm paper canvas (`Color.paper`) behind a list, a form or a scroll view – only when
-/// it is turned on (`appearance.paper`, off by default). Off, nothing changes: the list keeps its own background
+/// it is turned on (`appearance.paper`, on by default since v19). Off, nothing changes: the list keeps its own background
 /// (`.automatic` is the default) and the canvas behind it is empty. Both modifiers stay in place either way, so
 /// turning it on or off doesn't rebuild the screen (scroll position and open sections stay). A list's own
 /// `.scrollContentBackground(…)` goes before (inside) `.thaliaCanvas()`, so the list's own setting still wins.
 struct ThaliaCanvas: ViewModifier {
-    @AppStorage("appearance.paper") private var paper = false
+    @AppStorage("appearance.paper") private var paper = true
 
     func body(content: Content) -> some View {
         content
@@ -536,7 +551,7 @@ struct StatusPill: View {
 struct ProgressRing<Center: View>: View {
     /// 0…1; clamped.
     let progress: Double
-    var tint: Color = Brand.accent
+    var tint: Color = Color.brandGold
     var lineWidth: CGFloat = 8
     /// The track; nil = the tint at 16 %.
     var track: Color?
@@ -546,7 +561,7 @@ struct ProgressRing<Center: View>: View {
 
     @State private var appeared = false
 
-    init(progress: Double, tint: Color = Brand.accent, lineWidth: CGFloat = 8, track: Color? = nil, animatesIn: Bool = true,
+    init(progress: Double, tint: Color = Color.brandGold, lineWidth: CGFloat = 8, track: Color? = nil, animatesIn: Bool = true,
          @ViewBuilder center: () -> Center) {
         self.progress = progress
         self.tint = tint
@@ -657,12 +672,11 @@ struct InfoNote: View {
 // (`GoalPalette.colors`) stay as they are.
 
 extension Color {
-    /// Teal behind white text and symbols (asset "ThaliaAccentFill").
-    /// Light mode: the icon teal #13707F – white on it 5.75:1 (same colour as `Brand.accent`).
-    /// Dark mode: a deeper teal #0C6675 – white on it 6.62:1 (white on the dark `Brand.accent`
-    /// #4FB9C7 is only 2.31:1, so that one stays for tints, outlines and text).
-    /// v18 "Kontrast erhöhen" (asset entries "contrast: high"): #0B5F66 in both modes – white on it 7.4:1. The accent
-    /// itself ("AccentColor") then is #0B5F66 light (7.4:1 on white) and #5FD4DC dark (9.7:1 on the dark card).
+    /// The action fill behind white text and symbols (asset "ThaliaAccentFill").
+    /// v19 (Unison Buddy, Thalia tokens): ocher #8A5A00 in both modes – white on it 5.93:1 (white on the dark accent
+    /// #F1CD79 would be 1.6:1, so that one stays for tints, outlines and text). "Kontrast erhöhen": #6B4500 – white on
+    /// it 8.5:1. The accent itself ("AccentColor") is #8A5A00 light (5.9:1 on white) and #F1CD79 dark (11:1 on the
+    /// dark card); with "Kontrast erhöhen" #6B4500 and #FFE0A0. Until 1.17 both were teal (#13707F).
     static var accentFill: Color { Color("ThaliaAccentFill") }
 }
 
@@ -690,8 +704,8 @@ extension Optional where Wrapped == Mark {
 // MARK: Status colours (v11 §1.2.4, P1.16, P7.2)
 
 /// The one colour mapping for weekly targets and annual-goal results – by status only, never by how close a
-/// value is (KR2-5): green reached / kept ("erreicht", "eingehalten"), the accent on plan / on track / within
-/// the limit ("im Plan", "auf Kurs", "im Rahmen"), orange behind / too fast / still open ("hinter dem Plan",
+/// value is (KR2-5): green reached / kept ("erreicht", "eingehalten"), blue on plan / on track / within
+/// the limit ("im Plan", "auf Kurs", "im Rahmen"; v19 `statusInfo`, the accent until 1.17), orange behind / too fast / still open ("hinter dem Plan",
 /// "im Rückstand", "zu schnell", "noch offen"), red missed / exceeded ("nicht erreicht", "überschritten"), grey
 /// without a value. `StatusTint(target.pace.status).color`, `StatusTint(line.statusKind).color` – pass a typed status
 /// (`StatusTint(.behind)` alone is ambiguous: both status types have `.behind`).
@@ -734,7 +748,7 @@ struct StatusTint: Equatable {
     var color: Color {
         switch kind {
         case .reached: Color("MarkDoneText")
-        case .onPlan: Brand.accent
+        case .onPlan: Color.statusInfo
         case .behind: Color("MarkPartialText")
         case .missed: Color("MarkMissedText")
         case .noValue: Color.secondary

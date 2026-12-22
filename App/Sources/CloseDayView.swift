@@ -43,6 +43,10 @@ struct CloseDayForm: View {
     @State private var justClosed = false
     /// v13: counts closings that don't celebrate – the hero gives the haptic of a celebrating one itself.
     @State private var quietCloses = 0
+    /// CI only (`-DemoScreen close-day-done`): close the shown day once it appears.
+    static var demoClosesOnAppear = false
+    /// v19: Thalia confirms a day that was just closed (Einstellungen → Darstellung → Thalia).
+    @AppStorage(BuddyPresence.storageKey) private var presence: BuddyPresence = .compact
     /// v18 (WP17): the PDF from the toolbar's ⋯ – a sheet on this sheet.
     @State private var pdf: PDFKind?
     /// Kv11: „Notiz…“ from an item's long press – a sheet on this sheet, never `app.sheet` (that would replace the closing).
@@ -387,6 +391,14 @@ struct CloseDayForm: View {
         .navigationTitle(navigationTitle)
         .inlineNavigationTitle()
         .onAppear {
+            if CloseDayForm.demoClosesOnAppear, !closed {
+                // CI "close-day-done": the closing as it looks right after „Abschließen“ (Thalia's confirmation).
+                CloseDayForm.demoClosesOnAppear = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    app.closeDay(day)
+                    justClosed = true
+                }
+            }
             guard !loaded else { return }
             answers = storedAnswers
             loadedAnswers = answers
@@ -491,6 +503,14 @@ struct CloseDayForm: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .id("hero")
+            if justClosed && closed && presence.showsBuddy {
+                // v19 (Unison Buddy, CompletionFeedback): only after the closing is saved, once – the flag raised on a
+                // good day (with the hero's celebration), else calm; what stayed open never counts against anyone.
+                let good: Bool = celebrates(overall)
+                BuddyCard(pose: good ? .cheer : .rest, title: BuddyText.dayClosedTitle,
+                          message: good ? BuddyText.dayClosedGood : BuddyText.dayClosedOpen, gesture: good)
+                    .transition(.opacity)
+            }
         }
         Section {
             if context.isExcused(day) {
@@ -782,7 +802,7 @@ struct CloseDayForm: View {
         }
     }
 
-    /// R66: a met target shows its check; a missed one its own symbol and "verfehlt · Ziel ≤ 23:00".
+    /// R66: a met target shows its check; a missed one its own symbol and "nicht erreicht · Ziel ≤ 23:00" (v19, was „verfehlt“).
     @ViewBuilder
     private func targetState(_ measure: MeasureDefinition, value: Double?) -> some View {
         switch targetMet(measure, value: value) {
@@ -810,16 +830,16 @@ struct CloseDayForm: View {
         measure.record?.target?.label ?? ""
     }
 
-    /// "verfehlt · Ziel ≤ 23:00".
+    /// "nicht erreicht · Ziel ≤ 23:00".
     private func missedText(_ measure: MeasureDefinition) -> String {
         let goal: String = targetLabel(measure)
-        return goal.isEmpty ? "verfehlt" : "verfehlt · Ziel \(goal)"
+        return goal.isEmpty ? "nicht erreicht" : "nicht erreicht · Ziel \(goal)"
     }
 
-    /// VoiceOver: "verfehlt, Ziel ≤ 23:00".
+    /// VoiceOver: "nicht erreicht, Ziel ≤ 23:00".
     private func missedSpoken(_ measure: MeasureDefinition) -> String {
         let goal: String = targetLabel(measure)
-        return goal.isEmpty ? "verfehlt" : "verfehlt, Ziel \(goal)"
+        return goal.isEmpty ? "nicht erreicht" : "nicht erreicht, Ziel \(goal)"
     }
 
     /// v13: one primary action per sheet – after a Sunday "Weiter: Woche … abschließen" is it, "Fertig" steps back.

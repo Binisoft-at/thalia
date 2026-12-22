@@ -87,8 +87,12 @@ The table above is the state of tour 12. Later steps, each in „Neu in Thalia�
 | 15 | catch-up | Tage nachtragen | after feedback |
 | 16 | today-head | Alles zu einer Kategorie | after mark |
 | 16 | reminder-counts | Erinnerungen mit Zahl | after close |
+| 17 | (17 steps, see `Kv11Tests` „v18 tour 17“) | Neu in 1.17 | docs/TASKS-v18.md |
+| 18 | buddy | Thalia begleitet | after paper |
 
-All of them tick off with „Weiter“. `V16Tests` checks tour 16 (`steps(newerThan: 15)`, texts, placement).
+All of them tick off with „Weiter“. `V16Tests` checks tour 16 (`steps(newerThan: 15)`, texts, placement),
+`V19BuddyTests` tour 18. Since tour 18 the first card, „Neu in Thalia“ and the last card show Thalia, the buddy
+(not with Einstellungen → Darstellung → Thalia → „Ruhig“).
 
 ## Adding a step for a new feature
 

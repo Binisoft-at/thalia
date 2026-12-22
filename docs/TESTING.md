@@ -65,6 +65,17 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## v19 – Unison Buddy (ab Version 1.18.0)
+
+- [ ] Neues App-Icon (goldener Stern mit Flagge) auf iPhone, Mac (Dock) und Watch.
+- [ ] Farben: Knöpfe, Schalter und Auswahl in Goldocker statt Türkis; „im Plan“ blau; Ringe golden.
+- [ ] Heute auf einer Woche ohne Plan (z. B. nächste Woche): Thalia mit Flagge neben „KW… ist noch leer“ und ein Satz von ihr.
+- [ ] Tag abschließen → „Abschließen“: darunter „Dein Tag ist abgeschlossen.“ (guter Tag: Flagge hebt sich kurz). Mit „Bewegung reduzieren“ ohne Bewegung.
+- [ ] Woche abschließen: über der Wochenreflexion „Was war diese Woche möglich?“
+- [ ] Einstellungen → Darstellung → Thalia → „Ruhig“: alle Figuren und Buddy-Sätze weg, alles funktioniert wie vorher. Zurück auf „Kompakt“.
+- [ ] VoiceOver: die Figur wird nicht vorgelesen, der Satz daneben schon.
+- [ ] Tagesabschluss bei einem nicht erreichten Messwert: „nicht erreicht · Ziel …“ statt „verfehlt“.
+
 ## v17 – Feinschliff (ab Version 1.16.0)
 
 Plan: [TASKS-v17.md](TASKS-v17.md).

@@ -142,15 +142,30 @@ private struct ThaliaCoachCard: View {
 
     @State private var isFolded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// v19: Thalia greets on the first card, on „Neu in Thalia“ and raises her flag on the last one.
+    @AppStorage(BuddyPresence.storageKey) private var presence: BuddyPresence = .compact
+
+    private var buddyPose: BuddyPose? {
+        guard presence.showsBuddy else { return nil }
+        switch step.id {
+        case "welcome", "whats-new": return .idle
+        case "finish": return .cheer
+        default: return nil
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: isMet ? "checkmark.circle.fill" : step.symbol)
-                    .font(.title2)
-                    .foregroundStyle(isMet ? Color.statusGreen : Brand.accent)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 30)
+                if let buddyPose {
+                    BuddyFigure(pose: buddyPose, size: 48, gesture: buddyPose == .cheer)
+                } else {
+                    Image(systemName: isMet ? "checkmark.circle.fill" : step.symbol)
+                        .font(.title2)
+                        .foregroundStyle(isMet ? Color.statusGreen : Brand.accent)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 30)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(isMet ? "Genau so!" : step.title)
                         .font(.headline)

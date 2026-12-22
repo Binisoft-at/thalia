@@ -2130,6 +2130,10 @@ final class AppModel {
             sheet = .dayInfo(today)
         case "close-day":
             sheet = .closeDay(today)
+        case "close-day-done":
+            // v19: the closing right after „Abschließen“ – Thalia confirms it (BuddyCard).
+            CloseDayForm.demoClosesOnAppear = true
+            sheet = .closeDay(today)
         case "close-week":
             tab = .week
             sidebar = .week

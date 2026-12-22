@@ -315,7 +315,7 @@ private struct TodayPager: View {
     @State private var bottomInset: CGFloat = 0
     /// v18: "Papier" on (`ThaliaCanvas`) – the pager's own background and its fade take the paper, else the grey
     /// above it would cover the canvas.
-    @AppStorage("appearance.paper") private var paper = false
+    @AppStorage("appearance.paper") private var paper = true
 
     /// v18: the pager's background – the paper when it is on, else the grouped background as before.
     private var canvasColor: Color {
@@ -830,7 +830,7 @@ struct FillRing: View {
     }
 
     private var tint: Color {
-        isComplete ? StatusTint(kind: .reached).color : Brand.accent
+        isComplete ? StatusTint(kind: .reached).color : Color.brandGold
     }
 
     /// v13: the excused ring stays a grey track.
@@ -4221,6 +4221,9 @@ struct ConditionalsSheet: View {
 struct NoPlanView: View {
     let week: WeekKey
     @Environment(AppModel.self) private var app
+    /// v19: Thalia beside the empty week (Einstellungen → Darstellung → Thalia).
+    @AppStorage(BuddyPresence.storageKey) private var presence: BuddyPresence = .compact
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The last week with a plan before this one, looked up once per week.
     @State private var sourceWeek: WeekKey?
 
@@ -4252,21 +4255,32 @@ struct NoPlanView: View {
         }
     }
 
-    /// The calendar, "KW52 ist noch leer" and what to do in one line.
+    /// The calendar, "KW52 ist noch leer" and what to do in one line. v19: Thalia with her flag instead of the
+    /// calendar and one sentence of hers (first week, after a pause, the next week) – the calendar again with „Ruhig“.
     private var head: some View {
         HStack(alignment: .top, spacing: Space.m) {
-            // v17: the calendar in the accent, its badge a step lighter.
-            Image(systemName: "calendar.badge.plus")
-                .font(.title2)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Brand.accent)
-                .accessibilityHidden(true)
+            if presence.showsBuddy {
+                BuddyFigure(pose: .idle, size: typeSize.isAccessibilitySize ? 48 : presence.cardFigure)
+            } else {
+                // v17: the calendar in the accent, its badge a step lighter.
+                Image(systemName: "calendar.badge.plus")
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Brand.accent)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text("\(week.label) ist noch leer")
                     .font(.displayTitle)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                if presence.showsBuddy {
+                    Text(BuddyText.emptyWeek(week: week, lastPlanned: sourceWeek))
+                        .font(.rowDetail)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("Plan aus ChatGPT einfügen – oder eine Woche wiederholen.")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)

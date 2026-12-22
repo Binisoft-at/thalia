@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 17
+    public static let version = 18
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v18 (v19 Buddy round): 50 cards in the full tour (welcome, 48 steps, finish) – 49 without `health-share`; the
+    /// step with `since: 18` (Thalia begleitet) makes up "Neu in Thalia" after 1.17.
     /// v17 (v18 round, Kv11): 49 cards in the full tour (welcome, 47 steps, finish) – 48 without `health-share`; the seventeen
     /// steps with `since: 17` make up "Neu in Thalia" after 1.16.
     /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
@@ -271,6 +273,11 @@ public enum ThaliaTour {
                 id: "paper", since: 17, symbol: "doc.plaintext", title: "Papier-Hintergrund",
                 body: "Einstellungen → Darstellung → „Papier-Hintergrund“ legt einen warmen, ruhigen Grund hinter alle Listen. Mit „Kontrast erhöhen“ in den iPhone-Einstellungen werden Bewertungen und Zielfarben kräftiger.",
                 macBody: "Einstellungen (⌘,) → Allgemein → „Papier-Hintergrund“ legt einen warmen, ruhigen Grund hinter alle Listen. Mit „Kontrast erhöhen“ in den Mac-Bedienungshilfen werden Bewertungen und Zielfarben kräftiger."
+            ),
+            TourStep(
+                id: "buddy", since: 18, symbol: "star", title: "Thalia begleitet",
+                body: "Thalia, der goldene Stern mit der Flagge, zeigt sich nur an Übergängen: bei einer leeren Woche, nach dem Abschließen eines Tages und in der Wochenreflexion – nie beim Erfassen. Einstellungen → Darstellung → Thalia: „Voll“, „Kompakt“ oder „Ruhig“ (ohne Figur, alle Funktionen bleiben).",
+                macBody: "Thalia, der goldene Stern mit der Flagge, zeigt sich nur an Übergängen: bei einer leeren Woche, nach dem Abschließen eines Tages und in der Wochenreflexion – nie beim Erfassen. Einstellungen (⌘,) → Allgemein → Thalia: „Voll“, „Kompakt“ oder „Ruhig“ (ohne Figur, alle Funktionen bleiben)."
             ),
             TourStep(
                 id: "connected-apps", since: 10, symbol: "arrow.left.arrow.right", title: "Verbundene Apps",

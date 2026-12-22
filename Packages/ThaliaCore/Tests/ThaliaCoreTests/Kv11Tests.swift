@@ -40,13 +40,13 @@ struct Kv11SpendingTests {
 @Suite("v18 tour 17")
 struct TourSeventeenTests {
     @Test func newSteps() {
-        #expect(ThaliaTour.version == 17)
+        #expect(ThaliaTour.version >= 17)
         let new = ["folded-rows", "quick-note", "last-value", "capture-now", "reminder-actions", "week-handoff", "goal-bars",
                    "review-mean", "day-books", "mac-desk", "quick-find", "handoff", "watch-next", "complications", "siri-mark", "widgets-gallery", "paper"]
         #expect(ThaliaTour.catalog.allSteps.filter { $0.since == 17 }.map(\.id) == new)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            #expect(catalog.steps(newerThan: 16).map(\.id) == ["whats-new"] + new + ["finish"])
+            #expect(catalog.steps(newerThan: 16).filter { $0.since <= 17 }.map(\.id) == ["whats-new"] + new + ["finish"])
         }
         let note = ThaliaTour.catalog.allSteps.first { $0.id == "quick-note" }
         #expect(note?.body.contains("„Notiz…“") == true && note?.macBody.contains("Rechtsklick") == true)

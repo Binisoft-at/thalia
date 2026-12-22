@@ -137,13 +137,16 @@ struct SettingsCaptureSources {
 /// settings window shows the same section in its tab „Allgemein“ (`MacSettingsView`).
 struct SettingsAppearanceSection: View {
     @Environment(AppModel.self) private var app
-    /// v18 "Papier & Tinte": the warm canvas behind the lists (`ThaliaCanvas`, `Color.paper`) – off by default.
-    @AppStorage("appearance.paper") private var paper = false
+    /// v18 "Papier & Tinte": the warm canvas behind the lists (`ThaliaCanvas`, `Color.paper`) – v19: on by default
+    /// (the Unison suite's warm background).
+    @AppStorage("appearance.paper") private var paper = true
 
     var body: some View {
         Section {
             GermanAppearancePicker()
             Toggle("Papier-Hintergrund", isOn: $paper)
+            // v19: how present Thalia, the buddy, is – Voll / Kompakt / Ruhig.
+            BuddyPresencePicker()
             #if os(macOS)
             Toggle("Thalia in der Menüleiste", isOn: Binding(
                 get: { app.menuBarEnabled },
@@ -153,7 +156,7 @@ struct SettingsAppearanceSection: View {
         } header: {
             SectionHeader("Darstellung")
         } footer: {
-            Text("Ein warmer, ruhiger Hintergrund statt Grau.")
+            Text("Ein warmer, ruhiger Hintergrund statt Grau. " + BuddyText.settingsFooter)
                 .foregroundStyle(Color.textSecondary)
         }
     }

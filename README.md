@@ -26,6 +26,11 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.18** ([docs/TASKS-v19.md](docs/TASKS-v19.md)) – the Unison Buddy design: Thalia, a golden star with a
+  coral flag, as the new app icon and as a calm companion at transitions only (an empty week, right after closing a
+  day, the week's reflection, the tour); gold/ocher accent instead of teal, blue for „im Plan“, the warm paper
+  background on by default, „nicht erreicht“ instead of „verfehlt“, and Einstellungen → Darstellung → Thalia
+  (Voll / Kompakt / Ruhig).
 - **New in 1.17** ([docs/TASKS-v18.md](docs/TASKS-v18.md)) – a note on anything by long press, the books being
   read under each reading item, Mac sidebar with today's categories and a tabbed Settings window, week table by
   keyboard (arrows, 1–4, N), reminders with buttons, background reading of Serena, Finn and Theo on iPhone, deep
