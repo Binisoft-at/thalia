@@ -26,6 +26,11 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.17** ([docs/TASKS-v18.md](docs/TASKS-v18.md)) – a note on anything by long press, the books being
+  read under each reading item, Mac sidebar with today's categories and a tabbed Settings window, week table by
+  keyboard (arrows, 1–4, N), reminders with buttons, background reading of Serena, Finn and Theo on iPhone, deep
+  links (`thalia://day/…`, `week/…`, `goal/…`), Siri („In Thalia abhaken“), watch „Als Nächstes“ with Double Tap and
+  three new complications, a „Tag abschließen“ control, Increase Contrast colours and a paper background.
 - Tour, hints, in-app explainers (scoring, power-hours, marks), Settings with iCloud status,
   "Wo deine Daten liegen", app log. German throughout.
 

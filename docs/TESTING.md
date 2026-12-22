@@ -902,3 +902,30 @@ Tor dort offen wäre.
   SYNC.md („Health teilen (nur TestFlight)“ und die Ausnahme in der Health-Zeile), TOUR.md (Zeile `health-share`).
 - [ ] (e) App-Review-Notiz: keine Gesundheitsdaten in iCloud.
 - [ ] Danach: `grep -rn HEALTHSHARE` findet nur noch die Bereinigung; `scripts/ci/local-check.sh` grün.
+
+## v18 (ab Version 1.17.0)
+
+**Kv11**
+- [ ] Heute: lange auf einen Punkt drücken → „Notiz…“ → Text → „Sichern“: die Notiz steht bei dem Punkt (ⓘ/Details). Dasselbe auf einem Messwert, einem Kategorie-Kopf, einem Ziel und einem Buch → unter „Abschluss und Notizen“ steht „Titel: …“.
+- [ ] Ein Lese-Punkt (z. B. „30 Min. lesen“) zeigt darunter alle laufenden Bücher mit Seite und Fortschritt; ein Tipp auf ein Buch → Seiten eintragen → „+N“ erscheint beim Buch.
+- [ ] Finn (nach Finns Auftrag): ein Bank-Import und eine Buchung ohne Kategorie erscheinen am selben Tag in Thalia unter „Ausgaben“; Finn → Einstellungen → Thalia zeigt „Zuletzt geschrieben“.
+
+**Mac**
+- [ ] Seitenleiste zeigt die Kategorien von heute; Klick öffnet die Seite. + gedrückt halten zeigt Power-Hours, Ausgabe, Messwert, Notiz, Lesen.
+- [ ] ⌘, öffnet Einstellungen mit Tabs. Ein Klick auf die Sync-Zeile unten links öffnet „Daten“.
+- [ ] Woche: in die Tabelle klicken, Pfeiltasten, 1–4, N (Notiz), ⌫, Esc.
+- [ ] Menüleiste: einen offenen Punkt direkt abhaken.
+
+**iPhone**
+- [ ] Erinnerung „Tagesabschluss“ lange drücken → „Tag abschließen“ öffnet den Abschluss.
+- [ ] iPhone-Einstellungen → Allgemein → Hintergrundaktualisierung an. Am nächsten Tag: Thalia → Einstellungen → Erfassen → Verbundene Apps zeigt „Im Hintergrund nachgesehen: …“.
+- [ ] Kontrollzentrum → „+ Steuerelement“ → Thalia „Tag abschließen“.
+- [ ] Sperrbildschirm: Widget „Woche“ (rechteckig und rund).
+- [ ] „Hey Siri, in Thalia abhaken“ fragt nach dem Punkt und hakt ihn ab.
+- [ ] Safari: `thalia://week/2026-W52` öffnet die Woche, `thalia://goal/3` Ziel 3.
+
+**Watch**
+- [ ] „Als Nächstes“: Tipp hakt ab, Doppeltippen hakt den obersten ab, „Widerrufen“.
+- [ ] + → „Wiederholen“ bucht die letzten Power-Hours; ein Messwert lässt sich mit der Krone einstellen.
+- [ ] Zifferblatt bearbeiten → Thalia: „Als Nächstes“, „Woche“, „Power-Hours“ – ein Tipp öffnet die passende Seite.
+
