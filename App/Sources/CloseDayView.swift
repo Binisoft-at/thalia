@@ -26,6 +26,9 @@ struct CloseDayForm: View {
     @Environment(AppModel.self) private var app
     @Environment(HealthService.self) private var health
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var answers: [String: String] = [:]
     /// The answers as last loaded or saved – typed text differs until it is saved (R14).
     @State private var loadedAnswers: [String: String] = [:]
@@ -53,6 +56,15 @@ struct CloseDayForm: View {
     @State private var lastJump: Date = .distantPast
 
     private var closed: Bool { context.isClosed(day) }
+
+    /// „Tag abschließen“ – on an iPhone „Abschluss“: next to ×, ⋯ and „Abschließen“ the long title was cut to
+    /// „Tag abschließ…“ (CI run 80); the card below names the day anyway.
+    private var navigationTitle: String {
+        #if os(iOS)
+        if sizeClass == .compact { return closed ? "Abgeschlossen" : "Abschluss" }
+        #endif
+        return closed ? "Tag abgeschlossen" : "Tag abschließen"
+    }
 
     /// v11 P5.17: a day that hasn't come yet (e.g. a link `close-day:<tomorrow>`) can't be closed.
     private var isFuture: Bool { day > app.today }
@@ -372,7 +384,7 @@ struct CloseDayForm: View {
         }
         .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(closed ? "Tag abgeschlossen" : "Tag abschließen")
+        .navigationTitle(navigationTitle)
         .inlineNavigationTitle()
         .onAppear {
             guard !loaded else { return }
