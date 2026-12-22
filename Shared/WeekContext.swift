@@ -171,6 +171,8 @@ struct WeekContext {
          measures: [MeasureDefinition], marks: [ItemMark], days: [PlanDay], entries: [MeasureEntry], health: [HealthValue],
          work: [WorkBlock], notes: [DayNote], overrides: [ScoreOverride], reflections: [Reflection], changes: [PlanChange] = [],
          settings: [AppSetting] = []) {
+        // v18 (perf): every build counts ("context builds" in the Mac debug log's perf line).
+        PerfProbe.count("context builds")
         self.week = week
         self.today = today
         let weekString = week.string
@@ -383,14 +385,16 @@ struct WeekContext {
         records.measuresByCode[code]
     }
 
+    /// v18 (perf): through the context's indexes – the code's entries of the day and the day's blocks only, the same value.
     func dayValue(_ measure: MeasureDefinition, on day: DayKey) -> Double? {
         guard let record = self.record(measure) else { return nil }
-        return Measures.dayValue(record, on: day, entries: entryRecords, work: workRecords)
+        return Measures.dayValue(record, on: day, entries: entryLookup.recordsByCodeDay, work: dayLookup.workRecordsByDay)
     }
 
+    /// v18 (perf): through the entries by code – the same value.
     func weekValue(_ measure: MeasureDefinition) -> Double? {
         guard let record = self.record(measure) else { return nil }
-        return Measures.weekValue(record, days: week.days, entries: entryRecords, work: workRecords)
+        return Measures.weekValue(record, days: week.days, entries: entryLookup.recordsByCode, work: workRecords)
     }
 
     /// The mark a linked measurement suggests, when it differs from what's recorded.
@@ -407,29 +411,32 @@ struct WeekContext {
         records.measureRecordsByCode[code]
     }
 
-    /// A measure's day value (own > Health > reading list and connected apps, v10).
+    /// A measure's day value (own > Health > reading list and connected apps, v10). v18: through the indexes.
     func dayValue(_ record: MeasureRecord, on day: DayKey) -> Double? {
-        Measures.dayValue(record, on: day, entries: entryRecords, work: workRecords)
+        Measures.dayValue(record, on: day, entries: entryLookup.recordsByCodeDay, work: dayLookup.workRecordsByDay)
     }
 
     func info(_ day: DayKey) -> PlanDay? { days[day.string] }
     func isClosed(_ day: DayKey) -> Bool { info(day)?.isClosed ?? false }
     func dayType(_ day: DayKey) -> String { info(day)?.dayType ?? "" }
 
+    // v18 (perf): the lookups below go through indexes built once per context (`WeekRecords`); each bucket keeps the
+    // context's order, so they answer exactly as the scans did.
+
     func categories(of goal: AnnualGoal) -> [TrackCategory] {
-        categories.filter { $0.goalKey == goal.key }
+        structure.categoriesByGoal[goal.key]
     }
 
     func items(in category: TrackCategory) -> [PlanItem] {
-        items.filter { $0.categoryKey == category.key }
+        structure.itemsByCategory[category.key]
     }
 
     func goal(of category: TrackCategory) -> AnnualGoal? {
-        goals.first { $0.key == category.goalKey }
+        structure.goalsByKey.first(category.goalKey)
     }
 
     func category(_ key: String) -> TrackCategory? {
-        categories.first { $0.key == key }
+        structure.categoriesByKey.first(key)
     }
 
     /// Items that apply on a day (scheduled there, not left out on a free day); optional ones included.
@@ -437,11 +444,12 @@ struct WeekContext {
         items.filter { applies($0, on: day) }
     }
 
-    func work(on day: DayKey) -> [WorkBlock] { work.filter { $0.dayKey == day.string } }
-    func notes(on day: DayKey) -> [DayNote] { notes.filter { $0.dayKey == day.string } }
+    func work(on day: DayKey) -> [WorkBlock] { dayLookup.workByDay[day.string] }
+    func notes(on day: DayKey) -> [DayNote] { dayLookup.notesByDay[day.string] }
 
     func workTotals(on day: DayKey? = nil) -> WorkTotals {
-        WorkTotals(day.map { d in workRecords.filter { $0.day == d } } ?? workRecords)
+        guard let day else { return WorkTotals(workRecords) }
+        return WorkTotals(dayLookup.workRecordsByDay[day])
     }
 
     func reflection(scope: String, field: String) -> String {
@@ -469,7 +477,11 @@ struct WeekContext {
     /// Weekly progress of an item with a quota ("2 von 3"). Marks on sick or holiday days don't count (v8).
     func quotaProgress(_ item: PlanItem) -> (done: Int, target: Int)? {
         guard let target = item.schedule.weeklyTarget else { return nil }
-        let done = week.days.filter { mark(item, on: $0) == .done || mark(item, on: $0) == .partial }.count
+        // v18 (perf): the mark read once per day.
+        let done: Int = week.days.filter { day in
+            let marked: Mark? = mark(item, on: day)
+            return marked == .done || marked == .partial
+        }.count
         return (done, target)
     }
 
@@ -652,7 +664,8 @@ struct WeekContext {
     /// R5: exactly the blank required items of a day (`WeekData.isOpenRequired`), in plan order –
     /// as many as the ring counts (`score.days[day]?.blank`).
     func openToDo(on day: DayKey) -> [PlanItem] {
-        let scored = Set(categories.map(\.key))
+        // v18 (perf): the categories' keys from the index (the same set, not built anew per call).
+        let scored: EntryIndex<String, TrackCategory> = structure.categoriesByKey
         return items.filter { item in
             guard scored.contains(item.categoryKey), let record = self.record(item) else { return false }
             return data.isOpenRequired(record, on: day)
@@ -711,7 +724,7 @@ struct WeekContext {
 
     /// The day's spendings, newest first.
     func expenseEntries(_ measure: MeasureDefinition, on day: DayKey) -> [MeasureEntry] {
-        entries.filter { $0.code == measure.code && $0.dayKey == day.string }.sorted { $0.recordedAt > $1.recordedAt }
+        entryLookup.entriesByCodeDay[ModelCodeDay(code: measure.code, dayKey: day.string)].sorted { $0.recordedAt > $1.recordedAt }
     }
 
     /// What earlier spendings were for (one-tap suggestions).
@@ -819,7 +832,7 @@ extension WeekContext {
             let tempo: Pace = pace(for: measure)
                 ?? Pace(done: value, target: target.scaleMax, days: measure.days, week: week, today: today, excused: data.excusedDays,
                         weekOver: over)
-            let linked = items.first { $0.measureCode == measure.code && $0.schedule == .progress }
+            let linked: PlanItem? = structure.itemsByMeasure[measure.code].first { $0.schedule == .progress }
             var line = WeeklyTarget(measure: measure, item: linked, value: value, target: target, pace: tempo,
                                     unit: record.isWork ? "PH" : Units.display(measure.unit), fullTarget: full)
             line.share = targetShare(record)
@@ -877,9 +890,9 @@ extension WeekContext {
     func sharedHealthValue(_ measure: MeasureDefinition, on day: DayKey) -> Double? {
         // HEALTHSHARE
         guard healthShare.covers(day), let value = healthShare.counted(code: measure.code, day: day) else { return nil }
-        let key: String = day.string
-        if entries.contains(where: { $0.code == measure.code && $0.dayKey == key }) { return nil }
-        if health.contains(where: { $0.code == measure.code && $0.dayKey == key }) { return nil }
+        let key = ModelCodeDay(code: measure.code, dayKey: day.string)
+        if entryLookup.entriesByCodeDay.contains(key) { return nil }
+        if entryLookup.healthByCodeDay.contains(key) { return nil }
         return value
     }
 
@@ -1032,7 +1045,7 @@ extension WeekContext {
         guard !line.id.isEmpty else { return false }
         switch line.kind {
         case .category: return category(line.id) != nil
-        case .goal: return goals.contains { $0.key == line.id }
+        case .goal: return structure.goalsByKey.contains(line.id)
         }
     }
 
@@ -1057,7 +1070,7 @@ extension WeekContext {
 
     /// The goal of an id ("5"), if the app has it.
     func goal(key: String) -> AnnualGoal? {
-        goals.first { $0.key == key }
+        structure.goalsByKey.first(key)
     }
 }
 
@@ -1076,6 +1089,10 @@ final class WeekRecords: @unchecked Sendable {
     private var progressValue: [ListProgress]?
     private var scoresValue: [GoalTrack.Week]?
     private var recentInboxValue: [ExchangeDayFile]?
+    // v18 (perf): the context's lookups, built on first use.
+    private var structureValue: WeekStructureIndex?
+    private var dayLookupValue: WeekDayIndex?
+    private var entryLookupValue: WeekEntryIndex?
 
     /// v11 P2.12: the records `WeekContext.init` built, kept for its helpers – per `PlanItem` /
     /// `MeasureDefinition` instance (a duplicate copy must not get another copy's record), measures also by
@@ -1099,6 +1116,13 @@ final class WeekRecords: @unchecked Sendable {
         value = made
         return made
     }
+
+    /// v18 (perf): goals, categories and items by key, built once (`make` must not read these records).
+    func structure(_ make: () -> WeekStructureIndex) -> WeekStructureIndex { cached(&structureValue, make) }
+    /// v18 (perf): work blocks, notes and work records by day, built once.
+    func dayLookup(_ make: () -> WeekDayIndex) -> WeekDayIndex { cached(&dayLookupValue, make) }
+    /// v18 (perf): entries by code and day, built once.
+    func entryLookup(_ make: () -> WeekEntryIndex) -> WeekEntryIndex { cached(&entryLookupValue, make) }
 
     var segments: Segments {
         cached(&segmentsValue) { Segments.resolve(SettingRecords.decode(GoalSegment.self, from: settings), period: period) }
@@ -1413,5 +1437,77 @@ extension WeekContext {
 extension WeekContext: Equatable {
     static func == (lhs: WeekContext, rhs: WeekContext) -> Bool {
         lhs.records === rhs.records
+    }
+}
+
+// MARK: v18 – lookups built once per context (perf)
+
+/// v18 (perf): a measurement entry's or Health value's code and day as stored ("protein", "2026-11-02").
+struct ModelCodeDay: Hashable {
+    let code: String
+    let dayKey: String
+}
+
+/// v18 (perf): goals, categories and items by key – built on first use, once per context (`WeekRecords.structure`).
+/// Each bucket keeps the context's order, so a helper answers exactly as its scan over the sorted lists did.
+struct WeekStructureIndex {
+    let goalsByKey: EntryIndex<String, AnnualGoal>
+    let categoriesByKey: EntryIndex<String, TrackCategory>
+    let categoriesByGoal: EntryIndex<String, TrackCategory>
+    let itemsByCategory: EntryIndex<String, PlanItem>
+    let itemsByMeasure: EntryIndex<String, PlanItem>
+
+    init(goals: [AnnualGoal], categories: [TrackCategory], items: [PlanItem]) {
+        goalsByKey = EntryIndex(goals) { $0.key }
+        categoriesByKey = EntryIndex(categories) { $0.key }
+        categoriesByGoal = EntryIndex(categories) { $0.goalKey }
+        itemsByCategory = EntryIndex(items) { $0.categoryKey }
+        itemsByMeasure = EntryIndex(items) { $0.measureCode }
+    }
+}
+
+/// v18 (perf): the week's work blocks, notes and work records by day (`WeekRecords.dayLookup`), in the context's order.
+struct WeekDayIndex {
+    let workByDay: EntryIndex<String, WorkBlock>
+    let notesByDay: EntryIndex<String, DayNote>
+    let workRecordsByDay: EntryIndex<DayKey, WorkRecord>
+
+    init(work: [WorkBlock], notes: [DayNote], workRecords: [WorkRecord]) {
+        workByDay = EntryIndex(work) { $0.dayKey }
+        notesByDay = EntryIndex(notes) { $0.dayKey }
+        workRecordsByDay = EntryIndex(workRecords) { $0.day }
+    }
+}
+
+/// v18 (perf): the entries that count by code and day and by code, the own entries and Health values by code and day
+/// (`WeekRecords.entryLookup`), in the context's order.
+struct WeekEntryIndex {
+    let recordsByCodeDay: EntryIndex<CodeDay, EntryRecord>
+    let recordsByCode: EntryIndex<String, EntryRecord>
+    let entriesByCodeDay: EntryIndex<ModelCodeDay, MeasureEntry>
+    let healthByCodeDay: EntryIndex<ModelCodeDay, HealthValue>
+
+    init(records: [EntryRecord], entries: [MeasureEntry], health: [HealthValue]) {
+        recordsByCodeDay = EntryIndex(records) { CodeDay(code: $0.code, day: $0.day) }
+        recordsByCode = EntryIndex(records) { $0.code }
+        entriesByCodeDay = EntryIndex(entries) { ModelCodeDay(code: $0.code, dayKey: $0.dayKey) }
+        healthByCodeDay = EntryIndex(health) { ModelCodeDay(code: $0.code, dayKey: $0.dayKey) }
+    }
+}
+
+extension WeekContext {
+    /// v18 (perf): goals, categories and items by key (built on first use).
+    fileprivate var structure: WeekStructureIndex {
+        records.structure { WeekStructureIndex(goals: goals, categories: categories, items: items) }
+    }
+
+    /// v18 (perf): work blocks, notes and work records by day (built on first use).
+    fileprivate var dayLookup: WeekDayIndex {
+        records.dayLookup { WeekDayIndex(work: work, notes: notes, workRecords: workRecords) }
+    }
+
+    /// v18 (perf): the entries by code and day (built on first use).
+    fileprivate var entryLookup: WeekEntryIndex {
+        records.entryLookup { WeekEntryIndex(records: entryRecords, entries: entries, health: health) }
     }
 }

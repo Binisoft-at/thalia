@@ -13,11 +13,13 @@ struct TourView: View {
 
     @State private var sandbox: AppModel?
     @State private var health = HealthService()
+    /// v18: the step to open first – where a paused tour goes on („Tour fortsetzen“), else `-TourStep`.
+    @State private var startID: String?
 
     var body: some View {
         Group {
             if let sandbox {
-                PracticePage(steps: steps, startAt: host.launch.tourStep, onFinish: onFinish)
+                PracticePage(steps: steps, startAt: startID, onFinish: onFinish, onStop: stopped)
                     .environment(sandbox)
                     .environment(health)
                     .modelContainer(sandbox.container)
@@ -28,11 +30,23 @@ struct TourView: View {
         }
         .onAppear {
             guard sandbox == nil else { return }
+            startID = TourView.firstStepID(steps: steps, startAt: host.tour?.startAt ?? 0) ?? host.launch.tourStep
             let model = AppModel(container: Persistence.practiceStore(), mode: .demo, isSandbox: true)
             sandbox = model
             host.tourModel = model
         }
         .onDisappear { host.tourModel = nil }
+    }
+
+    /// v18: × before the last step (the step's id) or the end of the tour (nil) – the real app keeps or forgets the step.
+    private func stopped(_ stepID: String?) {
+        host.tourStopped(at: stepID)
+    }
+
+    /// v18: the id of the step at `startAt`; nil for the first step or an index outside the tour.
+    static func firstStepID(steps: [TourStep<ThaliaTourSnapshot>], startAt: Int) -> String? {
+        guard startAt > 0, steps.indices.contains(startAt) else { return nil }
+        return steps[startAt].id
     }
 }
 
@@ -40,6 +54,8 @@ private struct PracticePage: View {
     let steps: [TourStep<ThaliaTourSnapshot>]
     let startAt: String?
     let onFinish: () -> Void
+    /// v18: called right before `onFinish` – the paused step's id, or nil once the tour is done.
+    let onStop: (String?) -> Void
 
     @Environment(AppModel.self) private var app
     @Query private var marks: [ItemMark]
@@ -51,7 +67,7 @@ private struct PracticePage: View {
         NavigationStack {
             // Inside the stack, so the coach sits below the navigation bar and + stays reachable.
             TodayView()
-                .thaliaCoach(steps: steps, snapshot: snapshot, startAt: startAt, onClose: onFinish, show: showcase)
+                .thaliaCoach(steps: steps, snapshot: snapshot, startAt: startAt, onClose: onFinish, onStop: onStop, show: showcase)
                 #if os(iOS)
                 .safeAreaInset(edge: .bottom) {
                     // The real app has + in the tab bar's accessory; the practice page brings its own.
@@ -198,6 +214,8 @@ private struct ThaliaCoachModifier: ViewModifier {
     let snapshot: ThaliaTourSnapshot
     let startAt: String?
     let onClose: () -> Void
+    /// v18: × before the last step passes that step's id (the tour pauses), the end of the tour nil.
+    let onStop: (String?) -> Void
     /// v10: the "Ansehen" action of a card (by step id), nil for most.
     let show: (String) -> (() -> Void)?
 
@@ -211,7 +229,7 @@ private struct ThaliaCoachModifier: ViewModifier {
                     ThaliaCoachCard(
                         step: step, index: progress.index, count: progress.steps.count, isMet: progress.isMet,
                         primaryTitle: title(progress), primaryIsProminent: progress.primaryIsProminent,
-                        onBack: progress.isFirst ? nil : { goBack() }, onNext: { advance() }, onClose: onClose,
+                        onBack: progress.isFirst ? nil : { goBack() }, onNext: { advance() }, onClose: { close() },
                         onShow: show(step.id)
                     )
                 }
@@ -248,8 +266,19 @@ private struct ThaliaCoachModifier: ViewModifier {
         if current.next(at: latest ?? snapshot) {
             withAnimation(.snappy) { progress = current }
         } else {
+            onStop(nil)
             onClose()
         }
+    }
+
+    /// v18: × – before the last step the tour pauses there („Tour fortsetzen“ in Einstellungen); on the last one it is done.
+    private func close() {
+        if let current = progress, !current.isLast, let step = current.step {
+            onStop(step.id)
+        } else {
+            onStop(nil)
+        }
+        onClose()
     }
 
     private func goBack() {
@@ -261,7 +290,9 @@ private struct ThaliaCoachModifier: ViewModifier {
 
 extension View {
     func thaliaCoach(steps: [TourStep<ThaliaTourSnapshot>], snapshot: ThaliaTourSnapshot, startAt: String?,
-                     onClose: @escaping () -> Void, show: @escaping (String) -> (() -> Void)? = { _ in nil }) -> some View {
-        modifier(ThaliaCoachModifier(steps: steps, snapshot: snapshot, startAt: startAt, onClose: onClose, show: show))
+                     onClose: @escaping () -> Void, onStop: @escaping (String?) -> Void = { _ in },
+                     show: @escaping (String) -> (() -> Void)? = { _ in nil }) -> some View {
+        modifier(ThaliaCoachModifier(steps: steps, snapshot: snapshot, startAt: startAt, onClose: onClose, onStop: onStop,
+                                     show: show))
     }
 }

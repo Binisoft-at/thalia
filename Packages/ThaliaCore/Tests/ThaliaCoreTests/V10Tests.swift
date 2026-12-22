@@ -529,7 +529,7 @@ struct V10ExchangeFormatTests {
         #expect(ExchangeMetric.named("kcal")?.agg == .sum && ExchangeMetric.named("body_weight_kg")?.agg == .last)
         #expect(ExchangeMetric.table.map(\.id) == ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "net_worth", "savings_rate", "body_weight_kg",
                                                   "account_balance", "mindful_min", "training_min", "cardio_min",
-                                                  "sleep_h", "bedtime", "wake_time", "sleep_quality"],
+                                                  "sleep_h", "bedtime", "wake_time", "sleep_quality", "budget_left"],
                 "v11 §1.5: account_balance; v13: the minutes; v18: sleep")
     }
 }

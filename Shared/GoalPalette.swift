@@ -38,6 +38,19 @@ enum GoalPalette {
 
     /// A calm surface in a goal's colour (category head, chips, badges).
     static func soft(goal key: String) -> Color { color(goal: key).soft() }
+
+    /// v18: status text and symbols in green ("erreicht", „Alles erfasst“) where the app's status assets are missing
+    /// (the widgets): system green reaches only 2.2:1 on white – light #1E7D3A (5.2:1), dark #30D158.
+    static var statusGreenText: Color {
+        Color.adaptive(light: Color(red: 30.0 / 255.0, green: 125.0 / 255.0, blue: 58.0 / 255.0),
+                       dark: Color(red: 48.0 / 255.0, green: 209.0 / 255.0, blue: 88.0 / 255.0))
+    }
+
+    /// v18: status text in red (a missed limit) for the same places – light #C62828, dark #FF6B60.
+    static var statusRedText: Color {
+        Color.adaptive(light: Color(red: 198.0 / 255.0, green: 40.0 / 255.0, blue: 40.0 / 255.0),
+                       dark: Color(red: 255.0 / 255.0, green: 107.0 / 255.0, blue: 96.0 / 255.0))
+    }
 }
 
 extension Color {

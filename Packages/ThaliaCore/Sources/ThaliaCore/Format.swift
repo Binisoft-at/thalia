@@ -40,6 +40,14 @@ public enum Format {
         return score(value) + (outOf ? "/10" : "")
     }
 
+    /// v18: a score in a chart and on the Rückblick's head – always exactly one decimal, so neighbouring labels match:
+    /// 7 → "7,0", 6.85 → "6,9", 8.39 → "8,4", 10 → "10,0". "–" for a value that isn't finite (like `number`).
+    public static func chartScore(_ value: Double) -> String {
+        let text: String = number(value, decimals: 1)
+        guard value.isFinite, abs(value) < 1e15, !text.contains(",") else { return text }
+        return text + ",0"
+    }
+
     /// The CSV form: dot decimal, no grouping ("2.5", "150").
     public static func plain(_ value: Double) -> String {
         if value == value.rounded(), abs(value) < 1e15 { return String(Int(value)) }

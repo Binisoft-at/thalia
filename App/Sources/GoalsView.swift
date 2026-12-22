@@ -14,7 +14,10 @@ struct GoalsView: View {
             GoalsContent(context: context)
         }
         .navigationTitle("Ziele")
-        .toolbar { MainToolbar() }
+        // v18 (WP08): the toolbar is `GoalsContent`'s – on iPhone and iPad its one ⋯ holds the year's entries too.
+        // v18: the paper canvas when it is turned on; otherwise the grouped background as before.
+        .thaliaCanvas()
+        .background(Color.surfaceBackground)
     }
 }
 
@@ -22,6 +25,12 @@ struct GoalsContent: View {
     let context: WeekContext
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    /// v18 (WP08): compact width (iPhone) shows the goals as two columns of tiles.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// v18 (WP08): a tile zooms into its goal page.
+    @Namespace private var goalZoom
+    #endif
     /// Observed so the cards refresh when a week is closed or scored again (R11).
     @Query(filter: #Predicate<WeekPlan> { $0.deletedAt == nil }, sort: \WeekPlan.weekKey) private var plans: [WeekPlan]
 
@@ -39,6 +48,9 @@ struct GoalsContent: View {
     /// v12 (§1.4.5): the period rules (`plan.rule.`), live; their status is computed in a task.
     @Query private var ruleRecords: [AppSetting]
     @State private var ruleLines: [PeriodRuleLine] = []
+    /// v8: past weeks that were all sick or holiday days. v18 (WP08): computed in a task (`excusedKey`), no longer in
+    /// every body.
+    @State private var excusedWeeks: Set<WeekKey> = []
 
     init(context: WeekContext) {
         self.context = context
@@ -54,8 +66,9 @@ struct GoalsContent: View {
             page(table, excused: excused, scores: scores)
         }
         .task(id: PeriodRuleBoard.key(rules, context: context, tick: app.syncTick)) { loadRuleLines(rules) }
-        .background(Color.groupedBackground)
-        .screenSubtitle(GoalsContent.subtitle(context))
+        .task(id: excusedKey) { loadExcusedWeeks() }
+        .goalsTitleLine(GoalsContent.subtitle(context), shown: showsSecondTitleLine)
+        .toolbar { goalsToolbar }
         .navigationDestination(isPresented: $showsReadingList) { ReadingListView() }
         .navigationDestination(isPresented: $showsGoalSettings) { GoalYearSettingsView() }
         .navigationDestination(item: $launchGoal) { key in GoalDetailView(goalKey: key) }
@@ -74,6 +87,39 @@ struct GoalsContent: View {
         let week: String = "Woche \(max(1, period.weekNumber(of: context.week))) von \(period.totalWeeks)"
         guard context.segments.hasSeveral, let segment = context.currentSegment else { return week }
         return "\(week) · \(segment.title)"
+    }
+
+    /// v18 (WP08): the iPhone drops the second title line – the year card's head already says "Woche 29 von 53".
+    /// iPad (wide) and the Mac keep it.
+    private var showsSecondTitleLine: Bool {
+        #if os(iOS)
+        return sizeClass != .compact
+        #else
+        return true
+        #endif
+    }
+
+    /// v18 (WP08, "Ein ⋯ pro Bildschirm, immer ganz außen"): on iPhone and iPad one ⋯ – the year's entries, then the
+    /// data menu (`MoreMenuDataItems`). In the practice the year's entries stay (they work on the practice week, as
+    /// the year card's menu did); the data entries are left out there, like in `MainToolbar` and Heute's ⋯. The Mac
+    /// keeps `MainToolbar` and the year card's own menu.
+    @ToolbarContentBuilder
+    private var goalsToolbar: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                yearMenuItems
+                if !app.isSandbox {
+                    Divider()
+                    MoreMenuDataItems()
+                }
+            } label: {
+                Label("Mehr", systemImage: "ellipsis")
+            }
+        }
+        #else
+        MainToolbar()
+        #endif
     }
 
     /// v11 P7.10: the closed weeks' goal scores, once per body from the observed plans (newest copy per week, up to
@@ -103,10 +149,13 @@ struct GoalsContent: View {
             VStack(alignment: .leading, spacing: 16) {
                 yearCard
                 if context.goals.isEmpty {
-                    EmptyStateView(title: "Noch keine Jahresziele",
-                                   message: "Richte deine Jahresziele und Kategorien aus der Übergabe ein – oder importiere sie mit dem Wochenplan.",
-                                   symbol: "target", createTitle: "Meine Struktur einrichten",
-                                   onCreate: { app.store.seedStructure() }, onImport: { app.sheet = .importPlan(prompt: true) })
+                    // v18 (WP08): Thalia's own empty state, German throughout (the kit's said "Import my data").
+                    ThaliaEmptyState(symbol: "target", title: "Noch keine Jahresziele",
+                                     message: "Richte deine Struktur ein oder importiere einen Wochenplan.",
+                                     primaryTitle: "Meine Struktur einrichten",
+                                     primary: { _ = app.store.seedStructure() },
+                                     secondaryTitle: "Wochenplan importieren",
+                                     secondary: { app.sheet = .importPlan(prompt: true) })
                 } else {
                     if !context.listItems.isEmpty {
                         // v10 (§1.3.4): the books being read – a tap enters the progress.
@@ -126,28 +175,90 @@ struct GoalsContent: View {
         }
     }
 
-    /// The goal cards – read only, each opens its goal page.
+    /// The goals – read only, each opens its goal page. v18 (WP08): on the iPhone two columns of tiles that zoom into
+    /// their goal; iPad (wide) and the Mac keep the cards.
+    @ViewBuilder
     private func goalGrid(_ table: ResultProgressTable, excused: Set<WeekKey>, scores: [String: [WeekScorePoint]]) -> some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            tileGrid(excused: excused, scores: scores)
+        } else {
+            cardGrid(table, excused: excused, scores: scores)
+        }
+        #else
+        cardGrid(table, excused: excused, scores: scores)
+        #endif
+    }
+
+    /// The goal cards (iPad wide, Mac).
+    private func cardGrid(_ table: ResultProgressTable, excused: Set<WeekKey>, scores: [String: [WeekScorePoint]]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
             ForEach(context.goals) { goal in
-                NavigationLink {
-                    GoalDetailView(goalKey: goal.key)
-                } label: {
-                    GoalCard(goal: goal, context: context, history: history(for: goal.key, excused: excused, closed: scores[goal.key] ?? []),
-                             recentAverage: recentAverage(for: goal.key, closed: scores[goal.key] ?? []), resultLine: table.cardLine(goal),
-                             measureTitles: measureTitles(goal), ruleLines: goalRuleLines(goal))
-                }
-                // v16: a big card gives only a little under the finger.
-                .buttonStyle(.thaliaPress(scale: 0.98))
-                // v17: cards settle in as they scroll in from an edge, following the finger (not with "Bewegung
-                // reduzieren").
-                .scrollTransition { [reduceMotion] content, phase in
-                    content
-                        .opacity(reduceMotion ? 1 : 1 - 0.25 * abs(phase.value))
-                        .scaleEffect(reduceMotion ? 1 : 1 - 0.03 * abs(phase.value))
-                }
+                cardLink(goal, table: table, excused: excused, scores: scores)
             }
         }
+    }
+
+    private func cardLink(_ goal: AnnualGoal, table: ResultProgressTable, excused: Set<WeekKey>,
+                          scores: [String: [WeekScorePoint]]) -> some View {
+        let closed: [WeekScorePoint] = scores[goal.key] ?? []
+        return NavigationLink {
+            GoalDetailView(goalKey: goal.key)
+        } label: {
+            GoalCard(goal: goal, context: context, history: history(for: goal.key, excused: excused, closed: closed),
+                     recentAverage: recentAverage(for: goal.key, closed: closed), resultLine: table.cardLine(goal),
+                     measureTitles: measureTitles(goal), ruleLines: goalRuleLines(goal))
+        }
+        // v16: a big card gives only a little under the finger. v18 (WP08): on the Mac it answers the pointer.
+        .buttonStyle(.thaliaPress(scale: PressScale.wide, corner: Radius.card))
+        #if os(iOS)
+        // The long-press preview keeps the card's round corners (as the week's hero does).
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        #endif
+        .contextMenu { goalMenu(goal) }
+        .goalsScrollSettle(reduceMotion)
+    }
+
+    #if os(iOS)
+    /// v18 (WP08): the iPhone's two columns of goal tiles (the cards were about 370 pt each).
+    private func tileGrid(excused: Set<WeekKey>, scores: [String: [WeekScorePoint]]) -> some View {
+        let columns: [GridItem] = [GridItem(.flexible(), spacing: 12, alignment: .top),
+                                   GridItem(.flexible(), spacing: 12, alignment: .top)]
+        return LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(context.goals) { goal in
+                tileLink(goal, excused: excused, scores: scores)
+            }
+        }
+    }
+
+    /// A tile opens the same goal page as a card, zooming out of the tile.
+    private func tileLink(_ goal: AnnualGoal, excused: Set<WeekKey>, scores: [String: [WeekScorePoint]]) -> some View {
+        let closed: [WeekScorePoint] = scores[goal.key] ?? []
+        return NavigationLink {
+            GoalDetailView(goalKey: goal.key)
+                .navigationTransition(.zoom(sourceID: goal.key, in: goalZoom))
+        } label: {
+            GoalGridTile(goal: goal, context: context, history: history(for: goal.key, excused: excused, closed: closed),
+                         recentAverage: recentAverage(for: goal.key, closed: closed))
+                .matchedTransitionSource(id: goal.key, in: goalZoom)
+        }
+        .buttonStyle(.thaliaPress(scale: PressScale.regular, corner: Radius.card))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .contextMenu { goalMenu(goal) }
+        .goalsScrollSettle(reduceMotion)
+    }
+    #endif
+
+    /// v18 (WP08): a long press (on the Mac a right click) on a goal – enter something for it: its first result that
+    /// takes entries, else the sheet lets you choose.
+    @ViewBuilder
+    private func goalMenu(_ goal: AnnualGoal) -> some View {
+        Button("Jahresziel eintragen…", systemImage: "plus") {
+            let result: GoalResult? = context.results(of: goal).first { ResultTexts.takesEntries($0) }
+            app.sheet = .goalEntry(app.captureDay, resultID: result?.id)
+        }
+        // Kv11: a quick note on every goal – a day note "Titel: …".
+        Button("Notiz…", systemImage: "note.text") { app.sheet = .quickNote(.topic(title: goal.title, day: app.captureDay)) }
     }
 
     /// v12 (§1.4.5): the period rules of the goal's categories.
@@ -201,16 +312,27 @@ struct GoalsContent: View {
     }
 
     /// v8: past weeks (last half year – the cards show 12 points) that were all sick or holiday days
-    /// (no score on purpose), once per render.
+    /// (no score on purpose).
     /// v11 P7.10: the candidates come from the observed plans (the rule of `TrackerStore.excusedWeeks`), so the body
     /// no longer fetches all weeks; only an unscored week in the window is read to see whether it was excused.
-    private var excusedWeeks: Set<WeekKey> {
-        guard !plans.isEmpty else { return [] }
+    /// v18 (WP08): in a task – again when the week, the day, the plans, a closed score or another device's data change
+    /// (`excusedKey`), and each time the page appears.
+    private func loadExcusedWeeks() {
+        guard !plans.isEmpty else {
+            excusedWeeks = []
+            return
+        }
         let store: TrackerStore = app.store
         let today: DayKey = app.today
-        return GoalsContent.excusedWeeks(plans, from: context.week.adding(weeks: -26), through: context.week.adding(weeks: -1)) { week in
+        excusedWeeks = GoalsContent.excusedWeeks(plans, from: context.week.adding(weeks: -26), through: context.week.adding(weeks: -1)) { week in
             store.weekContext(for: week, today: today, goalYear: false).score.isExcused
         }
+    }
+
+    /// What the excused weeks depend on: the week, today, the plans and how many of them have a score, iCloud imports.
+    private var excusedKey: String {
+        let scored: Int = plans.filter { $0.historyScore != nil }.count
+        return "\(context.week.string)|\(app.today.string)|\(plans.count)|\(scored)|\(app.syncTick)"
     }
 
     /// The weeks from `first` through `last` whose newest plan has no score and that `isExcused` says were all sick or
@@ -271,6 +393,11 @@ struct GoalsContent: View {
         return VStack(alignment: .leading, spacing: Space.m) {
             yearHead(weekNumber)
             yearProgress
+            if !context.goals.isEmpty {
+                // v18 (WP08): every goal's week at a glance, right under the year bar (was at the foot of the page).
+                GoalBars(scores: context.goals.map { context.score.goalWeek[$0.key]?.score }, height: 36,
+                         keys: context.goals.map(\.key))
+            }
             reviewLine(weeksToReview)
             if (0...3).contains(weeksToReview) {
                 // R95: from three weeks before the review week until its end.
@@ -292,7 +419,8 @@ struct GoalsContent: View {
         .thaliaCard()
     }
 
-    /// "Woche 27 von 53" over "1. Juni 2026 – 31. Mai 2027" (one line, never broken), "•••" top right.
+    /// "Woche 27 von 53" over "1. Juni 2026 – 31. Mai 2027" (one line, never broken), "•••" top right on the Mac
+    /// (v18: iPhone and iPad have these entries in the title bar's ⋯).
     private func yearHead(_ weekNumber: Int) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xxs) {
@@ -307,7 +435,9 @@ struct GoalsContent: View {
                     .minimumScaleFactor(0.8)
             }
             Spacer(minLength: Space.s)
+            #if os(macOS)
             yearMenu
+            #endif
         }
     }
 
@@ -370,7 +500,8 @@ struct GoalsContent: View {
         return start + " – " + end
     }
 
-    /// v13: title, one calm sentence, the week's coverage as a line of its own, the bars, the explainer link.
+    /// v13: title, one calm sentence, the week's coverage as a line of its own, the explainer link. v18 (WP08): the
+    /// bars moved up into the year card.
     private var weightingCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             Label("Gleich gewichtet", systemImage: "scalemass")
@@ -385,8 +516,6 @@ struct GoalsContent: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            GoalBars(scores: context.goals.map { context.score.goalWeek[$0.key]?.score }, height: 48,
-                     keys: context.goals.map(\.key))
             Button("Wie wird gerechnet?") { app.sheet = .explainer(.scoring) }
                 .font(.rowDetail)
                 .buttonStyle(.borderless)
@@ -396,16 +525,24 @@ struct GoalsContent: View {
     }
 
     /// v10: "Neuen Abschnitt beginnen…" (§1.4.2), the capture options for results and reading, the reading
-    /// list and the goal settings – from the year card.
+    /// list and the goal settings. v18 (WP08): in the title bar's ⋯ on iPhone and iPad, in the year card's menu on
+    /// the Mac.
+    @ViewBuilder
+    private var yearMenuItems: some View {
+        Button("Jahresziel eintragen…", systemImage: "trophy") { sheet = .entry(app.captureDay) }
+        Button("Lesen…", systemImage: "bookmark") { sheet = .reading(app.captureDay) }
+        Divider()
+        Button("Leseliste", systemImage: "books.vertical") { showsReadingList = true }
+        Button("Jahresziele bearbeiten", systemImage: "pencil") { showsGoalSettings = true }
+        Divider()
+        Button("Neuen Abschnitt beginnen…", systemImage: "flag.2.crossed") { sheet = .segment }
+    }
+
+    #if os(macOS)
+    /// The year card's menu (the Mac).
     private var yearMenu: some View {
         Menu {
-            Button("Jahresziel eintragen…", systemImage: "trophy") { sheet = .entry(app.captureDay) }
-            Button("Lesen…", systemImage: "bookmark") { sheet = .reading(app.captureDay) }
-            Divider()
-            Button("Leseliste", systemImage: "books.vertical") { showsReadingList = true }
-            Button("Jahresziele bearbeiten", systemImage: "pencil") { showsGoalSettings = true }
-            Divider()
-            Button("Neuen Abschnitt beginnen…", systemImage: "flag.2.crossed") { sheet = .segment }
+            yearMenuItems
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.title3)
@@ -416,6 +553,30 @@ struct GoalsContent: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("Jahresziele – mehr")
+    }
+    #endif
+}
+
+private extension View {
+    /// v18 (WP08): the screen's second title line (`screenSubtitle`) – or, where it is left out (iPhone), only the
+    /// inline title as before.
+    @ViewBuilder
+    func goalsTitleLine(_ text: String, shown: Bool) -> some View {
+        if shown {
+            screenSubtitle(text)
+        } else {
+            inlineNavigationTitle()
+        }
+    }
+
+    /// v17: cards and tiles settle in as they scroll in from an edge, following the finger (not with "Bewegung
+    /// reduzieren").
+    func goalsScrollSettle(_ reduceMotion: Bool) -> some View {
+        scrollTransition { content, phase in
+            content
+                .opacity(reduceMotion ? 1 : 1 - 0.25 * abs(phase.value))
+                .scaleEffect(reduceMotion ? 1 : 1 - 0.03 * abs(phase.value))
+        }
     }
 }
 
@@ -516,7 +677,7 @@ struct GoalCard: View {
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(.rowMeta.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
     }
@@ -630,7 +791,7 @@ struct MeasureChips: View {
 
     private func chip(_ text: String) -> some View {
         Text(text)
-            .font(.caption2.weight(.medium))
+            .font(.badgeLabel)
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
@@ -645,6 +806,10 @@ struct MeasureChips: View {
 struct GoalScoreSparkline: View {
     let points: [ScorePoint]
     let tint: Color
+    /// v18 (WP08): 58 pt on a card, 28 pt on the iPhone's goal tile.
+    var height: CGFloat = 58
+    /// v18 (WP08): the week numbers under the line – off on the small tile, where they would crowd the line.
+    var showsWeekAxis = true
 
     private var scored: [ScorePoint] { points.filter { !$0.isExcused } }
     private var excused: [ScorePoint] { points.filter(\.isExcused) }
@@ -718,10 +883,11 @@ struct GoalScoreSparkline: View {
                 AxisValueLabel {
                     if let label = value.as(String.self) { Text(GoalScoreSparkline.axisWeek(label)) }
                 }
-                .font(.caption2)
+                .font(.hint)
             }
         }
-        .frame(height: 58)
+        .chartXAxis(showsWeekAxis ? Visibility.automatic : Visibility.hidden)
+        .frame(height: height)
         .accessibilityLabel(spokenText)
     }
 
@@ -834,6 +1000,8 @@ struct GoalDetailContent: View {
                     earlierSection
                 }
             }
+            // v18: the paper canvas when it is turned on (nothing changes otherwise).
+            .thaliaCanvas()
         }
         .task(id: context.measures.isEmpty) {
             fallbackMeasures = context.measures.isEmpty ? app.store.latestMeasureRecords(through: context.week) : []
@@ -848,7 +1016,9 @@ struct GoalDetailContent: View {
             ResultSheetContent(sheet: sheet)
                 .thaliaLocalSheet(app)
         }
-        .navigationTitle("\(goal.key) \(goal.title)")
+        // v18 (WP08): "Ziel 5" in the bar – "5 Bücher" read like "five books" and was cut off; the hero carries the
+        // name. Inline on iPhone and iPad (`inlineNavigationTitle`).
+        .navigationTitle("Ziel \(goal.key)")
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -926,7 +1096,7 @@ struct GoalDetailContent: View {
                 .foregroundStyle(GoalPalette.ink(goal: goal.key))
             Text(goal.title)
                 .font(.displayTitle)
-                .lineLimit(2)
+                .thaliaLineLimit(2)
                 .minimumScaleFactor(0.8)
             if context.goalIsGood(goal) == true {
                 Label("Diese Woche gut dabei – jede Kategorie ab 8", systemImage: "checkmark.seal")
@@ -1008,7 +1178,8 @@ struct GoalDetailContent: View {
                 KeyBadge(key: category.key)
                 Text(category.title)
                     .font(.sectionTitle)
-                    .foregroundStyle(.secondary)
+                    // v18: a list head dims `.secondary` once more – the plain secondary label colour instead.
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(2)
                 if context.isGood(category) {
                     GoodWeekBadge()
@@ -1016,7 +1187,7 @@ struct GoalDetailContent: View {
                 Spacer(minLength: Space.s)
                 Text(Format.score(context.score.categoryWeek[category.key], outOf: false))
                     .font(.metricInline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .fixedSize()
             }
             .textCase(nil)
@@ -1794,7 +1965,7 @@ struct GoalHistoryCharts: View {
                     .annotation(position: .top, alignment: .leading, spacing: 2,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text(boundary.title)
-                            .font(.caption2)
+                            .font(.hint)
                             .foregroundStyle(.secondary)
                     }
             }

@@ -5,14 +5,146 @@ Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – a
 1.11.0 (59) auch die Cardio-Teile von George-Workouts (`cardio.done`); ab Thalia 1.12.0 auch Maria (Sitzungen und
 achtsame Minuten), Ninas Tages-Prüfungen, Georges Minuten und Finns „heute eingetragen“; ab Thalia 1.13.0 zeigt Thalia
 jeden Tag „Aus den Apps“ und Finns Ausgaben je Tag wieder mit Beträgen; ab Thalia 1.17.0 liefert Serena den Schlaf
-(Schlafdauer, Einschlaf- und Aufwachzeit, Schlafqualität, Schlaf-Gewohnheiten – Auftrag [3.7](#37-serena)). Diese
+(Schlafdauer, Einschlaf- und Aufwachzeit, Schlafqualität, Schlaf-Gewohnheiten – Auftrag [3.7](#37-serena)) und Finn
+„Budget übrig“ sowie alle Ausgaben auch ohne Person oder Kategorie. Diese
 Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je App einen Auftrag zum Einfügen in deren
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
-Inhalt: [Neu mit 1.13.0: Was du jeder App sagst](#neu-mit-thalia-1130-was-du-jeder-app-sagst) ·
+Inhalt: [Neu mit 1.17.0: Finn liefert alle Ausgaben](#neu-mit-thalia-1170-finn-liefert-alle-ausgaben) ·
+[Neu mit 1.13.0: Was du jeder App sagst](#neu-mit-thalia-1130-was-du-jeder-app-sagst) ·
 [1. So funktioniert es](#1-so-funktioniert-es) · [2. Deine Aufgaben](#2-deine-aufgaben) ·
 [3. Aufträge für die anderen Apps](#3-aufträge-für-die-anderen-apps) · [4. Für Entwickler: was wo liegt](#4-für-entwickler-was-wo-liegt) ·
 [5. Offene Fragen](#5-offene-fragen)
+
+## Neu mit Thalia 1.17.0: Finn liefert alle Ausgaben
+
+Bini merkte: in Thalia fehlen Finn-Daten. Thalia hat beide Seiten geprüft – Thalia liest alles, was ankommt; die Lücken
+entstehen in Finn (Importe ohne Person, Buchungen ohne Kategorie, Zusammenführen, kein Schreiben im Hintergrund).
+Thalia 1.17.0 kennt dafür die Kennzahl `budget_left` („Budget übrig“) und füttert bei mehreren Ausgaben-Messwerten den
+für den ganzen Tag („Ausgaben“, „Ausgaben gesamt“). **Was du tust:** den Block unten in Finns Session einfügen.
+
+````markdown
+# Nachtrag: Finn und Thalia 1.17.0 – alle Ausgaben kommen an (Binisoft-Austausch, Format v1)
+
+Dieser Nachtrag ergänzt die umgesetzten Aufträge „Finn liefert Thalia Daten“ und „Finn und Thalia 1.13.0“. Arbeite nach
+dem Binisoft-Handbuch und den Regeln dieses Repos: kurzer Plan in `docs/`, Logik im Core-Paket mit Tests, lokale
+Prüfung vor dem Push, Version erhöhen, TestFlight, am Ende ein kurzer Bericht. Bei Unklarem: fragen, nicht raten.
+
+## Worum es geht
+
+Bini sagt: „Finn schickt nicht alle Daten, oder Thalia empfängt sie nicht.“ Thalia hat beide Seiten geprüft (Finn
+1.6.2, `origin/main` 7b8441e). Thalia liest alles, was ankommt – die Lücken entstehen beim Schreiben in Finn. Die
+wahrscheinlichsten Ursachen, nach Wirkung:
+
+1. **Importierte Buchungen haben keine Person.** Bank-, CSV- und KI-Importe kommen ohne `memberID`
+   (`BankCSV.makeTransaction`); `Matching.prepareImport` setzt sie nur aus einer Regel oder früheren Buchungen
+   desselben Empfängers. `ThaliaFacts.facts` zählt nur Buchungen mit Person = ich (`ThaliaFacts.swift` um Zeile 145
+   und 149). Bei Bini fehlt dadurch vermutlich der Großteil der echten Ausgaben.
+2. **Buchungen ohne Kategorie fallen weg** (`guard let category = part.categoryID`, um Zeile 150) – auch Plan-Zeilen
+   ohne Kategorie und alles, was Finn nicht einordnen konnte.
+3. **„In Finn eingetragen“ verschwindet nach dem Zusammenführen.** `Review.merge` setzt `merged.source = bank.source`;
+   danach gilt die Buchung nicht mehr als von Hand, und Finn schreibt den Tag ohne die Tatsache neu. Ebenso erzeugt eine
+   Eingabe, die Finn in eine vorhandene Bank-Buchung faltet (`TransactionEditors`), keine Tatsache.
+4. **Geschrieben wird nur, wenn Finn offen ist.** `BankRefresh.run()` holt im Hintergrund Buchungen, schreibt aber
+   nicht für Thalia.
+5. **Leere Dateien.** Ist ein eigener Haushalt beim Schreiben noch nicht geladen, fällt er aus `ThaliaBridge.sources`
+   heraus; weil Finn schon einmal geschrieben hat, schreibt es dann leere Dateien für alle 62 Tage.
+6. **Kontostände fehlen.** Thalia bietet seit 1.10 Jahresziel-Ergebnisse mit `app:finn:account_balance=<Konto>` an;
+   Finn liefert sie nie.
+
+## 1. Format-Datei erneuern
+
+`ExchangeFormat.swift` unverändert von
+https://github.com/Binisoft-at/thalia/blob/main/Packages/ThaliaCore/Sources/ThaliaCore/ExchangeFormat.swift
+übernehmen. Nur Zusätze (Schlaf-Kennzahlen für Serena und neu `budget_left`), das Format bleibt v1. Eigene Anpassungen
+wieder einsetzen und im Bericht nennen.
+
+## 2. Importierte Buchungen bekommen eine Person
+
+- Beim Import (Bank-Abgleich, CSV, KI-Import, Eingang): bleibt eine Buchung nach Regeln und gelernter Zuordnung ohne
+  Person, bekommt sie die Person ihres Kontos (`Account.memberID`), wenn das Konto eine hat. Regeln und gelernte
+  Zuordnung gehen weiter vor; Teile einer Buchung folgen der Person wie bisher.
+- Haushalt mit genau einem (nicht archivierten) Mitglied: für Thalia zählt eine Buchung ohne Person als eigene – dort
+  gibt es neben „ich“ niemanden, also kein „für alle“.
+- Bestehende Buchungen: In Einstellungen → Thalia oben ein Hinweis, wenn in den letzten 62 Tagen Buchungen ohne Person
+  auf Konten mit Person liegen: „N Buchungen ohne Person gehen nicht an Thalia.“ mit der Aktion „Dem Konto-Inhaber
+  zuordnen“ (Bestätigung mit Anzahl; danach Rückgängig wie bei anderen Massenänderungen). Bewusst „für alle“ gebuchte
+  bleiben, wenn Bini sie nicht zuordnet.
+- Was „für alle“ oder für jemand anderen gebucht ist, zählt weiter nicht (THALIA.md „Own“ bleibt).
+
+## 3. Ausgaben ohne Kategorie
+
+- Teile ohne Kategorie (oder mit gelöschter Kategorie) zählen als eigene Gruppe: `spending`, `ref` `grp-none`,
+  `refTitle` und `title` „Ohne Kategorie“, `id` `sp-grp-none-<Tag>`, sonst wie die anderen Gruppen (Euro mit zwei
+  Nachkommastellen, `at` wie bisher).
+- `source.json` → `refs`: `{"id":"grp-none","title":"Ohne Kategorie","kind":"group"}`, solange „Alle Ausgaben je Tag“
+  an ist. Mit einzeln gewählten Kategorien zählt „Ohne Kategorie“ nur, wenn sie gewählt ist (eigene Zeile in der Liste).
+- Thalia addiert die Gruppe ohne Änderung zur Tagessumme.
+
+## 4. „In Finn eingetragen“ bleibt
+
+- Beim Zusammenführen bleibt die Herkunft der von Hand angelegten Buchung erhalten (oder ein eigenes Merkmal „von Hand
+  eingetragen“, ohne CloudKit-Schemaänderung); Bank-Kennung, Konto und Empfänger kommen dazu wie bisher.
+- Faltet Finn eine Eingabe in eine vorhandene Bank-Buchung, zählt der Tag der Eingabe als „In Finn eingetragen“ (die
+  `at`-Zeit ist die Eingabe).
+- `spending.at` (Uhrzeit der letzten Eingabe von Hand) bleibt nach dem Zusammenführen ebenso erhalten.
+
+## 5. Auch im Hintergrund schreiben
+
+- Am Ende von `BankRefresh.run()` die Thalia-Dateien direkt schreiben (ohne die 2 Sekunden Wartezeit von `schedule`),
+  bevor die Hintergrund-Aufgabe endet.
+- Dasselbe, wenn Finn für einen CloudKit-Import im Hintergrund geweckt wird (Eingaben von Watch, Widget oder Mac
+  kommen so ohne Öffnen an), sofern Finn so einen Weckruf schon bekommt; sonst im Bericht sagen.
+
+## 6. Keine leeren Dateien
+
+- Nur schreiben, wenn jeder eigene, synchronisierte Haushalt geladen ist. Fehlt einer, diese Runde auslassen und es
+  beim nächsten Anlass erneut versuchen (Log-Zeile, kein Fehler für Bini).
+
+## 7. Neu: „Budget übrig“ (`budget_left`)
+
+- An jedem Tag eine `value`-Tatsache: `metric` `budget_left`, `ref` `budget_left`, `refTitle` „Budget übrig“,
+  `unit` „€“, `id` `bl-<Tag>`, `value` = was vom Alltags-Budget des Monats am Ende des Tages übrig ist – dieselbe Zahl,
+  die Finns Heute-Tab zeigt (für heute: der aktuelle Stand). Negativ, wenn überzogen.
+- Nur eigene Haushalte in EUR mit einem Monatsplan; ohne Plan keine Tatsache. Mehrere Haushalte: Summe.
+- Einstellungen → Thalia: Schalter „Budget übrig“, **Standard an**, gleiche Art wie die anderen (tolerant gelesen:
+  fehlt = an). `source.json` → `refs`: `{"id":"budget_left","title":"Budget übrig","kind":"metric"}`.
+- Kann Finn den Stand vergangener Tage nicht sicher berechnen, nur ab heute schreiben und frühere Tage leer lassen.
+  Im Bericht sagen, wie gerechnet wird.
+
+## 8. Kontostände (`account_balance`)
+
+- Einstellungen → Thalia: Liste „Kontostände“ mit jedem eigenen, nicht archivierten Konto, **Standard aus**.
+- Je eingeschaltetem Konto an jedem Tag, an dem sich der Stand geändert hat: `value`, `metric` `account_balance`,
+  `ref` `acc-<UUID klein>`, `refTitle` der Kontoname, `unit` „€“, `id` `kb-<ref>-<Tag>`, `value` = Stand am Ende des
+  Tages (wie bei `ownNetWorth` mit `balance(of:at:)`). Hat sich der Stand im Fenster nie geändert, trägt ihn der erste
+  Tag (wie beim Vermögen).
+- `source.json` → `refs`: je Konto `{"id":"acc-…","title":"<Kontoname>","kind":"account"}`.
+
+## 9. Tests
+
+- Eine importierte Buchung auf einem Konto mit Person ergibt eine Ausgabe; ohne Konto-Person keine; in einem Haushalt
+  mit einem Mitglied auch ohne Person eine.
+- Ein Teil ohne Kategorie landet in `grp-none`; die Tagessumme aller Gruppen ist die Summe der eigenen Ausgaben.
+- Nach `merge` gibt es die „In Finn eingetragen“-Tatsache des Tages weiter, mit unveränderter Zeit.
+- `write` mit einem nicht geladenen eigenen Haushalt schreibt nichts.
+- `budget_left`: Stand am Ende des Tages, negativ bei Überzug, keine Tatsache ohne Plan, Schalter aus ergibt keine.
+- `account_balance`: nur eingeschaltete Konten, nur geänderte Tage, Fallback erster Tag.
+
+## Regeln
+
+- Keine CloudKit-Schemaänderung: neue Einstellungen als JSON im vorhandenen `Member.thalia`.
+- Öffentliche Beispiele neutral (Lebensmittel, Freizeit, Girokonto); keine echten Beträge, Konten oder Kategorien in
+  Tests oder Doku.
+- Nie auf der Watch schreiben, nie aus Demo- oder In-Memory-Speichern, nichts aus Apple Health.
+- ids, `ref`s und Tage, die es schon gibt, bleiben gleich. Was nicht genannt ist, bleibt, wie es ist.
+- `docs/THALIA.md` nachziehen.
+
+## Bericht
+
+Version und Build; wie viele Buchungen der letzten 62 Tage bei Bini vorher keine Person bzw. keine Kategorie hatten
+(nur Zahlen); ob der Hintergrund-Abruf jetzt schreibt; wie „Budget übrig“ gerechnet wird.
+````
 
 ## Neu mit Thalia 1.13.0: Was du jeder App sagst
 
@@ -3724,6 +3856,7 @@ verwendet“):
 | `bedtime` | last | Uhrzeit (Minuten nach Mitternacht) | Einschlafzeit (ab Thalia 1.17.0) |
 | `wake_time` | last | Uhrzeit (Minuten nach Mitternacht) | Aufwachzeit (ab Thalia 1.17.0) |
 | `sleep_quality` | last | – (1–5) | Schlafqualität (ab Thalia 1.17.0) |
+| `budget_left` | last | € | Budget übrig: was vom Alltags-Budget des Monats am Ende des Tages übrig ist (Finn, ab Thalia 1.17.0) |
 
 `account_balance` ist der Stand eines Kontos oder einer Kontogruppe am Ende des Tages: `ref` = id des Kontos bzw. der
 Gruppe, `refTitle` = ihr Name, eine Tatsache je Konto. Thalia liest ihn nur für ein bestimmtes Konto

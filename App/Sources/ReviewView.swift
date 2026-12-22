@@ -15,18 +15,29 @@ struct ReviewView: View {
         }
         .navigationTitle("Rückblick")
         .toolbar {
-            // v8: several weeks as one PDF.
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    app.sheet = .rangePDF
-                } label: {
-                    Label("PDF-Bericht", systemImage: "doc.richtext")
-                }
-                .reviewToolbarLabelStyle()
-                .help("Mehrere Wochen als PDF (⌥⌘P)")
+            // v8: several weeks as one PDF. v18: on iPhone and iPad before "⋯", so the shared capsule reads [PDF | ⋯]
+            // and "⋯" stays outermost (`.primaryAction` put it after "⋯"); the Mac keeps its place.
+            #if os(iOS)
+            ToolbarItem(placement: .topBarTrailing) {
+                pdfButton
             }
+            #else
+            ToolbarItem(placement: .primaryAction) {
+                pdfButton
+            }
+            #endif
             MainToolbar()
         }
+    }
+
+    private var pdfButton: some View {
+        Button {
+            app.sheet = .rangePDF
+        } label: {
+            Label("PDF-Bericht", systemImage: "doc.richtext")
+        }
+        .reviewToolbarLabelStyle()
+        .help("Mehrere Wochen als PDF (⌥⌘P)")
     }
 }
 
@@ -45,10 +56,20 @@ private extension View {
 /// v11 P6.3, P6.10: what the closed weeks need from a week of their own, read in one pass – the weeks scored
 /// without a score because they were all sick or holiday days, and how many goals counted where fewer were scored
 /// than there are goals.
-struct ClosedWeekFacts {
+struct ClosedWeekFacts: Equatable {
     var excused: Set<String> = []
     /// "2026-W45" → the goals that counted that week (`WeekScore.goalsTotal`).
     var goalsTotal: [String: Int] = [:]
+}
+
+/// v18 (WP09): what the past weeks need from a week of their own, read in `.task(id:)` once per change of the weeks –
+/// not in every body (each running score of a week never closed is a whole week built).
+private struct ReviewPastFacts: Equatable {
+    /// The weeks never closed, with their running score (R70).
+    var open: [String: UnclosedWeek] = [:]
+    var closed: ClosedWeekFacts = ClosedWeekFacts()
+    /// The archive weeks without items (v9).
+    var archived: Set<String> = []
 }
 
 struct ReviewContent: View {
@@ -62,6 +83,11 @@ struct ReviewContent: View {
     /// v9: the archive settings (`archive.<week>`), observed so the "Archiv" tag follows an import.
     /// v10 (§1.1.2): read with a prefix predicate – the synced inbox and the records stay out.
     @Query private var settings: [AppSetting]
+    /// v18 (WP09): the past weeks' scores for the head, read once per `pastSignature` – the previous ones stay on
+    /// screen while a new read runs.
+    @State private var cache: PastWeeksCache = PastWeeksCache()
+    /// v18 (WP09): the unclosed, excused and archive weeks, read together with `cache`.
+    @State private var pastFacts: ReviewPastFacts = ReviewPastFacts()
 
     init(current: WeekContext) {
         self.current = current
@@ -84,8 +110,8 @@ struct ReviewContent: View {
     }
 
     /// R70: weeks before this one with a plan that were never closed and have no paper score –
-    /// with their running score. v11 P6.10: the weeks read once per body; each week without the goal year
-    /// (only its score and `isExcused` are read).
+    /// with their running score. v11 P6.10: each week without the goal year (only its score and `isExcused` are
+    /// read). v18: read in `loadPastFacts`, not in the body.
     private func unclosed(_ weeks: [WeekPlan]) -> [String: UnclosedWeek] {
         var result: [String: UnclosedWeek] = [:]
         for plan in weeks {
@@ -137,8 +163,8 @@ struct ReviewContent: View {
     }
 
     /// v9: weeks without items whose archive setting holds grades – their rows say "Archiv" (decision 9),
-    /// as in the PDF report (a week with items is scored by them). Read once per body. v11 P6.10: the weeks
-    /// with items among them in one fetch, not one per week.
+    /// as in the PDF report (a week with items is scored by them). v11 P6.10: the weeks with items among them in one
+    /// fetch, not one per week. v18: read in `loadPastFacts`, not in the body.
     private var archivedWeeks: Set<String> {
         var graded: Set<String> = []
         let stored = settings.filter { $0.key.hasPrefix(ArchiveWeek.settingPrefix) }.latest(by: \.key, modified: \.modifiedAt)
@@ -160,111 +186,207 @@ struct ReviewContent: View {
     }
 
     var body: some View {
-        // v11 P6.10: the weeks once per body, handed to every helper.
+        // v11 P6.10: the weeks once per body, handed to every helper. v18 (WP09): what needs a week of its own (unclosed,
+        // excused and archive weeks, the head's scores) comes from `pastFacts` and `cache`, read in `loadPastFacts`.
         let weeks: [WeekPlan] = self.weeks
-        let open: [String: UnclosedWeek] = unclosed(weeks)
-        let facts: ClosedWeekFacts = closedFacts(weeks)
-        let excused: Set<String> = facts.excused
-        let archived: Set<String> = archivedWeeks
-        let points: [ScorePoint] = chartPoints(weeks, open: open, excused: excused)
+        let signature: String = pastSignature(weeks)
+        let facts: ReviewPastFacts = pastFacts
+        let points: [ScorePoint] = chartPoints(weeks, open: facts.open, excused: facts.closed.excused)
         let starts: [ReviewSegmentStart] = segmentStarts(points)
+        let summary: PastWeeksSummary = cache.summary
         List {
+            if !weeks.isEmpty {
+                heroSection(summary)
+            }
             if points.count > 0 {
-                Section {
-                    // v13 (R1): rounded columns with a one-colour gradient, a calm legend of the series shown.
-                    ReviewScoreChart(points: points, starts: starts)
-                        .padding(.vertical, Space.s)
-                } header: {
-                    // v12 (R1): one head form; the long reading aid moved into "Wie wird gerechnet?".
-                    SectionHeader("Wochenwertungen", action: (title: "Wie wird gerechnet?", run: showScoring))
-                } footer: {
-                    // v13 (D15): one line, the model change behind "Mehr".
-                    InfoNote("Krank- und Urlaubswochen zählen nicht.",
-                             detail: "Vor KW42 galt ein anderes Modell – diese Wochen stehen grau daneben und sind nicht direkt vergleichbar.")
-                }
+                chartSection(points: points, starts: starts, summary: summary)
             }
-
-            Section {
-                let ideas: [DayNote] = ideaNotes.isEmpty ? [] : app.store.parkedIdeas()
-                if ideas.isEmpty {
-                    InfoNote("Noch keine geparkten Ideen.",
-                             detail: "Notizen der Art „Idee“ sammeln sich hier bis zur Zielüberprüfung.")
-                }
-                ForEach(ideas) { note in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                        Text(ideaDate(note))
-                            .font(.rowMeta.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 90, alignment: .leading)
-                        Text(note.text)
-                            .font(.rowDetail)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            } header: {
-                SectionHeader("Geparkte Ideen")
-            }
-
-            Section {
-                if weeks.isEmpty {
-                    InfoNote("Noch keine Wochen.",
-                             detail: "Importiere einen Wochenplan – oder trage vergangene Wochen nach: abgehakt, mit Krank/Urlaub-Tagen oder nur mit der Wochenwertung.")
-                    // v8: past weeks from paper, photos or tables.
-                    Button {
-                        app.sheet = .importPast(nil)
-                    } label: {
-                        Label("Vergangene Woche nachtragen…", systemImage: "clock.arrow.circlepath")
-                    }
-                }
-                ForEach(weeks) { plan in
-                    if let week = plan.week {
-                        let info: UnclosedWeek? = open[week.string]
-                        let weekExcused: Bool = isExcused(week, open: info, excused: excused)
-                        Button {
-                            app.sheet = .report(week)
-                        } label: {
-                            WeekHistoryRow(plan: plan, week: week,
-                                           liveScore: liveScore(week, unclosed: info),
-                                           isCurrent: week == current.week, isUnclosed: info != nil, isExcused: weekExcused,
-                                           isArchive: archived.contains(week.string), goalsTotal: facts.goalsTotal[week.string])
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions(edge: .trailing) {
-                            if info != nil {
-                                Button {
-                                    app.sheet = .closeWeek(week)
-                                } label: {
-                                    Label("Woche abschließen", systemImage: "flag.checkered")
-                                }
-                                .tint(.orange)
-                            }
-                        }
-                        .contextMenu {
-                            if info != nil {
-                                Button("Woche abschließen", systemImage: "flag.checkered") { app.sheet = .closeWeek(week) }
-                            }
-                            Button("Im Wochenblatt öffnen", systemImage: "tablecells") {
-                                app.selectedWeek = week
-                                app.tab = .week
-                                app.sidebar = .week
-                            }
-                            Button("Bericht", systemImage: "doc.text") { app.sheet = .report(week) }
-                            Button("PDF-Bericht ab dieser Woche", systemImage: "doc.richtext") {
-                                rangeStart = RangeStart(week: week)
-                            }
-                        }
-                    }
-                }
-            } header: {
-                SectionHeader("Wochen")
-            }
+            weeksSection(weeks, facts: facts)
+            // v18 (WP09): the ideas after the weeks, so "Wochen" doesn't start below the fold.
+            ideasSection
         }
+        .thaliaCanvas()
         .screenSubtitle(ReviewContent.subtitle(current))
+        // v18 (WP09): read on every appearance (a week edited elsewhere shows its new running score) and whenever the
+        // signature changes; the previous facts stay on screen meanwhile.
+        .onAppear { loadPastFacts(signature, force: true) }
+        .task(id: signature) { loadPastFacts(signature, force: false) }
         .sheet(item: $rangeStart) { start in
             RangePDFSheet(from: start.week)
                 .environment(app)
                 .toastHost(app)
         }
+    }
+
+    // MARK: v18 (WP09) – the past weeks, read outside the body
+
+    /// Changes when what `loadPastFacts` reads may have changed: the number of weeks, the sync counter, each past week's
+    /// state (closed, paper score, last change), the archive settings, today, the current week and segment and the
+    /// number of goals. Marks in the current week leave it alone.
+    private func pastSignature(_ weeks: [WeekPlan]) -> String {
+        let newestSetting: Double = settings.map { $0.modifiedAt.timeIntervalSince1970 }.max() ?? 0
+        let segmentStart: String = current.currentSegment?.startWeek.string ?? ""
+        var text: String = "\(weeks.count)|\(app.syncTick)|\(app.today.string)|\(current.week.string)|\(segmentStart)"
+        text += "|\(current.goals.count)|\(settings.count):\(newestSetting)"
+        for plan in weeks {
+            guard let week = plan.week, week < current.week else { continue }
+            let closed: String = plan.isClosed ? "c" : "o"
+            let paper: String = plan.recordedScore == nil ? "" : "p"
+            let changed: Double = plan.modifiedAt.timeIntervalSince1970
+            text += "|\(plan.weekKey)\(closed)\(paper)\(changed)"
+        }
+        return text
+    }
+
+    /// Reads the past weeks once for `signature`: the unclosed, excused and archive weeks and the head's scores.
+    /// `force`: also for the same signature (on appearing).
+    private func loadPastFacts(_ signature: String, force: Bool) {
+        guard force || cache.signature != signature else { return }
+        let weeks: [WeekPlan] = self.weeks
+        let open: [String: UnclosedWeek] = unclosed(weeks)
+        let closed: ClosedWeekFacts = closedFacts(weeks)
+        let facts = ReviewPastFacts(open: open, closed: closed, archived: archivedWeeks)
+        let fresh = PastWeeksCache(signature: signature, scores: pastScores(weeks, open: open, excused: closed.excused))
+        if facts != pastFacts { pastFacts = facts }
+        if fresh != cache { cache = fresh }
+    }
+
+    /// The head's scores: the past weeks of the current segment – closed weeks with their final score, weeks never
+    /// closed with their running one (the summary leaves those out). Sick/holiday weeks and weeks before KW42 (another
+    /// model) stay out.
+    private func pastScores(_ weeks: [WeekPlan], open: [String: UnclosedWeek], excused: Set<String>) -> [PastWeekScore] {
+        let start: WeekKey? = current.currentSegment?.startWeek
+        var result: [PastWeekScore] = []
+        for plan in weeks {
+            guard let week = plan.week, week < current.week, !plan.isOldScoring else { continue }
+            if let start, week < start { continue }
+            if let info = open[week.string] {
+                if !info.isExcused, let score = info.score {
+                    result.append(PastWeekScore(week: week, score: score, isClosed: false))
+                }
+                continue
+            }
+            guard !excused.contains(week.string), let score = plan.historyScore else { continue }
+            result.append(PastWeekScore(week: week, score: score, isClosed: true))
+        }
+        return result
+    }
+
+    // MARK: Sections
+
+    /// v18 (WP09): the head – the segment's mean of closed weeks, since when, its best week and the last four.
+    private func heroSection(_ summary: PastWeeksSummary) -> some View {
+        Section {
+            ReviewHero(title: heroTitle, summary: summary)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+        }
+    }
+
+    /// The current segment's title ("Abschnitt 2"); with one segment "Rückblick".
+    private var heroTitle: String {
+        guard current.segments.hasSeveral, let segment = current.currentSegment else { return "Rückblick" }
+        return segment.title
+    }
+
+    private func chartSection(points: [ScorePoint], starts: [ReviewSegmentStart], summary: PastWeeksSummary) -> some View {
+        Section {
+            // v13 (R1): rounded columns with a one-colour gradient, a calm legend of the series shown. v18 (WP09): the
+            // mean as a dashed line; numbers only on the highest, the lowest, the last closed and the running week.
+            ReviewScoreChart(points: points, starts: starts, summary: summary)
+                .padding(.vertical, Space.s)
+        } header: {
+            // v12 (R1): one head form; the long reading aid moved into "Wie wird gerechnet?".
+            SectionHeader("Wochenwertungen", action: (title: "Wie wird gerechnet?", run: showScoring))
+        } footer: {
+            // v13 (D15): one line, the model change behind "Mehr".
+            InfoNote("Krank- und Urlaubswochen zählen nicht.",
+                     detail: "Vor KW42 galt ein anderes Modell – diese Wochen stehen grau daneben und sind nicht direkt vergleichbar.")
+        }
+    }
+
+    private func weeksSection(_ weeks: [WeekPlan], facts: ReviewPastFacts) -> some View {
+        Section {
+            if weeks.isEmpty {
+                InfoNote("Noch keine Wochen.",
+                         detail: "Importiere einen Wochenplan – oder trage vergangene Wochen nach: abgehakt, mit Krank/Urlaub-Tagen oder nur mit der Wochenwertung.")
+                // v8: past weeks from paper, photos or tables.
+                Button {
+                    app.sheet = .importPast(nil)
+                } label: {
+                    Label("Vergangene Woche nachtragen…", systemImage: "clock.arrow.circlepath")
+                }
+            }
+            ForEach(weeks) { plan in
+                if let week = plan.week {
+                    let info: UnclosedWeek? = facts.open[week.string]
+                    let weekExcused: Bool = isExcused(week, open: info, excused: facts.closed.excused)
+                    Button {
+                        app.sheet = .report(week)
+                    } label: {
+                        WeekHistoryRow(plan: plan, week: week,
+                                       liveScore: liveScore(week, unclosed: info),
+                                       isCurrent: week == current.week, isUnclosed: info != nil, isExcused: weekExcused,
+                                       isArchive: facts.archived.contains(week.string), goalsTotal: facts.closed.goalsTotal[week.string])
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions(edge: .trailing) {
+                        if info != nil {
+                            Button {
+                                app.sheet = .closeWeek(week)
+                            } label: {
+                                Label("Woche abschließen", systemImage: "flag.checkered")
+                            }
+                            .tint(.orange)
+                        }
+                    }
+                    .contextMenu {
+                        if info != nil {
+                            Button("Woche abschließen", systemImage: "flag.checkered") { app.sheet = .closeWeek(week) }
+                        }
+                        Button("Im Wochenblatt öffnen", systemImage: "tablecells") {
+                            app.selectedWeek = week
+                            app.tab = .week
+                            app.sidebar = .week
+                        }
+                        Button("Bericht", systemImage: "doc.text") { app.sheet = .report(week) }
+                        Button("PDF-Bericht ab dieser Woche", systemImage: "doc.richtext") {
+                            rangeStart = RangeStart(week: week)
+                        }
+                    }
+                }
+            }
+        } header: {
+            SectionHeader("Wochen")
+        }
+    }
+
+    /// The parked ideas, newest first (R95). v18 (WP09): after the weeks; three shown, the rest behind "Alle n".
+    private var ideasSection: some View {
+        let ideas: [DayNote] = sortedIdeas
+        return Section {
+            if ideas.isEmpty {
+                InfoNote("Noch keine geparkten Ideen.",
+                         detail: "Notizen der Art „Idee“ sammeln sich hier bis zur Zielüberprüfung.")
+            }
+            ForEach(Array(ideas.prefix(3))) { note in
+                ReviewIdeaRow(date: ideaDate(note), text: note.text)
+            }
+            if ideas.count > 3 {
+                DisclosureGroup("Alle \(ideas.count)") {
+                    ForEach(Array(ideas.dropFirst(3))) { note in
+                        ReviewIdeaRow(date: ideaDate(note), text: note.text)
+                    }
+                }
+            }
+        } header: {
+            SectionHeader("Geparkte Ideen")
+        }
+    }
+
+    /// The observed ideas sorted like `TrackerStore.parkedIdeas()` (same filter) – v18: no extra fetch per body.
+    private var sortedIdeas: [DayNote] {
+        ideaNotes.sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
     }
 
     /// v12 (K1): the title's second line – "Abschnitt 2 · seit KW50", with one segment "Zieljahr · Woche 5 von 53".
@@ -295,9 +417,13 @@ struct ReviewContent: View {
 /// at the top): scored weeks in the accent, the running week the soft accent, weeks before KW42 neutral, weeks never
 /// closed in the status orange, sick/holiday weeks a pale full column. The legend lists only the series on the chart;
 /// a later segment's start is a dashed line with its name, inside the chart.
+/// v18 (WP09): calmer – the segment's mean as a dashed line "Ø 7,0", numbers with one decimal only on the highest, the
+/// lowest, the last closed and the running week; VoiceOver reads each column's week and value.
 private struct ReviewScoreChart: View {
     let points: [ScorePoint]
     let starts: [ReviewSegmentStart]
+    /// v18: the head's summary – its mean is the dashed line (none without a closed week), `spoken` the chart's value.
+    var summary: PastWeeksSummary = PastWeeksSummary.empty
 
     /// The legend's order, oldest model first (`ScorePoint.series`).
     static let order: [String] = ["vor KW42", "gleich gewichtet", "laufend", "nicht abgeschlossen", WeekScore.excusedLabel]
@@ -310,6 +436,12 @@ private struct ReviewScoreChart: View {
 
     private var styles: [LinearGradient] {
         series.map { ReviewScoreChart.style($0) }
+    }
+
+    /// The mean line's value; nil without a closed week.
+    private var mean: Double? {
+        guard summary.count > 0, summary.mean.isFinite else { return nil }
+        return summary.mean
     }
 
     /// A column's gradient: `base` at the bottom, `top` at the top.
@@ -329,14 +461,34 @@ private struct ReviewScoreChart: View {
         }
     }
 
-    /// The number above a column; "–" over a sick/holiday week (its column is a pale full one).
+    /// The number above a column, always one decimal (v18, was "6" next to "8,39"); "–" over a sick/holiday week.
     static func barLabel(_ point: ScorePoint) -> String {
-        point.isExcused ? "–" : Format.score(point.score)
+        point.isExcused ? "–" : Format.chartScore(point.score)
+    }
+
+    /// v18: the columns that carry their number – the highest, the lowest, the last closed and the running week
+    /// (`PastWeeks.labelledWeeks`); sick/holiday weeks never.
+    static func labelled(_ points: [ScorePoint]) -> Set<WeekKey> {
+        let scored: [ScorePoint] = points.filter { !$0.isExcused }
+        let scores: [PastWeekScore] = scored.map { point in
+            PastWeekScore(week: point.week, score: point.score, isClosed: !point.isLive && !point.isUnclosed)
+        }
+        let live: WeekKey? = scored.first(where: { $0.isLive })?.week
+        return PastWeeks.labelledWeeks(scores, live: live)
+    }
+
+    /// v18: what VoiceOver says for a column – "8,4", "7,3, laufend", "entschuldigt".
+    static func spokenValue(_ point: ScorePoint) -> String {
+        if point.isExcused { return WeekScore.excusedLabel }
+        let value: String = Format.chartScore(point.score)
+        let series: String = point.series
+        return series == "gleich gewichtet" ? value : value + ", " + series
     }
 
     var body: some View {
+        let labelled: Set<WeekKey> = ReviewScoreChart.labelled(points)
         VStack(alignment: .leading, spacing: Space.m) {
-            chart
+            chart(labelled: labelled, mean: mean)
                 .chartForegroundStyleScale(domain: series, range: styles)
                 .chartLegend(.hidden)
                 .chartYScale(domain: 0...10)
@@ -357,22 +509,42 @@ private struct ReviewScoreChart: View {
                     }
                 }
                 .frame(height: 200)
+                // v18: one container "Wochenwerte" with the mean and the best week; the columns stay readable inside.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Wochenwerte")
+                .accessibilityValue(summary.spoken)
             legend
         }
     }
 
-    private var chart: some View {
+    private func chart(labelled: Set<WeekKey>, mean: Double?) -> some View {
         Chart {
             ForEach(points) { point in
                 BarMark(x: .value("Woche", point.label), y: .value("Wertung", point.score), width: .ratio(0.66))
                     .cornerRadius(6)
                     .foregroundStyle(by: .value("Modell", point.series))
                     .annotation(position: .top, spacing: 3) {
-                        Text(ReviewScoreChart.barLabel(point))
-                            .font(.system(.caption2, design: .rounded, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                        ReviewBarLabel(text: ReviewScoreChart.barLabel(point), isShown: labelled.contains(point.week))
                     }
+                    .accessibilityLabel(Text(point.label))
+                    .accessibilityValue(Text(ReviewScoreChart.spokenValue(point)))
+            }
+            // v18: the segment's mean of closed weeks, dashed, its value at the leading end.
+            if let mean {
+                RuleMark(y: .value("Schnitt", mean))
+                    .foregroundStyle(Brand.accent.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .annotation(position: .top, alignment: .leading, spacing: 2,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        Text("Ø " + Format.chartScore(mean))
+                            .font(Font.reviewChartNumber)
+                            .monospacedDigit()
+                            .foregroundStyle(Brand.accent)
+                            .padding(.horizontal, Space.xs)
+                            .background(Color.surfaceCard.opacity(0.85), in: Capsule())
+                    }
+                    .accessibilityLabel(Text("Schnitt"))
+                    .accessibilityValue(Text(Format.chartScore(mean)))
             }
             // CI run 56: the name stays inside the chart – above it, it was cut off at the chart's top edge.
             ForEach(starts) { start in
@@ -382,7 +554,7 @@ private struct ReviewScoreChart: View {
                     .annotation(position: .top, alignment: .leading, spacing: 2,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text(start.title)
-                            .font(.caption2)
+                            .font(Font.thaliaCaption2)
                             .foregroundStyle(.secondary)
                     }
             }
@@ -407,6 +579,72 @@ private struct ReviewScoreChart: View {
     }
 }
 
+/// v18 (WP09): a column's number – only on the labelled columns (nothing on the others).
+private struct ReviewBarLabel: View {
+    let text: String
+    let isShown: Bool
+
+    var body: some View {
+        if isShown {
+            Text(text)
+                .font(Font.reviewChartNumber)
+                .monospacedDigit()
+                .foregroundStyle(Color.secondary)
+        }
+    }
+}
+
+/// v18 (WP09): the Rückblick's head – the segment's mean of closed weeks in the ring, since when and how many weeks,
+/// the best week and the last four.
+private struct ReviewHero: View {
+    let title: String
+    let summary: PastWeeksSummary
+
+    var body: some View {
+        HeroCard(title: title, subtitle: summary.subtitle, value: summary.valueText, caption: "Ø",
+                 progress: summary.progress, facts: summary.facts)
+    }
+}
+
+/// A parked idea: its day and its text (R95).
+private struct ReviewIdeaRow: View {
+    let date: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Text(date)
+                .font(.rowMeta.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 90, alignment: .leading)
+            Text(text)
+                .font(.rowDetail)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private extension Font {
+    /// v18: a small rounded number in the Rückblick (chart labels, a week's score lines) – caption2 on iPhone and iPad,
+    /// 11 pt on the Mac like `Font.thaliaCaption2` (caption2 is 10 pt there).
+    static var reviewChartNumber: Font {
+        #if os(macOS)
+        return .system(.subheadline, design: .rounded, weight: .semibold)
+        #else
+        return .system(.caption2, design: .rounded, weight: .semibold)
+        #endif
+    }
+
+    /// v18: the same size, regular weight.
+    static var reviewSmallNumber: Font {
+        #if os(macOS)
+        return .system(.subheadline, design: .rounded)
+        #else
+        return .system(.caption2, design: .rounded)
+        #endif
+    }
+}
+
 /// v10 (§1.4.3): a segment's first week in the Rückblick chart.
 private struct ReviewSegmentStart: Identifiable {
     let label: String
@@ -421,7 +659,7 @@ private struct RangeStart: Identifiable {
 }
 
 /// A past week with a plan that was never closed: its running score (R70).
-struct UnclosedWeek {
+struct UnclosedWeek: Equatable {
     let score: Double?
     /// v8: every day with something planned was a sick or holiday day – no score on purpose.
     var isExcused = false
@@ -480,20 +718,20 @@ struct WeekHistoryRow: View {
                     .lineLimit(1)
                 if let scoresLine {
                     Text(scoresLine)
-                        .font(.system(.caption2, design: .rounded))
+                        .font(Font.reviewSmallNumber)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 if let goalsLine {
                     Text(goalsLine)
-                        .font(.system(.caption2, design: .rounded, weight: .medium))
+                        .font(Font.reviewSmallNumber.weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(goalsColor)
                 }
             }
             Spacer(minLength: Space.s)
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(Font.thaliaCaption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
         .padding(.vertical, Space.xxs)
@@ -513,7 +751,7 @@ struct WeekHistoryRow: View {
                 StatusPill("läuft", tint: StatusTint(kind: .onPlan))
             } else if plan.isClosed {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.caption)
+                    .font(Font.thaliaCaption)
                     .foregroundStyle(Brand.accent)
                     .accessibilityLabel("abgeschlossen")
             } else if isUnclosed {

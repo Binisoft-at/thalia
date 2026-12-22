@@ -74,11 +74,11 @@ struct V16ReminderTests {
 @Suite("v16 tour")
 struct V16TourTests {
     @Test func tourSixteen() throws {
-        #expect(ThaliaTour.version == 16)
+        #expect(ThaliaTour.version >= 16)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
             // Took the tour with 1.14 → "Neu in Thalia" with the two v16 cards.
-            #expect(catalog.steps(newerThan: 15).map(\.id) == ["whats-new", "today-head", "reminder-counts", "finish"])
+            #expect(catalog.steps(newerThan: 15).filter { $0.since <= 16 }.map(\.id) == ["whats-new", "today-head", "reminder-counts", "finish"])
         }
         #expect(ThaliaTour.catalog.allSteps.filter { $0.since == 16 }.map(\.id) == ["today-head", "reminder-counts"])
         let steps = Dictionary(uniqueKeysWithValues: ThaliaTour.catalog.allSteps.map { ($0.id, $0) })

@@ -7,12 +7,14 @@ import AppKit
 #endif
 
 /// v11 (§1.8.2): a page of Einstellungen that `SettingsView(initialPage:)` opens right away on top –
-/// "Sicherungen" (`-DemoScreen backup`) and, on iPhone and iPad, Apple Health and (v18) „Widgets und Kontrollzentrum“.
+/// "Sicherungen" (`-DemoScreen backup`) and, on iPhone and iPad, Apple Health and (v18) „Widgets und Kontrollzentrum“,
+/// also scrolled to its „Zustände“ (`-DemoScreen widgets-more`).
 enum SettingsPage: String, Hashable, Identifiable {
     case backups
     #if os(iOS)
     case health
     case widgets
+    case widgetsStates
     #endif
 
     var id: String { rawValue }
@@ -103,6 +105,10 @@ struct SettingsView: View {
 
             // v18: the tour and one link to every explanation (they were twelve rows here).
             Section {
+                // v18: a tour paused with × goes on where it stopped.
+                if let resumeTitle = tourResumeTitle {
+                    Button(resumeTitle, systemImage: "play.circle") { startTour(resume: true) }
+                }
                 Button("Thalia-Tour", systemImage: "graduationcap") { startTour() }
                 NavigationLink {
                     HelpListView()
@@ -198,6 +204,10 @@ struct SettingsView: View {
 
     private var siriSection: some View {
         Section {
+            // v18: ticking a point by voice (`MarkItemIntent`).
+            InfoNote("„Hey Siri, in Thalia abhaken“",
+                     detail: "„Hey Siri, in Thalia abhaken“ – Siri nennt die offenen Punkte von heute und hakt den gewählten ab, auf Wunsch auch als „Teilweise“, „Nicht erledigt“ oder „Entfällt“. „Wie läuft Thalia heute?“ sagt dir den Stand des Tages.",
+                     symbol: "checkmark.circle")
             // v13 (S1): each explanation as one line, the rest on "Mehr".
             // v18: what Theo or Finn delivers isn't offered for Siri or a Shortcut.
             if workFromApps {
@@ -258,9 +268,16 @@ struct SettingsView: View {
         if let initialPage { openPage = initialPage }
     }
 
+    /// v18: „Tour fortsetzen (Schritt 12 von 32)“ while a tour paused with × waits; nil otherwise.
+    private var tourResumeTitle: String? {
+        guard let index = app.tourResumeIndex() else { return nil }
+        let count: Int = app.tourCatalog.allSteps.count
+        return "Tour fortsetzen (Schritt \(index + 1) von \(count))"
+    }
+
     /// Mac settings window: the tour runs in the main window, so that comes to the front first and
-    /// the settings window closes (it is the key window right now) (R24).
-    private func startTour() {
+    /// the settings window closes (it is the key window right now) (R24). v18: `resume` opens it at the paused step.
+    private func startTour(resume: Bool = false) {
         #if os(macOS)
         if inSettingsWindow {
             let settings = NSApp.keyWindow
@@ -268,7 +285,11 @@ struct SettingsView: View {
             settings?.close()
         }
         #endif
-        app.startTour()
+        if resume {
+            app.resumeTour()
+        } else {
+            app.startTour()
+        }
     }
 }
 
@@ -299,6 +320,8 @@ private struct SettingsPageView: View {
             HealthSettingsView()
         case .widgets:
             WidgetGalleryView()
+        case .widgetsStates:
+            WidgetGalleryView(scrollTarget: "states")
         case .backups:
             BackupsPage()
         }

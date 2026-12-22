@@ -488,7 +488,7 @@ struct FeatureExplainerView: View {
     private var reading: some View {
         Group {
             Step(number: 1, title: "Die Leseliste",
-                 text: "Ziele → Jahreskarte → ••• → „Leseliste“, ab dem ersten Buch auch über die Karte „Gerade dabei“. Läuft, Geplant, Fertig (nach Abschnitt) und Abgebrochen, mit Suche. + legt ein Buch an: Titel, Autor:in, Seiten, Art, „Zählt für“ und Beginn und Ende – auch rückwirkend.",
+                 text: Explainer.goalsMenu + " → „Leseliste“, ab dem ersten Buch auch über die Karte „Gerade dabei“. Läuft, Geplant, Fertig (nach Abschnitt) und Abgebrochen, mit Suche. + legt ein Buch an: Titel, Autor:in, Seiten, Art, „Zählt für“ und Beginn und Ende – auch rückwirkend.",
                  example: "Läuft · Klarer Kopf · 120 von 320 Seiten · 38 %")
             Step(number: 2, title: "Lesen eintragen",
                  text: "„Bis Seite“ (der Stand) oder „+ Seiten“ (dazu), für jeden Tag – auch einen früheren. Gelesen ist, was über den bisher höchsten Stand hinausgeht; ein Stand, der rückwirkend dazwischen kommt, rechnet richtig, nie negativ. Ist die letzte Seite erreicht, schlägt Thalia „fertig“ vor.",
@@ -504,7 +504,7 @@ struct FeatureExplainerView: View {
     private var segments: some View {
         Group {
             Step(number: 1, title: "Jahresziele neu festlegen",
-                 text: "Ziele → Jahreskarte → ••• → „Neuen Abschnitt beginnen…“, auch unter Einstellungen → Jahresziele und am Ende der Zielüberprüfung. Startwoche (Standard nächste Woche, auch rückwirkend), Titel und Grund – danach Ziele umbenennen, neue anlegen und Ergebnisse für den neuen Abschnitt setzen.",
+                 text: Explainer.goalsMenu + " → „Neuen Abschnitt beginnen…“, auch unter Einstellungen → Jahresziele und am Ende der Zielüberprüfung. Startwoche (Standard nächste Woche, auch rückwirkend), Titel und Grund – danach Ziele umbenennen, neue anlegen und Ergebnisse für den neuen Abschnitt setzen.",
                  example: "Abschnitt 2 · seit KW50 · Woche 3")
             Step(number: 2, title: "Fokus auf dem aktuellen Abschnitt",
                  text: "Die Karten zählen im aktuellen Abschnitt; ältere Werte sind grau, nicht versteckt. Darunter stehen „Frühere Abschnitte“ mit ihren Wochen, Ø Wertung, Kategorie-Wochen ab 8 und erreichten Ergebnissen – mit den Zielen, wie sie damals hießen.",
@@ -557,5 +557,16 @@ struct FeatureExplainerView: View {
             .font(.subheadline)
             .thaliaCard()
         }
+    }
+}
+
+extension Explainer {
+    /// v18: where the goals' menu is – on iPhone and iPad the ⋯ at the top of Ziele, on the Mac the year card's •••.
+    static var goalsMenu: String {
+        #if os(macOS)
+        "Ziele → Jahreskarte → •••"
+        #else
+        "Ziele → ⋯ oben"
+        #endif
     }
 }

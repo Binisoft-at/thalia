@@ -580,7 +580,7 @@ extension AppSheet {
     /// ignore detents.
     var detents: Set<PresentationDetent> {
         switch self {
-        case .dayInfo, .weekInfo, .conditionals, .item: [.medium, .large]
+        case .dayInfo, .weekInfo, .conditionals, .item, .quickNote: [.medium, .large]
         default: [.large]
         }
     }
@@ -653,6 +653,8 @@ private struct SheetContent: View {
             NoteEditor(note: note, day: day)
         case .item(let item, let day):
             ItemDetailView(item: item, day: day)
+        case .quickNote(let target):
+            QuickNoteSheet(target: target)
         case .newItem(let week, let category):
             ItemEditor(week: week, item: nil, presetCategory: category)
         case .editMeasure(let measure, let week, let category):

@@ -911,6 +911,91 @@ struct ReadingMeasureInput: View {
     }
 }
 
+// MARK: Heute – the books of a day (Kv11)
+
+/// Kv11: the books under a reading row – "Klarer Kopf · S. 120 von 320 · 38 %" with "+12" read that day; several
+/// at once when several are being read. A tap opens "Lesen" for that book. Nothing when no book is running.
+struct DayBookLines: View {
+    let context: WeekContext
+    let day: DayKey
+    /// "buch" (a link to `list:buch`), nil = every kind.
+    var kind: String?
+    /// Only the books read that day (a folded, answered row).
+    var onlyRead = false
+    var indent: CGFloat = 0
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let all: [ListDayBook] = ListMath.dayBooks(items: context.listItems, progress: context.listProgress, kind: kind, day: day)
+        let books: [ListDayBook] = onlyRead ? all.filter { $0.amount > 0 || $0.finishedThatDay } : all
+        if !books.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(books) { book in
+                    Button {
+                        app.sheet = .reading(day, itemID: book.id)
+                    } label: {
+                        DayBookLine(book: book, isToday: day == app.today)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.leading, indent)
+        }
+    }
+}
+
+private struct DayBookLine: View {
+    let book: ListDayBook
+    let isToday: Bool
+
+    private var fraction: Double? {
+        guard let total = book.item.total, total > 0 else { return nil }
+        return min(1, book.reached / total)
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: book.finishedThatDay ? "checkmark.circle.fill" : "book.closed")
+                .font(.caption)
+                .foregroundStyle(book.amount > 0 || book.finishedThatDay ? Color.statusGreen : Color.secondary)
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(book.item.title)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                Text(book.progressText)
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            if let fraction {
+                ProgressView(value: fraction)
+                    .tint(book.amount > 0 ? Color.statusGreen : Brand.accent)
+                    .frame(width: 44)
+            }
+            if let amount = book.amountText {
+                Text(amount)
+                    .font(.caption.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.statusGreen)
+            } else {
+                Image(systemName: "plus.circle")
+                    .font(.callout)
+                    .foregroundStyle(Brand.accent)
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(minHeight: 36)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(book.spoken(isToday: isToday))
+        .accessibilityHint("Öffnet „Lesen“ für dieses Buch")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
 // MARK: Links and "zählt für …"
 
 enum LinkTexts {

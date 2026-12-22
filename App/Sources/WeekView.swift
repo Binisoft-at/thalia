@@ -804,6 +804,8 @@ struct WeekDayHeader: View {
             }
             DayTypeMenu(app: app, day: day, current: context.dayType(day))
             Button("Tagestyp und Besonderheit…", systemImage: "calendar") { app.sheet = .dayInfo(day) }
+            // Kv11: a note for the day right from the week.
+            Button("Notiz zum Tag…", systemImage: "note.text") { app.sheet = .note(nil, day) }
         }
         .accessibilityLabel(spokenText)
         .accessibilityHint("Öffnet den Tag in Heute")
@@ -1111,7 +1113,8 @@ struct WeekMarkCell: View {
             accessibilityPrefix: "\(day.weekday.name), \(item.title)",
             help: cellHelp(mark),
             onOpenValue: opener(valueSheet),
-            onAddNote: { app.sheet = .item(item, day) },
+            // Kv11: straight to the note, without the details around it.
+            onAddNote: { app.sheet = .quickNote(.item(item, day)) },
             dimmedMark: context.excusedMark(item, on: day),
             excusedName: excusedName,
             onSet: { app.setMark($0, item: item, day: day) }
@@ -1140,6 +1143,8 @@ struct WeekItemMenu: View {
     @Binding var confirmsDelete: Bool
 
     var body: some View {
+        // Kv11: a quick note for the day in view (today in the current week).
+        Button("Notiz…", systemImage: "note.text") { app.sheet = .quickNote(.item(item, detailDay)) }
         Button("Bearbeiten…", systemImage: "pencil") { app.sheet = .editItem(item) }
         Button("Details…", systemImage: "info.circle") { app.sheet = .item(item, detailDay) }
         if item.isSecondary {

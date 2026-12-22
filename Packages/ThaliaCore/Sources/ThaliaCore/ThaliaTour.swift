@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 16
+    public static let version = 17
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// v17 (v18 round, Kv11): 41 cards in the full tour (welcome, 39 steps, finish) – 40 without `health-share`; the nine
+    /// steps with `since: 17` make up "Neu in Thalia" after 1.16.
     /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
     /// (Alles zu einer Kategorie, Erinnerungen mit Zahl) make up "Neu in Thalia" after 1.14.
     /// v15: 30 cards in the full tour (welcome, 28 steps, finish) – 29 without `health-share`; the steps with `since: 15`
@@ -99,6 +101,15 @@ public enum ThaliaTour {
                 macBody: "Im Kopf jeder Kategorie bündelt ⋯ „Alle offenen …“ – alles auf einmal ✓, ½ oder ✗ – und die Details. Ist alles erfasst, steht dort „Weiter“ zur nächsten Kategorie."
             ),
             TourStep(
+                id: "folded-rows", since: 17, symbol: "rectangle.compress.vertical", title: "Erfasstes faltet sich",
+                body: "Erfasste Punkte falten sich zu einer Zeile – ein Tipp auf die Bewertung öffnet die vier Knöpfe wieder. „Bewertete aufklappen“ im ⋯ einer Kategorie lässt alle offen."
+            ),
+            TourStep(
+                id: "quick-note", since: 17, symbol: "note.text", title: "Notiz mit langem Druck",
+                body: "Drück lange auf einen Punkt, einen Messwert, ein Ziel, eine Kategorie oder ein Buch: „Notiz…“ öffnet nur das Textfeld. Die Notiz eines Punkts steht bei ihm an diesem Tag, die anderen werden eine Notiz des Tages („Gewicht: …“).",
+                macBody: "Rechtsklick auf einen Punkt, einen Messwert, ein Ziel, eine Kategorie oder ein Buch: „Notiz…“ öffnet nur das Textfeld, ⌘S sichert. Die Notiz eines Punkts steht bei ihm an diesem Tag, die anderen werden eine Notiz des Tages („Gewicht: …“)."
+            ),
+            TourStep(
                 id: "work", since: 7, symbol: "bolt.fill", title: "Power-Hours mit „Wofür“",
                 body: "+ → Power-Hours: oben stehen deine letzten drei Einträge zum Antippen. Sonst Bereich, Menge und Wofür – Return sichert. In den Arbeits-Kategorien steht die Zeile „Menge · Wofür · +“ direkt unter dem Wochenziel, das von selbst mitzählt. Liefert Theo die Power-Hours, entfällt das Erfassen hier: die Blöcke „aus Theo“ zählen von selbst.",
                 macBody: "⌘N: oben die letzten drei Einträge zum Anklicken, sonst Bereich, Menge und Wofür – Return sichert. Das Wochenziel zählt von selbst mit. Liefert Theo die Power-Hours, entfällt das Erfassen hier: die Blöcke „aus Theo“ zählen von selbst.",
@@ -109,6 +120,10 @@ public enum ThaliaTour {
                 body: "Bei einem Messwert die Zahl eintippen – „Fertig“ über dem Ziffernblock speichert sofort. Ausgaben: Betrag, „Weiter“, Wofür – Vorschläge kommen aus den letzten Monaten. Ein Tipp auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia Finns Beträge je Tag und zählt sie für „Ausgaben“; Werte aus anderen Apps kommen von selbst.",
                 macBody: "Bei einem Messwert die Zahl eintippen, Return speichert. Ausgaben: Betrag und Wofür – Vorschläge aus den letzten Monaten; ein Klick auf eine Ausgabe ändert sie. Werden die Ausgaben in Finn erfasst, zeigt Thalia Finns Beträge je Tag und zählt sie für „Ausgaben“; Werte aus anderen Apps kommen von selbst.",
                 goal: .changed(\.entrySummary)
+            ),
+            TourStep(
+                id: "last-value", since: 17, symbol: "arrow.uturn.backward.circle", title: "Wie zuletzt",
+                body: "Messwerte merken sich den letzten Stand: Er steht grau im Feld, „Wie zuletzt“ übernimmt ihn mit einem Tipp."
             ),
             TourStep(
                 id: "undo", symbol: "arrow.uturn.backward", title: "Fehler sind kein Problem",
@@ -153,6 +168,11 @@ public enum ThaliaTour {
                 macBody: "„Woche abschließen“ (⇧⌘↩) → „Tage nachtragen“: jeder Tag der Woche bis heute mit dem, was noch offen ist. Ein Klick öffnet den Tag als eine Liste nach Kategorien – Punkte abhaken, Werte eintragen. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Für Tage, an denen das Eintragen nicht geklappt hat."
             ),
             TourStep(
+                id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",
+                body: "In der Woche springt ein Tipp auf einen Zielbalken zu seinen Kategorien; zugeklappte Kategorien bleiben zu. Ziele zeigt die Jahresziele als Kacheln – ⋯ oben bündelt Leseliste, Abschnitte und Überprüfung.",
+                macBody: "In der Woche springt ein Klick auf einen Zielbalken zu seinen Kategorien; zugeklappte Kategorien bleiben zu."
+            ),
+            TourStep(
                 id: "past-weeks", since: 8, symbol: "clock.arrow.circlepath", title: "Vergangene Wochen",
                 body: "Woche → … → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen.",
                 macBody: "Ablage → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen."
@@ -167,6 +187,10 @@ public enum ThaliaTour {
                 body: "Im Ziel-Detail zeigt der Verlauf 12 Wochen, ein Halbjahr oder das ganze Zieljahr – mit Messwerten und Ziellinie. Drei Wochen vor der Zielüberprüfung hilft „Zielüberprüfung vorbereiten“, samt aller geparkten Ideen."
             ),
             TourStep(
+                id: "review-mean", since: 17, symbol: "chart.line.uptrend.xyaxis", title: "Rückblick mit Schnitt",
+                body: "Rückblick zeigt oben den Schnitt seit Abschnittsbeginn – die gestrichelte Linie zeigt ihn im Diagramm."
+            ),
+            TourStep(
                 id: "goal-results", since: 10, symbol: "trophy", title: "Ergebnisse und Wochen ab 8",
                 body: "Ziele → ein Ziel → „Ergebnisse“: abhaken, +1 oder einen Wert eintragen – etwa „10 Bücher“ oder „Website online“. Die Zeile zeigt Stand, Ziel und „auf Kurs“ oder „im Rückstand“. Rückwirkend: zum Tag gehen, + → „Jahresziel eintragen“. Eine Kategorie mit einer Wochennote ab 8,00 ist gut dabei: Die Zielkarte zeigt „✓ ab 8“ und „Wochen ab 8“ der letzten zwölf Wochen, darunter die Messwerte, die im Ziel stecken.",
                 macBody: "Ziele → ein Ziel → „Ergebnisse“: abhaken, +1 oder einen Wert eintragen – etwa „10 Bücher“ oder „Website online“. Die Zeile zeigt Stand, Ziel und „auf Kurs“ oder „im Rückstand“. Rückwirkend: zum Tag gehen, „Erfassen“ (⇧⌘N) → „Jahresziel eintragen“. Eine Kategorie mit einer Wochennote ab 8,00 ist gut dabei: Die Zielkarte zeigt „✓ ab 8“ und „Wochen ab 8“ der letzten zwölf Wochen, darunter die Messwerte, die im Ziel stecken."
@@ -177,8 +201,13 @@ public enum ThaliaTour {
                 macBody: "Ziele → „Gerade dabei“ zeigt die laufenden Bücher; ein Klick trägt den Stand ein – „bis Seite“ oder „+ Seiten“, auch für einen früheren Tag. Von dort und von der Zeile „Bücher 3 von 10“ geht es zur Leseliste: Läuft, Geplant, Fertig, Suche und „+ Buch“. Ist die letzte Seite erreicht, schlägt Thalia „fertig“ vor. Ein Messwert mit der Quelle „Leseliste“ zählt die Seiten von selbst – sie werden nur einmal eingetragen."
             ),
             TourStep(
+                id: "day-books", since: 17, symbol: "book", title: "Deine Bücher im Tag",
+                body: "Unter einem Lese-Punkt und beim Messwert aus der Leseliste stehen die Bücher, die gerade laufen – mit Seite, Fortschritt und „+12“ für heute. Ein Tipp trägt die Seiten genau dieses Buchs ein; mehrere laufende Bücher stehen untereinander.",
+                macBody: "Unter einem Lese-Punkt und beim Messwert aus der Leseliste stehen die Bücher, die gerade laufen – mit Seite, Fortschritt und „+12“ für heute. Ein Klick trägt die Seiten genau dieses Buchs ein; mehrere laufende Bücher stehen untereinander."
+            ),
+            TourStep(
                 id: "segments", since: 10, symbol: "square.split.2x1", title: "Abschnitte",
-                body: "Jahresziele neu festlegen, ohne das Bisherige zu verlieren: Ziele → Jahreskarte → „Neuen Abschnitt beginnen…“ (auch unter Einstellungen → Jahresziele und am Ende der Zielüberprüfung). Startwoche, Titel und Grund wählen, danach Ziele umbenennen und Ergebnisse aktualisieren. Die Karten zählen im aktuellen Abschnitt; ältere stehen unter „Frühere Abschnitte“, ihre Wochen bleiben so gewertet, wie sie waren.",
+                body: "Jahresziele neu festlegen, ohne das Bisherige zu verlieren: Ziele → ⋯ oben → „Neuen Abschnitt beginnen…“ (auch unter Einstellungen → Jahresziele und am Ende der Zielüberprüfung). Startwoche, Titel und Grund wählen, danach Ziele umbenennen und Ergebnisse aktualisieren. Die Karten zählen im aktuellen Abschnitt; ältere stehen unter „Frühere Abschnitte“, ihre Wochen bleiben so gewertet, wie sie waren.",
                 macBody: "Jahresziele neu festlegen, ohne das Bisherige zu verlieren: Ziele → Jahreskarte → „Neuen Abschnitt beginnen…“ (auch unter Einstellungen → Jahresziele und am Ende der Zielüberprüfung). Startwoche, Titel und Grund wählen, danach Ziele umbenennen und Ergebnisse aktualisieren. Die Karten zählen im aktuellen Abschnitt; ältere stehen unter „Frühere Abschnitte“, ihre Wochen bleiben so gewertet, wie sie waren. Widerrufen (⌘Z) nimmt den ganzen Schritt zurück."
             ),
             TourStep(
@@ -190,6 +219,20 @@ public enum ThaliaTour {
                 id: "everywhere", since: 7, symbol: "applewatch", title: "Überall dabei",
                 body: "Auf der Watch stehen Offenes und Zähler auf der ersten Seite, Werte stellst du mit der Krone ein; die Komplikation zeigt Ring, Offenes und PH. Im Widget hakst du offene Punkte direkt ab. Siri fragt bei Power-Hours nach dem Bereich, „Ausgabe in Thalia“ bucht Betrag und Wofür – auf Wunsch automatisch nach jeder Kartenzahlung.",
                 macBody: "Oben in der Menüleiste zeigt Thalia den Tag und erfasst Power-Hours und Ausgaben, ohne das Fenster zu öffnen. Auf iPhone und Watch: Widgets zum Abhaken, Komplikation, Siri."
+            ),
+            TourStep(
+                id: "watch-next", since: 17, symbol: "applewatch", title: "Als Nächstes auf der Watch",
+                body: "Auf der Watch zeigt „Als Nächstes“ alle offenen Punkte – ein Tipp hakt ab, Doppeltippen mit Daumen und Zeigefinger den obersten. Wischen setzt die anderen Bewertungen, „Widerrufen“ holt sie zurück."
+            ),
+            TourStep(
+                id: "siri-mark", since: 17, symbol: "mic", title: "Abhaken mit Siri",
+                body: "„Hey Siri, in Thalia abhaken“ erledigt einen Punkt per Sprache, „Messwert in Thalia eintragen“ trägt einen Wert ein, „Wie läuft Thalia heute?“ sagt, was offen ist. × pausiert die Tour – Einstellungen → Hilfe → „Tour fortsetzen“.",
+                macBody: "„In Thalia abhaken“ erledigt einen Punkt per Siri, „Messwert in Thalia eintragen“ trägt einen Wert ein. × pausiert die Tour – Einstellungen → Hilfe → „Tour fortsetzen“."
+            ),
+            TourStep(
+                id: "widgets-gallery", since: 17, symbol: "square.grid.2x2", title: "Widgets",
+                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓.",
+                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓."
             ),
             TourStep(
                 id: "connected-apps", since: 10, symbol: "arrow.left.arrow.right", title: "Verbundene Apps",

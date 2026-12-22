@@ -8,6 +8,10 @@ import ThaliaCore
 // (Einstellungen → „Widgets und Kontrollzentrum“). Compiled into the iOS app and the iOS widget extension (project.yml);
 // the Mac and watch apps compile an empty file. Everything used here lives in ThaliaCore or in the Shared files the
 // widget lists (WidgetBridge, GoalPalette, WidgetActions).
+// v18 (WP13): the v13 look – the ring with a one-colour gradient, key pills in the goal colours, „Heute“ and the date as
+// the head, tiles like „Heute im Blick“; the small widget shows the next open item with ✓; the Week widget draws its
+// bars in the goal colours and a goal without a score as a dashed „–“. Tinted, clear and StandBy-at-night widgets get
+// no gradients and no colour surfaces.
 
 /// Both bundles have an "AccentColor" asset (ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME).
 private let widgetAccent = Color("AccentColor")
@@ -52,6 +56,21 @@ enum WidgetText {
         return summary.openCount == 0 ? "Alles erfasst" : "\(summary.openCount) offen"
     }
 
+    /// v18: the medium widget's state under the ring, in a word or two ("5 offen", "Abgeschlossen", "Krank").
+    static func shortStatus(_ summary: TodaySummary) -> String {
+        if !isNewDay(summary), !hasNoPlan(summary), summary.isExcusedDay { return summary.excusedName }
+        return status(summary)
+    }
+
+    /// v18: the medium widget's line under the state – the day type ("Arbeitstag"), „zählt nicht“ on a sick or
+    /// holiday day; nil for a new day, without a plan or without a day type.
+    static func sideDetail(_ summary: TodaySummary) -> String? {
+        if isNewDay(summary) || hasNoPlan(summary) { return nil }
+        if summary.isExcusedDay { return "zählt nicht" }
+        let type: String = (summary.dayType ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return type.isEmpty ? nil : type
+    }
+
     /// Medium widget: the heading over the open rows. v11 P8.11: without a plan "Kein Plan – tippen" (the widget
     /// opens "Heute im Blick" with the import).
     static func openHeading(_ summary: TodaySummary) -> String {
@@ -71,6 +90,14 @@ enum WidgetText {
         if summary.isClosed { return "Abgeschlossen" }
         if let weekly = weeklyStillOpenText(summary) { return weekly }
         return "\(summary.fillText) erfasst · \(summary.openCount) offen"
+    }
+
+    /// v18: the large widget's line under „Heute“ – the day type first ("Arbeitstag · 58 % erfasst · 5 offen", R90).
+    static func largeStatusLine(_ summary: TodaySummary) -> String {
+        let shown: String = largeStatus(summary)
+        if isNewDay(summary) || summary.isExcusedDay { return shown }
+        let type: String = (summary.dayType ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return type.isEmpty ? shown : "\(type) · \(shown)"
     }
 
     /// v11 P8.12: nothing required is open today, but n×-per-week items still are – "Alles Wichtige erfasst · diese
@@ -97,6 +124,17 @@ enum WidgetText {
 
     /// R17: amounts to the cent.
     static func money(_ value: Double) -> String { Format.euro(value) }
+
+    /// v18: the plan has a € measurement – today's or the week's spending is in the snapshot.
+    static func hasExpenses(_ summary: TodaySummary) -> Bool {
+        summary.expensesToday != nil || summary.expensesWeek != nil
+    }
+
+    /// v18: the large widget's „Erfasst“ tile: "58 %", "–" for a new day, without a plan or on a sick or holiday day.
+    static func fillValue(_ summary: TodaySummary) -> String {
+        if isNewDay(summary) || hasNoPlan(summary) || summary.isExcusedDay { return "–" }
+        return summary.fillText
+    }
 
     /// A weekly target's "value / target": "12,50 € / 50 €" for euros (R17), else "6 / 8 PH". v11 P1.7: rounded as
     /// the app shows them – the value by the unit's decimals, the (scaled) target in the direction of "at least"
@@ -144,6 +182,12 @@ enum WidgetText {
         return min(1, summary.powerHoursWeek / target)
     }
 
+    /// v18: the Week widget's power-hours: "9 von 20 PH" with a weekly target, else "9 PH".
+    static func weekFocusText(_ summary: TodaySummary) -> String {
+        guard let target = summary.powerHoursTarget, target > 0 else { return Format.powerHours(summary.powerHoursWeek) }
+        return "\(Format.number(summary.powerHoursWeek)) von \(Format.powerHours(target))"
+    }
+
     /// R87: the open rows with their item keys (nil keys: a snapshot of an older app version, or the
     /// day is closed – then the rows only show).
     static func openRows(_ summary: TodaySummary, limit: Int) -> [WidgetOpenRow] {
@@ -155,9 +199,59 @@ enum WidgetText {
         }
     }
 
-    /// Medium widget: three rows, two when the day's note takes a line.
+    /// Medium widget: two rows, one when the day's note or „Tag abgeschlossen“ takes a line, none when both do
+    /// (v18: the head and the tiles need the room – every line is one line high, 116 pt on the smallest iPhone).
     static func mediumRowLimit(_ summary: TodaySummary) -> Int {
-        note(summary) == nil ? 3 : 2
+        let hasNote: Bool = note(summary) != nil
+        if summary.isClosed { return hasNote ? 0 : 1 }
+        return hasNote ? 1 : 2
+    }
+
+    /// v18: the small widget's next item to tick – none once the day is closed.
+    static func smallRow(_ summary: TodaySummary) -> WidgetOpenRow? {
+        guard !summary.isClosed else { return nil }
+        return openRows(summary, limit: 1).first
+    }
+
+    /// v18: the words next to the small widget's key pill – the category's title ("Morgenroutine") when
+    /// `nextCategory` is the item's category, else „Als Nächstes“.
+    static func nextEyebrowTitle(_ summary: TodaySummary, row: WidgetOpenRow) -> String {
+        guard let key = row.keyLabel, let next = summary.nextCategory, next.hasPrefix(key + " ") else { return "Als Nächstes" }
+        let title: String = String(next.dropFirst(key.count + 1)).trimmingCharacters(in: .whitespaces)
+        return title.isEmpty ? "Als Nächstes" : title
+    }
+
+    /// v18: the small widget without an open item – „Alles erfasst“ with a check, closed, a new day, no plan, sick or
+    /// holiday.
+    static func dayState(_ summary: TodaySummary) -> WidgetDayState {
+        if isNewDay(summary) { return WidgetDayState(text: newDayText, symbol: nil, isDone: false, detail: nil) }
+        if hasNoPlan(summary) { return WidgetDayState(text: "Kein Plan – tippen", symbol: nil, isDone: false, detail: nil) }
+        if summary.isExcusedDay { return WidgetDayState(text: summary.excusedText, symbol: nil, isDone: false, detail: nil) }
+        if summary.isClosed {
+            return WidgetDayState(text: "Tag abgeschlossen", symbol: "checkmark.seal", isDone: false, detail: nil)
+        }
+        if summary.openCount == 0 {
+            let weekly: Int = summary.weeklyOpenCount ?? 0
+            let detail: String? = weekly > 0 ? "Diese Woche noch \(weekly)" : nil
+            return WidgetDayState(text: "Alles erfasst", symbol: "checkmark.circle", isDone: true, detail: detail)
+        }
+        return WidgetDayState(text: status(summary), symbol: nil, isDone: false, detail: nil)
+    }
+
+    /// v18: the Week widget's goals 1–10 with title and score (nil = not complete yet).
+    static func weekGoals(_ summary: TodaySummary) -> [WidgetWeekGoal] {
+        var goals: [WidgetWeekGoal] = []
+        for (index, score) in summary.goalScores.enumerated() {
+            let title: String = index < summary.goalTitles.count ? summary.goalTitles[index] : ""
+            goals.append(WidgetWeekGoal(index: index, title: title, score: score))
+        }
+        return goals
+    }
+
+    /// v18: what VoiceOver says for a goal's bar: "Ziel 3: 6,5" or "Ziel 3: noch keine Wertung".
+    static func goalSpoken(_ goal: WidgetWeekGoal) -> String {
+        guard let score = goal.score else { return "Ziel \(goal.key): noch keine Wertung" }
+        return "Ziel \(goal.key): \(Format.score(score))"
     }
 }
 
@@ -170,6 +264,43 @@ struct WidgetOpenRow: Identifiable {
 
     /// "1.1 Protein" → "1.1" (for the goal colour).
     var categoryKey: String { String(text.split(separator: " ").first ?? "") }
+
+    /// v18: "2.1" when the text starts with a category key (digits and dots) – shown as the key pill; else nil.
+    var keyLabel: String? {
+        let first: String = categoryKey
+        guard let lead = first.first, lead.isNumber else { return nil }
+        guard first.allSatisfy({ $0.isNumber || $0 == "." }) else { return nil }
+        return first
+    }
+
+    /// v18: the title without its key ("2.1 Atemübung" → "Atemübung"); the whole text without a key.
+    var title: String {
+        guard keyLabel != nil else { return text }
+        let space: Character = " "
+        let parts = text.split(separator: space, maxSplits: 1, omittingEmptySubsequences: true)
+        guard parts.count == 2 else { return text }
+        return String(parts[1])
+    }
+}
+
+/// v18: the small widget's state without an open item.
+struct WidgetDayState {
+    let text: String
+    /// An SF Symbol before the text ("checkmark.circle"), nil for text alone.
+    let symbol: String?
+    /// „Alles erfasst“: the text in the readable status green.
+    let isDone: Bool
+    /// A second line ("Diese Woche noch 2").
+    let detail: String?
+}
+
+/// v18: one annual goal on the Week widget – its place ("1"…"10"), title and this week's score (nil = not complete).
+struct WidgetWeekGoal: Identifiable {
+    let index: Int
+    let title: String
+    let score: Double?
+    var id: Int { index }
+    var key: String { "\(index + 1)" }
 }
 
 /// A weekly target on the large widget, identified by category and place (v11 P2.15).
@@ -193,11 +324,62 @@ struct WidgetMeasureChip: Identifiable {
     /// A limit ("≤ 6", "< 50"): only a missed limit turns red.
     var isLimit: Bool { line.target.hasPrefix("≤") || line.target.hasPrefix("<") }
 
-    /// Green when met, red only for a missed limit, else neutral (no value or a target not reached yet).
+    /// Green when met, red only for a missed limit, else neutral (no value or a target not reached yet). v18: the
+    /// readable status colours – system green and red reach only 2.2–3.6:1 on white.
     var tint: Color {
-        if line.met == true { return Color.green }
-        if line.met == false && isLimit { return Color.red }
+        if line.met == true { return GoalPalette.statusGreenText }
+        if line.met == false && isLimit { return GoalPalette.statusRedText }
         return Color.secondary
+    }
+}
+
+/// v18 (DESIGN-v13 „Ring“): the widgets' ring – a soft track in the tint and the arc with round caps. In full colour
+/// the arc is a one-colour gradient (lighter → full) like the app's `ProgressRing`; tinted, clear and StandBy-at-night
+/// widgets get a plain stroke that takes the accent.
+private struct WidgetRingArc: View {
+    let progress: Double
+    let tint: Color
+    let lineWidth: CGFloat
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var clamped: Double { min(1, max(0, progress.isFinite ? progress : 0)) }
+
+    private var isFullColor: Bool { renderingMode == .fullColor }
+
+    private var track: Color {
+        isFullColor ? tint.opacity(0.16) : Color.secondary.opacity(0.3)
+    }
+
+    /// Lighter at the start, full at the end of the arc – the gradient spans only the filled part.
+    private var gradient: AngularGradient {
+        let start: Color = tint.mix(with: .white, by: 0.28)
+        return AngularGradient(colors: [start, tint], center: .center,
+                               startAngle: .degrees(0), endAngle: .degrees(max(1, 360 * clamped)))
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(track, lineWidth: lineWidth)
+            arc
+        }
+    }
+
+    @ViewBuilder
+    private var arc: some View {
+        if isFullColor {
+            Circle()
+                .trim(from: 0, to: CGFloat(clamped))
+                .stroke(gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        } else {
+            Circle()
+                .trim(from: 0, to: CGFloat(clamped))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+        }
     }
 }
 
@@ -207,15 +389,9 @@ struct WidgetRing: View {
     var lineWidth: CGFloat = 6
 
     var body: some View {
-        let progress: Double = WidgetText.progress(summary)
-        let tint: Color = WidgetText.isComplete(summary) ? Color.green : widgetAccent
+        let tint: Color = WidgetText.isComplete(summary) ? GoalPalette.statusGreenText : widgetAccent
         ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: CGFloat(progress))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .widgetAccentable()
+            WidgetRingArc(progress: WidgetText.progress(summary), tint: tint, lineWidth: lineWidth)
             // v12 (X1, X2): tabular digits; the number takes the accent in tinted and clear modes.
             Text(WidgetText.ringLabel(summary))
                 .font(.system(.callout, design: .rounded).weight(.bold))
@@ -235,16 +411,13 @@ struct WeekRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: CGFloat((score ?? 0) / 10))
-                .stroke(widgetAccent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .widgetAccentable()
+            WidgetRingArc(progress: (score ?? 0) / 10, tint: widgetAccent, lineWidth: lineWidth)
             Text(Format.score(score, outOf: false))
                 .font(.system(.title3, design: .rounded).weight(.bold))
                 .monospacedDigit()
                 .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .padding(lineWidth)
                 .widgetAccentable()
         }
     }
@@ -339,54 +512,38 @@ struct TodayWidgetContent: View {
 
     // MARK: Small
 
+    /// v18: the ring with „Heute“ and the date on top, then the next open item with ✓ – or the day's state.
     private var small: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                WidgetRing(summary: summary, lineWidth: 6)
-                    .frame(width: 58, height: 58)
-                Spacer(minLength: 0)
-                Text(WidgetText.dateLine(summary))
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
-                    .lineLimit(3)
-            }
+        let row: WidgetOpenRow? = WidgetText.smallRow(summary)
+        return VStack(alignment: .leading, spacing: 6) {
+            WidgetSmallHead(summary: summary, showsCount: row != nil)
             Spacer(minLength: 0)
-            if WidgetText.isNewDay(summary) {
-                Text(WidgetText.newDayText)
-                    .font(.subheadline.weight(.bold))
-                    .lineLimit(2)
+            if let row {
+                WidgetNextItem(row: row, summary: summary)
             } else {
-                Text(WidgetText.status(summary))
-                    .font(.subheadline.weight(.bold))
+                WidgetSmallState(summary: summary)
             }
-            Label(Format.powerHours(summary.powerHours), systemImage: "bolt.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(GoalPalette.color(goal: "3"))
         }
     }
 
     // MARK: Medium
 
     private var medium: some View {
-        let note = WidgetText.note(summary)
-        let rows = WidgetText.openRows(summary, limit: WidgetText.mediumRowLimit(summary))
-        let caption: String = summary.isClosed ? "abgeschlossen" : WidgetText.dateLine(summary)
-        return HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                WidgetRing(summary: summary, lineWidth: 7)
-                    .frame(width: 70, height: 70)
-                Text(caption)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                // v11 P8.12: "Alles Wichtige erfasst · diese Woche noch 2" needs a second line (no open rows then).
-                Text(WidgetText.openHeading(summary))
-                    .font(.caption.weight(.bold))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+        let note: String? = WidgetText.note(summary)
+        let rows: [WidgetOpenRow] = WidgetText.openRows(summary, limit: WidgetText.mediumRowLimit(summary))
+        let showsHeading: Bool = rows.isEmpty || summary.isClosed
+        return HStack(alignment: .top, spacing: 12) {
+            WidgetMediumSide(summary: summary)
+            VStack(alignment: .leading, spacing: 4) {
+                WidgetTodayHeader(day: summary.day)
+                if showsHeading {
+                    // v11 P8.12: "Alles Wichtige erfasst · diese Woche noch 2" needs a second line.
+                    Text(WidgetText.openHeading(summary))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
                 if let note {
                     NoteLine(text: note)
                 }
@@ -394,110 +551,389 @@ struct TodayWidgetContent: View {
                     OpenRowButton(row: row, dayKey: summary.dayKey ?? "")
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 10) {
-                    Link(destination: URL(string: "thalia://focus")!) {
-                        FocusChip(summary: summary)
-                    }
-                    if let expenses = summary.expensesToday {
-                        Link(destination: URL(string: "thalia://expense")!) {
-                            Label(WidgetText.money(expenses), systemImage: "eurosign.circle.fill")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(GoalPalette.color(goal: "8"))
-                        }
-                    }
-                }
+                WidgetMediumTiles(summary: summary)
             }
-            Spacer(minLength: 0)
         }
     }
 
     // MARK: Large
 
     private var large: some View {
-        let note = WidgetText.note(summary)
-        let chips = WidgetText.measureChips(summary)
-        let rows = WidgetText.openRows(summary, limit: WidgetText.largeRowLimit(summary))
-        let weekly = WidgetText.weeklyRows(summary, limit: 3)
-        let showsNext = !summary.isClosed && !WidgetText.isNewDay(summary)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                WidgetRing(summary: summary, lineWidth: 7)
-                    .frame(width: 64, height: 64)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Heute · \(WidgetText.dateLine(summary))")
-                        .font(.headline)
+        let chips: [WidgetMeasureChip] = WidgetText.measureChips(summary)
+        let rows: [WidgetOpenRow] = WidgetText.openRows(summary, limit: WidgetText.largeRowLimit(summary))
+        // v18: with counters, two weekly targets – the worst case stays inside a 6.1" iPhone's large widget.
+        let weekly: [WidgetWeeklyRow] = WidgetText.weeklyRows(summary, limit: chips.isEmpty ? 3 : 2)
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                WidgetLargeHead(summary: summary)
+                if !rows.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(rows) { row in
+                            OpenRowButton(row: row, dayKey: summary.dayKey ?? "")
+                        }
+                    }
+                }
+                if !chips.isEmpty {
+                    // v11 P8.12: the day's counters at a glance ("Zähler 3 / ≤ 6").
+                    HStack(spacing: 6) {
+                        ForEach(chips) { chip in
+                            MeasureChipView(chip: chip)
+                        }
+                    }
+                }
+                if !weekly.isEmpty {
+                    WidgetWeeklyBlock(rows: weekly, weekLabel: summary.weekLabel)
+                }
+            }
+            Spacer(minLength: 8)
+            WidgetLargeTiles(summary: summary)
+        }
+    }
+}
+
+/// v18: „Heute“ and the date as the head of the medium and large widget; the title takes the accent in tinted and
+/// clear modes.
+private struct WidgetTodayHeader: View {
+    let day: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text("Heute")
+                .widgetAccentable()
+            Text(day)
+                .foregroundStyle(.secondary)
+        }
+        .font(.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+}
+
+/// v18: the small widget's top – the ring, „Heute“, the date and, with an item to tick, how many are open.
+private struct WidgetSmallHead: View {
+    let summary: TodaySummary
+    let showsCount: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            WidgetRing(summary: summary, lineWidth: 6)
+                .frame(width: 52, height: 52)
+                .invalidatableContent()
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Heute")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .widgetAccentable()
+                Text(summary.day)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if showsCount {
+                    Text(WidgetText.status(summary))
+                        .font(.caption2.weight(.bold))
+                        .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(WidgetText.largeStatus(summary))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let note {
-                        NoteLine(text: note)
-                    }
-                    if let next = summary.nextCategory, showsNext {
-                        Text("Weiter: \(next)")
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            if !rows.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(rows) { row in
-                        OpenRowButton(row: row, dayKey: summary.dayKey ?? "")
-                    }
-                }
-            }
-            if !chips.isEmpty {
-                // v11 P8.12: the day's counters at a glance ("Zähler 3 / ≤ 6").
-                HStack(spacing: 6) {
-                    ForEach(chips) { chip in
-                        MeasureChipView(chip: chip)
-                    }
-                }
-            }
-            if !weekly.isEmpty {
-                Divider()
-                Text("Wochenziele · \(summary.weekLabel)")
-                    .font(.caption.weight(.bold))
-                ForEach(weekly) { row in
-                    WeeklyLine(line: row.line)
+                        .minimumScaleFactor(0.75)
+                        .invalidatableContent()
                 }
             }
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Link(destination: URL(string: "thalia://focus")!) {
-                    WidgetTile(symbol: "bolt.fill", title: "Fokus", value: "\(Format.powerHours(summary.powerHours)) heute",
-                               detail: focusDetail, tint: GoalPalette.color(goal: "3"), fraction: focusBar)
+        }
+    }
+}
+
+/// v18: the small widget's next open item – the key pill and its category as the eyebrow, the title on two lines
+/// and the ✓ that ticks it (R87; without an item key it only shows).
+private struct WidgetNextItem: View {
+    let row: WidgetOpenRow
+    let summary: TodaySummary
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var checkTint: Color {
+        guard renderingMode == .fullColor, let key = row.keyLabel else { return Color.primary }
+        return GoalPalette.ink(goal: key)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                if let key = row.keyLabel {
+                    WidgetKeyPill(key: key)
                 }
-                Link(destination: URL(string: "thalia://expense")!) {
-                    WidgetTile(symbol: "eurosign.circle.fill", title: "Ausgaben",
-                               value: WidgetText.money(summary.expensesToday ?? 0),
-                               detail: expensesWeekText, tint: GoalPalette.color(goal: "8"))
-                }
-                Link(destination: URL(string: "thalia://week")!) {
-                    WidgetTile(symbol: "calendar", title: "Woche", value: Format.score(summary.weekScore, outOf: false),
-                               detail: summary.weekLabel, tint: widgetAccent)
+                Text(WidgetText.nextEyebrowTitle(summary, row: row))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .privacySensitive()
+            }
+            HStack(alignment: .center, spacing: 6) {
+                // v12 F8: item titles are hidden while the device is locked.
+                Text(row.title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .privacySensitive()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let key = row.key {
+                    Button(intent: MarkDoneFromWidgetIntent(itemKey: key, dayKey: summary.dayKey ?? "")) {
+                        Image(systemName: "checkmark.circle")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(checkTint)
+                            .frame(width: 34, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(row.text), als erledigt markieren")
                 }
             }
+            .invalidatableContent()
+        }
+    }
+}
+
+/// v18: the small widget without an item to tick – „Alles erfasst“ with a check, closed, a new day, no plan, sick or
+/// holiday – and today's power-hours.
+private struct WidgetSmallState: View {
+    let summary: TodaySummary
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        let state: WidgetDayState = WidgetText.dayState(summary)
+        VStack(alignment: .leading, spacing: 3) {
+            WidgetStateLine(state: state, tint: tint(for: state))
+            if let detail = state.detail {
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Label(Format.powerHours(summary.powerHours), systemImage: "bolt.fill")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
+    private func tint(for state: WidgetDayState) -> Color {
+        guard state.isDone, renderingMode == .fullColor else { return Color.primary }
+        return GoalPalette.statusGreenText
+    }
+}
+
+/// The state's words, with its symbol when it has one.
+private struct WidgetStateLine: View {
+    let state: WidgetDayState
+    let tint: Color
+
+    var body: some View {
+        if let symbol = state.symbol {
+            Label(state.text, systemImage: symbol)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(tint)
+                .lineLimit(2)
+        } else {
+            Text(state.text)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(tint)
+                .lineLimit(2)
+        }
+    }
+}
+
+/// v18: the medium widget's left column – the ring, the state under it and the day type.
+private struct WidgetMediumSide: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            WidgetRing(summary: summary, lineWidth: 7)
+                .frame(width: 64, height: 64)
+            Text(WidgetText.shortStatus(summary))
+                .font(.caption.weight(.bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if let detail = WidgetText.sideDetail(summary) {
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .frame(width: 76, alignment: .leading)
+    }
+}
+
+/// v18: the large widget's head – the ring, „Heute“ and the date, the state, the day's note and the next category.
+private struct WidgetLargeHead: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        let note: String? = WidgetText.note(summary)
+        let showsNext: Bool = !summary.isClosed && !WidgetText.isNewDay(summary)
+        HStack(alignment: .center, spacing: 12) {
+            WidgetRing(summary: summary, lineWidth: 7)
+                .frame(width: 60, height: 60)
+            VStack(alignment: .leading, spacing: 2) {
+                WidgetTodayHeader(day: summary.day)
+                Text(WidgetText.largeStatusLine(summary))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if let note {
+                    NoteLine(text: note)
+                }
+                if let next = summary.nextCategory, showsNext {
+                    Text("Weiter: \(next)")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// v18: the medium widget's tiles – today's power-hours and, with a € measurement, today's spending.
+private struct WidgetMediumTiles: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Link(destination: URL(string: "thalia://focus")!) {
+                WidgetGlanceTile(symbol: "bolt.fill", title: "Fokus", value: Format.powerHours(summary.powerHours),
+                                 isCompact: true)
+            }
+            if WidgetText.hasExpenses(summary) {
+                Link(destination: URL(string: "thalia://expense")!) {
+                    WidgetGlanceTile(symbol: "eurosign.circle.fill", title: "Ausgaben",
+                                     value: WidgetText.money(summary.expensesToday ?? 0), isCompact: true)
+                }
+            }
+        }
+        // The tiles side by side share one height.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// v18: the large widget's tiles like „Heute im Blick“ – how much is filled in, power-hours (with the week's bar) and,
+/// with a € measurement, spending.
+private struct WidgetLargeTiles: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        HStack(spacing: 8) {
+            WidgetGlanceTile(symbol: "checklist", title: "Erfasst", value: WidgetText.fillValue(summary),
+                             detail: WidgetText.status(summary))
+            Link(destination: URL(string: "thalia://focus")!) {
+                WidgetGlanceTile(symbol: "bolt.fill", title: "Fokus", value: Format.powerHours(summary.powerHours),
+                                 detail: focusDetail, fraction: focusBar)
+            }
+            if WidgetText.hasExpenses(summary) {
+                Link(destination: URL(string: "thalia://expense")!) {
+                    WidgetGlanceTile(symbol: "eurosign.circle.fill", title: "Ausgaben",
+                                     value: WidgetText.money(summary.expensesToday ?? 0), detail: expensesWeekText)
+                }
+            }
+        }
+        // The tiles side by side share one height.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var expensesWeekText: String {
-        guard let week = summary.expensesWeek else { return "erfassen" }
+        guard let week = summary.expensesWeek else { return "heute" }
         return "Woche \(WidgetText.money(week))"
     }
 
-    /// R83: "14/28 Woche" under today's power-hours, else "Woche".
+    /// R83: "14/28 Woche" under today's power-hours, else "heute".
     private var focusDetail: String {
-        WidgetText.focusWeekText(summary) ?? "Woche"
+        WidgetText.focusWeekText(summary) ?? "heute"
     }
 
     /// The week's power-hour bar, only with a weekly target.
     private var focusBar: Double? {
         guard WidgetText.focusWeekText(summary) != nil else { return nil }
         return WidgetText.focusFraction(summary)
+    }
+}
+
+/// v18: a tile like the app's „Heute im Blick“ tiles – the symbol in the accent and an eyebrow above a big rounded
+/// number, a short detail below (large only), on a neutral surface; tinted and clear widgets get no surface.
+private struct WidgetGlanceTile: View {
+    let symbol: String
+    let title: String
+    let value: String
+    var detail: String? = nil
+    /// A bar before the detail (power-hours of the week, R83).
+    var fraction: Double? = nil
+    /// Medium: a smaller number and no detail.
+    var isCompact: Bool = false
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var surface: Color {
+        renderingMode == .fullColor ? Color.primary.opacity(0.06) : Color.clear
+    }
+
+    private var valueFont: Font {
+        isCompact ? Font.system(.subheadline, design: .rounded).weight(.bold) : Font.system(.title3, design: .rounded).weight(.bold)
+    }
+
+    private var verticalPadding: CGFloat { isCompact ? 5 : 6 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .imageScale(.small)
+                    .foregroundStyle(widgetAccent)
+                Text(title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption2.weight(.semibold))
+            Text(value)
+                .font(valueFont)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .widgetAccentable()
+            if let detail, !isCompact {
+                WidgetTileDetail(detail: detail, fraction: fraction)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, verticalPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(surface, in: .rect(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// The detail line of a tile, with the week's bar before it when there is one.
+private struct WidgetTileDetail: View {
+    let detail: String
+    let fraction: Double?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let fraction {
+                WidgetBar(fraction: fraction, tint: widgetAccent)
+                    .frame(width: 22, height: 4)
+            }
+            Text(detail)
+                .font(.caption2)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
     }
 }
 
@@ -510,40 +946,77 @@ struct OpenRowButton: View {
     var body: some View {
         if let key = row.key {
             Button(intent: MarkDoneFromWidgetIntent(itemKey: key, dayKey: dayKey)) {
-                OpenLine(text: row.text, categoryKey: row.categoryKey, isButton: true)
+                OpenLine(row: row, isButton: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(row.text), als erledigt markieren")
+            .invalidatableContent()
         } else {
-            OpenLine(text: row.text, categoryKey: row.categoryKey, isButton: false)
+            OpenLine(row: row, isButton: false)
         }
     }
 }
 
+/// v18: an open item as the app shows it – the key as a pill in its goal's colour, the title, and a trailing circle
+/// as the tap target when the row ticks.
 private struct OpenLine: View {
-    let text: String
-    let categoryKey: String
+    let row: WidgetOpenRow
     let isButton: Bool
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var symbolTint: Color {
+        guard renderingMode == .fullColor, let key = row.keyLabel else { return Color.secondary }
+        return GoalPalette.ink(goal: key)
+    }
+
     var body: some View {
-        let tint = GoalPalette.color(category: categoryKey)
         HStack(spacing: 6) {
-            if isButton {
-                Image(systemName: "circle")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(tint)
-            } else {
-                Circle()
-                    .strokeBorder(tint, lineWidth: 1.5)
-                    .frame(width: 9, height: 9)
+            if let key = row.keyLabel {
+                WidgetKeyPill(key: key)
             }
             // v12 F8: item titles are hidden while the device is locked.
-            Text(text)
+            Text(row.title)
                 .font(.caption)
                 .lineLimit(1)
                 .privacySensitive()
+            Spacer(minLength: 4)
+            if isButton {
+                Image(systemName: "circle")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(symbolTint)
+            }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// v18: a category key as a small pill in its goal's colour ("2.1") – readable ink on the goal's soft surface; in
+/// tinted and clear modes plain and accentable.
+private struct WidgetKeyPill: View {
+    let key: String
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var ink: Color {
+        renderingMode == .fullColor ? GoalPalette.ink(goal: key) : Color.primary
+    }
+
+    private var fill: Color {
+        renderingMode == .fullColor ? GoalPalette.soft(goal: key) : Color.primary.opacity(0.15)
+    }
+
+    var body: some View {
+        Text(key)
+            .font(.caption2.weight(.bold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .foregroundStyle(ink)
+            .background(fill, in: Capsule())
+            .widgetAccentable()
     }
 }
 
@@ -558,6 +1031,23 @@ private struct NoteLine: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .privacySensitive()
+    }
+}
+
+/// v18: the large widget's weekly targets under „Wochenziele · KW51“.
+private struct WidgetWeeklyBlock: View {
+    let rows: [WidgetWeeklyRow]
+    let weekLabel: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Wochenziele · \(weekLabel)")
+                .font(.caption.weight(.bold))
+                .lineLimit(1)
+            ForEach(rows) { row in
+                WeeklyLine(line: row.line)
+            }
+        }
     }
 }
 
@@ -578,14 +1068,8 @@ private struct WeeklyLine: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(GoalPalette.color(category: line.categoryKey).opacity(0.18))
-                    Capsule().fill(GoalPalette.color(category: line.categoryKey))
-                        .frame(width: max(4, geometry.size.width * CGFloat(line.fraction)))
-                }
-            }
-            .frame(height: 5)
+            WidgetBar(fraction: line.fraction, tint: GoalPalette.color(category: line.categoryKey))
+                .frame(height: 5)
         }
     }
 }
@@ -610,7 +1094,7 @@ private struct MeasureChipView: View {
     }
 }
 
-/// A thin bar in a goal's colour (power-hours of the week, R83).
+/// A thin bar in a colour (power-hours of the week, R83; weekly targets in their goal's colour).
 private struct WidgetBar: View {
     let fraction: Double
     let tint: Color
@@ -625,75 +1109,10 @@ private struct WidgetBar: View {
     }
 }
 
-/// Today's power-hours; with a weekly target the week's bar and "14/28 Woche" next to it (R83).
-private struct FocusChip: View {
-    let summary: TodaySummary
-
-    var body: some View {
-        let tint = GoalPalette.color(goal: "3")
-        VStack(alignment: .leading, spacing: 3) {
-            Label("\(Format.powerHours(summary.powerHours)) heute", systemImage: "bolt.fill")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(tint)
-            if let week = WidgetText.focusWeekText(summary) {
-                HStack(spacing: 5) {
-                    WidgetBar(fraction: WidgetText.focusFraction(summary), tint: tint)
-                        .frame(width: 56, height: 4)
-                    Text(week)
-                        .font(.caption2.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-}
-
-private struct WidgetTile: View {
-    let symbol: String
-    let title: String
-    let value: String
-    let detail: String
-    let tint: Color
-    /// A bar next to the detail (power-hours of the week, R83).
-    var fraction: Double? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Label(title, systemImage: symbol)
-                .font(.caption2.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(tint)
-            Text(value)
-                .font(.system(.subheadline, design: .rounded).weight(.bold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            HStack(spacing: 4) {
-                if let fraction {
-                    WidgetBar(fraction: fraction, tint: tint)
-                        .frame(width: 24, height: 4)
-                }
-                Text(detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.12), in: .rect(cornerRadius: 12, style: .continuous))
-    }
-}
-
 // MARK: Week
 
-/// The Week widget (medium and large); the family comes in as a parameter like `TodayWidgetContent`.
+/// The Week widget (medium and large); the family comes in as a parameter like `TodayWidgetContent`. v18: the bars in
+/// the goal colours, a goal without a score as a dashed „–“, the week's power-hours in the head, no filler line.
 struct WeekWidgetContent: View {
     let summary: TodaySummary
     let family: WidgetFamily
@@ -701,42 +1120,199 @@ struct WeekWidgetContent: View {
     var date: Date = .now
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                WeekRing(score: summary.weekScore, lineWidth: 5)
-                    .frame(width: 54, height: 54)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Woche \(summary.weekLabel)").font(.headline)
-                    Text("Alle Jahresziele gleich gewichtet").font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
+        let isLarge: Bool = family == .systemLarge
+        let goals: [WidgetWeekGoal] = WidgetText.weekGoals(summary)
+        let spacing: CGFloat = isLarge ? 12 : 8
+        let ringSize: CGFloat = isLarge ? 60 : 52
+        let barHeight: CGFloat = isLarge ? 96 : 36
+        VStack(alignment: .leading, spacing: spacing) {
+            WeekWidgetHead(summary: summary, ringSize: ringSize)
+            WeekGoalBars(goals: goals, barHeight: barHeight)
+            if isLarge {
+                WeekGoalList(goals: goals)
+                Spacer(minLength: 0)
             }
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(Array(summary.goalScores.enumerated()), id: \.offset) { index, score in
-                    VStack(spacing: 2) {
-                        ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                            RoundedRectangle(cornerRadius: 3).fill(widgetAccent)
-                                .frame(height: (family == .systemLarge ? 110 : 34) * CGFloat((score ?? 0) / 10))
-                        }
-                        .frame(height: family == .systemLarge ? 110 : 34)
-                        Text("\(index + 1)")
-                            .font(.system(.caption2, design: .rounded).weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+        }
+    }
+}
+
+/// v18: the Week widget's head – the score ring, „Woche KW51“ and the week's power-hours.
+private struct WeekWidgetHead: View {
+    let summary: TodaySummary
+    let ringSize: CGFloat
+
+    var body: some View {
+        HStack(spacing: 12) {
+            WeekRing(score: summary.weekScore, lineWidth: 5)
+                .frame(width: ringSize, height: ringSize)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Woche \(summary.weekLabel)")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .widgetAccentable()
+                WeekFocusLine(summary: summary)
             }
-            if family == .systemLarge {
-                ForEach(Array(zip(summary.goalTitles, summary.goalScores).enumerated()), id: \.offset) { index, pair in
-                    HStack {
-                        Text("\(index + 1) \(pair.0)").font(.caption)
-                        Spacer()
-                        Text(Format.score(pair.1, outOf: false)).font(.caption.monospacedDigit())
-                    }
-                }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// v18: the week's power-hours ("9 von 20 PH") with the bar when the plan has a weekly target.
+private struct WeekFocusLine: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: "bolt.fill")
+                    .imageScale(.small)
+                    .foregroundStyle(widgetAccent)
+                Text(WidgetText.weekFocusText(summary))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .font(.caption.weight(.semibold))
+            if WidgetText.focusWeekText(summary) != nil {
+                WidgetBar(fraction: WidgetText.focusFraction(summary), tint: widgetAccent)
+                    .frame(width: 96, height: 4)
+            }
+        }
+    }
+}
+
+/// v18: one bar per annual goal, side by side.
+private struct WeekGoalBars: View {
+    let goals: [WidgetWeekGoal]
+    let barHeight: CGFloat
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            ForEach(goals) { goal in
+                WeekGoalBar(goal: goal, height: barHeight)
+            }
+        }
+    }
+}
+
+/// v18: one annual goal's bar in its goal's colour; a goal without a score yet is a dashed outline with „–“ – never
+/// an empty bar that reads as 0.
+private struct WeekGoalBar: View {
+    let goal: WidgetWeekGoal
+    let height: CGFloat
+
+    var body: some View {
+        VStack(spacing: 2) {
+            bar
+                .frame(height: height)
+            Text(goal.key)
+                .font(.system(.caption2, design: .rounded).weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(WidgetText.goalSpoken(goal)))
+    }
+
+    @ViewBuilder
+    private var bar: some View {
+        if let score = goal.score {
+            WeekGoalFill(key: goal.key, fraction: score / 10, height: height)
+        } else {
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                Text("–")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 2)
+            }
+        }
+    }
+}
+
+/// A scored goal's bar: a soft track and the fill in the goal's colour (accentable in tinted and clear modes).
+private struct WeekGoalFill: View {
+    let key: String
+    let fraction: Double
+    let height: CGFloat
+
+    private var clamped: Double { min(1, max(0, fraction.isFinite ? fraction : 0)) }
+
+    var body: some View {
+        let tint: Color = GoalPalette.color(goal: key)
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(tint.opacity(0.16))
+            RoundedRectangle(cornerRadius: 3)
+                .fill(tint)
+                .frame(height: max(3, height * CGFloat(clamped)))
+                .widgetAccentable()
+        }
+    }
+}
+
+/// v18: the large Week widget's goals in two columns – key, title (hidden while locked) and score.
+private struct WeekGoalList: View {
+    let goals: [WidgetWeekGoal]
+
+    var body: some View {
+        let half: Int = (goals.count + 1) / 2
+        let left: [WidgetWeekGoal] = Array(goals.prefix(half))
+        let right: [WidgetWeekGoal] = Array(goals.dropFirst(half))
+        HStack(alignment: .top, spacing: 12) {
+            WeekGoalColumn(goals: left)
+            WeekGoalColumn(goals: right)
+        }
+    }
+}
+
+private struct WeekGoalColumn: View {
+    let goals: [WidgetWeekGoal]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(goals) { goal in
+                WeekGoalRow(goal: goal)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct WeekGoalRow: View {
+    let goal: WidgetWeekGoal
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var keyTint: Color {
+        renderingMode == .fullColor ? GoalPalette.ink(goal: goal.key) : Color.primary
+    }
+
+    private var scoreTint: Color {
+        goal.score == nil ? Color.secondary : Color.primary
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(goal.key)
+                .font(.caption2.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(keyTint)
+                .frame(minWidth: 14, alignment: .leading)
+            // v18: goal titles are hidden while the device is locked, like the item titles (v12 F8).
+            Text(goal.title)
+                .font(.caption2)
+                .lineLimit(1)
+                .privacySensitive()
+            Spacer(minLength: 2)
+            Text(Format.score(goal.score, outOf: false))
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(scoreTint)
         }
     }
 }

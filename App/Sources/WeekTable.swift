@@ -373,6 +373,10 @@ private struct WeekTableCategory: View {
         .contextMenu {
             Button("Punkt anlegen", systemImage: "plus") { app.sheet = .newItem(context.week, categoryKey: category.key) }
             Button("Messwert anlegen", systemImage: "ruler") { app.sheet = .editMeasure(nil, context.week, categoryKey: category.key) }
+            // Kv11: a note about the category on the day in view.
+            Button("Notiz…", systemImage: "note.text") {
+                app.sheet = .quickNote(.topic(title: category.title, day: context.week.contains(app.today) ? app.today : context.week.monday))
+            }
         }
     }
 

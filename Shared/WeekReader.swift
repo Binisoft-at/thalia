@@ -14,6 +14,8 @@ struct WeekReader<Content: View>: View {
     let goalYear: Bool
     let content: (WeekContext) -> Content
 
+    /// v18 (perf): the context the queries read from – part of the shared cache's key (`WeekContextCache`).
+    @Environment(\.modelContext) private var modelContext
     @Query private var plans: [WeekPlan]
     @Query private var goals: [AnnualGoal]
     @Query private var categories: [TrackCategory]
@@ -90,14 +92,63 @@ struct WeekReader<Content: View>: View {
     var body: some View {
         // v13: also the 30 days up to today, whatever week is shown – the capture decisions (`workFromApps` …) look at
         // today, not at the shown week (`CaptureDecision.inboxDays`).
+        // v18: the model context read here, in this view's body, and handed to the inner reader's content.
+        let reading: ModelContext = modelContext
         WeekInboxReader(keys: ExchangeInbox.keys(sources: sourceIDs,
                                                  days: CaptureDecision.inboxDays(week: week, today: today, always: true))) { inbox in
-            content(WeekContext(
-                week: week, today: today, plans: plans, goals: goals, categories: categories, items: items, measures: measures,
-                marks: marks, days: days, entries: entries, health: health, work: work, notes: notes, overrides: overrides,
-                reflections: reflections, changes: changes, settings: allSettings(inbox)
-            ))
+            content(weekContext(inbox, in: reading))
         }
+    }
+
+    /// v18 (perf): the week from the shared cache – every reader of the same week, day and goal year gets the same
+    /// instance while nothing changed (so `WeekContext ==` lets the children skip), built anew after a save, an import, a
+    /// new day or whenever a query looks different (`signature`); with unsaved changes always built fresh.
+    private func weekContext(_ inbox: [AppSetting], in reading: ModelContext) -> WeekContext {
+        WeekContextCache.shared.context(in: reading, week: week, today: today, goalYear: goalYear,
+                                        signature: { signature(inbox) }, build: { build(inbox) })
+    }
+
+    /// The week, built from the queries (as before v18).
+    private func build(_ inbox: [AppSetting]) -> WeekContext {
+        WeekContext(
+            week: week, today: today, plans: plans, goals: goals, categories: categories, items: items, measures: measures,
+            marks: marks, days: days, entries: entries, health: health, work: work, notes: notes, overrides: overrides,
+            reflections: reflections, changes: changes, settings: allSettings(inbox)
+        )
+    }
+
+    /// v18 (perf): what the queries hold right now – per query the count and the sum of the change dates (Health values:
+    /// the times recorded and the values), the inbox, and the Health sharing gate, which `WeekContext` reads too. Any
+    /// insert, delete or edit changes it, so a kept week is never handed out for other data.
+    private func signature(_ inbox: [AppSetting]) -> String {
+        var parts: [String] = []
+        parts.append(WeekContextCache.fingerprint(plans, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(goals, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(categories, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(items, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(measures, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(marks, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(days, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(entries, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(health, \.recordedAt))
+        var healthValues: UInt64 = 0
+        for value in health { healthValues = healthValues &+ value.value.bitPattern }
+        parts.append(String(healthValues))
+        parts.append(WeekContextCache.fingerprint(work, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(notes, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(overrides, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(reflections, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(changes, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(settings, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(goalRecords, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(listRecords, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(linkRecords, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(scoreRecords, \.modifiedAt))
+        parts.append(WeekContextCache.fingerprint(inbox, \.modifiedAt))
+        parts.append(HealthShareGate.state.rawValue)
+        // The install id `HealthShareWeek` compares with the writer's (created once, early – listed so it can't go stale).
+        parts.append(HealthShareGate.thisDevice ?? "")
+        return parts.joined(separator: "|")
     }
 
     /// Every setting the week reads, in one list (`WeekContext` picks them by key).

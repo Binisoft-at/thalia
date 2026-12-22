@@ -184,15 +184,29 @@ public enum SpendingFeed {
 
     /// The week's one own expense measure (`isExpense`, entered by hand, not a hidden one) that reads Finn's spending:
     /// nil when the week already links Finn's spending itself (a measure or an item with `app:finn:spending…`) or has
-    /// no or several own expense measures (then the weekly planning links the right one).
+    /// no own expense measure; with several, the one named for the whole day (`isTotal`, Kv11), else nil (then the
+    /// weekly planning links the right one).
     public static func fedCode(measures: [MeasureRecord], items: [ItemRecord]) -> String? {
         let linked = measures.contains { isFinnSpending($0.source.appSource) }
             || items.contains { isFinnSpending(MeasureSource(raw: $0.measure).appSource) }
         guard !linked else { return nil }
         let own = measures.filter { $0.source == .manual && $0.isExpense }
         let codes = Set(own.map(\.code))
-        guard codes.count == 1 else { return nil }
-        return codes.first
+        if codes.count == 1 { return codes.first }
+        // Kv11: several own expense measures – the one for the whole day ("Ausgaben", "Ausgaben gesamt",
+        // "Gesamtausgaben") reads Finn's total; the others ("Ausgaben Essen") stay as they are. None of them: nil.
+        let totals = Set(own.filter { isTotal($0.title) }.map(\.code))
+        return totals.count == 1 ? totals.first : nil
+    }
+
+    /// "Ausgaben", "Ausgaben gesamt", "Tagesausgaben", "Gesamtausgaben", "Ausgaben (alle)" – a title for all of a day's
+    /// spending, not for a part of it.
+    static func isTotal(_ title: String) -> Bool {
+        let words = title.lowercased().split { !$0.isLetter }.map(String.init)
+        let allowed: Set<String> = ["ausgaben", "ausgabe", "gesamt", "gesamtausgaben", "tagesausgaben", "alle", "insgesamt", "summe",
+                                    "pro", "je", "tag", "heute"]
+        guard !words.isEmpty, words.allSatisfy(allowed.contains) else { return false }
+        return words.contains { $0.hasSuffix("ausgaben") || $0 == "ausgabe" }
     }
 
     /// `measures` with the fed one (`fedCode`) reading Finn's spending; the others unchanged.

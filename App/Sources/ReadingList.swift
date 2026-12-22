@@ -182,6 +182,8 @@ struct ReadingSheet: Identifiable {
         case book(ListItem?)
         /// "bis Seite" / "+ Seiten" (nil: choose the book).
         case progress(itemID: String?, day: DayKey)
+        /// Kv11: a quick note about the book on `day` (a day note "Titel: …").
+        case note(ListItem, day: DayKey)
     }
 
     let id = UUID()
@@ -198,6 +200,8 @@ struct ReadingSheetContent: View {
             BookEditor(item: item)
         case .progress(let itemID, let day):
             ReadingProgressSheet(day: day, itemID: itemID)
+        case .note(let item, let day):
+            QuickNoteSheet(target: .topic(title: item.title, day: day))
         }
     }
 }
@@ -356,7 +360,10 @@ struct ReadingListContent: View {
                     sheet = ReadingSheet(kind: .progress(itemID: item.id, day: app.captureDay))
                 }
             }
+            // Kv11: a quick note on every entry.
+            Button("Notiz…", systemImage: "note.text") { sheet = ReadingSheet(kind: .note(item, day: app.captureDay)) }
             Button("Bearbeiten…", systemImage: "pencil") { sheet = ReadingSheet(kind: .book(item)) }
+            Divider()
             Button("Löschen", systemImage: "trash", role: .destructive) { trash(item) }
         }
     }

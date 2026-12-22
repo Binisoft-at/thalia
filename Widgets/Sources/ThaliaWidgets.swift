@@ -70,7 +70,8 @@ struct TodayWidget: Widget {
                 .widgetURL(URL(string: "thalia://glance"))
         }
         .configurationDisplayName("Heute")
-        .description("Was heute läuft: wie viel erfasst ist, was noch offen ist, Power-Hours, Ausgaben – groß auch die Wochenziele.")
+        // v18: the small size ticks the next open item (✓).
+        .description("Was heute läuft: der nächste Punkt zum Abhaken, wie viel erfasst ist, Power-Hours, Ausgaben – groß auch die Wochenziele.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -96,7 +97,8 @@ struct WeekWidget: Widget {
         }
         .configurationDisplayName("Woche")
         // v11 P6.3: no fixed number of goals or share per goal – a goal can be excused or new.
-        .description("Wochenwertung und deine Jahresziele")
+        // v18: the head carries the week's power-hours, the bars the goal colours.
+        .description("Die Woche auf einen Blick: Punkte, Ziele und Power-Hours.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }

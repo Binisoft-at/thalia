@@ -45,6 +45,8 @@ enum AppSheet: Identifiable {
     case measure(code: String, day: DayKey)
     case note(DayNote?, DayKey)
     case item(PlanItem, DayKey)
+    /// Kv11: "Notiz…" from a long press – only the text field.
+    case quickNote(QuickNoteTarget)
     case newItem(WeekKey, categoryKey: String?)
     case editMeasure(MeasureDefinition?, WeekKey, categoryKey: String?)
     case dayOverview(DayKey)
@@ -103,6 +105,7 @@ enum AppSheet: Identifiable {
         case .measure(let code, let day): "measure-\(code)-\(day.string)"
         case .note(let note, let day): "note-\(note?.uuid.uuidString ?? "new")-\(day.string)"
         case .item(let item, let day): "item-\(item.uuid.uuidString)-\(day.string)"
+        case .quickNote(let target): target.id
         case .newItem(let week, let category): "new-item-\(week.string)-\(category ?? "")"
         case .editMeasure(let measure, let week, _): "edit-measure-\(measure?.uuid.uuidString ?? "new")-\(week.string)"
         case .dayOverview(let day): "overview-" + day.string
@@ -182,6 +185,8 @@ struct SyncProblem: Equatable {
 struct TourRequest: Identifiable {
     let id = UUID()
     let steps: [TourStep<ThaliaTourSnapshot>]
+    /// v18: the index in `steps` the tour opens at („Tour fortsetzen“); 0 is the first step.
+    var startAt: Int = 0
 }
 
 /// App-wide UI state shared by all windows. The tour's practice page gets its own instance on
@@ -321,6 +326,17 @@ final class AppModel {
     /// +1 after every import from iCloud: lists loaded once (menu bar panel, devices) reload.
     private(set) var syncTick = 0
     @ObservationIgnored private var pendingSync: Task<Void, Never>?
+    /// v18: when `afterSync` last ran its heavy part, and for which day (`heavySyncIsDue`).
+    @ObservationIgnored private var lastHeavySync: Date?
+    @ObservationIgnored private var lastHeavySyncDay: DayKey?
+    /// v18: the heavy part that waits for the end of the 10 minutes (one at a time).
+    @ObservationIgnored private var pendingHeavySync: Task<Void, Never>?
+    /// v18: the heavy part of `afterSync` at most this often.
+    static let heavySyncInterval: TimeInterval = 10 * 60
+    /// v18: the tour step where the tour was paused with × (its id, device only) – Einstellungen → Hilfe offers
+    /// „Tour fortsetzen“ while it is set; finishing the tour removes it.
+    static let tourResumeKey = "tour.resumeStep"
+    private(set) var tourResumeStepID: String? = UserDefaults.standard.string(forKey: AppModel.tourResumeKey)
     /// Mac: Thalia in the menu bar (R96). Kept here and written to UserDefaults only on a real
     /// change – an `@AppStorage` on the App struct bound to `MenuBarExtra(isInserted:)` left the
     /// main thread hanging at launch, before the main window was built (CI runs 21–23).
@@ -982,23 +998,42 @@ final class AppModel {
     /// store once a day, P2.13), work through the rescore requests and score the last closed weeks again (iPhone,
     /// P2.1), fill in category week scores, clean up values a backup brought twice (P3.2); then reminders, widget,
     /// menu bar.
+    ///
+    /// v18 – why not everything every time: iCloud reports a sync after every small change made on another device,
+    /// often every few seconds while you use Thalia there. The light part runs every time, so this device shows the
+    /// change at once: rescore requests, the reminder of a week closed elsewhere, widget, menu bar, Health sharing.
+    /// The heavy part looks through many weeks (merging copies made on two devices, scoring the last closed weeks
+    /// again, category scores, values a backup brought twice, once more the evening reminders of days closed
+    /// elsewhere) – it runs at most every 10 minutes, always on the first sync after launch and on a new day, and a sync
+    /// skipped in between is caught up when the 10 minutes are over. Two copies of a mark or a day show as one anyway
+    /// (the newest counts); only values or power-hours a backup brought twice can count double for up to 10 minutes.
     func afterSync() {
         guard !isSandbox, !launch.isDemo else { return }
         let store = self.store
         let today: DayKey = self.today
+        let now = Date()
+        let heavy: Bool = heavySyncIsDue(now: now)
         let kept: [WeekKey] = store.withoutUndo { () -> [WeekKey] in
-            store.mergeDuplicates(since: today.week.adding(weeks: -3))
+            if heavy { store.mergeDuplicates(since: today.week.adding(weeks: -3)) }
             let kept: [WeekKey] = store.processRescoreRequests()
-            // A week closed or edited on the Mac, Watch or iPad gets its score with Health values (iPhone).
-            store.rescoreRecentClosedWeeks(through: today.week)
-            // v10 (§1.2.3): closed weeks that arrived only now (a freshly set-up device) get their category
-            // week scores – each week is looked at once per device, so this costs nothing afterwards.
-            store.backfillCategoryScores(today: today)
-            store.cleanRestoreDuplicates()
+            if heavy {
+                // A week closed or edited on the Mac, Watch or iPad gets its score with Health values (iPhone).
+                store.rescoreRecentClosedWeeks(through: today.week)
+                // v10 (§1.2.3): closed weeks that arrived only now (a freshly set-up device) get their category
+                // week scores – each week is looked at once per device, so this costs nothing afterwards.
+                store.backfillCategoryScores(today: today)
+                store.cleanRestoreDuplicates()
+            }
             return kept
         }
+        if heavy {
+            noteHeavySync(now: now, day: today)
+            // `syncEventEnded` already did this for the import itself; here again with the merged days.
+            clearRemindersOfClosedDays()
+        } else {
+            heavySyncLater(now: now)
+        }
         showKeptScores(kept)
-        clearRemindersOfClosedDays()
         clearRemindersOfClosedWeeks()
         widgetPublisher?.publishNow()
         updateMenuBarTitle()
@@ -1009,6 +1044,31 @@ final class AppModel {
         // HEALTHSHARE: a sharing state from another device – the writer check and the privacy texts follow (§1.4.5, §1.4.10).
         healthShare.syncArrived(store: store)
         syncTick += 1
+    }
+
+    /// v18: the heavy part of `afterSync` is due – never ran since launch, ran on another day, or 10 minutes ago.
+    private func heavySyncIsDue(now: Date) -> Bool {
+        guard let last = lastHeavySync, lastHeavySyncDay == today else { return true }
+        return now.timeIntervalSince(last) >= AppModel.heavySyncInterval
+    }
+
+    private func noteHeavySync(now: Date, day: DayKey) {
+        lastHeavySync = now
+        lastHeavySyncDay = day
+        pendingHeavySync?.cancel()
+        pendingHeavySync = nil
+    }
+
+    /// v18: a sync arrived within the 10 minutes – `afterSync` runs again once they are over, with its heavy part.
+    private func heavySyncLater(now: Date) {
+        guard pendingHeavySync == nil, let last = lastHeavySync else { return }
+        let wait: Double = max(1, AppModel.heavySyncInterval - now.timeIntervalSince(last))
+        pendingHeavySync = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+            self.pendingHeavySync = nil
+            self.afterSync()
+        }
     }
 
     /// v11 P4.17: a week closed on another device – its "Wochenabschluss" reminder goes, and the reminders are
@@ -1130,6 +1190,21 @@ final class AppModel {
 
     func setMark(_ mark: Mark?, item: PlanItem, day: DayKey) {
         store.setMark(mark, item: item, day: day)
+        donateMark(mark, item: item, day: day)
+    }
+
+    /// v18: tells Siri that a point of today was marked („Punkt abhaken“), so Siri Suggestions and Spotlight can offer it
+    /// at the right time. Real data only (never the demo or the practice page), off the tap.
+    private func donateMark(_ mark: Mark?, item: PlanItem, day: DayKey) {
+        guard !isSandbox, !launch.isDemo, let mark, day == today else { return }
+        let id: String = TodayItemEntity.makeID(weekKey: item.weekKey, code: item.code, day: day)
+        let title: String = item.title
+        let categoryKey: String = item.categoryKey
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let entity: TodayItemEntity = TodayItemEntity(id: id, title: title, categoryTitle: self.categoryTitle(categoryKey))
+            await MarkItemIntent.donateMark(item: entity, mark: mark)
+        }
     }
 
     func cycleMark(_ current: Mark?, item: PlanItem, day: DayKey) {
@@ -1349,16 +1424,59 @@ final class AppModel {
 
     /// Replay from Settings or Help → Thalia-Tour. A sheet has to close first.
     func startTour() {
+        openTour(TourRequest(steps: tourCatalog.allSteps))
+    }
+
+    /// v18: Einstellungen → „Tour fortsetzen“ – the whole tour, opened at the step where × paused it.
+    func resumeTour() {
+        let steps: [TourStep<ThaliaTourSnapshot>] = tourCatalog.allSteps
+        let index: Int = tourResumeIndex() ?? 0
+        openTour(TourRequest(steps: steps, startAt: min(max(index, 0), max(steps.count - 1, 0))))
+    }
+
+    /// A sheet has to close before the tour opens.
+    private func openTour(_ request: TourRequest) {
         guard sheet != nil else {
-            tour = TourRequest(steps: tourCatalog.allSteps)
+            tour = request
             return
         }
         sheet = nil
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(600))
-            guard let self else { return }
-            self.tour = TourRequest(steps: self.tourCatalog.allSteps)
+            self?.tour = request
         }
+    }
+
+    /// v18: where „Tour fortsetzen“ starts – the paused step's index in the whole tour; nil without a paused step.
+    func tourResumeIndex() -> Int? {
+        guard let id = tourResumeStepID else { return nil }
+        return tourCatalog.allSteps.firstIndex { $0.id == id }
+    }
+
+    /// v18: the tour closed (TourView). `stepID`: × before the last step – that step is kept for „Tour fortsetzen“ and a
+    /// toast says where it goes on. nil: the tour was finished – a paused step is forgotten (after the whole tour; a
+    /// short „Neu in Thalia“ leaves it). Closing on the first card keeps nothing. The demo keeps the step in memory only.
+    func tourStopped(at stepID: String?) {
+        guard !isSandbox else { return }
+        let all: [TourStep<ThaliaTourSnapshot>] = tourCatalog.allSteps
+        guard let stepID else {
+            let wasWholeTour: Bool = tour?.steps.first?.id == all.first?.id
+            if wasWholeTour { forgetTourResume() }
+            return
+        }
+        guard let index = all.firstIndex(where: { $0.id == stepID }), index > 0, index < all.count - 1 else { return }
+        tourResumeStepID = stepID
+        if !launch.isDemo { UserDefaults.standard.set(stepID, forKey: AppModel.tourResumeKey) }
+        // After the tour's cover has gone, so the toast shows on the main window.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            self?.toasts.show("Tour pausiert – in Einstellungen fortsetzen", symbol: "pause.circle")
+        }
+    }
+
+    private func forgetTourResume() {
+        tourResumeStepID = nil
+        if !launch.isDemo { UserDefaults.standard.removeObject(forKey: AppModel.tourResumeKey) }
     }
 
     /// After the tour Thalia asks for permission to send reminders (R80).
@@ -1633,6 +1751,8 @@ final class AppModel {
         // v15: the folded hints only for their screenshot – the simulator keeps device settings between launches.
         if launch.isDemo, !isSandbox {
             UserDefaults.standard.set(launch.screen == "today-hints-collapsed", forKey: TodaySettings.hintsCollapsedKey)
+            // v18: no paused tour from an earlier launch in a demo screenshot (only "settings" shows one, below).
+            tourResumeStepID = nil
         }
         switch launch.screen {
         case "week":
@@ -1724,6 +1844,23 @@ final class AppModel {
             sheet = .explainer(.scoring)
         case "settings":
             sheet = .settings
+            // v18: „Tour fortsetzen (Schritt 12 von …)“ in Hilfe for the screenshot – in memory only.
+            let steps: [TourStep<ThaliaTourSnapshot>] = tourCatalog.allSteps
+            if steps.count > 12 { tourResumeStepID = steps[11].id }
+        case "widgets":
+            // v18: Einstellungen → „Widgets und Kontrollzentrum“ (iPhone).
+            #if os(iOS)
+            sheet = .settingsPage(.widgets)
+            #else
+            break
+            #endif
+        case "widgets-more":
+            // v18: the same page scrolled to „Zustände“ (open, closed, new morning).
+            #if os(iOS)
+            sheet = .settingsPage(.widgetsStates)
+            #else
+            break
+            #endif
         case "backup":
             // v11 (§1.8.2): Einstellungen → Deine Daten → "Sicherungen".
             sheet = .settingsPage(.backups)

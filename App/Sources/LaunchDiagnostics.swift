@@ -43,6 +43,7 @@ extension View {
 #if os(macOS) && DEBUG
 import OSLog
 import Darwin
+import BinisoftKit
 
 /// Debug builds on the Mac only (CI screenshots): finds out why the main window does not show at
 /// launch. Writes to the system log (`log show`, part of the CI Mac log):
@@ -93,6 +94,7 @@ enum LaunchDiagnostics {
         lock.unlock()
         guard first else { return }
         note("start")
+        startPerfLog()
         let queue = DispatchQueue(label: "at.binisoft.thalia.diag")
         var reportedBlock = false
         var capturedStack = false
@@ -125,6 +127,21 @@ enum LaunchDiagnostics {
         }
     }
 
+    /// v18 (perf): every 10 s the probe's numbers ("perf: context builds 4, cache hits 31, …", `PerfProbe.dump()`) through
+    /// AppLog, so they reach the system log (CI's mac-log.txt) – only when they changed, for an hour at most.
+    private static func startPerfLog() {
+        Task.detached(priority: .utility) {
+            var last: String = ""
+            for _ in 0..<360 {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                let line: String = PerfProbe.dump()
+                guard line != last else { continue }
+                last = line
+                AppLog.notice(line, category: "perf")
+            }
+        }
+    }
+
     @MainActor
     private static func logWindows(at second: Int) {
         let windows = NSAppWindows.describe()
@@ -132,6 +149,8 @@ enum LaunchDiagnostics {
         lock.lock(); let snapshot = counts; let measured = widths; lock.unlock()
         note("body counts at \(second) s: \(snapshot.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
         note("widths at \(second) s: \(measured.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
+        // v18 (perf): the week builds and cache answers so far, next to the body counts.
+        note("perf at \(second) s: \(PerfProbe.dump())")
         // P4.1: about 0 means an open inspector sits inside the detail column (the premise of `detailWidth`);
         // about the inspector's width means it is a column of its own next to the detail.
         if let window = measured["window"], let sidebar = measured["sidebar"], let detail = measured["detail"] {

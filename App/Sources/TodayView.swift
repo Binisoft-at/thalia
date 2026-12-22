@@ -30,6 +30,9 @@ enum TodaySettings {
     /// v15 (TASKS-v15 §1): the hints above the pages ("Besonderheit", "Arbeitsfreier Tag") folded to one line – a device
     /// setting for every category and day.
     static let hintsCollapsedKey = "today.hintsCollapsed"
+    /// v18: an answered item folds into one line (title and its mark as a pill) – a device setting, on by default.
+    /// The head's ⋯ turns it off ("Bewertete aufklappen").
+    static let foldAnsweredKey = "today.foldAnswered"
 }
 
 extension WeekContext {
@@ -176,6 +179,8 @@ struct TodayContent: View {
                 TodayPager(context: context, day: day, pages: pages, page: page(pages), showsPicker: $showsCategoryPicker)
             }
         }
+        // v18: the paper canvas behind every Today layout, when "Papier" is on (off: nothing changes).
+        .thaliaCanvas()
         .navigationTitle(title)
         .inlineNavigationTitle()
         .todayTitleMenu(context: context, day: day, today: app.today)
@@ -307,6 +312,14 @@ private struct TodayPager: View {
     @Environment(AppModel.self) private var app
     /// v16: how far the tab bar and the bottom accessory reach into the pages.
     @State private var bottomInset: CGFloat = 0
+    /// v18: "Papier" on (`ThaliaCanvas`) – the pager's own background and its fade take the paper, else the grey
+    /// above it would cover the canvas.
+    @AppStorage("appearance.paper") private var paper = false
+
+    /// v18: the pager's background – the paper when it is on, else the grouped background as before.
+    private var canvasColor: Color {
+        paper ? Color.paper : Color.surfaceBackground
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -324,7 +337,7 @@ private struct TodayPager: View {
             #endif
         }
         .padding(.top, Space.xs)
-        .background(Color.surfaceBackground.ignoresSafeArea())
+        .background(canvasColor.ignoresSafeArea())
         .sheet(isPresented: $showsPicker) {
             CategoryPicker(context: context, day: day, pages: pages, page: $page)
                 .toastHost(app)
@@ -348,7 +361,7 @@ private struct TodayPager: View {
         .environment(\.todayPageBottomInset, bottomInset)
         .overlay(alignment: .top) {
             // v16: content fades out under the chips instead of being cut at a hard line.
-            LinearGradient(colors: [Color.surfaceBackground, Color.surfaceBackground.opacity(0)],
+            LinearGradient(colors: [canvasColor, canvasColor.opacity(0)],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: TodayPageLayout.fade)
                 .allowsHitTesting(false)
@@ -540,7 +553,6 @@ struct TodayDayHints: View {
     /// Space around the lines – only taken when there is something to show.
     var insets = EdgeInsets()
     @Environment(AppModel.self) private var app
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TodaySettings.hintsCollapsedKey) private var collapsed = false
 
     var body: some View {
@@ -557,7 +569,7 @@ struct TodayDayHints: View {
         } else if !note.isEmpty || isFree {
             // v15 (TASKS-v15 §1): a tap folds the hints to one line and back – remembered for every page and day.
             Button {
-                withAnimation(reduceMotion ? nil : .snappy) { collapsed.toggle() }
+                withMotion(.snappy) { collapsed.toggle() }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     if collapsed {
@@ -896,7 +908,7 @@ private struct CategoryChips: View {
     }
 
     private func select(_ target: TodayPage) {
-        withAnimation(tapAnimation) { page = target }
+        withMotion(tapAnimation) { page = target }
     }
 
     var body: some View {
@@ -919,7 +931,7 @@ private struct CategoryChips: View {
             // v16: the first chip on the cards' edge; the row itself runs to the screen's edges.
             .contentMargins(.horizontal, Space.l, for: .scrollContent)
             .onChange(of: page) { _, value in
-                withAnimation(scrollAnimation) { proxy.scrollTo(value, anchor: .center) }
+                withMotion(scrollAnimation) { proxy.scrollTo(value, anchor: .center) }
             }
             .onAppear { proxy.scrollTo(page, anchor: .center) }
         }
@@ -1228,6 +1240,8 @@ struct CategoryPage: View {
     @Environment(HealthService.self) private var health
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TodaySettings.askConditionalsKey) private var askConditionals = false
+    /// v18: answered items fold into one line (`ItemMarkRow`); the head's ⋯ switches it ("Bewertete aufklappen").
+    @AppStorage(TodaySettings.foldAnsweredKey) private var foldAnswered = true
     @State private var showsInfo = false
     @State private var showsSecondary = false
     @State private var showsDone = false
@@ -1274,6 +1288,13 @@ struct CategoryPage: View {
         return items
     }
 
+    /// v18: the shown items still without a mark that can be marked – VoiceOver's rotor "Offene Punkte".
+    private func openItems() -> [PlanItem] {
+        visibleItems().filter { item in
+            context.mark(item, on: day) == nil && !context.options(item, on: day).isEmpty
+        }
+    }
+
     /// v13: numbers and sentences roll to their new value – not with "Bewegung reduzieren".
     private var numberAnimation: Animation? { reduceMotion ? nil : Motion.tap }
 
@@ -1295,7 +1316,8 @@ struct CategoryPage: View {
 
     /// The page's list (`page` is the pager's binding).
     private var pageList: some View {
-        Group {
+        let open: [PlanItem] = openItems()
+        return Group {
             if selectable {
                 List(selection: $selectedItemCode) { sections }
                     .focused($listFocused)
@@ -1303,6 +1325,8 @@ struct CategoryPage: View {
                 List { sections }
             }
         }
+        // v18: VoiceOver's rotor jumps from open item to open item – the ids are the rows' ids (`ForEach` of the items).
+        .modifier(OpenItemsRotor(items: open))
         .compactListSections()
         .todayPageMargins(bottomInset: bottomInset)
         .scrollDismissesKeyboard(.interactively)
@@ -1333,7 +1357,7 @@ struct CategoryPage: View {
         guard app.launch.isDemo, !app.isSandbox, app.launch.screen == "today-end" else { return }
         try? await Task.sleep(for: .seconds(1.5))
         guard !Task.isCancelled else { return }
-        withAnimation(Motion.page) { proxy.scrollTo(CategoryPage.endAnchor, anchor: .bottom) }
+        withMotion(Motion.page) { proxy.scrollTo(CategoryPage.endAnchor, anchor: .bottom) }
     }
 
     // MARK: Focus (v11 P5.12)
@@ -1570,7 +1594,7 @@ struct CategoryPage: View {
         let target: TodayPage = nextPage
         // v11 P5.12: the next page's list takes the keys 1–4 right away (Mac, iPad).
         if selectable { app.focusTodayPage = true }
-        withAnimation(.snappy) { page = target }
+        withMotion(.snappy) { page = target }
     }
 
     // MARK: Keys (R35)
@@ -1662,7 +1686,7 @@ struct CategoryPage: View {
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 } else if hasMenu {
                     Menu {
-                        headMenuItems(open: open, marked: marked, info: info)
+                        headMenuItems(open: open, marked: marked, info: info, foldToggle: !tickable.isEmpty)
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.body.weight(.semibold))
@@ -1698,13 +1722,14 @@ struct CategoryPage: View {
             old.day == new.day && new.complete && !old.complete
         }
         .contextMenu {
-            headMenuItems(open: open, marked: marked, info: info)
+            headMenuItems(open: open, marked: marked, info: info, foldToggle: !tickable.isEmpty)
         }
     }
 
     /// v16: the head's menu (and context menu) – "Alle offenen (n)" with three marks, the details, "Alle leeren".
+    /// v18: "Bewertete aufklappen" – answered items keep their four choices instead of folding to one line.
     @ViewBuilder
-    private func headMenuItems(open: [PlanItem], marked: [PlanItem], info: String) -> some View {
+    private func headMenuItems(open: [PlanItem], marked: [PlanItem], info: String, foldToggle: Bool) -> some View {
         if !open.isEmpty {
             Section("Alle offenen (\(open.count))") {
                 Button("✓ Erledigt", systemImage: "checkmark.circle") {
@@ -1721,14 +1746,27 @@ struct CategoryPage: View {
         if !info.isEmpty {
             Button(showsInfo ? "Details ausblenden" : "Details zu \(category.key)",
                    systemImage: showsInfo ? "info.circle.fill" : "info.circle") {
-                withAnimation(.snappy) { showsInfo.toggle() }
+                withMotion(.snappy) { showsInfo.toggle() }
             }
         }
+        if foldToggle {
+            Toggle(isOn: unfoldsAnswered) {
+                Label("Bewertete aufklappen", systemImage: "rectangle.expand.vertical")
+            }
+        }
+        // Kv11: a note about the category on this day.
+        Button("Notiz…", systemImage: "note.text") { app.sheet = .quickNote(.topic(title: category.title, day: day)) }
         if !marked.isEmpty {
             Button("Alle leeren (\(marked.count))", systemImage: "circle.dashed", role: .destructive) {
                 app.setAll(nil, items: marked, day: day, scope: category.title)
             }
         }
+    }
+
+    /// v18: "Bewertete aufklappen" – the inverse of the stored fold setting.
+    private var unfoldsAnswered: Binding<Bool> {
+        let fold: Binding<Bool> = $foldAnswered
+        return Binding<Bool>(get: { !fold.wrappedValue }, set: { fold.wrappedValue = !$0 })
     }
 
     /// v16: the round controls of the head – on the iPhone's and iPad's grey background the card surface, in the Mac's
@@ -1801,6 +1839,8 @@ struct CategoryPage: View {
                 .minimumScaleFactor(0.8)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)
+                // v18: VoiceOver's "Überschriften" rotor finds the category.
+                .accessibilityAddTraits(.isHeader)
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(category.key)
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
@@ -1877,6 +1917,13 @@ struct ItemMarkRow: View {
     let day: DayKey
     @Environment(AppModel.self) private var app
     @State private var confirmsDelete = false
+    /// v18: answered rows fold into one line – the device setting (the head's ⋯ "Bewertete aufklappen").
+    @AppStorage(TodaySettings.foldAnsweredKey) private var foldAnswered = true
+    /// v18: the row shows its answer as one line (title and pill). It starts folded when the item already has a mark;
+    /// a new mark folds it 350 ms later (`foldAfterAnswer`), so the thumb's glide is still seen; the pill opens it.
+    @State private var folded: Bool
+    /// v18: the day the fold last looked at – another day's marks fold at once, without the wait.
+    @State private var foldDay: DayKey
     #if os(macOS)
     /// v11 P4.1 (Mac): the width the row was given. A row that needs 640 pt (ViewThatFits with a minimum) made
     /// the Mac list – and with it the page and the split view – at least that wide, past a 1024 pt window
@@ -1888,15 +1935,136 @@ struct ItemMarkRow: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
+    init(item: PlanItem, context: WeekContext, day: DayKey) {
+        self.item = item
+        self.context = context
+        self.day = day
+        // v18: a row that is already answered starts as one line.
+        _folded = State(initialValue: context.mark(item, on: day) != nil)
+        _foldDay = State(initialValue: day)
+    }
+
     private var isProgress: Bool { item.schedule == .progress }
+
+    /// Kv11: "buch" for an item linked to the reading list, "" for a reading item without a link ("Lesen 30 Min"),
+    /// nil for every other item.
+    private var readingKind: String? {
+        let linked: String? = MeasureSource(raw: item.measureCode).listKind
+            ?? context.measureRecord(code: item.measureCode)?.source.listKind
+        return ListMath.readingRowKind(title: item.title, linkedKind: linked)
+    }
+
+    /// v18: the touch target around the folded row's pill.
+    static let pillTarget: CGFloat = 44
 
     var body: some View {
         let mark: Mark? = context.mark(item, on: day)
         let options: [Mark] = context.options(item, on: day)
-        layout(mark: mark, options: options)
+        let showsFolded: Bool = foldAnswered && folded && mark != nil && !options.isEmpty
+        let voiceOver: MarkRowAccessibility = voiceOverRow(mark: mark, options: options)
+        let reading: String? = readingKind
+        VStack(alignment: .leading, spacing: 2) {
+            rowContent(mark: mark, options: options, showsFolded: showsFolded)
+                // v18: one VoiceOver stop per item – title, mark and details, the marks as actions.
+                .modifier(voiceOver)
+            // Kv11: a reading item names the books – all running ones, or only those read that day once folded.
+            if let reading {
+                DayBookLines(context: context, day: day, kind: reading.isEmpty ? nil : reading, onlyRead: showsFolded, indent: 2)
+            }
+        }
         .padding(.vertical, 2)
-        .contextMenu { menu(mark: mark, options: options) }
+        .contextMenu { menu(mark: mark, options: options, reading: reading) }
         .weekItemDeleteDialog(item, isPresented: $confirmsDelete, app: app)
+        // v18: a new mark folds the row a moment later; another change in that moment starts the wait again.
+        .task(id: FoldTrigger(day: day, mark: mark)) { await foldAfterAnswer(mark) }
+    }
+
+    /// v18: the row for VoiceOver – the title, the mark and its details, every allowed mark as an action.
+    private func voiceOverRow(mark: Mark?, options: [Mark]) -> MarkRowAccessibility {
+        MarkRowAccessibility(title: item.title, mark: mark, options: options, isProgress: isProgress,
+                             detail: spokenDetail(options: options),
+                             onDetails: { app.sheet = .item(item, day) },
+                             set: { (value: Mark?) in app.setMark(value, item: item, day: day) })
+    }
+
+    /// v18: the answered row as one line, else the choices (R61's layouts).
+    @ViewBuilder
+    private func rowContent(mark: Mark?, options: [Mark], showsFolded: Bool) -> some View {
+        if showsFolded, let shown = mark {
+            foldedRow(mark: shown)
+                .transition(.opacity)
+        } else {
+            layout(mark: mark, options: options)
+                .transition(.opacity)
+        }
+    }
+
+    /// v18: the title in one line and the mark as a pill – tapping the pill opens the four choices again. The context
+    /// menu still sets any mark directly.
+    private func foldedRow(mark: Mark) -> some View {
+        HStack(alignment: .center, spacing: Space.m) {
+            Text(item.title)
+                .font(.body.weight(.medium))
+                .thaliaLineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: unfold) {
+                MarkPill(mark: mark, isProgress: isProgress)
+                    .frame(minHeight: ItemMarkRow.pillTarget)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.thaliaPress(scale: PressScale.small))
+            .help("Bewertung ändern")
+        }
+        // Like the open row: a long title never asks the Mac list for more width (R61).
+        .frame(minWidth: 0, idealWidth: 300, maxWidth: .infinity, alignment: .leading)
+        #if os(macOS)
+        // The row's width stays known while folded, so opening it shows the right layout at once (R61).
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            if abs(rowWidth - width) >= 1 { rowWidth = width }
+        }
+        #endif
+    }
+
+    /// v18: the pill opens the choices.
+    private func unfold() {
+        withMotion(Motion.reveal) { folded = false }
+    }
+
+    /// v18: 350 ms after a new mark the row folds (the thumb has arrived by then); a cleared mark leaves it open, so
+    /// the next mark folds it again. Runs again on appear: an answered row that was opened folds once it comes back.
+    private func foldAfterAnswer(_ mark: Mark?) async {
+        let otherDay: Bool = foldDay != day
+        if otherDay { foldDay = day }
+        guard mark != nil else {
+            if folded { folded = false }
+            return
+        }
+        guard !folded else { return }
+        if otherDay {
+            // The page now shows another day: its answered rows fold at once.
+            folded = true
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+        withMotion(Motion.reveal) { folded = true }
+    }
+
+    /// v18: what VoiceOver says after the mark – the null rule, how the item counts, the week's quota or progress, a
+    /// connected app's ✓, why nothing can be marked, the mark's note.
+    private func spokenDetail(options: [Mark]) -> String {
+        var parts: [String] = []
+        if item.isKnockout { parts.append("Null-Regel") }
+        if let kind = context.kindLabel(item) { parts.append(kind) }
+        if let quota = context.quotaProgress(item) { parts.append(quotaLine(quota)) }
+        if let progress = context.progress(item) { parts.append("Wochenziel \(percent(progress)) %") }
+        if let derived = context.derivedMarkLabel(item, on: day) { parts.append(derived) }
+        if options.isEmpty { parts.append(emptyText) }
+        let note: String = context.markNote(item, on: day)
+        if !note.isEmpty { parts.append(note) }
+        return parts.joined(separator: ", ")
     }
 
     /// Buttons beside the title from 640 pt, else below it (R61).
@@ -2011,16 +2179,27 @@ struct ItemMarkRow: View {
     /// R9: marks and "Leeren" only where marking is possible; automatic items open their value.
     /// R63: edit and delete right here.
     @ViewBuilder
-    private func menu(mark: Mark?, options: [Mark]) -> some View {
+    private func menu(mark: Mark?, options: [Mark], reading: String?) -> some View {
         if !options.isEmpty {
             MarkMenu(current: mark, options: options) { app.setMark($0, item: item, day: day) }
             Divider()
         }
+        // Kv11: the note first – one tap to the text field.
+        Button(context.markNote(item, on: day).isEmpty ? "Notiz…" : "Notiz bearbeiten…", systemImage: "note.text") {
+            app.sheet = .quickNote(.item(item, day))
+        }
         if let valueSheet = MarkCell.valueSheet(for: item, context: context, day: day) {
             Button("Wert eintragen…", systemImage: "square.and.pencil") { app.sheet = valueSheet }
-            Divider()
         }
-        Button("Details und Notiz…", systemImage: "info.circle") { app.sheet = .item(item, day) }
+        // Kv11: pages for each running book straight from the reading item.
+        if let reading {
+            ForEach(ListMath.dayBooks(items: context.listItems, progress: context.listProgress,
+                                      kind: reading.isEmpty ? nil : reading, day: day, limit: 3)) { book in
+                Button("Seiten · \(book.item.title)…", systemImage: "book") { app.sheet = .reading(day, itemID: book.id) }
+            }
+        }
+        Divider()
+        Button("Details…", systemImage: "info.circle") { app.sheet = .item(item, day) }
         Button("Bearbeiten…", systemImage: "pencil") { app.sheet = .editItem(item) }
         if item.isSecondary {
             Button("Doch wichtig", systemImage: "star") { app.store.setSecondary(item, false) }
@@ -2136,6 +2315,104 @@ struct MarkBar: View {
         } else {
             onSet(option)
         }
+    }
+}
+
+/// v18: VoiceOver's rotor "Offene Punkte" on a category page – one entry per shown item without a mark; the ids are
+/// the rows' `ForEach` ids, so the rotor lands on the row.
+private struct OpenItemsRotor: ViewModifier {
+    let items: [PlanItem]
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityRotor(Text("Offene Punkte")) {
+                ForEach(items) { (item: PlanItem) in
+                    AccessibilityRotorEntry(Text(item.title), id: item.id)
+                }
+            }
+    }
+}
+
+/// v18: what an item row's fold waits on (`ItemMarkRow.foldAfterAnswer`) – its mark, and the day it shows.
+private struct FoldTrigger: Equatable {
+    let day: DayKey
+    let mark: Mark?
+}
+
+/// v18: a chosen mark as one short capsule – the folded row's answer: the mark's deep colour (`thumbFill`, as the
+/// chosen thumb in `MarkBar`) with the word in white on it ("Erledigt", "Teilweise", "Nicht erledigt", "Entfällt";
+/// progress items "Gearbeitet", "Nicht heute"). The row around it decides what a tap does.
+struct MarkPill: View {
+    let mark: Mark
+    var isProgress = false
+    /// The capsule's height grows with the text size; 26 pt at the standard size.
+    @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 26
+
+    var body: some View {
+        Text(mark.label(progress: isProgress))
+            .font(.badgeLabel)
+            .foregroundStyle(Color.white)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: height)
+            .background(Optional(mark).thumbFill, in: .capsule)
+    }
+}
+
+/// v18: one VoiceOver stop for a markable row instead of title, ⓘ and four unnamed choices: the title as the label,
+/// the mark ("offen" without one) and the row's details as the value, every allowed mark and "Offen" as actions
+/// (swipe up or down, then double-tap). The row's own buttons are left out of the element – the actions do their
+/// work, `onDetails` adds "Details und Notiz" for the ⓘ and is what a double-tap does (without it, a double-tap does
+/// nothing – never a hidden choice). `ItemMarkRow` uses it; `title`, `mark` and `set` are enough
+/// for other rows that mark an item (all four marks are offered then).
+struct MarkRowAccessibility: ViewModifier {
+    let title: String
+    let mark: Mark?
+    let options: [Mark]
+    let isProgress: Bool
+    let detail: String
+    let onDetails: (() -> Void)?
+    let set: (Mark?) -> Void
+
+    init(title: String, mark: Mark?, options: [Mark] = Mark.allCases, isProgress: Bool = false, detail: String = "",
+         onDetails: (() -> Void)? = nil, set: @escaping (Mark?) -> Void) {
+        self.title = title
+        self.mark = mark
+        self.options = options
+        self.isProgress = isProgress
+        self.detail = detail
+        self.onDetails = onDetails
+        self.set = set
+    }
+
+    /// "Erledigt" · "offen", then the details ("Erledigt, 2 von 3 diese Woche").
+    private var value: String {
+        let state: String = mark?.label(progress: isProgress) ?? "offen"
+        return detail.isEmpty ? state : state + ", " + detail
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+            // A double-tap opens the details. Without an action of its own VoiceOver would tap the row's middle and
+            // could hit one of the hidden choices – a mark set by accident.
+            .accessibilityAction {
+                if let onDetails { onDetails() }
+            }
+            .accessibilityActions {
+                ForEach(options, id: \.self) { (option: Mark) in
+                    Button(option.label(progress: isProgress)) { set(option) }
+                }
+                if mark != nil {
+                    Button("Offen") { set(nil) }
+                }
+                if let onDetails {
+                    Button("Details und Notiz") { onDetails() }
+                }
+            }
     }
 }
 
@@ -2423,6 +2700,10 @@ struct MeasureRow: View {
                     MeasureInput(measure: measure, context: context, day: day, offersWorkButton: offersWorkButton)
                 }
             }
+            // Kv11: a measure fed by the reading list names the books behind its pages.
+            if let kind = record?.source.listKind {
+                DayBookLines(context: context, day: day, kind: kind)
+            }
         }
         .padding(.vertical, 2)
         .contextMenu { MeasureMenu(measure: measure, context: context, day: day) }
@@ -2485,6 +2766,9 @@ struct MeasureMenu: View {
         if context.record(measure)?.source.listKind != nil {
             Button("Lesen…", systemImage: "book") { app.sheet = .reading(day, itemID: nil) }
         }
+        // Kv11: a note on every measure – a day note "Gewicht: …".
+        Divider()
+        Button("Notiz…", systemImage: "note.text") { app.sheet = .quickNote(.topic(title: measure.title, day: day)) }
     }
 }
 
@@ -3199,22 +3483,26 @@ struct DayPageSections: View {
 
         Section {
             ForEach(context.notes(on: day)) { note in
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(note.text)
-                        Text(note.kind.label)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                // v18: a real button – reachable with the Mac's keyboard and VoiceOver's press, lit under the finger.
+                Button {
+                    app.sheet = .note(note, day)
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(note.text)
+                                .foregroundStyle(Color.primary)
+                            Text(note.kind.label)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: note.kind.symbol)
+                            .foregroundStyle(Brand.accent)
                     }
-                } icon: {
-                    Image(systemName: note.kind.symbol)
-                        .foregroundStyle(Brand.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
                 }
-                .contentShape(.rect)
-                .onTapGesture { app.sheet = .note(note, day) }
-                // v11 P5.6: VoiceOver hears a button that opens the note.
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
+                .buttonStyle(.thaliaRowPress)
                 .accessibilityHint("Öffnet die Notiz")
                 .swipeActions(edge: .trailing) {
                     Button("Löschen", systemImage: "trash", role: .destructive) { app.trash([note]) }
@@ -3710,6 +3998,36 @@ struct ExpenseEntryRow: View {
     }
 
     var body: some View {
+        row
+        .swipeActions(edge: .trailing) {
+            Button("Löschen", systemImage: "trash", role: .destructive) { app.trash([entry]) }
+        }
+        .contextMenu {
+            if let onEdit {
+                Button("Bearbeiten", systemImage: "pencil", action: onEdit)
+            }
+            Button("Löschen", systemImage: "trash", role: .destructive) { app.trash([entry]) }
+        }
+    }
+
+    /// v18: a real button where a tap changes the spending (the Mac's keyboard, VoiceOver's press); read only, the line
+    /// as one element.
+    @ViewBuilder
+    private var row: some View {
+        if let onEdit {
+            Button(action: onEdit) {
+                line
+            }
+            .buttonStyle(.thaliaRowPress)
+            .accessibilityHint("Öffnet die Ausgabe zum Bearbeiten")
+        } else {
+            line
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// What for, when and how much.
+    private var line: some View {
         HStack(spacing: 10) {
             Image(systemName: "eurosign.circle.fill")
                 .foregroundStyle(GoalPalette.color(goal: "8"))
@@ -3724,25 +4042,10 @@ struct ExpenseEntryRow: View {
             Text(Format.euro(entry.value ?? 0))
                 .font(.callout.weight(.semibold))
                 .monospacedDigit()
+                .foregroundStyle(Color.primary)
         }
         .padding(.leading, 8)
         .contentShape(.rect)
-        .onTapGesture {
-            onEdit?()
-        }
-        // v11 P5.6: one element; a button where a tap changes the spending.
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(onEdit == nil ? [] : .isButton)
-        .accessibilityHint(onEdit == nil ? "" : "Tippen zum Bearbeiten")
-        .swipeActions(edge: .trailing) {
-            Button("Löschen", systemImage: "trash", role: .destructive) { app.trash([entry]) }
-        }
-        .contextMenu {
-            if let onEdit {
-                Button("Bearbeiten", systemImage: "pencil", action: onEdit)
-            }
-            Button("Löschen", systemImage: "trash", role: .destructive) { app.trash([entry]) }
-        }
     }
 }
 
@@ -3851,6 +4154,8 @@ struct ConditionalsSheet: View {
 // MARK: No plan, toolbar
 
 /// The week has no plan yet: plan exactly this week (R56) or repeat the last planned one (R92).
+/// v18: an explained empty week – "KW52 ist noch leer", one line, the three steps from ChatGPT to the plan, then the
+/// two ways in as glass buttons (not in the practice, where importing isn't possible).
 struct NoPlanView: View {
     let week: WeekKey
     @Environment(AppModel.self) private var app
@@ -3858,63 +4163,119 @@ struct NoPlanView: View {
     @State private var sourceWeek: WeekKey?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label {
-                Text("Noch kein Plan für \(week.label)")
-            } icon: {
-                // v17: the calendar in the accent, its badge a step lighter.
-                Image(systemName: "calendar.badge.plus")
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Brand.accent)
-            }
-            .font(.headline)
-            Text("Sonntags: Reflexion und Zusagen an ChatGPT schicken – mit dem Planungs-Prompt aus Thalia kommt eine CSV zurück, die du hier einfügst.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Space.m) {
+            head
+            steps
             if let syncLine {
                 // v11 P3.16 (KR2-27): a plan from another device may still be on its way – don't plan twice. v17: while
                 // iCloud is busy, a small spinner instead of the cloud.
-                Label {
-                    Text(syncLine)
-                } icon: {
-                    if app.sync.state.isSyncing {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else {
-                        Image(systemName: "icloud")
+                syncLabel(syncLine)
+            }
+            if !app.isSandbox {
+                actions
+                if week < app.today.week {
+                    // v8: a week that is over – enter it afterwards (plan, documents or just the score).
+                    Button {
+                        app.sheet = .importPast(week)
+                    } label: {
+                        Label("Vergangene Woche nachtragen", systemImage: "clock.arrow.circlepath")
                     }
+                    .buttonStyle(.glass)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            Button {
-                app.sheet = .planWeek(week)
-            } label: {
-                Label("Wochenplan importieren", systemImage: "square.and.arrow.down")
-            }
-            .thaliaPrimaryAction()
-            if let sourceWeek {
-                Button {
-                    app.sheet = .repeatPlan(from: sourceWeek, to: week)
-                } label: {
-                    Label("Wie \(sourceWeek.label) wiederholen", systemImage: "arrow.clockwise")
-                }
-                .thaliaSecondaryAction()
-            }
-            if week < app.today.week {
-                // v8: a week that is over – enter it afterwards (plan, documents or just the score).
-                Button {
-                    app.sheet = .importPast(week)
-                } label: {
-                    Label("Vergangene Woche nachtragen", systemImage: "clock.arrow.circlepath")
-                }
-                .thaliaSecondaryAction()
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, Space.s)
         .task(id: week) {
             sourceWeek = app.store.planningSourceWeek(for: week)
+        }
+    }
+
+    /// The calendar, "KW52 ist noch leer" and what to do in one line.
+    private var head: some View {
+        HStack(alignment: .top, spacing: Space.m) {
+            // v17: the calendar in the accent, its badge a step lighter.
+            Image(systemName: "calendar.badge.plus")
+                .font(.title2)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Brand.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text("\(week.label) ist noch leer")
+                    .font(.displayTitle)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Plan aus ChatGPT einfügen – oder eine Woche wiederholen.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The way from ChatGPT to the plan in three numbered steps.
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            NoPlanStep(number: 1, text: "Prompt kopieren")
+            NoPlanStep(number: 2, text: "In ChatGPT einfügen")
+            NoPlanStep(number: 3, text: "Antwort hier einsetzen")
+        }
+    }
+
+    private func syncLabel(_ text: String) -> some View {
+        Label {
+            Text(text)
+        } icon: {
+            if app.sync.state.isSyncing {
+                ProgressView()
+                    .controlSize(.mini)
+            } else {
+                Image(systemName: "icloud")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// "Plan einfügen" (the import with the prompt, for exactly this week) and "Woche wiederholen" (the last planned
+    /// week) side by side – below each other where they don't fit.
+    private var actions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s) {
+                importButton
+                repeatButton
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                importButton
+                repeatButton
+            }
+        }
+    }
+
+    private var importButton: some View {
+        Button {
+            app.sheet = .planWeek(week)
+        } label: {
+            Label("Plan einfügen", systemImage: "square.and.arrow.down")
+                .lineLimit(1)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.accentFill)
+    }
+
+    @ViewBuilder
+    private var repeatButton: some View {
+        if let sourceWeek {
+            Button {
+                app.sheet = .repeatPlan(from: sourceWeek, to: week)
+            } label: {
+                Label("Woche wiederholen", systemImage: "arrow.clockwise")
+                    .lineLimit(1)
+            }
+            .buttonStyle(.glass)
+            .help("Den Plan von \(sourceWeek.label) übernehmen")
+            .accessibilityHint("Übernimmt den Plan von \(sourceWeek.label)")
         }
     }
 
@@ -3928,6 +4289,36 @@ struct NoPlanView: View {
         let now = Date()
         guard now.timeIntervalSince(last) > 10 * 60 else { return nil }
         return "Letzter Abgleich \(SyncDevice.seenText(last, now: now)) – ein Plan von einem anderen Gerät ist vielleicht noch unterwegs."
+    }
+}
+
+/// v18: one step of the empty week's way to a plan – the number in a small accent circle, then the words.
+private struct NoPlanStep: View {
+    let number: Int
+    let text: String
+    /// The circle grows with the text size; 22 pt at the standard size.
+    @ScaledMetric(relativeTo: .subheadline) private var badge: CGFloat = 22
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.s) {
+            Text(String(number))
+                .font(.badgeLabel)
+                .monospacedDigit()
+                .foregroundStyle(Brand.accent)
+                .frame(width: badge, height: badge)
+                .background(Brand.accent.soft(), in: .circle)
+            Text(text)
+                .font(.rowDetail)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// "1. Prompt kopieren".
+    private var spoken: String {
+        "\(number). \(text)"
     }
 }
 

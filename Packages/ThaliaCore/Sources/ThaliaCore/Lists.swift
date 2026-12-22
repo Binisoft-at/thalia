@@ -353,3 +353,106 @@ public enum ListMath {
         return "\(Format.number(reached, decimals: 0)) von \(Format.number(total, decimals: 0))\(unit) · \(percent) %"
     }
 }
+
+// MARK: Books of a day (v18, Kv11)
+
+/// One book on a day, for the daily reading rows: "Klarer Kopf · S. 120 von 320 · 38 %" and "+12" read that day.
+public struct ListDayBook: Equatable, Sendable, Identifiable {
+    public var id: String { item.id }
+    public let item: ListItem
+    /// Where the book stands at the end of the day (at least "Schon gelesen bis Seite").
+    public let reached: Double
+    /// Read that day (the increase over the highest earlier reading), 0 when not read.
+    public let amount: Double
+    /// Finished on that day.
+    public let finishedThatDay: Bool
+
+    public init(item: ListItem, reached: Double, amount: Double, finishedThatDay: Bool) {
+        self.item = item
+        self.reached = reached
+        self.amount = amount
+        self.finishedThatDay = finishedThatDay
+    }
+
+    /// "S. 120 von 320 · 38 %", "S. 120", "120 von 30 Kapitel · …", "320 Seiten · fertig", "noch nicht begonnen".
+    public var progressText: String {
+        if finishedThatDay || item.finishedOn != nil {
+            let total = item.total ?? reached
+            return total > 0 ? "\(Format.number(total, decimals: 0))\(unitSuffix) · fertig" : "fertig"
+        }
+        guard reached > 0 else { return "noch nicht begonnen" }
+        let isPages = ListItem.kindKey(item.unit) == "seiten"
+        let shown = Format.number(reached, decimals: 0)
+        guard let total = item.total, total > 0 else { return isPages ? "S. \(shown)" : "\(shown)\(unitSuffix)" }
+        let percent = Int((min(1, reached / total) * 100).rounded())
+        let base = isPages ? "S. \(shown) von \(Format.number(total, decimals: 0))" : "\(shown) von \(Format.number(total, decimals: 0))\(unitSuffix)"
+        return "\(base) · \(percent) %"
+    }
+
+    /// "+12" – nil when nothing was read that day.
+    public var amountText: String? {
+        amount > 0 ? "+\(Format.number(amount, decimals: 0))" : nil
+    }
+
+    /// "Klarer Kopf, Seite 120 von 320, heute 12 Seiten gelesen" (VoiceOver).
+    public func spoken(isToday: Bool) -> String {
+        var parts: [String] = [item.title, progressText.replacingOccurrences(of: "S. ", with: "Seite ")]
+        if amount > 0 {
+            let unit = item.unit.isEmpty ? "" : " " + item.unit
+            parts.append("\(isToday ? "heute" : "an dem Tag") \(Format.number(amount, decimals: 0))\(unit) gelesen")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private var unitSuffix: String { item.unit.isEmpty ? "" : " " + item.unit }
+}
+
+extension ListMath {
+    /// The books of `day` (Kv11: "welche Bücher lese ich gerade"): every entry read that day, plus the ones
+    /// running then – started on or before the day (a reading, a start day or "Schon gelesen bis Seite"), not
+    /// finished before it, not abandoned, not in the trash. Read that day first (most first), then the one read
+    /// last, then the list order. `kind` (e.g. "buch") limits it; `limit` caps the rows (0 = all).
+    public static func dayBooks(items: [ListItem], progress: [ListProgress], kind: String? = nil, day: DayKey,
+                                limit: Int = 4) -> [ListDayBook] {
+        let byItem: [String: [ListProgress]] = Dictionary(grouping: progress, by: \.itemID)
+        var rows: [(book: ListDayBook, last: DayKey?)] = []
+        for item in items where item.deletedAt == nil && (kind.map(item.isKind) ?? true) {
+            let own: [ListProgress] = byItem[item.id] ?? []
+            let amount: Double = dailyAmounts(itemID: item.id, progress: own, startAt: item.startAt)[day] ?? 0
+            let readThrough: DayKey? = readings(own, itemID: item.id).last { $0.day <= day }?.day
+            let finishedThatDay = item.finishedOn == day
+            if amount <= 0 && !finishedThatDay {
+                if item.abandoned { continue }
+                if let finished = item.finishedOn, finished < day { continue }
+                let started: Bool = readThrough != nil || (item.startedOn.map { $0 <= day } ?? false)
+                    || (item.startedOn == nil && (item.startAt ?? 0) > 0)
+                guard started else { continue }
+            }
+            let reached: Double = current(item, progress: own, through: day)
+            rows.append((ListDayBook(item: item, reached: reached, amount: amount, finishedThatDay: finishedThatDay), readThrough))
+        }
+        rows.sort { a, b in
+            if (a.book.amount > 0) != (b.book.amount > 0) { return a.book.amount > 0 }
+            if a.book.amount != b.book.amount { return a.book.amount > b.book.amount }
+            let lastA = a.last?.ordinal ?? Int.min, lastB = b.last?.ordinal ?? Int.min
+            if lastA != lastB { return lastA > lastB }
+            return (a.book.item.position, a.book.item.title) < (b.book.item.position, b.book.item.title)
+        }
+        let books = rows.map(\.book)
+        return limit > 0 ? Array(books.prefix(limit)) : books
+    }
+}
+
+extension ListMath {
+    /// Kv11: whether a daily item is about reading and which entries it shows. A link to a `list:<kind>` source
+    /// decides ("buch"); without one a title with a reading word ("Lesen", "Buch", "Bücher", "Lektüre",
+    /// "Hörbuch", "reading") shows every running entry – "" stands for every kind. nil: not a reading item.
+    public static func readingRowKind(title: String, linkedKind: String?) -> String? {
+        if let linkedKind, !linkedKind.isEmpty { return linkedKind }
+        let words = title.lowercased().split { !$0.isLetter }.map(String.init)
+        let reading: Set<String> = ["lesen", "lese", "liest", "buch", "bücher", "buecher", "lektüre", "lektuere", "hörbuch",
+                                    "hoerbuch", "read", "reading", "book", "books"]
+        if words.contains(where: { reading.contains($0) }) { return "" }
+        return nil
+    }
+}

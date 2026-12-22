@@ -141,9 +141,12 @@ struct WeekInputs {
     let settings: [AppSetting]
 
     func context(today: DayKey) -> WeekContext {
-        WeekContext(week: week, today: today, plans: plans, goals: goals, categories: categories, items: items,
-                    measures: measures, marks: marks, days: days, entries: entries, health: health, work: work,
-                    notes: notes, overrides: overrides, reflections: reflections, changes: changes, settings: settings)
+        // v18 (perf): timed as "store build" (the Mac debug log's perf line, Instruments).
+        PerfProbe.interval("store build") {
+            WeekContext(week: week, today: today, plans: plans, goals: goals, categories: categories, items: items,
+                        measures: measures, marks: marks, days: days, entries: entries, health: health, work: work,
+                        notes: notes, overrides: overrides, reflections: reflections, changes: changes, settings: settings)
+        }
     }
 }
 
@@ -1557,8 +1560,8 @@ struct TrackerStore {
     /// gets the merged values ("closed" wins, filled-in text beats empty), the others are deleted.
     /// Returns the number of merged groups. v11 P2.13: `maintenance(today:)` runs it in full once a day (nil)
     /// and otherwise – like after every sync – for the weeks from `minWeek` on (`since`): marks of those weeks
-    /// and imported blocks of their days through IN predicates, days and weeks in full (few); restored copies
-    /// (`mergeImportedCopies`, P3.2) and the template goals and categories always in full. Maintenance:
+    /// and imported blocks of their days through IN predicates, days from the first week's Monday on (v18), weeks in
+    /// full (few); restored copies (`mergeImportedCopies`, P3.2) and the template goals and categories always in full. Maintenance:
     /// without Undo, and a merge clears the undo stack (P2.4 – ⌘Z must not reach a deleted copy).
     @discardableResult
     func mergeDuplicates(since minWeek: WeekKey? = nil) -> Int {
@@ -1570,7 +1573,18 @@ struct TrackerStore {
         // v11 P3.2: restored copies with their originals first (before the import-id merge below).
         merged += mergeImportedCopies()
         merged += mergeTemplateCopies()
-        let days = Dictionary(grouping: fetch(FetchDescriptor<PlanDay>()), by: \.dayKey)
+        // v18 (perf): after a sync (`minWeek`) only the days from its Monday on – the weeks whose marks and blocks are
+        // merged below, and every day after them; the daily full run (nil) still reads every day. A fetch the store
+        // can't run reads every day, as before.
+        let dayCopies: [PlanDay]
+        if let minWeek {
+            let minDay: String = minWeek.monday.string
+            dayCopies = (try? context.fetch(FetchDescriptor<PlanDay>(predicate: #Predicate<PlanDay> { $0.dayKey >= minDay })))
+                ?? fetch(FetchDescriptor<PlanDay>())
+        } else {
+            dayCopies = fetch(FetchDescriptor<PlanDay>())
+        }
+        let days = Dictionary(grouping: dayCopies, by: \.dayKey)
         for group in days.values where group.count > 1 {
             if mergeDays(group) != nil { merged += 1 }
         }
@@ -2058,6 +2072,8 @@ struct TrackerStore {
         } catch {
             reportSaveFailure(error)
         }
+        // v18 (perf): weeks the shared cache kept are out of date now – at once, before anything reads again.
+        WeekCacheGeneration.shared.bump()
         var rescored = false
         for plan in decision.score where storeFinalScore(plan) { rescored = true }
         if rescored { saveQuietly() }
@@ -2203,6 +2219,8 @@ extension TrackerStore {
     /// Saves without scoring; a failure posts `saveFailed` (P2.9). Returns whether it saved.
     @discardableResult
     func saveQuietly() -> Bool {
+        // v18 (perf): weeks the shared cache kept are out of date after this save (`WeekContextCache`).
+        defer { WeekCacheGeneration.shared.bump() }
         do {
             try context.save()
             return true
