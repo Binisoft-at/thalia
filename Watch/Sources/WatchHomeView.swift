@@ -174,11 +174,6 @@ struct WatchHomeView: View {
             WatchMeasureRow.demoOpenCode = measure.code
             path.append(WatchRoute.measures)
             appliedLaunchScreen = true
-        case "value-editor-push":
-            // CI only: the editor pushed as its own screen at launch (runs 81 and 82 stayed on the launch animation).
-            guard let measure = WatchMeasureList.firstEditable(context) else { return }
-            path.append(WatchRoute.valueEditor(code: measure.code))
-            appliedLaunchScreen = true
         default:
             appliedLaunchScreen = true
         }
