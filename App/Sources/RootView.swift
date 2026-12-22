@@ -445,6 +445,9 @@ private struct MacRoot: View {
                 } action: { width in
                     if abs(app.sidebarWidth - width) >= 1 { app.sidebarWidth = width }
                 }
+                // Outermost on the column, as before v18 (on the reader inside, the split view kept 140 pt – CI run 80).
+                .navigationSplitViewColumnWidth(min: MacSidebar.minWidth, ideal: MacSidebar.idealWidth,
+                                                max: MacSidebar.maxWidth)
         } detail: {
             NavigationStack {
                 switch app.sidebar ?? .today {

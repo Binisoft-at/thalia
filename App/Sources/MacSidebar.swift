@@ -16,6 +16,11 @@ enum MacSidebarItem: Hashable {
 /// week, shared with those lines while it is today's week. Before, Today had its own 250-pt list next to the page, and
 /// "Heute im Blick" never had room at the default window size.
 struct MacSidebar: View {
+    /// The column's width: at least 220 pt, 260 pt to begin with (MacRoot sets the split view's column width).
+    static let minWidth: CGFloat = 220
+    static let idealWidth: CGFloat = 260
+    static let maxWidth: CGFloat = 340
+
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -26,7 +31,6 @@ struct MacSidebar: View {
         WeekReader(week: day.week, today: app.today) { context in
             MacSidebarList(context: context, day: day)
         }
-        .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
     }
 }
 
@@ -53,6 +57,26 @@ private struct MacSidebarList: View {
 
     var body: some View {
         let categories: [TrackCategory] = pages
+        // The grey lines stand below the list, not over it: as a safe-area inset the day's long list ran underneath
+        // them (CI run 80 – the categories and the lines were drawn over each other).
+        VStack(spacing: 0) {
+            list(categories)
+            Divider()
+            VStack(alignment: .leading, spacing: Space.s) {
+                // v11 P4.18: a lasting sync problem at the foot of the sidebar.
+                SyncProblemBar(compact: true)
+                // F4.1: today and the week in a few grey lines, always in view.
+                SidebarGlance(context: context, showsDay: glanceShowsDay)
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // Never narrower than its names and badges need (CI run 80: 140 pt cut "Ernährung" to "Er…").
+        .frame(minWidth: MacSidebar.minWidth, idealWidth: MacSidebar.idealWidth)
+    }
+
+    private func list(_ categories: [TrackCategory]) -> some View {
         List(selection: selection(categories)) {
             Section {
                 if context.hasPlan {
@@ -77,14 +101,6 @@ private struct MacSidebarList: View {
                     .tag(MacSidebarItem.tab(.goals))
                 Label("Rückblick", systemImage: "chart.bar.xaxis")
                     .tag(MacSidebarItem.tab(.review))
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                // v11 P4.18: a lasting sync problem at the foot of the sidebar.
-                SyncProblemBar(compact: true)
-                // F4.1: today and the week in a few grey lines, always in view.
-                SidebarGlance(context: context, showsDay: glanceShowsDay)
             }
         }
     }
