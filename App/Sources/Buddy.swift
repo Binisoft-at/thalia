@@ -3,9 +3,10 @@ import BinisoftKit
 import ThaliaCore
 
 // v19 – Unison Buddy Design System 1.0 („Ruhige Klarheit, persönliche Begleitung“): Thalia, „Your Tracker Buddy“, a
-// golden five-point star with a coral flag on viewer-right and one low step (assets ThaliaBuddy, ThaliaBuddyCheer,
-// ThaliaBuddyRest, ThaliaAvatar – drawn from the approved family reference, row 2 column 1; a produced 3D master can
-// replace the PNGs one to one).
+// golden five-point star with a coral flag on viewer-right and one low step. ThaliaBuddy, ThaliaBuddyCheer and
+// ThaliaBuddyRest are drawn after the approved family reference (row 2, column 1; scripts/design/thalia_buddy.py) – a
+// produced cut-out master can replace the PNGs one to one. ThaliaAvatar and the app icon are the approved original
+// (Unison App Icons, Original Look 1.0; scripts/design/thalia_app_icons.py).
 //
 // Rules from the handoff, kept here so every screen follows them:
 // - One visible buddy per screen, only at transitions: an empty week, closing a day or a week, the tour. Never during
@@ -88,7 +89,7 @@ struct BuddyFigure: View {
     }
 }
 
-/// The small star alone (face, no limbs) – 24 to 48 pt where a full figure is too much (the tour card).
+/// Thalia's app icon as a small rounded tile – 24 to 48 pt where a full figure is too much (the presence picker).
 struct BuddyAvatar: View {
     var size: CGFloat = 32
 

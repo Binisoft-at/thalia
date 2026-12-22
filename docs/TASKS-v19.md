@@ -14,9 +14,16 @@ keine neue Berechtigung.
 - **Thalia, „Your Tracker Buddy“:** goldener fünfzackiger Stern mit runden Zacken, kleinem dunklem Kapselgesicht,
   korallfarbener Flagge rechts und einer niedrigen Stufe (Identitätsmerkmale der Character Bible). Vier Bilder in
   `App/Resources/Assets.xcassets`: `ThaliaBuddy` (Flagge gehalten), `ThaliaBuddyCheer` (Flagge gehoben, nach einem
-  gespeicherten Ergebnis), `ThaliaBuddyRest` (Flagge gesenkt, ruhige Augen – Reflexion), `ThaliaAvatar` (nur der Stern).
-- **App-Icon** (iPhone, Mac, Watch): Thalia auf Goldocker statt des türkisen Rings. Gezeichnet nach der freigegebenen
-  Familiengrafik (Zeile 2, Spalte 1); ein später produzierter 3D-Master ersetzt die PNGs eins zu eins (gleiche Namen).
+  gespeicherten Ergebnis), `ThaliaBuddyRest` (Flagge gesenkt, ruhige Augen – Reflexion), `ThaliaAvatar` (das App-Icon als Kachel).
+- **App-Icon** (iPhone, Mac, Watch) statt des türkisen Rings: das freigegebene Original aus „Unison App Icons, Original
+  Look 1.0“ (Thalia-Paket, `AppIcon.png`). iPhone: die Datei unverändert. Mac: Apples Raster (abgerundetes Quadrat
+  824 px mit Schatten). Watch: auf 80 % verkleinert und der Hintergrund nach außen geglättet, damit die runde Maske
+  Flaggenspitze und Stufe nicht abschneidet. Die Figur selbst ist nirgends verändert
+  (`scripts/design/thalia_app_icons.py`). `ThaliaAvatar` (Auswahl „Thalia“ in den Einstellungen) ist dasselbe Icon
+  als kleine Kachel.
+- Die Figuren in der App (gehalten, gehoben, ruhig) sind nach der Familiengrafik gezeichnet
+  (`scripts/design/thalia_buddy.py`), weil das Original-Paket keine freigestellten Posen enthält. Ein späterer
+  freigestellter Master ersetzt die PNGs eins zu eins (gleiche Namen).
 
 ## Farben (Thalia-Tokens)
 

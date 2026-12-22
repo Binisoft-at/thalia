@@ -67,7 +67,7 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 
 ## v19 – Unison Buddy (ab Version 1.18.0)
 
-- [ ] Neues App-Icon (goldener Stern mit Flagge) auf iPhone, Mac (Dock) und Watch.
+- [ ] Neues App-Icon (das Original: goldener Stern mit Flagge auf der Stufe) auf iPhone, Mac (Dock) und Watch – auf der Watch ganz sichtbar, Flagge nicht abgeschnitten.
 - [ ] Farben: Knöpfe, Schalter und Auswahl in Goldocker statt Türkis; „im Plan“ blau; Ringe golden.
 - [ ] Heute auf einer Woche ohne Plan (z. B. nächste Woche): Thalia mit Flagge neben „KW… ist noch leer“ und ein Satz von ihr.
 - [ ] Tag abschließen → „Abschließen“: darunter „Dein Tag ist abgeschlossen.“ (guter Tag: Flagge hebt sich kurz). Mit „Bewegung reduzieren“ ohne Bewegung.

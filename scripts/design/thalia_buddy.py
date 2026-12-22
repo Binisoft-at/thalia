@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Usage: pip install numpy pillow scipy shapely; python3 scripts/design/thalia_buddy.py <out-dir>
-# Then copy icon-1024.png, watch-1024.png, mac-1024.png (sizes) and buddy-*.png / avatar.png (cropped) into the asset catalogs (v19, docs/TASKS-v19.md).
+# Then copy buddy-*.png (cropped) into the ThaliaBuddy* image sets. Its icon-/watch-/mac-1024.png and avatar.png are no
+# longer used: the app icons and ThaliaAvatar come from the approved original (scripts/design/thalia_app_icons.py).
 """Thalia buddy renderer: a soft satin five-point star with a coral flag (Unison Buddy Design System v1.0,
 Thalia character bible). Draws in a 1000-unit space, supersampled, shaded from a blurred height map
 (top-left key light). Outputs the app icon, the Mac icon and transparent in-app poses."""
