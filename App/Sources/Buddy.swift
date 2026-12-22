@@ -71,6 +71,7 @@ struct BuddyFigure: View {
 
     var body: some View {
         Image(pose.asset)
+            .renderingMode(.original)
             .resizable()
             .interpolation(.high)
             .scaledToFit()
@@ -93,6 +94,7 @@ struct BuddyAvatar: View {
 
     var body: some View {
         Image("ThaliaAvatar")
+            .renderingMode(.original)
             .resizable()
             .interpolation(.high)
             .scaledToFit()
@@ -177,10 +179,11 @@ enum BuddyText {
     /// Settings.
     static let settingsFooter = "Thalia begleitet dich bei leeren Wochen, beim Abschließen und in der Tour. „Ruhig“ blendet die Figur und ihre Sätze aus – alle Funktionen bleiben."
 
-    /// The sentence for an empty week: first plan, after a pause, or the next week.
-    static func emptyWeek(week: WeekKey, lastPlanned: WeekKey?) -> String {
+    /// The sentence for an empty week: first plan, after a pause (the last plan is older than the week before the
+    /// shown one – or before this one, for a week ahead), or the next week.
+    static func emptyWeek(week: WeekKey, lastPlanned: WeekKey?, today: WeekKey) -> String {
         guard let lastPlanned else { return firstWeek }
-        return lastPlanned < week.adding(weeks: -1) ? reentry : nextWeek
+        return lastPlanned < min(week, today).adding(weeks: -1) ? reentry : nextWeek
     }
 }
 

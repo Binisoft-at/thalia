@@ -4226,6 +4226,8 @@ struct NoPlanView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The last week with a plan before this one, looked up once per week.
     @State private var sourceWeek: WeekKey?
+    /// v19: the week `sourceWeek` belongs to – Thalia's sentence waits for the lookup (no wrong sentence for a frame).
+    @State private var lookedUp: WeekKey?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -4252,6 +4254,7 @@ struct NoPlanView: View {
         .padding(.vertical, Space.s)
         .task(id: week) {
             sourceWeek = app.store.planningSourceWeek(for: week)
+            lookedUp = week
         }
     }
 
@@ -4275,8 +4278,8 @@ struct NoPlanView: View {
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                if presence.showsBuddy {
-                    Text(BuddyText.emptyWeek(week: week, lastPlanned: sourceWeek))
+                if presence.showsBuddy && lookedUp == week {
+                    Text(BuddyText.emptyWeek(week: week, lastPlanned: sourceWeek, today: app.today.week))
                         .font(.rowDetail)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)

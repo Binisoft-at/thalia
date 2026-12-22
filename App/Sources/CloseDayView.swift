@@ -394,7 +394,8 @@ struct CloseDayForm: View {
             if CloseDayForm.demoClosesOnAppear, !closed {
                 // CI "close-day-done": the closing as it looks right after „Abschließen“ (Thalia's confirmation).
                 CloseDayForm.demoClosesOnAppear = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
                     app.closeDay(day)
                     justClosed = true
                 }

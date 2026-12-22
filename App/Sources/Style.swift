@@ -599,7 +599,7 @@ struct ProgressRing<Center: View>: View {
 }
 
 extension ProgressRing where Center == EmptyView {
-    init(progress: Double, tint: Color = Brand.accent, lineWidth: CGFloat = 8, track: Color? = nil, animatesIn: Bool = true) {
+    init(progress: Double, tint: Color = Color.brandGold, lineWidth: CGFloat = 8, track: Color? = nil, animatesIn: Bool = true) {
         self.init(progress: progress, tint: tint, lineWidth: lineWidth, track: track, animatesIn: animatesIn) { EmptyView() }
     }
 }
