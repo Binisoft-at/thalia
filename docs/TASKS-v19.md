@@ -29,6 +29,8 @@ keine neue Berechtigung.
 
 - **Akzent** (Text, Schalter, Auswahl): hell `#8A5A00` (5,9:1 auf Weiß), dunkel `#F1CD79`; „Kontrast erhöhen“
   `#6B4500` / `#FFE0A0`. Bis 1.17 Türkis.
+- **Watch und Watch-Komplikationen:** immer das helle Gold `#F1CD79` (watchOS nimmt nur den Grundwert, nie den
+  Dunkel-Wert; in CI-Lauf 90 war `#8A5A00` auf Schwarz zu matt). Schrift auf gefüllten goldenen Knöpfen: Navy `#17213B`.
 - **Aktionsfläche** (Knöpfe mit weißer Schrift): `#8A5A00` in beiden Modi (5,9:1), mit „Kontrast erhöhen“ `#6B4500`.
 - **Markengold für Grafiken** (`Color.brandGold`): Ringe und Fortschritt – hell `#B28216`, dunkel `#F1CD79`; nie für Text.
 - **Status „im Plan / auf Kurs / im Rahmen“** jetzt Blau (`Color.statusInfo`, hell `#2459AE`, dunkel `#A8C8FF`), damit
