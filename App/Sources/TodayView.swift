@@ -552,7 +552,11 @@ private struct TodaySplit: View {
             // v11 P5.12: "Abschluss und Notizen" has no keys – a pending focus request ends here, so a later click in the
             // category list keeps the focus there.
             DayPage(context: context, day: day)
-                .onAppear { if app.focusTodayPage { app.focusTodayPage = false } }
+                .onAppear {
+                    if app.focusTodayPage { app.focusTodayPage = false }
+                    // v18 (WP25): an item asked for by „Punkt finden…“ isn't on this page.
+                    if app.pendingItemSelection != nil { app.pendingItemSelection = nil }
+                }
         }
     }
 }
@@ -1259,6 +1263,8 @@ struct CategoryPage: View {
     @State private var showsDone = false
     /// The selected item (R35).
     @State private var selectedItemCode: String?
+    /// v18 (WP25): the item „Punkt finden…“ selected – the page scrolls to it once (then nil).
+    @State private var scrollItemCode: String?
     /// v11 P5.12: the selectable list has the keyboard focus – 1–4 work without a click.
     @FocusState private var listFocused: Bool
     /// The spending being changed in the input row (R46).
@@ -1323,6 +1329,10 @@ struct CategoryPage: View {
         ScrollViewReader { proxy in
             pageList
                 .task { await showEndForScreenshot(proxy) }
+                // v18 (WP25): the item „Punkt finden…“ opened comes into view.
+                .onChange(of: scrollItemCode) { _, code in
+                    if let code { scrollToItem(code, proxy: proxy) }
+                }
         }
     }
 
@@ -1355,6 +1365,8 @@ struct CategoryPage: View {
         // v11 P5.12: ⌘1, ⌥⌘↓ / ⌥⌘↑, "Weiter" and the main window becoming key ask the page's list to take the keys.
         .onAppear(perform: takeFocusIfAsked)
         .onChange(of: app.focusTodayPage) { _, _ in takeFocusIfAsked() }
+        // v18 (WP25): „Punkt finden…“ asked for an item – also while this page is already on screen.
+        .onChange(of: app.pendingItemSelection) { _, _ in takeFocusIfAsked() }
         .onChange(of: listFocused) { _, focused in
             if focused { selectFirstOpenIfNeeded() }
         }
@@ -1378,10 +1390,47 @@ struct CategoryPage: View {
     /// category list leaves the focus there.
     private func takeFocusIfAsked() {
         // Only the page on screen – not one that is just being replaced by ⌥⌘↓ / "Weiter".
-        guard selectable, app.focusTodayPage, page == .category(category.key) else { return }
+        guard page == .category(category.key) else { return }
+        // v18 (WP25): the iPhone's pages have no selection – „Punkt finden…“ ends on the page.
+        guard selectable else {
+            if app.pendingItemSelection != nil { app.pendingItemSelection = nil }
+            return
+        }
+        guard app.focusTodayPage || app.pendingItemSelection != nil else { return }
         listFocused = true
         app.focusTodayPage = false
-        selectFirstOpenIfNeeded()
+        // v18 (WP25): the item „Punkt finden…“ opened instead of the first open one, when it is on this page.
+        if !selectPendingItem() { selectFirstOpenIfNeeded() }
+    }
+
+    /// v18 (WP25): selects the item „Punkt finden…“ asked for (`AppModel.pendingItemSelection`) when this page shows it –
+    /// a folded group ("Weitere", "Diese Woche schon erfüllt") opens for it – and scrolls to it. The request ends either
+    /// way; false when there was none or the item isn't on this page.
+    private func selectPendingItem() -> Bool {
+        guard let code = app.pendingItemSelection else { return false }
+        app.pendingItemSelection = nil
+        let groups: ItemGroups = itemGroups()
+        if groups.secondary.contains(where: { $0.code == code }) {
+            showsSecondary = true
+        } else if groups.doneThisWeek.contains(where: { $0.code == code }) {
+            showsDone = true
+        } else if !groups.main.contains(where: { $0.code == code }) {
+            return false
+        }
+        selectedItemCode = code
+        scrollItemCode = code
+        return true
+    }
+
+    /// v18 (WP25): scrolls the item into view – a moment later, so a group that just opened has its rows.
+    private func scrollToItem(_ code: String, proxy: ScrollViewProxy) {
+        scrollItemCode = nil
+        guard let item = dayItems.first(where: { $0.code == code }) else { return }
+        let target = item.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            withMotion(Motion.page) { proxy.scrollTo(target, anchor: .center) }
+        }
     }
 
     /// The list got the focus without a selection: the first open item is marked, before the first key works –
@@ -4434,6 +4483,9 @@ struct TodayToolbar: ToolbarContent {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                // v18 (WP25): „Punkt finden…“ (⌘K) – an item, a category or a page by typing.
+                Button("Suchen…", systemImage: "magnifyingglass") { app.sheet = .quickFind }
+                Divider()
                 Button("Heute im Blick", systemImage: "info.circle") { app.sheet = .dayOverview(day) }
                 Button("Fokus (Power-Hours)", systemImage: "bolt") { app.sheet = .focus(day) }
                 Button("Ausgaben", systemImage: "eurosign.circle") { app.sheet = .expenses(day) }

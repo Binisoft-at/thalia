@@ -367,6 +367,11 @@ struct ThaliaCommands: Commands {
         }
         #endif
         CommandMenu("Gehe zu") {
+            // v18 (WP25): an item, a category or a page by typing – on the day shown.
+            Button("Punkt finden…") { present { _ in .quickFind } }
+                .keyboardShortcut("k")
+                .disabled(isBlocked)
+            Divider()
             // v11 P4.5: a page change would close a local window with typed input (Ziele, a goal's page, the reading
             // list) – grey while one holds some, like the sheet commands.
             Button("Heute") { goTo(.today) }

@@ -110,12 +110,107 @@ public enum CaptureDecision {
 
     /// The usable facts (app origin) of the `window` days up to `today`, with their source id.
     static func recentFacts(_ inbox: [ExchangeDayFile], today: DayKey) -> [(source: String, fact: ExchangeFact)] {
+        recentFacts(latest: ExchangeDerivation.latest(inbox), today: today)
+    }
+
+    /// `recentFacts` of files `ExchangeDerivation.latest` already reduced (one per source and day).
+    static func recentFacts(latest files: [ExchangeDayFile], today: DayKey) -> [(source: String, fact: ExchangeFact)] {
         let first = today.adding(days: -(window - 1))
         var result: [(source: String, fact: ExchangeFact)] = []
-        for file in ExchangeDerivation.latest(inbox) {
+        for file in files {
             guard let day = DayKey(file.day), day >= first, day <= today else { continue }
             let source = BinisoftExchange.sourceID(file.source)
             for fact in file.facts where fact.isFromApp { result.append((source, fact)) }
+        }
+        return result
+    }
+}
+
+// MARK: v18 (perf) – the capture decisions of a week, computed once
+
+/// Every capture decision of one inbox at one `today` (`CaptureDecision.summary`): a week reads them for many rows, so
+/// the inbox is reduced (`ExchangeDerivation.latest`) once instead of on every question. Each field answers exactly as
+/// its own function.
+public struct CaptureSummary: Sendable, Equatable {
+    /// `CaptureDecision.workFromApps(mode:inbox:today:)`.
+    public var workFromApps: Bool
+    /// `CaptureDecision.spendingInFinn(mode:inbox:today:)`.
+    public var spendingInFinn: Bool
+    /// `SpendingFeed.finnDelivers(inbox:today:)`.
+    public var finnDeliversSpending: Bool
+    /// Finn delivered its "heute eingetragen" (`habit.done`, ref `logged`) on any day of the inbox – without it
+    /// `finnLogged(on:)` is nil (an older Finn).
+    public var finnSendsLogged: Bool
+    /// The days with Finn's "heute eingetragen".
+    public var finnLoggedDays: Set<DayKey>
+
+    public init(workFromApps: Bool = false, spendingInFinn: Bool = false, finnDeliversSpending: Bool = false,
+                finnSendsLogged: Bool = false, finnLoggedDays: Set<DayKey> = []) {
+        self.workFromApps = workFromApps
+        self.spendingInFinn = spendingInFinn
+        self.finnDeliversSpending = finnDeliversSpending
+        self.finnSendsLogged = finnSendsLogged
+        self.finnLoggedDays = finnLoggedDays
+    }
+
+    /// `CaptureDecision.finnLogged(on:inbox:)`: true / false for `day`; nil when Finn never delivered its
+    /// "heute eingetragen".
+    public func finnLogged(on day: DayKey) -> Bool? {
+        guard finnSendsLogged else { return nil }
+        return finnLoggedDays.contains(day)
+    }
+}
+
+extension CaptureDecision {
+    /// v18 (perf): all capture decisions of `inbox` at `today` with the inbox reduced once – the same answers as
+    /// `workFromApps(mode: work, …)`, `spendingInFinn(mode: spending, …)`, `SpendingFeed.finnDelivers` and
+    /// `finnLogged(on:inbox:)`.
+    public static func summary(work: CaptureMode, spending: CaptureMode, inbox: [ExchangeDayFile], today: DayKey) -> CaptureSummary {
+        let latest: [ExchangeDayFile] = ExchangeDerivation.latest(inbox)
+        var powerHours = false
+        var anyFromFinn = false
+        var finnSpending = false
+        for entry in recentFacts(latest: latest, today: today) {
+            if entry.fact.knownKind == .powerHours { powerHours = true }
+            guard entry.source == finnSource else { continue }
+            anyFromFinn = true
+            if entry.fact.knownKind == .spending { finnSpending = true }
+        }
+        var sendsLogged = false
+        var loggedDays: Set<DayKey> = []
+        for file in latest where BinisoftExchange.sourceID(file.source) == finnSource {
+            guard file.facts.contains(where: isLogged) else { continue }
+            sendsLogged = true
+            // `finnLogged(on:inbox:)` compares the file's day text with the day's ("2027-01-14").
+            if let day = DayKey(file.day), day.string == file.day { loggedDays.insert(day) }
+        }
+        return CaptureSummary(workFromApps: decided(work, auto: powerHours),
+                              spendingInFinn: decided(spending, auto: anyFromFinn),
+                              finnDeliversSpending: finnSpending,
+                              finnSendsLogged: sendsLogged,
+                              finnLoggedDays: loggedDays)
+    }
+
+    /// A switch's answer: "an" yes, "aus" no, "auto" what the apps delivered.
+    static func decided(_ mode: CaptureMode, auto: Bool) -> Bool {
+        switch mode {
+        case .on: return true
+        case .off: return false
+        case .auto: return auto
+        }
+    }
+}
+
+extension AppDayDigest {
+    /// v18 (perf): `day(_:inbox:sourceNames:)` for each of `days` with the inbox reduced once – the same digests, as each
+    /// day's files are already the ones `ExchangeDerivation.latest` keeps (reducing them again changes nothing).
+    public static func days(_ days: [DayKey], inbox: [ExchangeDayFile], sourceNames: [String: String] = [:]) -> [DayKey: [AppDayDigest]] {
+        var filesByDay: [String: [ExchangeDayFile]] = [:]
+        for file in ExchangeDerivation.latest(inbox) { filesByDay[file.day, default: []].append(file) }
+        var result: [DayKey: [AppDayDigest]] = [:]
+        for day in days {
+            let files: [ExchangeDayFile] = filesByDay[day.string] ?? []
+            result[day] = AppDayDigest.day(day, inbox: files, sourceNames: sourceNames)
         }
         return result
     }

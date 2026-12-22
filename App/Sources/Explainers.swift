@@ -660,6 +660,7 @@ struct KeyboardShortcutLine: Identifiable {
         KeyboardShortcutLine("⌘1 – ⌘4", "Heute, Woche, Ziele, Rückblick"),
         KeyboardShortcutLine("⌘5", "Fokus (Power-Hours)"),
         KeyboardShortcutLine("⌘6", "Ausgaben"),
+        KeyboardShortcutLine("⌘K", "Punkt finden"),
         KeyboardShortcutLine("⌘T", "Zu heute"),
         KeyboardShortcutLine("⌘[ / ⌘]", "Vorheriger, nächster Tag"),
         KeyboardShortcutLine("⇧⌘[ / ⇧⌘]", "Vorige, nächste Woche"),

@@ -1093,6 +1093,9 @@ final class WeekRecords: @unchecked Sendable {
     private var structureValue: WeekStructureIndex?
     private var dayLookupValue: WeekDayIndex?
     private var entryLookupValue: WeekEntryIndex?
+    // v18 (perf): the capture decisions and what the apps delivered per day, computed on first use.
+    private var captureSummaryValue: CaptureSummary?
+    private var appDaysValue: [DayKey: [AppDayDigest]]?
 
     /// v11 P2.12: the records `WeekContext.init` built, kept for its helpers – per `PlanItem` /
     /// `MeasureDefinition` instance (a duplicate copy must not get another copy's record), measures also by
@@ -1123,6 +1126,10 @@ final class WeekRecords: @unchecked Sendable {
     func dayLookup(_ make: () -> WeekDayIndex) -> WeekDayIndex { cached(&dayLookupValue, make) }
     /// v18 (perf): entries by code and day, built once.
     func entryLookup(_ make: () -> WeekEntryIndex) -> WeekEntryIndex { cached(&entryLookupValue, make) }
+    /// v18 (perf): the capture decisions of the recent inbox, computed once (`make` must not read this value).
+    func captureSummary(_ make: () -> CaptureSummary) -> CaptureSummary { cached(&captureSummaryValue, make) }
+    /// v18 (perf): what the apps delivered on each day of the week, computed once (`make` must not read this value).
+    func appDays(_ make: () -> [DayKey: [AppDayDigest]]) -> [DayKey: [AppDayDigest]] { cached(&appDaysValue, make) }
 
     var segments: Segments {
         cached(&segmentsValue) { Segments.resolve(SettingRecords.decode(GoalSegment.self, from: settings), period: period) }
@@ -1393,19 +1400,29 @@ extension WeekContext {
 
     /// v13 §1.3.1: the power-hours come from the apps – switched on, or "auto" and a source delivered `ph` in the 30
     /// days up to today. Then Erfassen, Fokus and Heute don't offer "Power-Hours erfassen".
-    var workFromApps: Bool {
-        CaptureDecision.workFromApps(mode: captureMode(.work), inbox: recentInbox, today: today)
-    }
+    var workFromApps: Bool { captureSummary.workFromApps }
 
     /// v13 §1.3.2: spending is recorded in Finn – switched on, or "auto" and Finn delivered anything in the 30 days up to
     /// today. Then Erfassen has no "Ausgabe" and "Heute im Blick" shows `finnLogged(on:)` instead of amounts.
-    var spendingInFinn: Bool {
-        CaptureDecision.spendingInFinn(mode: captureMode(.spending), inbox: recentInbox, today: today)
-    }
+    var spendingInFinn: Bool { captureSummary.spendingInFinn }
 
     /// v13 §1.3.2: "Finn: heute eingetragen" (true) / "noch nicht eingetragen" (false) for `day`; nil when Finn never
     /// delivered its `habit.done` `logged` (an older Finn).
-    func finnLogged(on day: DayKey) -> Bool? { CaptureDecision.finnLogged(on: day, inbox: recentInbox) }
+    func finnLogged(on day: DayKey) -> Bool? { captureSummary.finnLogged(on: day) }
+
+    /// v18 (perf): the capture decisions (`workFromApps`, `spendingInFinn`, `finnLogged(on:)`, `finnDeliversSpending`),
+    /// computed once per build – rows ask them again and again (`CaptureDecision.summary`, the same answers).
+    fileprivate var captureSummary: CaptureSummary {
+        let recentFiles: [ExchangeDayFile] = recentInbox
+        let workMode: CaptureMode = captureMode(.work)
+        let spendingMode: CaptureMode = captureMode(.spending)
+        let now: DayKey = today
+        return records.captureSummary { () -> CaptureSummary in
+            PerfProbe.interval("captureSummary") { () -> CaptureSummary in
+                CaptureDecision.summary(work: workMode, spending: spendingMode, inbox: recentFiles, today: now)
+            }
+        }
+    }
 }
 
 // MARK: v14 – "Aus den Apps", Finn's amounts
@@ -1413,11 +1430,27 @@ extension WeekContext {
 extension WeekContext {
     /// v14 §1.1: what the connected apps delivered for `day` (a day of this week), in plain lines, Theo first.
     func appDay(_ day: DayKey) -> [AppDayDigest] {
-        AppDayDigest.day(day, inbox: inbox, sourceNames: exchangeSources.names)
+        // v18 (perf): the week's days from the digests computed once; another day as before.
+        if let digests = appDays[day] { return digests }
+        return AppDayDigest.day(day, inbox: inbox, sourceNames: exchangeSources.names)
+    }
+
+    /// v18 (perf): `appDay` of each day of the week, computed once per build (`AppDayDigest.days`, the same digests) –
+    /// `finnSpending(on:)` and the lists ask it per day and row.
+    fileprivate var appDays: [DayKey: [AppDayDigest]] {
+        // The inputs are read inside the closure (only on the first call): a hit costs the lookup, no names map.
+        records.appDays { () -> [DayKey: [AppDayDigest]] in
+            let weekDays: [DayKey] = week.days
+            let weekFiles: [ExchangeDayFile] = inbox
+            let names: [String: String] = exchangeSources.names
+            return PerfProbe.interval("appDays") { () -> [DayKey: [AppDayDigest]] in
+                AppDayDigest.days(weekDays, inbox: weekFiles, sourceNames: names)
+            }
+        }
     }
 
     /// v14 §1.2: Finn delivers its spending (in the 30 days up to today) – screens show Finn's amounts.
-    var finnDeliversSpending: Bool { SpendingFeed.finnDelivers(inbox: recentInbox, today: today) }
+    var finnDeliversSpending: Bool { captureSummary.finnDeliversSpending }
 
     /// v14: Finn's spending of `day` (0 on a day without one).
     func finnSpending(on day: DayKey) -> Double {

@@ -94,6 +94,8 @@ enum AppSheet: Identifiable {
     case settingsPage(SettingsPage)
     /// v12 (§1.1.4): the Planbasis as a sheet of its own (the tour's card, `-DemoScreen plan-basis`).
     case planBasis
+    /// v18 (WP25): „Punkt finden…“ (⌘K) – an item, a category or a page by typing (`QuickFindSheet`).
+    case quickFind
 
     var id: String {
         switch self {
@@ -136,6 +138,7 @@ enum AppSheet: Identifiable {
         case .connectedApps: "connected-apps"
         case .settingsPage(let page): "settings-" + page.rawValue
         case .planBasis: "plan-basis"
+        case .quickFind: "quick-find"
         }
     }
 }
@@ -224,6 +227,12 @@ final class AppModel {
     var pendingGoalKey: String?
     /// v18 (WP20, Mac): a link asked for the settings window (thalia://settings) – RootView opens it and sets this back.
     var settingsWindowRequested = false
+    /// v18 (WP25): the item (its code) „Punkt finden…“ opened – Today's category page selects it once its list has the
+    /// keys (`CategoryPage.takeFocusIfAsked`), so 1–4 mark it right away, and sets this back to nil.
+    var pendingItemSelection: String?
+    /// v18 (WP25): the text „Punkt finden…“ starts with – set only for its screenshot (`-DemoScreen quick-find`); the sheet
+    /// takes it once.
+    @ObservationIgnored var quickFindStartQuery: String = ""
     /// Today's date; follows the system day (midnight, time zone change, back in the app) (R1).
     var today: DayKey = .today()
     /// Today's pages in order, set by the Today pager; ⌥⌘↓ / ⌥⌘↑ move through them (R35).
@@ -436,6 +445,8 @@ final class AppModel {
             widgetPublisher = publisher
             startConnectedApps()
             startBackupWatch()
+            // v18 (WP26): categories and annual goals in Spotlight (skips demo and in-memory stores, 30 s debounce).
+            SpotlightIndexer.requestUpdate(store: store)
         }
         // HEALTHSHARE: the gate from the cache at once, checked again off the start; the clean-up (§1.4.3, §1.4.6).
         startHealthShare()
@@ -1063,6 +1074,7 @@ final class AppModel {
         // HEALTHSHARE: a sharing state from another device – the writer check and the privacy texts follow (§1.4.5, §1.4.10).
         healthShare.syncArrived(store: store)
         syncTick += 1
+        SpotlightIndexer.requestUpdate(store: store)
     }
 
     /// v18: the heavy part of `afterSync` is due – never ran since launch, ran on another day, or 10 minutes ago.
@@ -1710,6 +1722,14 @@ final class AppModel {
         case "day":
             // v18 (WP20): "day:2026-12-21" (thalia://day/…) – Heute on that day.
             showDay(argument.flatMap { DayKey($0) } ?? today)
+        case "category":
+            // v18 (WP26): "category:1.2" (Spotlight, „Kategorie öffnen“) – Heute today, on that category's page.
+            if let key = argument, !key.isEmpty {
+                showDay(today)
+                openFoundCategory(key)
+            } else {
+                goToToday()
+            }
         case "goal":
             // v18 (WP20): "goal:3" (thalia://goal/3) – Ziele opens the goal's page (`GoalsContent`).
             closeSheetForPage()
@@ -1860,6 +1880,72 @@ final class AppModel {
         #endif
     }
 
+    // MARK: v18 (WP25) – „Punkt finden…“
+
+    /// The word the screenshot `-DemoScreen quick-find` finds (neutral demo text).
+    static let quickFindDemoQuery = "Wasser"
+
+    /// An item of the day shown: Today on its category page with the item selected – on the Mac and the iPad its list
+    /// has the keys, so 1–4 mark it at once. The iPhone shows the page.
+    func openFoundItem(code: String, categoryKey: String) {
+        sheet = nil
+        tab = .today
+        sidebar = .today
+        todayPage = .category(categoryKey)
+        pendingItemSelection = code
+        focusTodayPage = true
+        repeatFocusAfterSheet()
+    }
+
+    /// A category of the day shown: its page on Today, the first open item selected (as "Weiter" does).
+    func openFoundCategory(_ key: String) {
+        sheet = nil
+        tab = .today
+        sidebar = .today
+        todayPage = .category(key)
+        // No item left over from an earlier search – the page selects its first open item.
+        pendingItemSelection = nil
+        focusTodayPage = true
+        repeatFocusAfterSheet()
+    }
+
+    /// A page: Heute like ⌘1, Woche the week of the day shown, Ziele, Rückblick; Leseliste and Planbasis as their sheets,
+    /// Einstellungen as the settings window (Mac) or sheet.
+    func openFoundPage(_ page: QuickFindPage) {
+        sheet = nil
+        switch page {
+        case .today:
+            tab = .today
+            sidebar = .today
+            pendingItemSelection = nil
+            focusTodayPage = true
+            repeatFocusAfterSheet()
+        case .week:
+            route("week:" + selectedDay.week.string)
+        case .goals:
+            route("goals")
+        case .review:
+            tab = .review
+            sidebar = .review
+        case .readingList:
+            sheet = .readingList
+        case .planBasis:
+            sheet = .planBasis
+        case .settings:
+            route("settings")
+        }
+    }
+
+    /// The sheet slides away while Today's list is asked for the keys – a focus set meanwhile can get lost, so the
+    /// request comes once more after it (the selection stays).
+    private func repeatFocusAfterSheet() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, self.sheet == nil, (self.sidebar ?? .today) == .today, self.tab == .today else { return }
+            self.focusTodayPage = true
+        }
+    }
+
     // MARK: Launch arguments (screenshots in CI)
 
     /// `-Demo -DemoScreen <name>` opens a screen; `-Tour` / `-TourStep <id>` open the tour.
@@ -1999,6 +2085,13 @@ final class AppModel {
         case "plan-basis":
             // v12 (§1.1.4): the Planbasis with the demo's neutral sections and rule (`DemoData`).
             sheet = .planBasis
+        case "quick-find":
+            // v18 (WP25): „Punkt finden…“ over Today with a word typed – the demo's „Genug Wasser“ and its category.
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+            quickFindStartQuery = AppModel.quickFindDemoQuery
+            sheet = .quickFind
         case "no-plan":
             // v18: Today on a day of next week – the demo plans only this week and the last, so it has no plan.
             tab = .today

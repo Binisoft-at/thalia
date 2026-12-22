@@ -781,6 +781,9 @@ private struct SheetContent: View {
             ConnectedAppsSheet()
         case .planBasis:
             PlanBasisPageSheet()
+        case .quickFind:
+            // v18 (WP25): „Punkt finden…“ – also on the tour's practice page (it only moves between its pages).
+            QuickFindSheet()
         }
     }
 }

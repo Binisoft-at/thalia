@@ -27,7 +27,7 @@ public enum ThaliaTour {
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
-    /// v17 (v18 round, Kv11): 47 cards in the full tour (welcome, 45 steps, finish) – 46 without `health-share`; the fifteen
+    /// v17 (v18 round, Kv11): 48 cards in the full tour (welcome, 46 steps, finish) – 47 without `health-share`; the sixteen
     /// steps with `since: 17` make up "Neu in Thalia" after 1.16.
     /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
     /// (Alles zu einer Kategorie, Erinnerungen mit Zahl) make up "Neu in Thalia" after 1.14.
@@ -238,6 +238,11 @@ public enum ThaliaTour {
                 id: "mac-desk", since: 17, symbol: "macbook", title: "Am Mac schneller",
                 body: "Am Mac stehen die Kategorien von heute in der Seitenleiste. In der Woche wählen die Pfeiltasten ein Feld, 1–4 bewerten, N öffnet die Notiz. Die Menüleiste hakt offene Punkte direkt ab, und die Einstellungen haben eigene Tabs.",
                 macBody: "Die Kategorien von heute stehen in der Seitenleiste. Woche: Pfeiltasten wählen ein Feld, 1–4 bewerten, N öffnet die Notiz, ⌫ löscht die Bewertung, Esc beendet. Die Menüleiste hakt offene Punkte direkt ab. + in der Symbolleiste öffnet „Erfassen“, gedrückt halten zeigt alle Wege; „Zu heute“ springt zurück (⌘T). Einstellungen (⌘,) haben Tabs."
+            ),
+            TourStep(
+                id: "quick-find", since: 17, symbol: "magnifyingglass", title: "Punkt finden",
+                body: "Heute → ⋯ → „Suchen…“ findet Punkte, Kategorien und Seiten – ein Tipp springt hin. Die iPhone-Suche (Spotlight) kennt die Kategorien und Jahresziele: „Training“ tippen, Thalia öffnet sie.",
+                macBody: "⌘K öffnet „Punkt finden…“: einen Teil des Namens tippen, ↑ ↓ wählen, Return springt zum Punkt – 1–4 bewerten ihn sofort. Spotlight (⌘ Leertaste) kennt die Kategorien und Jahresziele."
             ),
             TourStep(
                 id: "watch-next", since: 17, symbol: "applewatch", title: "Als Nächstes auf der Watch",

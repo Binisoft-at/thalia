@@ -909,6 +909,7 @@ extension AppModel {
     /// v11 P3.4 (d): "Widerrufen" also when the import added work, notes or reflections or changed a day.
     func showImported(_ result: TrackerStore.ImportResult, message: String? = nil) {
         scheduleReminders()
+        SpotlightIndexer.requestUpdate(store: store)
         var text: String = message ?? "Importiert: \(result.summary)"
         // v10 (Grundregel 2): closed weeks before the current segment kept their score – say so.
         if let hint = result.frozenToast { text += "\n" + hint }
@@ -920,6 +921,7 @@ extension AppModel {
         toasts.show(text, symbol: "square.and.arrow.down") {
             model.store.undoImport(result)
             model.scheduleReminders()
+            SpotlightIndexer.requestUpdate(store: model.store)
         }
     }
 }

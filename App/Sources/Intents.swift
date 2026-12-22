@@ -10,8 +10,9 @@ import WidgetKit
 
 // Shortcuts, Siri and the Action button: capture without opening the app.
 
+/// The store every intent and entity query reads (v18 WP26: also the Spotlight entities in `SpotlightEntities.swift`).
 @MainActor
-private func intentStore() -> TrackerStore {
+func intentStore() -> TrackerStore {
     TrackerStore(context: Persistence.shared.container.mainContext)
 }
 
