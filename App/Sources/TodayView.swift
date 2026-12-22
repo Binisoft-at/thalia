@@ -4224,6 +4224,9 @@ struct NoPlanView: View {
     /// v19: Thalia beside the empty week (Einstellungen → Darstellung → Thalia).
     @AppStorage(BuddyPresence.storageKey) private var presence: BuddyPresence = .compact
     @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     /// The last week with a plan before this one, looked up once per week.
     @State private var sourceWeek: WeekKey?
     /// v19: the week `sourceWeek` belongs to – Thalia's sentence waits for the lookup (no wrong sentence for a frame).
@@ -4318,41 +4321,51 @@ struct NoPlanView: View {
     }
 
     /// "Plan einfügen" (the import with the prompt, for exactly this week) and "Woche wiederholen" (the last planned
-    /// week) side by side – below each other where they don't fit. v19: the row at its full width, so it never wins
-    /// with cut labels (CI run 90: „Plan einfüg…“, „Woche wie…“ on the iPhone).
+    /// week): on the iPhone and at accessibility sizes below each other, each the full width; side by side on the
+    /// iPad and the Mac. v19: no `ViewThatFits` – the glass buttons measured too small, so the row won with cut labels
+    /// (CI run 90: „Plan einfüg…“) and, held at its measured width, with bare icons (run 92).
+    @ViewBuilder
     private var actions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.s) {
-                importButton
-                repeatButton
+        if stacksActions {
+            VStack(spacing: Space.s) {
+                importButton(full: true)
+                repeatButton(full: true)
             }
-            .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: Space.s) {
-                importButton
-                repeatButton
+        } else {
+            HStack(spacing: Space.s) {
+                importButton(full: false)
+                repeatButton(full: false)
             }
         }
     }
 
-    private var importButton: some View {
+    private var stacksActions: Bool {
+        #if os(iOS)
+        return sizeClass != .regular || typeSize.isAccessibilitySize
+        #else
+        return typeSize.isAccessibilitySize
+        #endif
+    }
+
+    private func importButton(full: Bool) -> some View {
         Button {
             app.sheet = .planWeek(week)
         } label: {
             Label("Plan einfügen", systemImage: "square.and.arrow.down")
-                .lineLimit(1)
+                .frame(maxWidth: full ? .infinity : nil)
         }
         .buttonStyle(.glassProminent)
         .tint(Color.accentFill)
     }
 
     @ViewBuilder
-    private var repeatButton: some View {
+    private func repeatButton(full: Bool) -> some View {
         if let sourceWeek {
             Button {
                 app.sheet = .repeatPlan(from: sourceWeek, to: week)
             } label: {
                 Label("Woche wiederholen", systemImage: "arrow.clockwise")
-                    .lineLimit(1)
+                    .frame(maxWidth: full ? .infinity : nil)
             }
             .buttonStyle(.glass)
             .help("Den Plan von \(sourceWeek.label) übernehmen")
