@@ -21,6 +21,8 @@ struct RootView: View {
             // v18 (WP20, Mac): thalia://settings opens the settings window.
             .modifier(SettingsWindowOpener(app: app))
             .onOpenURL { url in app.open(url) }
+            // v18 (WP30): Handoff – advertises the place shown, opens a place from another device (as a link does).
+            .modifier(HandoffActivity(app: app))
             .onReceive(NotificationCenter.default.publisher(for: .thaliaRoute)) { note in
                 if let destination = note.object as? String { app.route(destination) }
                 PendingRoute.destination = nil

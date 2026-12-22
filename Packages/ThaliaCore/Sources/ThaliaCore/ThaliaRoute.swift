@@ -7,6 +7,8 @@ import Foundation
 /// - `thalia://day/2026-12-21` – Heute on that day
 /// - `thalia://week` (this week) · `thalia://week/2026-W52` – Woche
 /// - `thalia://goal/3` – the page of annual goal 3 (`thalia://goal` alone: Ziele)
+/// - `thalia://category/1.2` – Heute today on the page of category 1.2 · `thalia://category/1.2/2026-12-21` – on that day
+/// - `thalia://review` – Rückblick
 /// - `thalia://close-day` · `thalia://close-day/2026-12-21` – Tag abschließen
 /// - `thalia://close-week` · `thalia://close-week/2026-W52` – Woche abschließen
 /// - `thalia://capture` (Erfassen) · `thalia://capture/expense|note|measure|work` – one of its sheets
@@ -16,11 +18,17 @@ import Foundation
 /// Every other name is `.legacy` – the names of earlier versions keep working (`thalia://work`, `thalia://expense`,
 /// `thalia://goals` …), an argument after a slash goes along (`thalia://past-import/2026-W47` → "past-import:2026-W47").
 /// A known name with an argument that doesn't fit (`thalia://day/morgen`) gives nil.
+///
+/// v18 (WP30): also the place Handoff carries from one device to the other (`isPlace`, `title(categoryTitle:)`).
 public enum ThaliaRoute: Equatable, Sendable {
     case today
     case day(DayKey)
     case week(WeekKey)
     case goal(String)
+    /// v18 (WP30): a category's page on Heute – on a day, or today (nil).
+    case category(String, DayKey?)
+    /// v18 (WP30): Rückblick.
+    case review
     case closeDay(DayKey?)
     case closeWeek(WeekKey?)
     case capture(String)
@@ -51,13 +59,14 @@ public enum ThaliaRoute: Equatable, Sendable {
             name = host
             arguments = parts
         }
-        guard let route = ThaliaRoute.make(name: name, argument: arguments.first) else { return nil }
+        guard let route = ThaliaRoute.make(name: name, arguments: arguments) else { return nil }
         self = route
     }
 
-    /// The route for a name and its (first) argument; nil when the argument doesn't fit a known name.
-    static func make(name: String, argument: String?) -> ThaliaRoute? {
-        let given: String? = argument.flatMap { $0.isEmpty ? nil : $0 }
+    /// The route for a name and its arguments (most names read only the first); nil when an argument doesn't fit a
+    /// known name.
+    static func make(name: String, arguments: [String]) -> ThaliaRoute? {
+        let given: String? = arguments.first.flatMap { $0.isEmpty ? nil : $0 }
         switch name {
         case "today":
             return .today
@@ -86,6 +95,15 @@ public enum ThaliaRoute: Equatable, Sendable {
             let kind: String = given.lowercased()
             guard ThaliaRoute.captureKinds.contains(kind) else { return nil }
             return .capture(kind)
+        case "category":
+            // Without a key: the old name (Heute today).
+            guard let given else { return .legacy("category") }
+            guard ThaliaRoute.isCategoryKey(given) else { return nil }
+            guard arguments.count > 1, !arguments[1].isEmpty else { return .category(given, nil) }
+            guard let day = DayKey(arguments[1]) else { return nil }
+            return .category(given, day)
+        case "review":
+            return .review
         case "focus":
             return .focus
         case "glance":
@@ -105,6 +123,13 @@ public enum ThaliaRoute: Equatable, Sendable {
         !text.isEmpty && text.count <= 8 && text.allSatisfy { $0.isLetter || $0.isNumber }
     }
 
+    /// v18 (WP30): a category's key: "1.2", "10.3" – letters, digits, ".", "-" and "_", at most 32.
+    static func isCategoryKey(_ text: String) -> Bool {
+        !text.isEmpty && text.count <= 32 && text.allSatisfy { character in
+            character.isLetter || character.isNumber || character == "." || character == "-" || character == "_"
+        }
+    }
+
     /// A settings page: "widgets", "backups" – letters, digits and "-", at most 32.
     static func isPageName(_ text: String) -> Bool {
         !text.isEmpty && text.count <= 32 && text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
@@ -121,6 +146,12 @@ public enum ThaliaRoute: Equatable, Sendable {
             return "week:" + week.string
         case .goal(let key):
             return "goal:" + key
+        case .category(let key, let day):
+            // "category:1.2" (as Spotlight's „Kategorie öffnen“), "category:1.2/2026-12-21" on a day.
+            guard let day else { return "category:" + key }
+            return "category:" + key + "/" + day.string
+        case .review:
+            return "review"
         case .closeDay(let day):
             guard let day else { return "close-day" }
             return "close-day:" + day.string
@@ -151,4 +182,62 @@ public enum ThaliaRoute: Equatable, Sendable {
     }
 
     public var url: URL? { URL(string: urlString) }
+
+    // MARK: v18 (WP30) – Handoff
+
+    /// A place one looks at – Heute (a day, a category's page), Woche, Ziele (a goal), Rückblick. Handoff carries only
+    /// these; closing, capturing, settings and the other names open sheets or windows and never travel.
+    public var isPlace: Bool {
+        switch self {
+        case .today, .day, .week, .goal, .category, .review:
+            return true
+        case .legacy(let name):
+            return name == "goals" || name == "week"
+        case .closeDay, .closeWeek, .capture, .focus, .glance, .settings:
+            return false
+        }
+    }
+
+    /// The place's German title, as Handoff shows it on the other device: „Heute“, „Di, 22. Dez.“, „KW 51“,
+    /// „1.2 Training“ (the category's title is passed in; „Kategorie 1.2“ without one, „· Di, 22. Dez.“ on another
+    /// day), „Ziel 3“, „Rückblick“.
+    public func title(categoryTitle: String = "") -> String {
+        switch self {
+        case .today:
+            return "Heute"
+        case .day(let day):
+            return day.shortLabel
+        case .week(let week):
+            return "KW \(week.week)"
+        case .goal(let key):
+            return "Ziel " + key
+        case .category(let key, let day):
+            let name: String = categoryTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            let head: String = name.isEmpty ? "Kategorie " + key : key + " " + name
+            guard let day else { return head }
+            return head + " · " + day.shortLabel
+        case .review:
+            return "Rückblick"
+        case .closeDay(let day):
+            guard let day else { return "Tag abschließen" }
+            return "Tag abschließen · " + day.shortLabel
+        case .closeWeek(let week):
+            guard let week else { return "Woche abschließen" }
+            return "Woche abschließen · KW \(week.week)"
+        case .capture:
+            return "Erfassen"
+        case .focus:
+            return "Fokus"
+        case .glance:
+            return "Heute im Blick"
+        case .settings:
+            return "Einstellungen"
+        case .legacy(let name):
+            switch name {
+            case "goals": return "Ziele"
+            case "week": return "Woche"
+            default: return "Thalia"
+            }
+        }
+    }
 }

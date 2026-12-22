@@ -53,6 +53,7 @@ struct WidgetGalleryView: View {
         ScrollViewReader { proxy in
             List {
                 homeSection
+                categorySection
                 lockSection
                 controlsSection
                 howToSection
@@ -104,6 +105,31 @@ struct WidgetGalleryView: View {
             SectionHeader("Home-Bildschirm")
         } footer: {
             Text(homeFooter)
+        }
+    }
+
+    /// v18 (WP31): the „Bereich“ widget – one category of today as a checklist – with made-up items only: open in the small
+    /// and medium size, and a category with everything done.
+    private var categorySection: some View {
+        let sample: TodayDetails = TodayDetails.categorySample(today: app.today)
+        let openCard: TodayDetails.CategoryCard = sample.categoryCard(key: "2.1", today: app.today)
+        let doneCard: TodayDetails.CategoryCard = sample.categoryCard(key: "5.1", today: app.today)
+        return Section {
+            GalleryWidgetRow(caption: "Bereich · klein", width: 170, height: 170, padding: 16) {
+                CategoryWidgetContent(card: openCard, family: .systemSmall)
+            }
+            // For a screenshot of this section (`scrollTarget` "category").
+            .id("category")
+            GalleryWidgetRow(caption: "Bereich · mittel", width: 364, height: 170, padding: 16) {
+                CategoryWidgetContent(card: openCard, family: .systemMedium)
+            }
+            GalleryWidgetRow(caption: "Bereich · alles erledigt", width: 170, height: 170, padding: 16) {
+                CategoryWidgetContent(card: doneCard, family: .systemSmall)
+            }
+        } header: {
+            SectionHeader("Bereich")
+        } footer: {
+            Text("Eine Kategorie von heute als Liste zum Abhaken, z. B. eine Morgenroutine. Welche, wählst du am Widget: lange drücken → „Widget bearbeiten“ → „Bereich“. Ohne Wahl zeigt es die erste Kategorie mit offenen Punkten.")
         }
     }
 

@@ -27,7 +27,7 @@ public enum ThaliaTour {
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
-    /// v17 (v18 round, Kv11): 48 cards in the full tour (welcome, 46 steps, finish) – 47 without `health-share`; the sixteen
+    /// v17 (v18 round, Kv11): 49 cards in the full tour (welcome, 47 steps, finish) – 48 without `health-share`; the seventeen
     /// steps with `since: 17` make up "Neu in Thalia" after 1.16.
     /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
     /// (Alles zu einer Kategorie, Erinnerungen mit Zahl) make up "Neu in Thalia" after 1.14.
@@ -245,6 +245,11 @@ public enum ThaliaTour {
                 macBody: "⌘K öffnet „Punkt finden…“: einen Teil des Namens tippen, ↑ ↓ wählen, Return springt zum Punkt – 1–4 bewerten ihn sofort. Spotlight (⌘ Leertaste) kennt die Kategorien und Jahresziele."
             ),
             TourStep(
+                id: "handoff", since: 17, symbol: "laptopcomputer.and.iphone", title: "Am anderen Gerät weiter",
+                body: "Was am Mac offen ist – ein Tag, eine Woche, eine Kategorie, ein Ziel –, öffnet das iPhone über Handoff an derselben Stelle: im App-Umschalter unten auf das Thalia-Banner tippen.",
+                macBody: "Was am iPhone offen ist – ein Tag, eine Woche, eine Kategorie, ein Ziel –, öffnet der Mac über Handoff an derselben Stelle: das Thalia-Symbol mit dem Handoff-Zeichen im Dock anklicken."
+            ),
+            TourStep(
                 id: "watch-next", since: 17, symbol: "applewatch", title: "Als Nächstes auf der Watch",
                 body: "Auf der Watch zeigt „Als Nächstes“ alle offenen Punkte – ein Tipp hakt ab, Doppeltippen mit Daumen und Zeigefinger den obersten, „Widerrufen“ holt es zurück. + öffnet das Erfassen: Power-Hours mit einem Tipp wiederholen, Messwerte mit der Krone. In der Bewertung eines Punkts steht „Notiz“ zum Diktieren, abends „Tag abschließen“ direkt auf der ersten Seite."
             ),
@@ -259,8 +264,8 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "widgets-gallery", since: 17, symbol: "square.grid.2x2", title: "Widgets",
-                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „+“ am Zähler zählt einen Schritt dazu, und 10 Minuten lang steht „Rückgängig“ da. „Woche“ zeigt die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“.",
-                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „+“ am Zähler zählt einen Schritt dazu, und 10 Minuten lang steht „Rückgängig“ da. „Woche“ zeigt die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“."
+                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „+“ am Zähler zählt einen Schritt dazu, und 10 Minuten lang steht „Rückgängig“ da. „Bereich“ zeigt eine Kategorie als Liste zum Abhaken, „Woche“ die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“.",
+                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „+“ am Zähler zählt einen Schritt dazu, und 10 Minuten lang steht „Rückgängig“ da. „Bereich“ zeigt eine Kategorie als Liste zum Abhaken, „Woche“ die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“."
             ),
             TourStep(
                 id: "paper", since: 17, symbol: "doc.plaintext", title: "Papier-Hintergrund",

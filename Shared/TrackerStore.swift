@@ -377,16 +377,36 @@ struct TrackerStore {
     }
 
     /// Today's categories with something due, in plan order: blank and due required items.
+    /// v18 (WP31): each with its items of the day for the „Bereich“ widget (`widgetItemLines`).
     private func widgetCategoryLines(_ context: WeekContext) -> [TodayDetails.CategoryLine] {
         var lines: [TodayDetails.CategoryLine] = []
         for category in context.categories {
             let day: CategoryDay = context.score.category(category.key, on: context.today)
             guard day.due > 0 else { continue }
+            // The context's own index of the week's items by category (plan order).
+            let items: [TodayDetails.ItemLine] = widgetItemLines(context, items: context.items(in: category))
             lines.append(TodayDetails.CategoryLine(key: category.key, title: category.title, open: day.blank,
-                                                   total: day.due, goalKey: category.goalKey))
+                                                   total: day.due, goalKey: category.goalKey, items: items))
             if lines.count >= 24 { break }
         }
         return lines
+    }
+
+    /// v18 (WP31): a category's items of today for the „Bereich“ widget, in plan order – the items ticked per day (fixed
+    /// and progress) that are due today, open while they have no mark, a „Nebensache“ flagged; at most
+    /// `CategoryLine.itemLimit`, open ones kept first. Titles only, like the snapshot's open rows.
+    private func widgetItemLines(_ context: WeekContext, items: [PlanItem]) -> [TodayDetails.ItemLine] {
+        let today: DayKey = context.today
+        var lines: [TodayDetails.ItemLine] = []
+        for item in items {
+            guard let record = context.record(item) else { continue }
+            guard record.schedule == .fixed || record.schedule == .progress else { continue }
+            guard context.data.applies(record, on: today) else { continue }
+            let mark: Mark? = context.data.mark(record, on: today)
+            let secondary: Bool? = record.secondary ? true : nil
+            lines.append(TodayDetails.ItemLine(id: item.key, title: item.title, isOpen: mark == nil, isSecondary: secondary))
+        }
+        return TodayDetails.CategoryLine.cappedItems(lines)
     }
 
     /// Today's plain counters (at most four): code, today's amount, unit and the + / − step.

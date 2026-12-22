@@ -49,14 +49,40 @@ public struct TodayDetails: Codable, Equatable, Sendable {
         public var total: Int?
         /// "2"
         public var goalKey: String?
+        /// v18 (WP31): the category's items of the day for the „Bereich“ widget – at most `itemLimit`, in plan order, open
+        /// ones kept first (`cappedItems`). nil in a file of an older app version: the widget then shows the counts only.
+        public var items: [ItemLine]?
 
-        public init(key: String, title: String? = nil, open: Int? = nil, total: Int? = nil, goalKey: String? = nil) {
+        public init(key: String, title: String? = nil, open: Int? = nil, total: Int? = nil, goalKey: String? = nil,
+                    items: [ItemLine]? = nil) {
             self.key = key
             self.title = title
             self.open = open
             self.total = total
             self.goalKey = goalKey
+            self.items = items
         }
+    }
+
+    /// v18 (WP31): one item of a category on the day ("Atemübung", still open) – titles only, like the snapshot's rows.
+    public struct ItemLine: Codable, Equatable, Sendable, Identifiable {
+        /// The item's key as ✓ in the widget takes it (`MarkDoneFromWidgetIntent`): "2026-W47|2.1-03".
+        public var id: String
+        public var title: String
+        /// No mark yet on the day.
+        public var isOpen: Bool
+        /// A „Nebensache“: it counts only once it is filled in (nil: a required item).
+        public var isSecondary: Bool?
+
+        public init(id: String, title: String, isOpen: Bool, isSecondary: Bool? = nil) {
+            self.id = id
+            self.title = title
+            self.isOpen = isOpen
+            self.isSecondary = isSecondary
+        }
+
+        /// A required item (not a „Nebensache“).
+        public var isRequired: Bool { isSecondary != true }
     }
 
     /// A plain daily counter of today (water, pages …): its code, today's amount, unit and a useful step.
@@ -238,6 +264,236 @@ extension TodayDetails {
     }
 }
 
+// MARK: The „Bereich“ widget (v18, WP31)
+
+extension TodayDetails.CategoryLine {
+    /// At most this many items per category in the file (the medium widget shows five).
+    public static let itemLimit: Int = 8
+
+    /// At most `limit` items, in plan order – the open required items are kept first, then the open „Nebensachen“, and
+    /// done ones fill what is left.
+    public static func cappedItems(_ items: [TodayDetails.ItemLine], limit: Int = itemLimit) -> [TodayDetails.ItemLine] {
+        guard limit > 0 else { return [] }
+        guard items.count > limit else { return items }
+        var kept: Set<Int> = []
+        for (index, item) in items.enumerated() where item.isOpen && item.isRequired && kept.count < limit {
+            kept.insert(index)
+        }
+        for (index, item) in items.enumerated() where item.isOpen && !item.isRequired && kept.count < limit {
+            kept.insert(index)
+        }
+        for (index, item) in items.enumerated() where !item.isOpen && kept.count < limit {
+            kept.insert(index)
+        }
+        var result: [TodayDetails.ItemLine] = []
+        for (index, item) in items.enumerated() where kept.contains(index) {
+            result.append(item)
+        }
+        return result
+    }
+
+    /// "2.1 Morgenroutine" – the key alone without a title.
+    public var label: String {
+        let shown: String = (title ?? "").trimmingCharacters(in: .whitespaces)
+        return shown.isEmpty ? key : "\(key) \(shown)"
+    }
+
+    /// The items still to tick: the required ones first, then the „Nebensachen“, each in plan order.
+    public var openItems: [TodayDetails.ItemLine] {
+        let all: [TodayDetails.ItemLine] = items ?? []
+        let required: [TodayDetails.ItemLine] = all.filter { $0.isOpen && $0.isRequired }
+        let secondary: [TodayDetails.ItemLine] = all.filter { $0.isOpen && !$0.isRequired }
+        return required + secondary
+    }
+
+    /// Required items filled in today.
+    public var doneCount: Int {
+        max(0, (total ?? 0) - max(0, open ?? 0))
+    }
+}
+
+extension TodayDetails {
+    /// v18 (WP31): what the „Bereich“ widget shows – one category of the day as a checklist.
+    public struct CategoryCard: Equatable, Sendable {
+        public enum State: Equatable, Sendable {
+            /// Required items to tick.
+            case open
+            /// Every required item is done: „Alles erledigt“, the ring full (an open „Nebensache“ doesn't keep it open).
+            case allDone
+            /// The day is closed.
+            case closed
+            /// A sick or holiday day.
+            case excused
+            /// The category has nothing due today.
+            case notDue
+            /// The week has no plan.
+            case noPlan
+            /// The file is about another day (the app hasn't written today yet).
+            case newDay
+        }
+
+        /// "2.1" – empty without a category.
+        public var key: String
+        public var title: String
+        /// "2" – empty without a category.
+        public var goalKey: String
+        /// The day a ✓ goes to ("2026-12-14").
+        public var dayKey: String
+        public var state: State
+        /// Required items filled in today.
+        public var done: Int
+        /// Required items due today.
+        public var total: Int
+        /// The items to tick, required ones first (empty unless `state` is `.open`).
+        public var items: [TodayDetails.ItemLine]
+        /// Required items still open – also the ones the file doesn't list. A „Nebensache“ doesn't count (as on „Heute“,
+        /// it counts only once it is filled in), so the ring and „Noch 2 offen“ add up.
+        public var openCount: Int
+
+        public init(key: String, title: String, goalKey: String = "", dayKey: String, state: State, done: Int = 0,
+                    total: Int = 0, items: [TodayDetails.ItemLine] = [], openCount: Int = 0) {
+            self.key = key
+            self.title = title
+            self.goalKey = goalKey
+            self.dayKey = dayKey
+            self.state = state
+            self.done = done
+            self.total = total
+            self.items = items
+            self.openCount = openCount
+        }
+
+        /// "2.1 Morgenroutine" – the key or the title alone when the other is missing.
+        public var label: String {
+            if key.isEmpty { return title }
+            if title.isEmpty { return key }
+            return "\(key) \(title)"
+        }
+
+        /// The ring's share: done / due, full once everything is done.
+        public var fraction: Double {
+            if state == .allDone { return 1 }
+            guard total > 0 else { return 0 }
+            return TodayDetails.clamped(Double(done) / Double(total))
+        }
+
+        /// "2/5" in the ring; "–" without due items.
+        public var ringText: String {
+            total > 0 ? "\(done)/\(total)" : "–"
+        }
+
+        /// ✓ works: open items on a known day.
+        public var canTick: Bool { state == .open && !dayKey.isEmpty }
+
+        /// "Noch 3 offen" · „Alles erledigt“ · „Tag abgeschlossen“ …
+        public var statusText: String {
+            switch state {
+            case .open: return "Noch \(openCount) offen"
+            case .allDone: return "Alles erledigt"
+            case .closed: return "Tag abgeschlossen"
+            case .excused: return "Zählt heute nicht"
+            case .notDue: return "Heute nichts fällig"
+            case .noPlan: return "Kein Plan – tippen"
+            case .newDay: return "Neuer Tag – tippen"
+            }
+        }
+
+        /// What VoiceOver says for the head: "2.1 Morgenroutine, 2 von 5 erledigt, Noch 3 offen".
+        public var spoken: String {
+            let name: String = label.isEmpty ? "Bereich" : label
+            let counts: Bool = total > 0 && (state == .open || state == .allDone || state == .closed)
+            guard counts else { return "\(name), \(statusText)" }
+            return "\(name), \(done) von \(total) erledigt, \(statusText)"
+        }
+    }
+
+    /// v18 (WP31): the category the „Bereich“ widget shows – the chosen one (nil when it has nothing due today); without a
+    /// choice the first with a required item open, else the first of the day.
+    public func categoryLine(for key: String?) -> CategoryLine? {
+        let lines: [CategoryLine] = categories ?? []
+        if let key, !key.isEmpty {
+            return lines.first { $0.key == key }
+        }
+        if let open = lines.first(where: { (line: CategoryLine) -> Bool in
+            (line.open ?? 0) > 0 || line.openItems.contains { $0.isRequired }
+        }) {
+            return open
+        }
+        return lines.first
+    }
+
+    /// v18 (WP31): the „Bereich“ widget's card for `key` (nil or empty: no choice) on `today`. `fallbackTitle` names a
+    /// chosen category the file doesn't list today. A file about another day gives „Neuer Tag“ – nothing to tick.
+    public func categoryCard(key: String?, fallbackTitle: String? = nil, today: DayKey) -> CategoryCard {
+        let chosen: String = (key ?? "").trimmingCharacters(in: .whitespaces)
+        let wanted: String? = chosen.isEmpty ? nil : chosen
+        let fallback: String = (fallbackTitle ?? "").trimmingCharacters(in: .whitespaces)
+        let day: String = today.string
+        guard dayKey == day else {
+            return CategoryCard(key: chosen, title: fallback, dayKey: day, state: .newDay)
+        }
+        let dayLine: DayLine? = line(for: today)
+        let isExcused: Bool = dayLine?.isExcused == true
+        guard let category = categoryLine(for: wanted) else {
+            let state: CategoryCard.State
+            if isExcused {
+                state = .excused
+            } else if days == nil {
+                // The app writes the week's days only for a week with a plan.
+                state = .noPlan
+            } else {
+                state = .notDue
+            }
+            return CategoryCard(key: chosen, title: fallback, dayKey: day, state: state)
+        }
+        let open: [ItemLine] = category.openItems
+        // Required items only, like the ring: an open „Nebensache“ shows as a row, but doesn't keep the card open.
+        let requiredOpen: Int = open.filter { $0.isRequired }.count
+        let openCount: Int = max(max(0, category.open ?? 0), requiredOpen)
+        let state: CategoryCard.State
+        if isExcused {
+            state = .excused
+        } else if dayLine?.isClosed == true {
+            state = .closed
+        } else if openCount > 0 {
+            state = .open
+        } else {
+            state = .allDone
+        }
+        let title: String = (category.title ?? "").trimmingCharacters(in: .whitespaces)
+        return CategoryCard(key: category.key, title: title.isEmpty ? fallback : title,
+                            goalKey: category.goalKey ?? "", dayKey: day, state: state, done: category.doneCount,
+                            total: max(0, category.total ?? 0), items: state == .open ? open : [], openCount: openCount)
+    }
+
+    /// v18 (WP31): the details right after ✓ in a widget, before the app has written new ones – the ticked items of the
+    /// details' day are no longer open, and a required one leaves its category's open count. Ticks of another day,
+    /// unknown keys and items already done change nothing.
+    public func markingDone(_ marks: [WidgetMarkAction]) -> TodayDetails {
+        guard let day = dayKey, var lines = categories else { return self }
+        let keys: Set<String> = Set(marks.filter { $0.dayKey == day }.map(\.itemKey))
+        guard !keys.isEmpty else { return self }
+        var changed: Bool = false
+        for index in lines.indices {
+            guard var items = lines[index].items else { continue }
+            var ticked: Int = 0
+            for itemIndex in items.indices where items[itemIndex].isOpen && keys.contains(items[itemIndex].id) {
+                items[itemIndex].isOpen = false
+                if items[itemIndex].isRequired { ticked += 1 }
+                changed = true
+            }
+            lines[index].items = items
+            if ticked > 0, let open = lines[index].open {
+                lines[index].open = max(0, open - ticked)
+            }
+        }
+        guard changed else { return self }
+        var copy = self
+        copy.categories = lines
+        return copy
+    }
+}
+
 // MARK: Sample
 
 extension TodayDetails {
@@ -271,6 +527,34 @@ extension TodayDetails {
         details.days = lines
         details.nextWeekHasPlan = false
         details.reminderMinutes = 21 * 60 + 45
+        return details
+    }
+}
+
+extension TodayDetails {
+    /// v18 (WP31): made-up details for the „Bereich“ widget's previews – `sample(today:)` with two categories of the day
+    /// and their items: „Morgenroutine“ 2 of 6 done (four required items and a „Nebensache“ still open), „Bewegung“ all
+    /// done.
+    public static func categorySample(today: DayKey) -> TodayDetails {
+        var details: TodayDetails = sample(today: today)
+        let week: String = today.week.string
+        let routine: [ItemLine] = [
+            ItemLine(id: week + "|2.1-01", title: "Atemübung", isOpen: false),
+            ItemLine(id: week + "|2.1-02", title: "Zehn Minuten Ruhe", isOpen: true),
+            ItemLine(id: week + "|2.1-03", title: "Glas Wasser", isOpen: true),
+            ItemLine(id: week + "|2.1-04", title: "Tagesplan notiert", isOpen: false),
+            ItemLine(id: week + "|2.1-05", title: "Dehnen", isOpen: true),
+            ItemLine(id: week + "|2.1-06", title: "Journal", isOpen: true),
+            ItemLine(id: week + "|2.1-07", title: "Kurz lesen", isOpen: true, isSecondary: true),
+        ]
+        let movement: [ItemLine] = [
+            ItemLine(id: week + "|5.1-01", title: "Spaziergang", isOpen: false),
+            ItemLine(id: week + "|5.1-02", title: "Treppe statt Lift", isOpen: false),
+        ]
+        details.categories = [
+            CategoryLine(key: "2.1", title: "Morgenroutine", open: 4, total: 6, goalKey: "2", items: routine),
+            CategoryLine(key: "5.1", title: "Bewegung", open: 0, total: 2, goalKey: "5", items: movement),
+        ]
         return details
     }
 }

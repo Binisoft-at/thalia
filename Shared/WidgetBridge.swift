@@ -429,6 +429,17 @@ enum WidgetBridge {
     }
 
     /// The open row of `itemKey` on `dayKey` in the snapshot (today's or the one written ahead): its text and place.
+    /// „2.1 Atemübung“ for an item of the details file's category lists (the „Bereich“ widget), nil when it isn't there.
+    private static func categoryItemText(_ itemKey: String, dayKey: String) -> String? {
+        guard let details = readDetails(), details.dayKey == dayKey else { return nil }
+        for category in details.categories ?? [] {
+            if let item = (category.items ?? []).first(where: { $0.id == itemKey }) {
+                return "\(category.key) \(item.title)"
+            }
+        }
+        return nil
+    }
+
     private static func openPlace(of itemKey: String, dayKey: String, in summary: TodaySummary) -> (text: String, index: Int)? {
         let day: TodaySummary
         if summary.dayKey == dayKey {
@@ -446,7 +457,9 @@ enum WidgetBridge {
     /// out of the snapshot.
     static func noteMarkFromWidget(_ action: WidgetMarkAction) {
         let place: (text: String, index: Int)? = read().flatMap { openPlace(of: action.itemKey, dayKey: action.dayKey, in: $0) }
-        let text: String = place?.text ?? "Punkt"
+        // v18 (WP31): an item ticked in the „Bereich“ widget may lie past the snapshot's first open rows – its title
+        // then comes from the details file's category lists („✓ 2.1 Atemübung“), not „✓ Punkt“.
+        let text: String = place?.text ?? categoryItemText(action.itemKey, dayKey: action.dayKey) ?? "Punkt"
         var last = WidgetLastAction(kind: WidgetLastAction.kindMark, label: "✓ \(text)", dayKey: action.dayKey, at: action.createdAt)
         last.itemKey = action.itemKey
         last.openText = place?.text

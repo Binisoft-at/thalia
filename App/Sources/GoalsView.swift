@@ -963,6 +963,11 @@ struct GoalDetailView: View {
         .onAppear {
             // v11 P7.12: the CI screen `goal-detail` is shown – the Ziele page doesn't push it again.
             if app.launch.isDemo { GoalsLaunch.handled = true }
+            // v18 (WP30): Handoff carries this goal's page (thalia://goal/<n>) while it shows.
+            app.shownGoalKey = goalKey
+        }
+        .onDisappear {
+            if app.shownGoalKey == goalKey { app.shownGoalKey = nil }
         }
     }
 }

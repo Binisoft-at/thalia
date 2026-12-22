@@ -225,6 +225,9 @@ final class AppModel {
     var pendingImport: URL?
     /// v18 (WP20): a goal page asked for by a link (thalia://goal/3) – Ziele opens it and sets this back to nil.
     var pendingGoalKey: String?
+    /// v18 (WP30): the annual goal whose page Ziele shows (its key) – for Handoff (`handoffRoute`); the goal's page sets it
+    /// while it is on screen. Nil: Ziele itself.
+    var shownGoalKey: String?
     /// v18 (WP20, Mac): a link asked for the settings window (thalia://settings) – RootView opens it and sets this back.
     var settingsWindowRequested = false
     /// v18 (WP25): the item (its code) „Punkt finden…“ opened – Today's category page selects it once its list has the
@@ -1810,12 +1813,23 @@ final class AppModel {
             showDay(argument.flatMap { DayKey($0) } ?? today)
         case "category":
             // v18 (WP26): "category:1.2" (Spotlight, „Kategorie öffnen“) – Heute today, on that category's page.
-            if let key = argument, !key.isEmpty {
-                showDay(today)
-                openFoundCategory(key)
+            // v18 (WP30): "category:1.2/2026-12-21" (Handoff, thalia://category/1.2/2026-12-21) – on that day.
+            var key: String = argument ?? ""
+            var day: DayKey = today
+            if let slash = key.lastIndex(of: "/"), let given = DayKey(String(key[key.index(after: slash)...])) {
+                day = given
+                key = String(key[..<slash])
+            }
+            if !key.isEmpty {
+                showCategory(key, on: day)
             } else {
                 goToToday()
             }
+        case "review":
+            // v18 (WP30): thalia://review (Handoff) – Rückblick.
+            closeSheetForPage()
+            tab = .review
+            sidebar = .review
         case "goal":
             // v18 (WP20): "goal:3" (thalia://goal/3) – Ziele opens the goal's page (`GoalsContent`).
             closeSheetForPage()
@@ -1876,7 +1890,7 @@ final class AppModel {
     }
 
     /// Routes that only switch the tab and open no sheet.
-    static let routesWithoutSheet: Set<String> = ["week", "goals", "today", "", "day", "goal"]
+    static let routesWithoutSheet: Set<String> = ["week", "goals", "today", "", "day", "goal", "review"]
 
     /// "work": the work sheet for today – v18: Fokus when the power-hours come from Theo (they are entered there).
     private func openWork() {
@@ -1933,6 +1947,18 @@ final class AppModel {
         todayPage = nil
     }
 
+    /// v18 (WP26, WP30): Heute on `day` at a category's page – Spotlight („Kategorie öffnen“, today) and Handoff (the day
+    /// the other device showed). The page stays when the day changes (`todayPageDay`, as „Heute im Blick“ does).
+    private func showCategory(_ key: String, on day: DayKey) {
+        closeSheetForPage()
+        if selectedDay != day {
+            todayPageDay = day
+            selectedDay = day
+        }
+        selectedWeek = day.week
+        openFoundCategory(key)
+    }
+
     /// v18 (WP20): a link to a page (a day, a goal) shows that page – an open sheet without typed input closes; one with
     /// input stays (Audit v12).
     private func closeSheetForPage() {
@@ -1964,6 +1990,47 @@ final class AppModel {
             sheet = .settings
         }
         #endif
+    }
+
+    // MARK: v18 (WP30) – Handoff
+
+    /// The place the main window shows, for Handoff to the other devices (`ThaliaActivity`, RootView): Heute on today
+    /// (`.today`) or another day, at a category's page; the week shown; Ziele or a goal's page (`shownGoalKey`); Rückblick.
+    /// Nil in the demo, on the tour's practice page and while the tour is open – nothing of theirs ever travels.
+    var handoffRoute: ThaliaRoute? {
+        guard !isSandbox, !launch.isDemo, tour == nil, tourModel == nil else { return nil }
+        #if os(macOS)
+        let shown: AppTab = sidebar ?? .today
+        #else
+        let shown: AppTab = tab
+        #endif
+        switch shown {
+        case .today:
+            let otherDay: DayKey? = selectedDay == today ? nil : selectedDay
+            if case .category(let key)? = todayPage {
+                let page: ThaliaRoute = ThaliaRoute.category(key, otherDay)
+                if AppModel.readsBack(page) { return page }
+            }
+            guard let otherDay else { return ThaliaRoute.today }
+            return ThaliaRoute.day(otherDay)
+        case .week:
+            return ThaliaRoute.week(selectedWeek)
+        case .goals:
+            if let key = shownGoalKey {
+                let page: ThaliaRoute = ThaliaRoute.goal(key)
+                if AppModel.readsBack(page) { return page }
+            }
+            return ThaliaRoute.legacy("goals")
+        case .review:
+            return ThaliaRoute.review
+        }
+    }
+
+    /// v18 (WP30): a route whose link reads back as the same route – a key a link can't carry (a space, an umlaut) doesn't
+    /// travel; Handoff then carries the page around it.
+    private static func readsBack(_ route: ThaliaRoute) -> Bool {
+        guard let url = route.url else { return false }
+        return ThaliaRoute(url: url) == route
     }
 
     // MARK: v18 (WP25) – „Punkt finden…“
@@ -2147,6 +2214,13 @@ final class AppModel {
             // v18: the same page scrolled to „Zustände“ (open, closed, new morning).
             #if os(iOS)
             sheet = .settingsPage(.widgetsStates)
+            #else
+            break
+            #endif
+        case "widgets-category":
+            // v18 (WP31): the gallery at the „Bereich“ widget (one category as a checklist).
+            #if os(iOS)
+            sheet = .settingsPage(.widgetsCategory)
             #else
             break
             #endif

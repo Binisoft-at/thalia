@@ -9,6 +9,8 @@ struct ThaliaWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         WeekWidget()
+        // v18 (WP31): „Bereich“ – one category of today as a checklist (Widgets/Sources/CategoryWidget.swift).
+        CategoryWidget()
         CaptureControl()
         PowerHoursControl()
         ExpenseControl()

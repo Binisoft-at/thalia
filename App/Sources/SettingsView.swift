@@ -15,6 +15,8 @@ enum SettingsPage: String, Hashable, Identifiable {
     case health
     case widgets
     case widgetsStates
+    /// v18 (WP31): the gallery scrolled to the „Bereich“ widget (`-DemoScreen widgets-category`).
+    case widgetsCategory
     #endif
 
     var id: String { rawValue }
@@ -422,6 +424,8 @@ private struct SettingsPageView: View {
             WidgetGalleryView()
         case .widgetsStates:
             WidgetGalleryView(scrollTarget: "states")
+        case .widgetsCategory:
+            WidgetGalleryView(scrollTarget: "category")
         case .backups:
             BackupsPage()
         }

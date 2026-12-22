@@ -1735,4 +1735,287 @@ private struct WeekGoalRow: View {
         }
     }
 }
+
+// MARK: Bereich (v18, WP31)
+
+/// v18 (WP31): the „Bereich“ widget – one category of today as a checklist: its key in the goal's colour and its title,
+/// the ring (done / due), then the open items with ✓ (small three, medium five); „Alles erledigt“ with the ring full
+/// once no required item is open (an open „Nebensache“ is a grey row, never a count). The widget passes its
+/// environment's family; the app's gallery passes each size by hand.
+struct CategoryWidgetContent: View {
+    let card: TodayDetails.CategoryCard
+    let family: WidgetFamily
+
+    private var rowLimit: Int {
+        family == .systemMedium ? 5 : 3
+    }
+
+    private var rows: [TodayDetails.ItemLine] {
+        Array(card.items.prefix(rowLimit))
+    }
+
+    var body: some View {
+        if family == .systemMedium {
+            medium
+        } else {
+            small
+        }
+    }
+
+    /// The ring with the key and the title on top, the rows or the state below.
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CategoryWidgetSmallHead(card: card)
+            CategoryWidgetBody(card: card, rows: rows, spacing: 4)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// The ring, the key and the title on the left; how many are open and the rows on the right.
+    private var medium: some View {
+        HStack(alignment: .top, spacing: 12) {
+            CategoryWidgetSide(card: card)
+            // Five rows and the count fit 116 points – the medium widget's height on the smallest iPhone.
+            VStack(alignment: .leading, spacing: 3) {
+                // „Noch 4 offen“ above the rows (without rows the state below says it).
+                if card.state == .open && !rows.isEmpty {
+                    Text(card.statusText)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .invalidatableContent()
+                }
+                CategoryWidgetBody(card: card, rows: rows, spacing: 3)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// v18 (WP31): the ring of the „Bereich“ widget – done / due in the goal's colour, "2/5" inside; full and green with a
+/// check once everything is done.
+private struct CategoryWidgetRing: View {
+    let card: TodayDetails.CategoryCard
+    let lineWidth: CGFloat
+
+    private var tint: Color {
+        if card.state == .allDone { return GoalPalette.statusGreenText }
+        if card.key.isEmpty { return widgetAccent }
+        return GoalPalette.color(goal: card.key)
+    }
+
+    var body: some View {
+        ZStack {
+            WidgetRingArc(progress: card.fraction, tint: tint, lineWidth: lineWidth)
+            if card.state == .allDone {
+                Image(systemName: "checkmark")
+                    .font(.system(.callout, design: .rounded).weight(.bold))
+                    .foregroundStyle(tint)
+                    .widgetAccentable()
+            } else {
+                Text(card.ringText)
+                    .font(.system(.caption, design: .rounded).weight(.bold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .padding(lineWidth)
+                    .widgetAccentable()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.spoken)
+    }
+}
+
+/// v18 (WP31): the category's key as a pill in its goal's colour and its title; „Bereich“ without a category.
+private struct CategoryWidgetName: View {
+    let card: TodayDetails.CategoryCard
+    /// The title's lines: one on the small widget, two in the medium widget's narrow column.
+    let titleLines: Int
+
+    private var shownTitle: String {
+        if !card.title.isEmpty { return card.title }
+        return card.key.isEmpty ? "Bereich" : ""
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !card.key.isEmpty {
+                WidgetKeyPill(key: card.key)
+            }
+            if !shownTitle.isEmpty {
+                // v12 F8: titles are hidden while the device is locked.
+                Text(shownTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(titleLines)
+                    .minimumScaleFactor(0.75)
+                    .privacySensitive()
+                    .widgetAccentable()
+            }
+        }
+    }
+}
+
+/// v18 (WP31): the small widget's top – the ring, the key and the title.
+private struct CategoryWidgetSmallHead: View {
+    let card: TodayDetails.CategoryCard
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            CategoryWidgetRing(card: card, lineWidth: 5)
+                .frame(width: 44, height: 44)
+                .invalidatableContent()
+            CategoryWidgetName(card: card, titleLines: 1)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// v18 (WP31): the medium widget's left column – the ring, the key and the title.
+private struct CategoryWidgetSide: View {
+    let card: TodayDetails.CategoryCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CategoryWidgetRing(card: card, lineWidth: 6)
+                .frame(width: 52, height: 52)
+                .invalidatableContent()
+            CategoryWidgetName(card: card, titleLines: 2)
+        }
+        .frame(width: 96, alignment: .leading)
+    }
+}
+
+/// v18 (WP31): the open items as rows with ✓ – or, with nothing to tick, the state: „Alles erledigt“, „Tag
+/// abgeschlossen“, „Heute nichts fällig“ …
+private struct CategoryWidgetBody: View {
+    let card: TodayDetails.CategoryCard
+    let rows: [TodayDetails.ItemLine]
+    let spacing: CGFloat
+
+    var body: some View {
+        if card.state == .open && !rows.isEmpty {
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(rows) { item in
+                    CategoryItemButton(item: item, card: card)
+                }
+            }
+        } else {
+            CategoryWidgetState(card: card)
+        }
+    }
+}
+
+/// v18 (WP31): one open item – a button that ticks it (✓ only, like the Today widget's rows; ½, ✗ and „Entfällt“ stay in
+/// the app). Without a day to tick on it only shows.
+private struct CategoryItemButton: View {
+    let item: TodayDetails.ItemLine
+    let card: TodayDetails.CategoryCard
+
+    private var spoken: String {
+        item.isRequired ? "\(item.title), als erledigt markieren" : "\(item.title), Nebensache, als erledigt markieren"
+    }
+
+    var body: some View {
+        if card.canTick {
+            Button(intent: MarkDoneFromWidgetIntent(itemKey: item.id, dayKey: card.dayKey)) {
+                CategoryItemLine(item: item, goalKey: card.key, isButton: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(spoken)
+            .invalidatableContent()
+        } else {
+            CategoryItemLine(item: item, goalKey: card.key, isButton: false)
+        }
+    }
+}
+
+/// v18 (WP31): an open item as a checklist row – the circle in the goal's colour, then the title; a „Nebensache“ in the
+/// secondary colour.
+private struct CategoryItemLine: View {
+    let item: TodayDetails.ItemLine
+    let goalKey: String
+    let isButton: Bool
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var symbolTint: Color {
+        guard renderingMode == .fullColor, !goalKey.isEmpty else { return Color.secondary }
+        return GoalPalette.ink(goal: goalKey)
+    }
+
+    private var titleTint: Color {
+        item.isRequired ? Color.primary : Color.secondary
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if isButton {
+                Image(systemName: "circle")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(symbolTint)
+            }
+            // v12 F8: item titles are hidden while the device is locked.
+            Text(item.title)
+                .font(.caption)
+                .foregroundStyle(titleTint)
+                .lineLimit(1)
+                .privacySensitive()
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// v18 (WP31): the state with nothing to tick – „Alles erledigt“ with a check in the status green, or the state's words
+/// („Tag abgeschlossen“, „Heute nichts fällig“, „Neuer Tag – tippen“ …). Open items of a file without the item list
+/// (an older app version) show as their count.
+private struct CategoryWidgetState: View {
+    let card: TodayDetails.CategoryCard
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var doneTint: Color {
+        renderingMode == .fullColor ? GoalPalette.statusGreenText : Color.primary
+    }
+
+    private var detail: String? {
+        switch card.state {
+        case .allDone, .closed:
+            guard card.total > 0 else { return nil }
+            return "\(card.done) von \(card.total) erledigt"
+        case .open:
+            return "In Thalia abhaken"
+        default:
+            return nil
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if card.state == .allDone {
+                Label(card.statusText, systemImage: "checkmark.circle")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(doneTint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            } else {
+                Text(card.statusText)
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+            if let detail {
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+        }
+        .invalidatableContent()
+    }
+}
 #endif
