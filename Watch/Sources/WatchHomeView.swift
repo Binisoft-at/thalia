@@ -169,6 +169,13 @@ struct WatchHomeView: View {
             path.append(WatchRoute.powerHourAmount(categoryKey: area.key))
             appliedLaunchScreen = true
         case "value-editor":
+            // The way people get there: Erfassen → Messwert, then the row opens its crown editor as a sheet.
+            guard let measure = WatchMeasureList.firstEditable(context) else { return }
+            WatchMeasureRow.demoOpenCode = measure.code
+            path.append(WatchRoute.measures)
+            appliedLaunchScreen = true
+        case "value-editor-push":
+            // CI only: the editor pushed as its own screen at launch (runs 81 and 82 stayed on the launch animation).
             guard let measure = WatchMeasureList.firstEditable(context) else { return }
             path.append(WatchRoute.valueEditor(code: measure.code))
             appliedLaunchScreen = true

@@ -69,8 +69,13 @@ struct WatchMeasureRow: View {
 
     private var store: TrackerStore { TrackerStore(context: modelContext) }
 
+    /// CI "value-editor": the row of this code opens its crown editor once it shows – the way a tap does
+    /// (Erfassen → Messwert → the row), so the screenshot shows the editor as people get it.
+    static var demoOpenCode: String?
+
     var body: some View {
         row
+            .onAppear { openForDemoIfAsked() }
             .sheet(isPresented: $isEditing) {
                 // v18: in a NavigationStack, so "Sichern" sits in the top bar (always visible, also Double Tap).
                 NavigationStack {
@@ -329,6 +334,15 @@ struct WatchMeasureRow: View {
     private func change(by delta: Double, from value: Double?) {
         let next = (max(0, (value ?? 0) + delta) * 1000).rounded() / 1000
         save(next)
+    }
+
+    private func openForDemoIfAsked() {
+        guard let code = WatchMeasureRow.demoOpenCode, code == measure.code else { return }
+        WatchMeasureRow.demoOpenCode = nil
+        let current: Double? = context.dayValue(measure, on: context.today)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            openEditor(current: current)
+        }
     }
 
     /// The editor starts at today's value, else at the last one of the past weeks (R81).
