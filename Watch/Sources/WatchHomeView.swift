@@ -348,11 +348,8 @@ private struct WatchTodayPage: View {
     }
 
     var body: some View {
-        // CI only: "diag-bare" shows the ring alone, "diag-notoolbar" no bar, "diag-top" the 1.17.0 bar.
-        let diag: String = WatchHomeView.demoScreen ?? ""
-        let bare: Bool = diag == "diag-bare"
-        let groups = bare ? [] : WatchPages.openGroups(context, pages: pages)
-        let counters = bare ? [] : WatchPages.counters(context)
+        let groups = WatchPages.openGroups(context, pages: pages)
+        let counters = WatchPages.counters(context)
         let showsClose: Bool = offersClose && context.hasPlan && !context.isClosed(context.today)
         List {
             Section {
@@ -394,7 +391,7 @@ private struct WatchTodayPage: View {
             }
             // v18: the hint sits at the end of the list – right under the ring the floating "Als Nächstes" button
             // covered it; here the list's bottom inset scrolls it clear of the bar.
-            if context.workFromApps && !bare {
+            if context.workFromApps {
                 Section {
                     Text(WatchTodayPage.workFromAppsText)
                         .font(.footnote)
@@ -404,20 +401,16 @@ private struct WatchTodayPage: View {
             }
         }
         .toolbar {
-            if diag == "diag-top" {
-                WatchHeroToolbarTopPlus(isActive: isActive, onNext: onNext, onCapture: onCapture)
-            } else if diag != "diag-notoolbar" {
-                WatchHeroToolbar(showsPowerHours: !context.workFromApps, isActive: isActive,
-                                 onNext: onNext, onPowerHours: onPowerHours, onCapture: onCapture)
-            }
+            WatchHeroToolbar(showsPowerHours: !context.workFromApps, isActive: isActive,
+                             onNext: onNext, onPowerHours: onPowerHours, onCapture: onCapture)
         }
         .navigationTitle(context.today.shortLabel)
     }
 }
 
 /// v18: the hero's bottom bar – "Power-Hours" on the left (hidden while they come from the apps), "+" (Erfassen) and
-/// "Als Nächstes" on the right with Double Tap. The "+" sat at the top right until build 1.17.0 – there the watch app
-/// quit as soon as the hero showed, so everything is in the bottom bar now.
+/// "Als Nächstes" on the right with Double Tap. Never a `.topBarTrailing` item here: with one ("+" at the top right, 1.17.0
+/// CI run 80) the watch app quit as soon as the hero showed (CI run 81: only that variant quit).
 private struct WatchHeroToolbar: ToolbarContent {
     let showsPowerHours: Bool
     let isActive: Bool
@@ -439,25 +432,6 @@ private struct WatchHeroToolbar: ToolbarContent {
             Button("Als Nächstes", systemImage: "list.bullet", action: onNext)
                 .watchPrimaryAction(isActive)
                 .accessibilityHint("Zeigt alle offenen Punkte von heute")
-        }
-    }
-}
-
-/// CI only (`-DemoScreen diag-top`): the hero's bar as it was in 1.17.0 – "+" at the top right – to see in the
-/// screenshots whether that placement is what made the watch app quit.
-private struct WatchHeroToolbarTopPlus: ToolbarContent {
-    let isActive: Bool
-    let onNext: () -> Void
-    let onCapture: () -> Void
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Erfassen", systemImage: "plus", action: onCapture)
-        }
-        ToolbarItemGroup(placement: .bottomBar) {
-            Spacer()
-            Button("Als Nächstes", systemImage: "list.bullet", action: onNext)
-                .watchPrimaryAction(isActive)
         }
     }
 }

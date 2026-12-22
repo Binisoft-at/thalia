@@ -99,9 +99,8 @@ kein neues CloudKit-Feld, kein neues Ziel und keine neue Berechtigung. CSV weite
 
 ## Nach dem ersten CI-Lauf von 1.17.0
 
-- **Watch:** die App beendete sich, sobald die Heute-Seite stehen blieb. Das „+“ oben rechts ist in die untere Leiste
-  neben „Als Nächstes“ gewandert; drei CI-Bildschirme (`diag-top`, `diag-notoolbar`, `diag-bare`) zeigen, welcher Teil
-  es war.
+- **Watch:** die App beendete sich, sobald die Heute-Seite stehen blieb. Ursache war das „+“ oben rechts (CI-Lauf 81:
+  nur diese Variante stürzte ab). Es steht jetzt unten links, „Als Nächstes“ unten rechts.
 - **Mac-Seitenleiste:** war nur 140 pt breit, die grauen Zeilen lagen über den Kategorien. Jetzt mindestens 220 pt,
   die Zeilen stehen unter der Liste.
 
