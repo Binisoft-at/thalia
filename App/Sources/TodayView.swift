@@ -90,14 +90,14 @@ extension WeekContext {
     }
 
     /// The first category that still has something blank – where Today opens; with nothing open
-    /// "Abschluss & Notizen" (R6).
+    /// "Abschluss und Notizen" (R6).
     func firstOpenPage(_ day: DayKey) -> TodayPage {
         let pages = todayCategories(day)
         if let open = pages.first(where: { score.category($0.key, on: day).blank > 0 }) { return .category(open.key) }
         return .day
     }
 
-    /// Today's pages in order: the categories, then "Abschluss & Notizen" (R35).
+    /// Today's pages in order: the categories, then "Abschluss und Notizen" (R35).
     func todayPageOrder(_ day: DayKey) -> [TodayPage] {
         todayCategories(day).map { TodayPage.category($0.key) } + [TodayPage.day]
     }
@@ -310,6 +310,7 @@ private struct TodayPager: View {
     @Binding var page: TodayPage
     @Binding var showsPicker: Bool
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// v16: how far the tab bar and the bottom accessory reach into the pages.
     @State private var bottomInset: CGFloat = 0
     /// v18: "Papier" on (`ThaliaCanvas`) – the pager's own background and its fade take the paper, else the grey
@@ -357,7 +358,7 @@ private struct TodayPager: View {
                 .tag(TodayPage.day)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .animation(.snappy, value: page)
+        .animation(reduceMotion ? nil : Animation.snappy, value: page)
         .environment(\.todayPageBottomInset, bottomInset)
         .overlay(alignment: .top) {
             // v16: content fades out under the chips instead of being cut at a hard line.
@@ -512,7 +513,7 @@ private struct TodaySplit: View {
                 }
             }
             Section {
-                Label("Abschluss & Notizen", systemImage: "moon.stars")
+                Label("Abschluss und Notizen", systemImage: "moon.stars")
                     .tag(TodayPage.day)
             }
         }
@@ -548,7 +549,7 @@ private struct TodaySplit: View {
                 DayPage(context: context, day: day)
             }
         case .day:
-            // v11 P5.12: "Abschluss & Notizen" has no keys – a pending focus request ends here, so a later click in the
+            // v11 P5.12: "Abschluss und Notizen" has no keys – a pending focus request ends here, so a later click in the
             // category list keeps the focus there.
             DayPage(context: context, day: day)
                 .onAppear { if app.focusTodayPage { app.focusTodayPage = false } }
@@ -590,21 +591,21 @@ struct TodayDayHints: View {
                         } icon: {
                             Image(systemName: note.isEmpty ? DayTypes.symbol(for: context.dayType(day)) : "pin.fill")
                         }
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                     } else {
                         VStack(alignment: .leading, spacing: 3) {
                             DayNoteLabel(note: note)
                             if isFree {
                                 Label(DayTypes.workFreeHint, systemImage: DayTypes.symbol(for: context.dayType(day)))
-                                    .font(.caption)
+                                    .font(.rowMeta)
                                     .foregroundStyle(.secondary)
                             }
                         }
                     }
                     Spacer(minLength: Space.xs)
                     Image(systemName: collapsed ? "chevron.down" : "chevron.up")
-                        .font(.caption2.weight(.semibold))
+                        .font(.badgeLabel)
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
                 }
@@ -727,7 +728,7 @@ struct TodayHeader: View {
                             .font(.system(.headline, design: .rounded, weight: .bold))
                             .foregroundStyle(Color.primary)
                         Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
+                            .font(.thaliaCaption.weight(.semibold))
                             .foregroundStyle(Color.secondary)
                     }
                 }
@@ -744,7 +745,7 @@ struct TodayHeader: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Tagestyp und Notiz ändern")
                 }
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
@@ -812,7 +813,7 @@ struct FillRing: View {
     var lineWidth: CGFloat = 5
     /// v8: a sick or holiday day – an empty grey ring with the day type's symbol ("zählt nicht").
     var excusedSymbol: String?
-    /// v13 (H4): the value in the middle ("73 %" erfasst, "7,5" Wertung) – the big ring of "Abschluss & Notizen".
+    /// v13 (H4): the value in the middle ("73 %" erfasst, "7,5" Wertung) – the big ring of "Abschluss und Notizen".
     var showsValue = false
 
     /// v13: everything recorded, no score yet.
@@ -875,7 +876,7 @@ struct FillRing: View {
                 .minimumScaleFactor(0.6)
                 .thaliaNumber()
             Text(captionText)
-                .font(.caption2.weight(.medium))
+                .font(.thaliaCaption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -961,7 +962,7 @@ private struct CategoryChips: View {
                      selectedFill: Color.accentFill, namespace: selection)
         }
         .buttonStyle(.thaliaPress)
-        .accessibilityLabel("Abschluss & Notizen")
+        .accessibilityLabel("Abschluss und Notizen")
         .accessibilityValue(closingValue)
         .accessibilityAddTraits(page == .day ? .isSelected : [])
     }
@@ -1120,7 +1121,7 @@ private struct CategoryPicker: View {
                         page = .day
                         dismiss()
                     } label: {
-                        Label("Abschluss & Notizen", systemImage: "moon.stars.fill")
+                        Label("Abschluss und Notizen", systemImage: "moon.stars")
                     }
                 }
             }
@@ -1536,9 +1537,9 @@ struct CategoryPage: View {
             } label: {
                 HStack(spacing: Space.xs) {
                     Text(bottomNextTitle)
-                        .lineLimit(1)
+                        .thaliaLineLimit(1)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
+                        .font(.thaliaCaption.weight(.bold))
                 }
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
@@ -1589,9 +1590,9 @@ struct CategoryPage: View {
         return .category(next.key)
     }
 
-    /// "Weiter: 1.2 Titel" – on the last category "Weiter: Abschluss & Notizen".
+    /// "Weiter: 1.2 Titel" – on the last category "Weiter: Abschluss und Notizen".
     private var bottomNextTitle: String {
-        guard let next else { return "Weiter: Abschluss & Notizen" }
+        guard let next else { return "Weiter: Abschluss und Notizen" }
         return "Weiter: \(next.key) \(next.title)"
     }
 
@@ -1811,7 +1812,7 @@ struct CategoryPage: View {
                 Text(headNextTitle)
                     .lineLimit(1)
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
+                    .font(.thaliaCaption.weight(.bold))
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Brand.accent)
@@ -1860,7 +1861,7 @@ struct CategoryPage: View {
                     .fixedSize()
                 if entry.knockedOut || entry.overridden {
                     Image(systemName: entry.overridden ? "hand.raised.fill" : "exclamationmark.octagon.fill")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(GoalPalette.ink(goal: category.key))
                         .accessibilityLabel(entry.overridden ? "Eigene Wertung" : "Null-Regel")
                 }
@@ -2145,7 +2146,7 @@ struct ItemMarkRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if item.isKnockout {
                     Image(systemName: "exclamationmark.octagon")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(Color.statusOrange)
                         .accessibilityLabel("Null-Regel")
                 }
@@ -2163,7 +2164,7 @@ struct ItemMarkRow: View {
             }
             if !note.isEmpty {
                 Text(note)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .italic()
                     .foregroundStyle(.secondary)
             }
@@ -2174,7 +2175,7 @@ struct ItemMarkRow: View {
     private func marks(mark: Mark?, options: [Mark], compact: Bool) -> some View {
         if options.isEmpty {
             Label(emptyText, systemImage: "wand.and.stars")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: compact ? .trailing : .leading)
         } else {
@@ -2239,7 +2240,7 @@ struct ItemMarkRow: View {
                 KindBadge(text: kind)
                 if let quota {
                     Text(quotaLine(quota))
-                        .font(.caption2)
+                        .font(.thaliaCaption2)
                         .foregroundStyle(quota.done >= quota.target ? Color.statusGreen : .secondary)
                 }
                 if let progress {
@@ -2247,7 +2248,7 @@ struct ItemMarkRow: View {
                         .tint(progress >= 1 ? Color.statusGreen : Brand.accent)
                         .frame(width: 60)
                     Text("Wochenziel \(percent(progress)) %")
-                        .font(.caption2)
+                        .font(.thaliaCaption2)
                         .monospacedDigit()
                         .foregroundStyle(progress >= 1 ? Color.statusGreen : .secondary)
                 }
@@ -2522,7 +2523,7 @@ private struct MarkOptionButton: View {
     }
 
     private var hint: String {
-        if selected { return "Nochmal tippen leert die Bewertung" }
+        if selected { return "Leert die Bewertung" }
         return suggested ? "Vorschlag aus dem Messwert" : ""
     }
 
@@ -2571,7 +2572,7 @@ private struct MarkOptionButton: View {
         if compact {
             HStack(spacing: Space.xs) {
                 Image(systemName: symbol)
-                    .font(.caption.weight(.bold))
+                    .font(.thaliaCaption.weight(.bold))
                     .foregroundStyle(symbolColor)
                     .symbolEffect(.bounce, value: setCount)
                 Text(word)
@@ -2668,7 +2669,7 @@ struct MeasureRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let met = record.flatMap({ Measures.isMet($0, value: isWeekly ? context.weekValue(measure) : value) }) {
                     Image(systemName: met ? "checkmark.circle.fill" : "circle")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(met ? Color.statusGreen : .secondary)
                         .accessibilityLabel(met ? "Ziel erreicht" : "Ziel noch nicht erreicht")
                 }
@@ -2681,7 +2682,7 @@ struct MeasureRow: View {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(subtitle)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                     if let healthSuggestion {
@@ -2689,7 +2690,7 @@ struct MeasureRow: View {
                             app.store.adoptHealth(code: measure.code, day: day, value: healthSuggestion)
                         } label: {
                             Label("Health: \(Format.measure(healthSuggestion, unit: measure.unit)) übernehmen", systemImage: "heart.text.square")
-                                .font(.caption2.weight(.medium))
+                                .font(.thaliaCaption2.weight(.medium))
                         }
                         .buttonStyle(.bordered)
                         // v18: a touchable size, in the accent – pink on its light pink fill read poorly.
@@ -2699,7 +2700,7 @@ struct MeasureRow: View {
                     // HEALTHSHARE: only read – the iPhone takes it over (not next to this device's own suggestion).
                     if let phoneSuggestion, healthSuggestion == nil {
                         Text(context.healthShare.suggestionText(phoneSuggestion, unit: measure.unit))
-                            .font(.caption2)
+                            .font(.thaliaCaption2)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -2809,8 +2810,8 @@ struct MeasureInput: View {
     private var record: MeasureRecord? { context.record(measure) }
     private var value: Double? { context.dayValue(measure, on: day) }
 
-    /// v18: a value that keeps its last state ("letzter", "schnitt" …) starts from the last one; a sum (Aufschläge,
-    /// Protein) starts at 0 each day.
+    /// v18: a value that keeps its last state ("letzter", "schnitt" …) starts from the last one; a sum (Seiten,
+    /// Schritte) starts at 0 each day.
     private var usesLastValue: Bool {
         guard let record else { return false }
         return record.aggregation != .sum
@@ -2846,7 +2847,7 @@ struct MeasureInput: View {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: workCategory))
                     } label: {
                         Label("Erfassen", systemImage: "plus")
-                            .font(.caption.weight(.bold))
+                            .font(.thaliaCaption.weight(.bold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
                             .foregroundStyle(.white)
@@ -2864,7 +2865,7 @@ struct MeasureInput: View {
                 app.sheet = .expenses(day)
             } label: {
                 Label(value.map { Format.euro($0) } ?? "Ausgabe", systemImage: "plus")
-                    .font(.caption.weight(.bold))
+                    .font(.thaliaCaption.weight(.bold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .foregroundStyle(.white)
@@ -2914,7 +2915,7 @@ struct MeasureInput: View {
             text = Format.number(last)
             set(last)
         }
-        .font(.caption.weight(.semibold))
+        .font(.thaliaCaption.weight(.semibold))
         .buttonStyle(.borderless)
         .accessibilityHint("Trägt den letzten Wert für diesen Tag ein")
     }
@@ -2949,7 +2950,7 @@ struct MeasureInput: View {
                     .accessibilityHint(lastHint)
                 if !unit.isEmpty {
                     Text(unit)
-                        .font(.caption2.weight(.semibold))
+                        .font(.badgeLabel)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -2957,9 +2958,10 @@ struct MeasureInput: View {
             .frame(width: 74)
             .padding(.vertical, 7)
             .padding(.horizontal, 6)
-            .background(Color.secondary.opacity(focused ? 0.18 : 0.09), in: .rect(cornerRadius: 9, style: .continuous))
+            // v18: the fields' one surface and radius (`surfaceInset`, `Radius.control`); focus shows as the accent edge.
+            .background(Color.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .strokeBorder(focused ? Brand.accent : Color.clear, lineWidth: 1.5)
             }
             StepButton(title: "+ \(Format.number(step))", prominent: true) {
@@ -3126,7 +3128,7 @@ struct StepButton: View {
                 .frame(minWidth: minWidth, minHeight: minHeight)
                 .padding(.horizontal, 4)
                 .foregroundStyle(prominent ? Color.white : Color.primary)
-                .background(fill, in: .rect(cornerRadius: 9, style: .continuous))
+                .background(fill, in: .rect(cornerRadius: Radius.control, style: .continuous))
         }
         // v17: a step gives a little under the finger (and ticks, `MeasureInput`).
         .buttonStyle(.thaliaPress(scale: 0.92))
@@ -3184,7 +3186,7 @@ struct WeeklyGoalRow: View {
             if let hint {
                 // v8: "4,8 statt 8 PH – 2 Tage krank".
                 Label("Ziel \(hint)", systemImage: "calendar.badge.minus")
-                    .font(.caption2)
+                    .font(.thaliaCaption2)
                     .foregroundStyle(.secondary)
             }
             // v10 (§1.2.4): "zählt für Ziel 5 · Bücher 3/10".
@@ -3243,7 +3245,7 @@ struct WeeklyGoalRow: View {
             showsExplanation = true
         } label: {
             Text(percentLabel(fraction: fraction, reached: reached, status: status))
-                .font(.caption.weight(.bold))
+                .font(.thaliaCaption.weight(.bold))
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -3503,7 +3505,7 @@ struct DayPageSections: View {
                             Text(note.text)
                                 .foregroundStyle(Color.primary)
                             Text(note.kind.label)
-                                .font(.caption)
+                                .font(.rowMeta)
                                 .foregroundStyle(.secondary)
                         }
                     } icon: {
@@ -3593,11 +3595,11 @@ struct InlineWorkRow: View {
                         .font(.system(.headline, design: .rounded))
                         .monospacedDigit()
                     Text("PH ▾")
-                        .font(.caption2.weight(.semibold))
+                        .font(.badgeLabel)
                         .foregroundStyle(.secondary)
                 }
                 .frame(width: 48, height: 40)
-                .background(GoalPalette.color(category: block.categoryKey).opacity(0.12), in: .rect(cornerRadius: 9, style: .continuous))
+                .background(GoalPalette.color(category: block.categoryKey).opacity(0.12), in: .rect(cornerRadius: Radius.control, style: .continuous))
             }
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
@@ -3611,12 +3613,12 @@ struct InlineWorkRow: View {
                 HStack(spacing: 6) {
                     KeyBadge(key: block.categoryKey)
                     Text(categoryTitle)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .thaliaLineLimit(1)
                     if block.task.isEmpty {
                         Label("Beschreibung fehlt", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption2.weight(.semibold))
+                            .font(.badgeLabel)
                             .foregroundStyle(Color.statusOrange)
                     }
                 }
@@ -3871,13 +3873,13 @@ struct ExpenseInputRow: View {
                         // R31: the number pad has no Return – "Weiter" goes on to "Wofür".
                         .keypadButton("Weiter", isActive: focus == .amount) { focus = .what }
                     Text("€")
-                        .font(.caption.weight(.semibold))
+                        .font(.thaliaCaption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 .frame(width: 92)
                 .padding(.vertical, 7)
                 .padding(.horizontal, 6)
-                .background(Color.secondary.opacity(0.09), in: .rect(cornerRadius: 9, style: .continuous))
+                .background(Color.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
                 TextField("Wofür? (Pflicht)", text: $what)
                     .focused($focus, equals: .what)
                     .submitLabel(.done)
@@ -3885,7 +3887,7 @@ struct ExpenseInputRow: View {
                     .keypadButton("Fertig", isActive: focus == .what) { submit() }
                     .padding(.vertical, 7)
                     .padding(.horizontal, 8)
-                    .background(Color.secondary.opacity(0.09), in: .rect(cornerRadius: 9, style: .continuous))
+                    .background(Color.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
                 if !isEditing {
                     Button(action: add) {
                         Image(systemName: "plus.circle.fill")
@@ -3901,11 +3903,11 @@ struct ExpenseInputRow: View {
             if isEditing {
                 HStack(spacing: 10) {
                     Label("Ausgabe ändern", systemImage: "pencil")
-                        .font(.caption.weight(.semibold))
+                        .font(.thaliaCaption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 6)
                     Button("Abbrechen", action: cancelEdit)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .buttonStyle(.borderless)
                     Button("Sichern", action: save)
                         .font(.callout.weight(.semibold))
@@ -4040,13 +4042,13 @@ struct ExpenseEntryRow: View {
     /// What for, when and how much.
     private var line: some View {
         HStack(spacing: 10) {
-            Image(systemName: "eurosign.circle.fill")
+            Image(systemName: "eurosign.circle")
                 .foregroundStyle(GoalPalette.color(goal: "8"))
             VStack(alignment: .leading, spacing: 1) {
                 Text(purpose)
                     .foregroundStyle(entry.note.isEmpty ? Color.statusOrange : Color.primary)
                 Text(entry.recordedAt.formatted(.thaliaTime))
-                    .font(.caption2)
+                    .font(.thaliaCaption2)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 6)
@@ -4084,7 +4086,7 @@ struct ConditionalsSheet: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.title)
                                         Text(categoryLine(item, context: context))
-                                            .font(.caption)
+                                            .font(.rowMeta)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
@@ -4244,7 +4246,7 @@ struct NoPlanView: View {
                 Image(systemName: "icloud")
             }
         }
-        .font(.caption)
+        .font(.rowMeta)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -4461,7 +4463,7 @@ struct MoreMenuDataItems: View {
         Button("Zuletzt gelöscht", systemImage: "trash") { app.sheet = .trash }
         Divider()
         Button("Thalia-Tour", systemImage: "graduationcap") { app.startTour() }
-        Button("Einstellungen", systemImage: "gear") { app.sheet = .settings }
+        Button("Einstellungen", systemImage: "gearshape") { app.sheet = .settings }
     }
 }
 
@@ -4488,12 +4490,12 @@ private struct TodayTitleMenu: View {
                         .font(.headline)
                         .foregroundStyle(Color.primary)
                     Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.secondary)
+                        .font(.thaliaCaption2.weight(.bold))
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Text(line)
-                    .font(.caption2)
-                    .foregroundStyle(Color.secondary)
+                    .font(.thaliaCaption2)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
             }
         }

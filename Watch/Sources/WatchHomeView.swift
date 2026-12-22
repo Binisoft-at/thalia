@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Combine
+import WidgetKit
 import BinisoftKit
 import ThaliaCore
 
@@ -39,12 +40,26 @@ struct WatchHomeView: View {
     /// v18 CI "close-day": the hero with "Tag abschließen" at any hour.
     static var forcesCloseDay: Bool { demoScreen == "close-day" }
 
+    /// v18 (WP22) CI "complications": every complication family at its face size instead of the pages.
+    static let complicationsScreen = "complications"
+    static var showsComplicationGallery: Bool { demoScreen == complicationsScreen }
+
     /// 18:00 or later.
     static func isEveningHour(_ date: Date) -> Bool {
         Calendar.current.component(.hour, from: date) >= eveningHour
     }
 
     var body: some View {
+        if WatchHomeView.showsComplicationGallery {
+            WatchComplicationGallery(summary: TodaySummary.placeholder)
+        } else {
+            homePages
+        }
+    }
+
+    /// The vertical pages: the hero, „Als Nächstes“, „Woche“ and one page per category.
+    @ViewBuilder
+    private var homePages: some View {
         let dimmed: Bool = isLuminanceReduced || WatchHomeView.forcesDimmed
         // v11 P2.14: no goal year (results, segments, entries, category week scores) – like the widget snapshot.
         WeekReader(week: today.week, today: today, goalYear: false) { context in
@@ -92,6 +107,10 @@ struct WatchHomeView: View {
             }
             .onChange(of: context.measures.count) { _, _ in
                 applyLaunchScreen(context, pages: pages)
+            }
+            // v18 (WP22): a tap on a complication (thalia://watch/…) opens its page.
+            .onOpenURL { url in
+                openComplicationLink(url, context: context)
             }
         }
         .overlay(alignment: .bottom) {
@@ -155,6 +174,34 @@ struct WatchHomeView: View {
             appliedLaunchScreen = true
         default:
             appliedLaunchScreen = true
+        }
+    }
+
+    /// v18 (WP22): a tap on a complication – thalia://watch/today opens the hero, …/next „Als Nächstes“, …/week the week
+    /// and …/power-hours the power-hours picker on the hero (the week page while they come from the apps, as the hero
+    /// then offers no own entry). Other links change nothing.
+    private func openComplicationLink(_ url: URL, context: WeekContext) {
+        guard let link = ComplicationLink(url: url) else { return }
+        switch link {
+        case .today:
+            path = NavigationPath()
+            page = WatchHomeView.firstPage
+        case .next:
+            path = NavigationPath()
+            page = WatchHomeView.nextPage
+        case .week:
+            path = NavigationPath()
+            page = WatchHomeView.weekPage
+        case .powerHours:
+            if context.workFromApps {
+                path = NavigationPath()
+                page = WatchHomeView.weekPage
+            } else {
+                var route = NavigationPath()
+                route.append(WatchRoute.powerHours)
+                path = route
+                page = WatchHomeView.firstPage
+            }
         }
     }
 
@@ -321,12 +368,6 @@ private struct WatchTodayPage: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                if context.workFromApps {
-                    Text(WatchTodayPage.workFromAppsText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .listRowBackground(Color.clear)
-                }
             }
             if !groups.isEmpty {
                 Section {
@@ -346,6 +387,16 @@ private struct WatchTodayPage: View {
                     }
                 } header: {
                     Text("Zähler")
+                }
+            }
+            // v18: the hint sits at the end of the list – right under the ring the floating "Als Nächstes" button
+            // covered it; here the list's bottom inset scrolls it clear of the bar.
+            if context.workFromApps {
+                Section {
+                    Text(WatchTodayPage.workFromAppsText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .listRowBackground(Color.clear)
                 }
             }
         }
@@ -1011,5 +1062,145 @@ private extension Optional where Wrapped == Mark {
         case .notApplicable?: .gray
         case nil: .secondary
         }
+    }
+}
+
+// MARK: v18 (WP22) CI gallery
+
+/// v18 (WP22) CI "complications": every complication at its face size on the sample snapshot – circular 50×50, corner
+/// 60×60 (its curved text below: only a watch face draws it), rectangular 170×60 and inline as one line. Demo only.
+private struct WatchComplicationGallery: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    WatchGalleryHeader(title: "Rund")
+                    WatchGalleryCircularRow(summary: summary)
+                    WatchGalleryHeader(title: "Ecke")
+                    WatchGalleryCornerRow(summary: summary)
+                    WatchGalleryHeader(title: "Rechteck")
+                    WatchGalleryRectangulars(summary: summary)
+                    WatchGalleryHeader(title: "Zeile")
+                    WatchGalleryInlines(summary: summary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle("Komplikationen")
+        }
+    }
+}
+
+private struct WatchGalleryHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// „Heute“, „Power-Hours“ and „Woche“ as circular complications.
+private struct WatchGalleryCircularRow: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ComplicationView(summary: summary, family: .accessoryCircular)
+                .complicationTile(width: 50, height: 50, corner: 25, padding: 0)
+            PowerHoursComplicationView(summary: summary, family: .accessoryCircular)
+                .complicationTile(width: 50, height: 50, corner: 25, padding: 0)
+            WeekComplicationView(summary: summary, family: .accessoryCircular)
+                .complicationTile(width: 50, height: 50, corner: 25, padding: 0)
+        }
+    }
+}
+
+/// „Heute“ and „Power-Hours“ in a corner, with the curved text the face draws along the edge.
+private struct WatchGalleryCornerRow: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(spacing: 2) {
+                ComplicationView(summary: summary, family: .accessoryCorner)
+                    .complicationTile(width: 60, height: 60, corner: 12, padding: 6)
+                WatchGalleryCaption(text: ComplicationText.corner(summary))
+            }
+            VStack(spacing: 2) {
+                PowerHoursComplicationView(summary: summary, family: .accessoryCorner)
+                    .complicationTile(width: 60, height: 60, corner: 12, padding: 6)
+                WatchGalleryCaption(text: ComplicationText.powerHoursShort(summary))
+            }
+        }
+    }
+}
+
+private struct WatchGalleryCaption: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+            .multilineTextAlignment(.center)
+            .frame(width: 70)
+    }
+}
+
+/// „Heute“, „Als Nächstes“, „Power-Hours“ and „Woche“ as rectangular complications, on the Smart Stack's background.
+private struct WatchGalleryRectangulars: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ComplicationView(summary: summary, family: .accessoryRectangular)
+                .complicationTile(width: 170, height: 60, corner: 10, padding: 6)
+            NextComplicationView(summary: summary, family: .accessoryRectangular)
+                .complicationTile(width: 170, height: 60, corner: 10, padding: 6)
+            PowerHoursComplicationView(summary: summary, family: .accessoryRectangular)
+                .complicationTile(width: 170, height: 60, corner: 10, padding: 6)
+            WeekComplicationView(summary: summary, family: .accessoryRectangular)
+                .complicationTile(width: 170, height: 60, corner: 10, padding: 6)
+        }
+    }
+}
+
+/// „Heute“, „Power-Hours“ and „Woche“ as one line at the top of a face.
+private struct WatchGalleryInlines: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ComplicationView(summary: summary, family: .accessoryInline)
+                .font(.footnote)
+                .lineLimit(1)
+            PowerHoursComplicationView(summary: summary, family: .accessoryInline)
+                .font(.footnote)
+                .lineLimit(1)
+            WeekComplicationView(summary: summary, family: .accessoryInline)
+                .font(.footnote)
+                .lineLimit(1)
+        }
+    }
+}
+
+private extension View {
+    /// The gallery's frame: the face's size with a faint surface and edge, so the complication's bounds show.
+    func complicationTile(width: CGFloat, height: CGFloat, corner: CGFloat, padding: CGFloat) -> some View {
+        self
+            .padding(padding)
+            .frame(width: width, height: height)
+            .background {
+                ComplicationBackground()
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner))
+            .overlay {
+                RoundedRectangle(cornerRadius: corner)
+                    .stroke(Color.white.opacity(0.2), lineWidth: 1)
+            }
     }
 }

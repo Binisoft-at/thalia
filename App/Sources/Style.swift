@@ -661,6 +661,8 @@ extension Color {
     /// Light mode: the icon teal #13707F – white on it 5.75:1 (same colour as `Brand.accent`).
     /// Dark mode: a deeper teal #0C6675 – white on it 6.62:1 (white on the dark `Brand.accent`
     /// #4FB9C7 is only 2.31:1, so that one stays for tints, outlines and text).
+    /// v18 "Kontrast erhöhen" (asset entries "contrast: high"): #0B5F66 in both modes – white on it 7.4:1. The accent
+    /// itself ("AccentColor") then is #0B5F66 light (7.4:1 on white) and #5FD4DC dark (9.7:1 on the dark card).
     static var accentFill: Color { Color("ThaliaAccentFill") }
 }
 
@@ -672,6 +674,8 @@ extension Optional where Wrapped == Mark {
     ///   Nicht erledigt #C62828 – 5.62:1 on white, 4.92:1 on its light tint (opacity 0.1).
     /// Dark mode: the system colours #30D158, #FF9F0A, #FF453A – 8.4, 8.3 and 5.0:1 on the dark card.
     /// v12: also the fill of a chosen mark button, with `.onStatusFill` on it (light 5.2–5.6:1, dark 6.2–10.4:1).
+    /// v18 "Kontrast erhöhen" (asset entries "contrast: high"), ≥ 7:1 on white and on the dark card:
+    ///   light #145C2A, #8A4500, #A01818 (8.1, 7.2, 8.0:1); dark #5BE07F, #FFB340, #FF8A80 (10.1, 9.5, 7.5:1).
     var textColor: Color {
         switch self {
         case .done?: Color("MarkDoneText")
@@ -741,6 +745,13 @@ struct StatusTint: Equatable {
 extension TrackCategory {
     var color: Color { GoalPalette.color(category: key) }
 
+    /// v18: text and symbols in the category's (its goal's) colour – stronger with "Kontrast erhöhen". Read the
+    /// contrast at the call site: `@Environment(\.colorSchemeContrast) private var contrast`, then
+    /// `.foregroundStyle(category.goalInk(contrast: contrast))`. Bars, rings and dots keep `color`.
+    func goalInk(contrast: ColorSchemeContrast) -> Color {
+        GoalPalette.ink(goal: key, highContrast: contrast == .increased)
+    }
+
     /// "Ernährung und Gewicht" → "Ernährung", "Morgenroutine und Fokus" → "Morgenroutine".
     var shortTitle: String {
         let first = title.split(whereSeparator: { $0 == " " || $0 == "&" || $0 == "/" }).first.map(String.init) ?? title
@@ -750,6 +761,11 @@ extension TrackCategory {
 
 extension AnnualGoal {
     var color: Color { GoalPalette.color(goal: key) }
+
+    /// v18: text and symbols in the goal's colour – stronger with "Kontrast erhöhen" (see `TrackCategory.goalInk`).
+    func goalInk(contrast: ColorSchemeContrast) -> Color {
+        GoalPalette.ink(goal: key, highContrast: contrast == .increased)
+    }
 }
 
 // MARK: Screen titles (K1)

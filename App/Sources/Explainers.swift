@@ -2,8 +2,8 @@ import SwiftUI
 import BinisoftKit
 import ThaliaCore
 
-/// In-app explainers, with Bini's own numbers from the handover: how a week is scored, power-hours
-/// vs real hours, what each mark means, and what Thalia calculates versus what stays your call.
+/// In-app explainers, with neutral example numbers: how a week is scored, power-hours vs real hours, what each mark
+/// means, and what Thalia calculates versus what stays your call.
 struct ExplainerView: View {
     let explainer: Explainer
 
@@ -71,15 +71,15 @@ struct ExplainerView: View {
 
     private var powerHours: some View {
         let example = WorkTotals([
-            WorkRecord(id: "s", day: .today(), categoryKey: "3.2", task: "Website", powerHours: 8),
+            WorkRecord(id: "s", day: .today(), categoryKey: "3.2", task: "Projekt A", powerHours: 8),
             WorkRecord(id: "t", day: .today(), categoryKey: "3.3", task: "Nachhilfe", powerHours: 16),
-            WorkRecord(id: "h", day: .today(), categoryKey: "3.4", task: "Handbuch", powerHours: 3),
+            WorkRecord(id: "h", day: .today(), categoryKey: "3.4", task: "Projekt B", powerHours: 3),
             WorkRecord(id: "o", day: .today(), categoryKey: "3.5", task: "Sonstiges", powerHours: 1),
         ])
         return Group {
             Step(number: 1, title: "Eine Power-Hour (PH) = 50 Minuten Fokus",
                  text: "Keine 60-Minuten-Stunde. Pausen zählen nicht.",
-                 example: "8 PH Website + 3 PH Handbuch + 1 PH Sonstiges = 12 PH")
+                 example: "8 PH Projekt A + 3 PH Projekt B + 1 PH Sonstiges = 12 PH")
             Step(number: 2, title: "Nachhilfe zählt genauso",
                  text: "Eine Nachhilfestunde (50 Minuten) ist 1 PH, eine Doppelstunde 2 PH. Abweichungen erfasst du in 0,25-Schritten.",
                  example: "16 PH Nachhilfe")
@@ -101,7 +101,7 @@ struct ExplainerView: View {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: Optional(mark).symbolName)
                         .font(.title2)
-                        .foregroundStyle(Optional(mark).color)
+                        .foregroundStyle(Optional(mark).textColor)
                         .frame(width: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(mark.symbol)  \(mark.label)").font(.headline)
@@ -112,7 +112,7 @@ struct ExplainerView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: Optional<Mark>.none.symbolName)
                     .font(.title2)
-                    .foregroundStyle(Optional<Mark>.none.color)
+                    .foregroundStyle(Optional<Mark>.none.textColor)
                     .frame(width: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("○  leer – nicht erfasst").font(.headline)
@@ -247,7 +247,7 @@ enum FeatureExplainer: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .excused: "Krank & Urlaub"
+        case .excused: "Krank und Urlaub"
         case .pastWeeks: "Vergangene Wochen"
         case .rangePDF: "PDF-Bericht"
         case .goalResults: "Ergebnisse und Wochen ab 8"
@@ -324,7 +324,7 @@ struct FeatureExplainerView: View {
         .inlineNavigationTitle()
     }
 
-    // MARK: Krank & Urlaub
+    // MARK: Krank und Urlaub
 
     private var excused: some View {
         Group {

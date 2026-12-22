@@ -153,7 +153,7 @@ struct HeroCard: View {
                     .minimumScaleFactor(0.5)
                     .thaliaNumber()
                 Text(caption)
-                    .font(.caption2.weight(.semibold))
+                    .font(.badgeLabel)
                     .foregroundStyle(secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -245,10 +245,10 @@ struct HeroCard: View {
     /// v12: a closing that celebrates shows the gradient for 2.3 s, then the calm card again.
     private func glow() {
         guard style == .calm else { return }
-        withAnimation(.easeIn(duration: 0.3)) { glowing = true }
+        withMotion(Animation.easeIn(duration: 0.3)) { glowing = true }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_300_000_000)
-            withAnimation(.easeOut(duration: 0.8)) { glowing = false }
+            withMotion(Animation.easeOut(duration: 0.8)) { glowing = false }
         }
     }
 }
@@ -574,7 +574,7 @@ struct ShareSheet: View {
                     .controlSize(.large)
                     #endif
                     Text("Das Bild zeigt nur Zahlen und – wenn du willst – die Namen deiner Ziele, keine Einträge oder Notizen.")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }

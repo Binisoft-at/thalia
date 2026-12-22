@@ -62,6 +62,7 @@ struct ExpensesContent: View {
     /// v17: the amount and its "€" grow with the text size (34 and 28 pt at the standard size).
     @ScaledMetric(relativeTo: .largeTitle) private var amountSize: CGFloat = 34
     @ScaledMetric(relativeTo: .title) private var euroSize: CGFloat = 28
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Field: Hashable {
         case amount, what
@@ -150,14 +151,7 @@ struct ExpensesContent: View {
         Section {
             // v14 (TASKS-v14 §1.2): Finn's amount of the day once Finn delivers its spending.
             if context.finnDeliversSpending {
-                HStack(alignment: .firstTextBaseline) {
-                    Label("Aus Finn", systemImage: "arrow.left.arrow.right")
-                    Spacer(minLength: 6)
-                    Text(Format.euro(context.finnSpending(on: day)))
-                        .font(.body.weight(.semibold))
-                        .monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
+                FinnAmountRow(amount: Format.euro(context.finnSpending(on: day)))
             }
             if let logged = context.finnLogged(on: day) {
                 Label(GlanceText.finnLine(logged, day: day, today: app.today),
@@ -166,7 +160,7 @@ struct ExpensesContent: View {
             }
         } footer: {
             InfoNote("Ausgaben trägst du in Finn ein.",
-                     detail: "Ausgaben trägst du in Finn ein – Thalia zeigt Finns Beträge je Tag und zählt sie für den Ausgaben-Messwert der Woche. Eigene ältere Ausgaben bleiben und lassen sich mit einem Tipp ändern. Umstellen: Einstellungen → Verbundene Apps → „Werte aus den Apps“.",
+                     detail: "Ausgaben trägst du in Finn ein – Thalia zeigt Finns Beträge je Tag und zählt sie für den Ausgaben-Messwert der Woche. Eigene ältere Ausgaben bleiben und lassen sich weiter ändern. Umstellen: Einstellungen → Verbundene Apps → „Werte aus den Apps“.",
                      symbol: "arrow.left.arrow.right")
         }
     }
@@ -207,7 +201,7 @@ struct ExpensesContent: View {
                 }
                 .thaliaPrimaryAction()
                 .opacity(saveOpacity)
-                .animation(Motion.tap, value: canSave)
+                .animation(reduceMotion ? nil : Motion.tap, value: canSave)
                 .accessibilityHint(saveHint)
                 if editing != nil {
                     Button("Abbrechen", action: cancelEditing)
@@ -505,22 +499,28 @@ private struct ExpenseGoal {
 /// surface. Green while under a limit, orange at it or below a minimum, red above a limit (`ExpenseGoal.color`).
 private struct ExpenseGoalRow: View {
     let goal: ExpenseGoal
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(goal.label)
-                    .font(.eyebrow)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: Space.s)
-                Text(goal.value)
-                    .font(.callout.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(goal.color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .contentTransition(.numericText())
+            if typeSize.isAccessibilitySize {
+                // v18: at the accessibility text sizes the value sits under the label, both in full ("Tageszie…" before).
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    labelText
+                        .fixedSize(horizontal: false, vertical: true)
+                    valueText
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    labelText
+                        .lineLimit(1)
+                    Spacer(minLength: Space.s)
+                    valueText
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
             Capsule()
                 .fill(Color.secondary.opacity(0.15))
@@ -536,9 +536,58 @@ private struct ExpenseGoalRow: View {
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
-        .animation(Motion.tap, value: goal.value)
+        .animation(reduceMotion ? nil : Motion.tap, value: goal.value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(goal.spoken ?? "\(goal.label), \(goal.value)")
+    }
+
+    private var labelText: some View {
+        Text(goal.label)
+            .font(.eyebrow)
+            .foregroundStyle(.secondary)
+    }
+
+    private var valueText: some View {
+        Text(goal.value)
+            .font(.callout.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(goal.color)
+            .contentTransition(.numericText())
+    }
+}
+
+/// v14: "Aus Finn" and Finn's amount of the day – side by side; v18: at the accessibility text sizes the label sits on
+/// its own line above the amount (it wrapped into three lines beside it).
+private struct FinnAmountRow: View {
+    let amount: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    label
+                    value
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    label
+                    Spacer(minLength: 6)
+                    value
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var label: some View {
+        Label("Aus Finn", systemImage: "arrow.left.arrow.right")
+    }
+
+    private var value: some View {
+        Text(amount)
+            .font(.body.weight(.semibold))
+            .monospacedDigit()
     }
 }
 
@@ -549,6 +598,7 @@ private struct ExpenseChart: View {
     let selected: DayKey
     let dayTarget: Double?
     let onSelect: (DayKey) -> Void
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         Chart {
@@ -556,11 +606,21 @@ private struct ExpenseChart: View {
                 BarMark(x: .value("Tag", entry.day.weekday.short), y: .value("€", entry.value))
                     .foregroundStyle(barColor(entry))
                     .cornerRadius(4)
+                    // v18: "Ohne Farbe unterscheiden" – a day over the target also carries a symbol.
+                    .annotation(position: .top, spacing: 2) {
+                        StatusSymbolMark(symbol: "exclamationmark.triangle.fill", color: Color.statusRed,
+                                         isShown: differentiateWithoutColor && isOver(entry))
+                    }
+                    // v18: "Montag" and "35,40 €, über dem Tagesziel" instead of the axis strings.
+                    .accessibilityLabel(Text(entry.day.weekday.name))
+                    .accessibilityValue(Text(spokenValue(entry)))
             }
             if let dayTarget {
                 RuleMark(y: .value("Tagesziel", dayTarget))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(Color.statusOrange)
+                    .accessibilityLabel(Text("Tagesziel"))
+                    .accessibilityValue(Text(Format.euro(dayTarget)))
             }
         }
         .chartXScale(domain: days.map { $0.day.weekday.short })
@@ -592,7 +652,15 @@ private struct ExpenseChart: View {
             }
         }
         .frame(height: 160)
-        .accessibilityHint("Ein Tipp auf einen Balken stellt die Eingabe auf diesen Tag")
+        // v18: the bars stay readable one by one; no gesture hint – the day rows below pick a day as buttons.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Ausgaben der Woche")
+    }
+
+    /// "35,40 €, über dem Tagesziel" · "12 €".
+    private func spokenValue(_ entry: DayAmount) -> String {
+        let amount: String = Format.euro(entry.value)
+        return isOver(entry) ? amount + ", über dem Tagesziel" : amount
     }
 
     private var isEmpty: Bool {
@@ -607,7 +675,7 @@ private struct ExpenseChart: View {
     }
 
     private func barColor(_ entry: DayAmount) -> Color {
-        let base: Color = isOver(entry) ? .red : GoalPalette.color(goal: "8")
+        let base: Color = isOver(entry) ? Color.statusRed : GoalPalette.color(goal: "8")
         return entry.day == selected ? base : base.opacity(0.4)
     }
 
@@ -675,7 +743,7 @@ private struct ExpenseLine: View {
     }
 
     private var titleColor: Color {
-        entry.note.isEmpty ? .orange : .primary
+        entry.note.isEmpty ? Color.statusOrange : Color.primary
     }
 
     var body: some View {
@@ -685,7 +753,7 @@ private struct ExpenseLine: View {
                     Text(title)
                         .foregroundStyle(titleColor)
                     Text(entry.recordedAt.formatted(.thaliaTime))
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
@@ -720,10 +788,10 @@ private struct PurposeRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(purpose.purpose)
-                    .lineLimit(1)
+                    .thaliaLineLimit(1)
                 Spacer(minLength: 6)
                 Text(Format.count(purpose.count, "Ausgabe", "Ausgaben"))
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                 Text(Format.euro(purpose.total))
                     .font(.body.weight(.semibold))

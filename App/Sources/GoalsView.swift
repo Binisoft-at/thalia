@@ -79,6 +79,27 @@ struct GoalsContent: View {
         .task(id: context.measures.isEmpty) { loadFallbackMeasures() }
         // v11 P7.12: the CI screens open a moment after the page is there (an immediate push was lost on the Mac).
         .task { await openLaunchScreenSoon() }
+        // v18 (WP20): a link to a goal (thalia://goal/3) – at once while Ziele shows, a moment after it appeared otherwise.
+        .onChange(of: app.pendingGoalKey) { _, _ in openPendingGoal() }
+        .task { await openPendingGoalSoon() }
+    }
+
+    /// v18 (WP20): the page appeared with a goal link waiting – pushed a moment later (an immediate push was lost on the
+    /// Mac, P7.12).
+    private func openPendingGoalSoon() async {
+        guard app.pendingGoalKey != nil else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled else { return }
+        openPendingGoal()
+    }
+
+    /// v18 (WP20): opens the goal page a link asked for (`AppModel.pendingGoalKey`) with the same navigation as the CI
+    /// screens; a key without a goal this year only shows Ziele. The request is used up either way.
+    private func openPendingGoal() {
+        guard let key = app.pendingGoalKey else { return }
+        app.pendingGoalKey = nil
+        guard context.goals.contains(where: { $0.key == key }) else { return }
+        launchGoal = key
     }
 
     /// v12 (K1): the title's second line – "Woche 5 von 53", with several segments "Woche 5 von 53 · Abschnitt 2".

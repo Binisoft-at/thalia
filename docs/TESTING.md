@@ -7,7 +7,7 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] iPhone: einen Punkt abhaken → am Mac nach ein paar Sekunden sichtbar? (App am Mac im Vordergrund)
 - [ ] Mac: einen Messwert eintragen → am iPhone sichtbar?
 - [ ] Beide gleichzeitig: denselben Punkt auf beiden Geräten unterschiedlich setzen → es gewinnt die zuletzt gemachte Änderung (achten: keine doppelten Einträge).
-- [ ] Einstellungen → iCloud & Daten zeigt „On · synced …“.
+- [ ] Einstellungen → iCloud und Daten zeigt „On · synced …“.
 - Hinweis: Wann iCloud synchronisiert, bestimmen iOS/macOS (meist Sekunden, manchmal länger, schneller wenn die App offen ist). Thalia speichert jede Änderung sofort und hört auf iCloud-Push; schneller erzwingen lässt es sich von der App aus nicht. Tippst du auf beiden Geräten in **denselben** Wert, gewinnt die zuletzt gespeicherte Änderung.
 
 ## Apple Health (nur iPhone)
@@ -334,7 +334,7 @@ Ohne CloudKit-Schemaänderung. Neuere Versionen stehen hier oben, ältere darunt
 
 ## 1.6.1 – Sync (siehe [SYNC.md](SYNC.md))
 
-- [ ] Einstellungen → iCloud & Daten → „Geräte im Abgleich“: iPhone, Mac (und Watch, nachdem ihre App offen war) stehen da, mit aktueller Zeit.
+- [ ] Einstellungen → iCloud und Daten → „Geräte im Abgleich“: iPhone, Mac (und Watch, nachdem ihre App offen war) stehen da, mit aktueller Zeit.
 - [ ] Mac: Hauptfenster schließen (⌘W), nur die Menüleiste bleibt. Am iPhone 3 Punkte abhaken → „☀ … %“ am Mac ändert sich nach dem Abgleich, ohne Thalia anzuklicken.
 - [ ] Tag am Mac abschließen → am iPhone kommt am Abend keine „Tag abschließen“-Erinnerung (iPhone-App einmal geöffnet oder im Hintergrund geweckt).
 - [ ] iPhone: Thalia morgens öffnen, abends wieder öffnen → der Health-Vorschlag (Schritte, Wasser) zeigt den Abendstand.
@@ -346,7 +346,7 @@ Ohne CloudKit-Schemaänderung. Neuere Versionen stehen hier oben, ältere darunt
 
 **Nach dem Update zuerst**
 - [ ] Alle Einträge da: Heute, Woche, Ziele, Rückblick zeigen dieselben Zahlen wie vor dem Update (Indizes, R84).
-- [ ] Sync läuft: Einstellungen → iCloud & Daten zeigt „An · zuletzt vor …“; ein Haken am iPhone erscheint am Mac. Steht dort ein Fehler, App-Protokoll kopieren.
+- [ ] Sync läuft: Einstellungen → iCloud und Daten zeigt „An · zuletzt vor …“; ein Haken am iPhone erscheint am Mac. Steht dort ein Fehler, App-Protokoll kopieren.
 - [ ] Die Tour bietet „Neu in Thalia“ mit 8 Karten an (Tag, Punkte, Power-Hours, Werte, Heute im Blick, Sonntag, Ziele, Überall).
 
 **Mitternacht und Widget (R1, R4, R18)**
@@ -670,7 +670,7 @@ Werte aus anderen Binisoft-Apps – ohne CloudKit-Schemaänderung.
 - [ ] Theo: eine Aufgabe einer zugeordneten Gruppe erledigen → Thalia auf demselben Gerät öffnen → ein Messwert `app:theo:task` der Kategorie zählt sie, der verknüpfte Punkt bekommt ✓ „⇄ Theo · …“. Aufgabe wieder öffnen → Haken weg (ohne eigene Markierung).
 - [ ] Theo von einem anderen Gerät: Aufgabe am Mac erledigen, Theo am iPhone synchronisiert, Thalia am iPhone öffnen → kommt an.
 - [ ] Power-Hours aus Theo: in Heute unter „Power-Hours heute“ ein Block „aus Theo“ in der Kategorie (nur lesen, zählt für das Wochenziel, auch in Fokus unter „Aus anderen Apps“); „Übernehmen“ → ein eigener Block, der abgeleitete verschwindet; „Widerrufen“ im Hinweis bringt den abgeleiteten zurück. Auf zwei Geräten übernommen → nach dem Abgleich nur ein Block.
-- [ ] Power-Hours ohne Kategorie stehen in Heute auf der Seite „Abschluss & Notizen“ unter „Aus anderen Apps · ohne Zuordnung“ und zählen nirgends; „Übernehmen in …“ → Kategorie → eigener Block dort.
+- [ ] Power-Hours ohne Kategorie stehen in Heute auf der Seite „Abschluss und Notizen“ unter „Aus anderen Apps · ohne Zuordnung“ und zählen nirgends; „Übernehmen in …“ → Kategorie → eigener Block dort.
 - [ ] Gruppe ohne Kategorie → „Ohne Zuordnung“ → Kategorie wählen → die Wirkung erscheint, Herkunft „in Thalia“; mit der Wahl in Theo „aus Theo“; „Zuordnung prüfen“, wenn der Kategorie-Titel nicht mehr passt.
 - [ ] George: Workout aus einer Vorlage → `app:george:workout=<id>` zählt es, der verknüpfte Punkt bekommt ✓ „⇄ George · <Vorlage>“; ein eigenes ✗ oder eine geleerte Markierung bleibt (eigenes gewinnt). Ein Watch-Workout kommt, sobald es in Georges iPhone-App ist und Thalia am iPhone offen war.
 - [ ] Nina: Kalorien und Makros erscheinen als Tageswert mit „aus Nina“ unter dem Namen; ein eigener Eintrag für denselben Tag ersetzt ihn („aus Nina“ verschwindet), „Wert leeren“ bringt den Wert aus Nina zurück. Ohne eigenen Eintrag bietet das Kontextmenü kein „Wert leeren“.
@@ -711,7 +711,7 @@ Ziel: Befunde der Prüfung nach 1.9.0 beheben, Sicherungen, Finn mit Kontoständ
 am Mac und auf der Watch. Ohne CloudKit-Schemaänderung.
 
 **Nach dem Update zuerst: alle Geräte auf 1.10.0**
-- [ ] **Zuerst alle Geräte auf 1.10.0** (iPhone, Mac, Watch, ggf. iPad). Vorher prüfen: solange ein Gerät noch 1.9 hat, zeigt Einstellungen → iCloud & Daten → „Geräte im Abgleich“ bei ihm „Thalia 1.9 – bitte dort aktualisieren. Bis dahin werten Mac und Watch abgeschlossene Wochen nicht selbst.“, und der Mac wertet abgeschlossene Wochen nicht selbst. Danach steht bei jedem Gerät die Version („iPhone · 1.10.0“); Einstellungen → Version zeigt 1.10.0.
+- [ ] **Zuerst alle Geräte auf 1.10.0** (iPhone, Mac, Watch, ggf. iPad). Vorher prüfen: solange ein Gerät noch 1.9 hat, zeigt Einstellungen → iCloud und Daten → „Geräte im Abgleich“ bei ihm „Thalia 1.9 – bitte dort aktualisieren. Bis dahin werten Mac und Watch abgeschlossene Wochen nicht selbst.“, und der Mac wertet abgeschlossene Wochen nicht selbst. Danach steht bei jedem Gerät die Version („iPhone · 1.10.0“); Einstellungen → Version zeigt 1.10.0.
 - [ ] Die Tour bietet „Neu in Thalia“ an: in der TestFlight-Version mit drei Karten („Sicherung“, „Genauer gerechnet“, „Health am Mac und auf der Watch“), im App Store mit zwei.
 - [ ] Vor dem Update die Noten der letzten drei abgeschlossenen Wochen notieren (Rückblick). Nach dem ersten Abgleich am iPhone dürfen sie sich einmal leicht ändern (die Regeln aus „Genauer gerechnet“); eingefrorene Wochen bleiben, bis jemand „Neu berechnen“ drückt. Ältere Wochen ändern sich nicht von selbst.
 - [ ] Erinnerungen nach dem ersten Start: die wiederholenden Erinnerungen von 1.9.0 sind weg, statt dessen sind Morgen, Abend und Woche je für die nächsten 7 Tage geplant. Ohne Öffnen von Thalia enden sie nach etwa 7 Tagen (wie die Abende schon in 1.9.0).
@@ -726,7 +726,7 @@ am Mac und auf der Watch. Ohne CloudKit-Schemaänderung.
 - [ ] Mac, Heute: ein Fortschrittspunkt oder Wochenziel auf einem Health-Messwert (z. B. Gewicht) zeigt unter „Heute eintragen“ den geteilten Wert ohne Feld und ohne −/+, mit „Eigenen Wert eintragen…“.
 - [ ] Mac → Ziele → Zielüberprüfung: ein Ergebnis aus einem Health-Messwert zeigt den geteilten Wert (kein „Wert aus Health auf dem iPhone“); „Bericht kopieren“ und am Mac „Prompt kopieren“ (Woche) enthalten die geteilten Werte nicht (Messwerte „nicht erfasst“ wie in 1.9.0); „Bericht kopieren“ im Wochenabschluss zeigt sie wie am iPhone.
 - [ ] Nach dem Übernehmen durch das iPad heißen die geteilten Werte am Mac, auf der Watch und am iPhone „aus Health am iPad“ (bzw. „Health am iPad: … – dort übernehmen“); das Messwert-Fenster zeigt dazu das iPad-Symbol.
-- [ ] Die Datenschutz-Texte zeigen die TestFlight-Fassung: Einstellungen → iCloud & Daten → „Wo deine Daten liegen“ („Bleibt auf dem Gerät – außer beim Teilen (TestFlight)“), Einstellungen → Apple Health, Messwert → Apple Health („Übernehmen“), Messwert-Editor → Quelle Apple Health. Am Mac ist „Wo deine Daten liegen“ offen, am iPhone wird eingeschaltet → nach dem Abgleich zeigt der Mac die neue Fassung, ohne den Bildschirm neu zu öffnen; ausschalten → die alte kommt zurück.
+- [ ] Die Datenschutz-Texte zeigen die TestFlight-Fassung: Einstellungen → iCloud und Daten → „Wo deine Daten liegen“ („Bleibt auf dem Gerät – außer beim Teilen (TestFlight)“), Einstellungen → Apple Health, Messwert → Apple Health („Übernehmen“), Messwert-Editor → Quelle Apple Health. Am Mac ist „Wo deine Daten liegen“ offen, am iPhone wird eingeschaltet → nach dem Abgleich zeigt der Mac die neue Fassung, ohne den Bildschirm neu zu öffnen; ausschalten → die alte kommt zurück.
 - [ ] iPhone im Flugmodus starten → nichts wird gelöscht, die geteilten Werte bleiben.
 - [ ] Am iPad einschalten, während das iPhone teilt → Rückfrage „Teilen läuft schon auf einem anderen Gerät (iPhone, zuletzt …). Hier übernehmen?“ → „Übernehmen“ → nach dem Abgleich ist der Schalter am iPhone aus, Fuß „Teilen wurde auf einem anderen Gerät beendet oder übernommen.“ – auch wenn Thalia am iPhone vorne blieb.
 - [ ] Schalter aus → der Mac zeigt wieder „Wert aus Health auf dem iPhone“; das App-Protokoll meldet „Health sharing off: n shared day(s) deleted“.
@@ -835,10 +835,10 @@ am Mac und auf der Watch. Ohne CloudKit-Schemaänderung.
 - [ ] Eine verpasste Wochenquote mit leerem Sonntag senkt die Note (vorher konnte ein leerer letzter Tag sie auf 10 heben).
 
 **Einstellungen, iCloud und Übung**
-- [ ] Einstellungen → iCloud & Daten: „Gesendet: vor … · Empfangen: vor …“; 20 Minuten Flugmodus mit einer Änderung → orange „Letzte Änderung noch nicht an iCloud gesendet“.
+- [ ] Einstellungen → iCloud und Daten: „Gesendet: vor … · Empfangen: vor …“; 20 Minuten Flugmodus mit einer Änderung → orange „Letzte Änderung noch nicht an iCloud gesendet“.
 - [ ] „Geräte im Abgleich“: Version je Gerät; Geräte, die 60 Tage nicht gesehen wurden, unter „Früher“ mit „Entfernen“ → „Widerrufen“.
 - [ ] Debug-Startoptionen `-FakeSyncProblem local`, `memory` und `quota` zeigen je ihre Zeile (iPhone über dem Inhalt, Mac unten in der Seitenleiste und im Menüleisten-Fenster); `memory` ist rot und bleibt, die anderen lassen sich bis zum nächsten Start ausblenden. Tippen öffnet die Einstellungen.
-- [ ] Ein Speicherfehler zeigt höchstens alle 10 Minuten „Konnte nicht speichern – Details unter Einstellungen → iCloud & Daten“ und dort „Letzter Speicherfehler: …“.
+- [ ] Ein Speicherfehler zeigt höchstens alle 10 Minuten „Konnte nicht speichern – Details unter Einstellungen → iCloud und Daten“ und dort „Letzter Speicherfehler: …“.
 - [ ] Während der Tour ist ⇧⌘I grau; Mehr → Import (und Nachtragen, PDF, Papierkorb, Einstellungen) gibt es in der Übung nicht bzw. zeigt „In der Übung nicht verfügbar – nach der Tour mit deinen eigenen Daten.“
 - [ ] Einstellungen → Jahresziele: Beginn, Ende und Zielüberprüfung speichert erst „Zieljahr sichern“; das Motto erst mit ↩ oder beim Verlassen. Neuer Beginn, während Ergebnisse dem alten gehören → „Beginn des Zieljahrs ändern?“ → „Neues Zieljahr beginnen“ → der Hinweis „Neues Zieljahr ab …“ hat „Widerrufen“ und bringt den alten Beginn samt Ergebnissen zurück.
 - [ ] Mac-Einstellungen: der Text zu Kartenzahlungen nennt den Weg am iPhone (Kurzbefehle → Automation → Transaktion).

@@ -53,12 +53,58 @@ enum ReminderScheduler {
     /// on), so evening, morning and the weekly review say how much is still open (set by `AppModel`).
     @MainActor static var dayCounts: ((DayKey) -> [DayKey: ReminderDayCount])?
 
-    /// The "In 30 Min." action on the evening reminder.
+    /// v18 (WP20): the buttons on the reminders. "Tag abschließen" on the evening one (next to "In 30 Min."), "Gestern
+    /// nachtragen" on a morning while yesterday has something open, "Woche abschließen" on the weekly review – each opens
+    /// Thalia at that place (`NotificationRouter`).
+    static let closeDayActionID = "thalia.closeDay"
+    static let morningCategoryID = "thalia.morning"
+    static let catchUpActionID = "thalia.morning.catchup"
+    static let weeklyCategoryID = "thalia.weekly"
+    static let closeWeekActionID = "thalia.weekly.close"
+    /// v18 (WP20): the notification groups – morning and evening together, the weekly review apart.
+    static let dayThreadID = "thalia.day"
+    static let weekThreadID = "thalia.week"
+    /// v18 (WP20): the evening's snoozed copy keeps its place in the summary (`relevanceScore`).
+    static let eveningRelevance: Double = 0.9
+
+    /// The actions: "Tag abschließen" and "In 30 Min." on the evening reminder (R80), v18 (WP20) "Gestern nachtragen" on
+    /// the morning and "Woche abschließen" on the weekly review.
     static func registerCategories() {
-        let snooze = UNNotificationAction(identifier: ReminderSettings.snoozeActionID, title: "In 30 Min.", options: [])
-        let evening = UNNotificationCategory(identifier: ReminderSettings.eveningCategoryID, actions: [snooze],
+        let closeDay = UNNotificationAction(identifier: closeDayActionID, title: "Tag abschließen", options: [.foreground],
+                                            icon: UNNotificationActionIcon(systemImageName: "moon"))
+        let snooze = UNNotificationAction(identifier: ReminderSettings.snoozeActionID, title: "In 30 Min.", options: [],
+                                          icon: UNNotificationActionIcon(systemImageName: "clock"))
+        let evening = UNNotificationCategory(identifier: ReminderSettings.eveningCategoryID, actions: [closeDay, snooze],
                                              intentIdentifiers: [], options: [])
-        UNUserNotificationCenter.current().setNotificationCategories([evening])
+        let catchUp = UNNotificationAction(identifier: catchUpActionID, title: "Gestern nachtragen", options: [.foreground],
+                                           icon: UNNotificationActionIcon(systemImageName: "clock.arrow.circlepath"))
+        let morning = UNNotificationCategory(identifier: morningCategoryID, actions: [catchUp],
+                                             intentIdentifiers: [], options: [])
+        let closeWeek = UNNotificationAction(identifier: closeWeekActionID, title: "Woche abschließen", options: [.foreground],
+                                             icon: UNNotificationActionIcon(systemImageName: "calendar.badge.checkmark"))
+        let weekly = UNNotificationCategory(identifier: weeklyCategoryID, actions: [closeWeek],
+                                            intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([evening, morning, weekly])
+    }
+
+    /// v18 (WP20): which of the three reminders a request is.
+    private enum Kind {
+        case morning, evening, weekly
+    }
+
+    /// v18 (WP20): the action category of a request – the evening's always; the morning's only while yesterday has
+    /// something open ("Gestern nachtragen"); the weekly review's only for "Wochenabschluss" (not "Nächste Woche planen").
+    private static func category(_ kind: Kind, request: ReminderSettings.DatedRequest,
+                                 counts: [DayKey: ReminderDayCount]) -> String {
+        switch kind {
+        case .evening:
+            return ReminderSettings.eveningCategoryID
+        case .morning:
+            let open: Int = counts[request.day.adding(days: -1)]?.open ?? 0
+            return open > 0 ? morningCategoryID : ""
+        case .weekly:
+            return request.destination.hasPrefix("close-week") ? weeklyCategoryID : ""
+        }
     }
 
     /// Replaces the planned reminders. Asks for permission only with `authorize` (after the tour,
@@ -81,8 +127,8 @@ enum ReminderScheduler {
     /// The run `apply` waits for before it starts its own.
     @MainActor private static var running: Task<String, Never>?
 
-    /// v18: what the last run planned – "id|fire date|title|body" per request. A run that would plan the same again (and
-    /// finds those requests still pending) changes nothing.
+    /// v18: what the last run planned – "id|fire date|title|body|category" per request. A run that would plan the same
+    /// again (and finds those requests still pending) changes nothing.
     @MainActor static var lastPlanned: [String] = []
 
     /// Thalia's pending reminders – also the repeating ones of earlier versions; a snoozed evening stays.
@@ -139,10 +185,16 @@ enum ReminderScheduler {
             return "Keine Erinnerungen geplant."
         }
         let now = Date()
-        // v18: the same plan as last time, still pending – nothing is removed or added again.
+        // v18 (WP20): which reminder each request is – for its actions, group and place in the summary.
+        var kinds: [String: Kind] = [:]
+        for request in weeklies { kinds[request.id] = .weekly }
+        for request in mornings { kinds[request.id] = .morning }
+        for request in evenings { kinds[request.id] = .evening }
+        // v18: the same plan as last time, still pending – nothing is removed or added again. v18 (WP20): with the actions.
         let upcoming: [ReminderSettings.DatedRequest] = dated.filter { fireDate(of: $0) > now }
         let plan: [String] = upcoming.map { request in
-            "\(request.id)|\(Int(fireDate(of: request).timeIntervalSince1970))|\(request.title)|\(request.body)"
+            let actions: String = category(kinds[request.id] ?? .weekly, request: request, counts: counts)
+            return "\(request.id)|\(Int(fireDate(of: request).timeIntervalSince1970))|\(request.title)|\(request.body)|\(actions)"
         }
         // Every pending reminder of Thalia goes first – also the repeating ones of earlier versions.
         let old: [String] = await pendingThaliaIDs(center)
@@ -153,17 +205,32 @@ enum ReminderScheduler {
         lastPlanned = []
         registerCategories()
         var planned = 0
-        let eveningIDs = Set(evenings.map(\.id))
         for request in dated {
             let fires: Date = fireDate(of: request)
             guard fires > now else { continue }
+            let kind: Kind = kinds[request.id] ?? .weekly
             let content = UNMutableNotificationContent()
             content.title = request.title
             content.body = request.body
             content.sound = .default
-            // Only the evening review has "In 30 Min." (R80).
-            if eveningIDs.contains(request.id) { content.categoryIdentifier = ReminderSettings.eveningCategoryID }
-            content.userInfo = ["destination": request.destination]
+            // Only the evening review has "In 30 Min." (R80). v18 (WP20): the actions of each reminder.
+            let actions: String = category(kind, request: request, counts: counts)
+            if !actions.isEmpty { content.categoryIdentifier = actions }
+            var info: [AnyHashable: Any] = ["destination": request.destination]
+            switch kind {
+            case .evening:
+                content.threadIdentifier = dayThreadID
+                content.relevanceScore = eveningRelevance
+            case .morning:
+                content.threadIdentifier = dayThreadID
+                content.relevanceScore = 0.7
+                // "Gestern nachtragen": the closing of the day before this morning (route "catch-up").
+                info["catchUp"] = "catch-up:" + request.day.adding(days: -1).string
+            case .weekly:
+                content.threadIdentifier = weekThreadID
+                content.relevanceScore = 0.4
+            }
+            content.userInfo = info
             var components = Calendar.current.dateComponents([.year, .month, .day], from: request.day.startDate())
             components.hour = request.hour
             components.minute = request.minute
@@ -212,6 +279,21 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     /// Set by `ThaliaApp`; receives "today", "close-day:2026-11-16", "close-week", "week" …
     var route: (@MainActor (String) -> Void)?
 
+    /// v18 (WP20): where a reminder's button leads – "Tag abschließen" to the evening's day, "Gestern nachtragen" to the
+    /// closing of yesterday, "Woche abschließen" to the week's closing; a tap on the reminder itself to its `destination`.
+    static func target(action: String, destination: String, catchUp: String?) -> String {
+        switch action {
+        case ReminderScheduler.closeDayActionID:
+            return destination.hasPrefix("close-day") ? destination : "close-day"
+        case ReminderScheduler.catchUpActionID:
+            return catchUp ?? "catch-up"
+        case ReminderScheduler.closeWeekActionID:
+            return destination.hasPrefix("close-week") ? destination : "close-week"
+        default:
+            return destination
+        }
+    }
+
     // The completion-handler variants on purpose: with the `async` ones the system's completion
     // ran off the main thread, and tapping a reminder crashed the iPhone app (1.5.0). Everything
     // here hands over to the main queue and calls the completion handler there.
@@ -228,6 +310,9 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
             content.sound = .default
             content.categoryIdentifier = ReminderSettings.eveningCategoryID
             content.userInfo = ["destination": destination]
+            // v18 (WP20): in the day's group, high in the summary – like the evening reminder.
+            content.threadIdentifier = ReminderScheduler.dayThreadID
+            content.relevanceScore = ReminderScheduler.eveningRelevance
             let base = request.identifier.hasSuffix(ReminderScheduler.snoozeSuffix)
                 ? String(request.identifier.dropLast(ReminderScheduler.snoozeSuffix.count)) : request.identifier
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(ReminderSettings.snoozeMinutes * 60), repeats: false)
@@ -243,9 +328,11 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
             DispatchQueue.main.async(execute: completionHandler)
             return
         }
+        let target: String = NotificationRouter.target(action: response.actionIdentifier, destination: destination,
+                                                       catchUp: request.content.userInfo["catchUp"] as? String)
         let route = self.route
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { route?(destination) }
+            MainActor.assumeIsolated { route?(target) }
             completionHandler()
         }
     }

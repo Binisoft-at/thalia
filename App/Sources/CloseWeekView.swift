@@ -277,12 +277,12 @@ struct CloseWeekForm: View {
         case "close-week-feedback":
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
-            withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+            withMotion(Motion.page) { proxy.scrollTo(CloseWeekForm.feedbackAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
         case "close-week-days":
             // v15: the running week scrolled to "Tage nachtragen".
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
-            withAnimation(Motion.page) { proxy.scrollTo(CloseWeekForm.catchUpAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+            withMotion(Motion.page) { proxy.scrollTo(CloseWeekForm.catchUpAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
         case "catch-up-day":
             // v15: the first day with something open, pushed.
             try? await Task.sleep(for: .seconds(1))
@@ -415,11 +415,11 @@ struct CloseWeekForm: View {
                 // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
                 HStack(spacing: 8) {
                     Label("Am anderen Gerät geändert", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.caption.weight(.semibold))
+                        .font(.thaliaCaption.weight(.semibold))
                         .foregroundStyle(Color.statusOrange)
                     Spacer(minLength: 6)
                     Button("Übernehmen") { takeOver(question.id, text: other) }
-                        .font(.caption.weight(.semibold))
+                        .font(.thaliaCaption.weight(.semibold))
                         .buttonStyle(.borderless)
                 }
             }
@@ -530,7 +530,7 @@ struct CloseWeekForm: View {
 
     private func markOpenWeekly(_ entry: OpenWeeklyEntry) {
         openMarks += 1
-        withAnimation(Motion.tap) { app.markOpenWeeklyItem(entry.record, week: context) }
+        withMotion(Motion.tap) { app.markOpenWeeklyItem(entry.record, week: context) }
     }
 
     /// Kv11: "✓ für So" and „Notiz…“ – the note of today in a running week, else of the day a ✓ would go to.
@@ -626,7 +626,7 @@ struct CloseWeekForm: View {
             SectionHeader("Nächste Woche · \(next.label)")
         } footer: {
             InfoNote("Prompt kopieren und ChatGPT öffnen, dann die Antwort einsetzen.",
-                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. Ein Tipp kopiert ihn und öffnet ChatGPT: einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Einsetzen“ tippen – die Vorschau zeigt, was importiert wird.")
+                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. „Prompt kopieren und ChatGPT öffnen“ kopiert ihn und öffnet ChatGPT: einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Antwort einsetzen“ wählen – die Vorschau zeigt, was importiert wird.")
         }
     }
 
@@ -691,10 +691,10 @@ struct CloseWeekForm: View {
         saveAnswers()
         // v13: a good week celebrates in the hero (with its haptic); every other closing gets one here.
         let celebratesNow: Bool = (context.score.overall ?? 0) >= 8
-        withAnimation(.snappy) { app.closeWeek(week) }
+        withMotion(Animation.snappy) { app.closeWeek(week) }
         justClosed = true
         if !celebratesNow { quietCloses += 1 }
-        withAnimation(.snappy) { proxy.scrollTo("hero", anchor: .top) }
+        withMotion(Animation.snappy) { proxy.scrollTo("hero", anchor: .top) }
     }
 
     private func finish() {
@@ -852,7 +852,7 @@ struct WeekSummarySections: View {
         return HStack(spacing: Space.m) {
             GoalScoreRing(key: goal.key, score: score)
             Text(goal.title)
-                .lineLimit(1)
+                .thaliaLineLimit(1)
             Spacer(minLength: Space.s)
             Text(Format.score(score, outOf: false))
                 .font(.metricInline)
@@ -924,7 +924,7 @@ struct WeekSummarySections: View {
     @ViewBuilder
     private func missedRow(_ entry: MissedMark) -> some View {
         let line: Text = Text("\(entry.day.weekday.short) · \(entry.item.categoryKey) \(entry.item.title)")
-            .font(.caption)
+            .font(.rowMeta)
         if let onNote {
             line
                 .contextMenu {

@@ -18,6 +18,8 @@ struct RootView: View {
         navigation
             .modifier(AppChrome(app: app, health: health))
             .modifier(TourPresenter(app: app, health: health))
+            // v18 (WP20, Mac): thalia://settings opens the settings window.
+            .modifier(SettingsWindowOpener(app: app))
             .onOpenURL { url in app.open(url) }
             .onReceive(NotificationCenter.default.publisher(for: .thaliaRoute)) { note in
                 if let destination = note.object as? String { app.route(destination) }
@@ -34,6 +36,10 @@ struct RootView: View {
                     app.publishWidgetNow()
                     // v16 (TASKS-v16 §5): the reminders carry the open points as they stand when Thalia goes away.
                     app.scheduleReminders()
+                    #if os(iOS)
+                    // v18 (WP20): iOS may wake Thalia in the background to read the connected apps' files.
+                    if !app.launch.isDemo { BackgroundRefresh.schedule() }
+                    #endif
                 case .inactive:
                     // v18: no widget write here – Control Center or the app switcher passing by builds no week; leaving
                     // the app (.background) writes.
@@ -63,6 +69,38 @@ struct RootView: View {
         PhoneRoot()
         #endif
     }
+}
+
+/// v18 (WP20): on the Mac a link to the settings (thalia://settings, `AppModel.openSettings`) opens the settings window –
+/// at once, or when the main window appears (the link opened it). iPhone and iPad show Einstellungen as a sheet instead.
+private struct SettingsWindowOpener: ViewModifier {
+    let app: AppModel
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+            .onChange(of: app.settingsWindowRequested) { _, requested in
+                if requested { open() }
+            }
+            .onAppear {
+                if app.settingsWindowRequested { open() }
+            }
+        #else
+        content
+        #endif
+    }
+
+    #if os(macOS)
+    private func open() {
+        app.settingsWindowRequested = false
+        openSettings()
+        NSApp.activate()
+    }
+    #endif
 }
 
 #if os(iOS)
@@ -174,7 +212,7 @@ private struct TodayAccessory: View {
             .buttonStyle(.thaliaPress(scale: 0.9))
             // v11 P5.6: says what the button does on a closed day.
             .accessibilityLabel(context.isClosed(day) ? "Tagesabschluss ansehen" : "Tag abschließen")
-            captureButton
+            captureButton(context)
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
@@ -190,14 +228,15 @@ private struct TodayAccessory: View {
                 compactNoPlanButton(day: day)
             }
             Spacer(minLength: 4)
-            captureButton
+            captureButton(context)
         }
         .padding(.leading, 12)
         .padding(.trailing, 6)
     }
 
-    /// "+" opens "Erfassen" – in both forms.
-    private var captureButton: some View {
+    /// "+" opens "Erfassen" – in both forms. v18 (WP20): a long press goes straight to one sheet for the day shown –
+    /// Power-Hours (not while they come from Theo), Ausgabe (not while Finn records the spending), Messwert, Notiz.
+    private func captureButton(_ context: WeekContext) -> some View {
         Button {
             app.sheet = .create
         } label: {
@@ -208,6 +247,9 @@ private struct TodayAccessory: View {
                 .background(Color.accentFill, in: .circle)
         }
         .buttonStyle(.thaliaPress(scale: 0.9))
+        .contextMenu {
+            CaptureShortcutMenu(workFromApps: context.workFromApps, spendingInFinn: context.spendingInFinn)
+        }
         .accessibilityLabel("Erfassen")
     }
 
@@ -355,6 +397,32 @@ private struct TodayAccessory: View {
         return parts.joined(separator: " · ")
     }
 }
+
+/// v18 (WP20): the long-press menu of the accessory's "+" – the day shown (`captureDay`).
+private struct CaptureShortcutMenu: View {
+    let workFromApps: Bool
+    let spendingInFinn: Bool
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if !workFromApps {
+            Button("Power-Hours…", systemImage: "bolt.fill") {
+                app.sheet = .work(WorkDraft(day: app.captureDay))
+            }
+        }
+        if !spendingInFinn {
+            Button("Ausgabe…", systemImage: "eurosign.circle.fill") {
+                app.sheet = .expenses(app.captureDay)
+            }
+        }
+        Button("Messwert…", systemImage: "ruler.fill") {
+            app.sheet = .measure(code: "", day: app.captureDay)
+        }
+        Button("Notiz…", systemImage: "note.text") {
+            app.sheet = .note(nil, app.captureDay)
+        }
+    }
+}
 #endif
 
 #if os(macOS)
@@ -489,7 +557,7 @@ private struct BackupExporter: View {
 #endif
 
 /// v11 P4.18: one calm line for a lasting sync problem – the store couldn't be opened (red, stays), iCloud off, no
-/// iCloud account, iCloud full (orange, closed until the next launch). A tap opens Einstellungen (iCloud & Daten).
+/// iCloud account, iCloud full (orange, closed until the next launch). A tap opens Einstellungen (iCloud und Daten).
 /// Nothing in the demo, on the practice page or for short network errors (`AppModel.syncProblem`).
 struct SyncProblemBar: View {
     var compact = false
@@ -513,7 +581,7 @@ struct SyncProblemBar: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Öffnet Einstellungen – iCloud & Daten")
+                .accessibilityHint("Öffnet Einstellungen – iCloud und Daten")
                 if !problem.isCritical {
                     Button {
                         app.syncProblemDismissed = true

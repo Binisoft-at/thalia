@@ -88,12 +88,18 @@ struct ThaliaApp: App {
         }
         .menuBarExtraStyle(.window)
         #else
+        let model: AppModel = app
         WindowGroup(id: "main") {
             mainContent
         }
         .defaultSize(width: 1180, height: 820)
         .commands {
             ThaliaCommands(app: app)
+        }
+        // v18 (WP20): iOS wakes Thalia now and then in the background (`BackgroundRefresh`): the connected apps' files
+        // into the synced inbox, widget and reminders fresh.
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
+            await BackgroundRefresh.run(model: model)
         }
         #endif
     }

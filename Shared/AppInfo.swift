@@ -12,7 +12,7 @@ enum AppInfo {
     static let urlScheme = "thalia"
 }
 
-/// The kind of device in "Geräte im Abgleich" (Settings → iCloud & Daten).
+/// The kind of device in "Geräte im Abgleich" (Settings → iCloud und Daten).
 enum SyncDeviceKind {
     @MainActor
     static var current: String {

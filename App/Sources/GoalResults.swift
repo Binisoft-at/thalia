@@ -518,7 +518,7 @@ struct GoalResultRow: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(title)
                     .font(.cardTitle)
-                    .lineLimit(2)
+                    .thaliaLineLimit(2)
                 Spacer(minLength: Space.s)
                 ResultStatusTag(status: progress.status, isLimit: progress.isLimit)
             }
@@ -1061,7 +1061,7 @@ struct GoalEntrySheet: View {
                 }
                 if let result {
                     Text(context.progress(result).text)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             } header: {
@@ -1529,8 +1529,8 @@ struct ResultEditor: View {
             }
             if targetIncomplete {
                 Label("Bitte einen Wert für das Ziel eintragen.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.statusOrange)
             }
         } header: {
             Text("Ziel")
@@ -1559,7 +1559,7 @@ struct ResultEditor: View {
             case .list:
                 TextField("Art (z. B. Buch)", text: $listKind)
                 Text("Zählt alle fertigen Einträge dieser Art der Leseliste – dazu jeden, der ausdrücklich für dieses Ergebnis zählt (z. B. ein Hörbuch).")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             case .measure:
                 measurePicker
@@ -1568,7 +1568,7 @@ struct ResultEditor: View {
             case .other:
                 LabeledContent("Quelle", value: result?.source ?? "")
                 Text("Diese Quelle kommt aus einer neueren Version von Thalia und bleibt unverändert.")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             case .entries:
                 EmptyView()
@@ -1594,7 +1594,7 @@ struct ResultEditor: View {
                 }
             }
             Text(kind == .count ? "Zählt die Tageswerte über das Zieljahr (oder den Abschnitt)." : "Der letzte Tageswert zählt.")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         }
     }
@@ -1608,7 +1608,7 @@ struct ResultEditor: View {
                 TextField("Konto (id aus der App)", text: $appRef)
             }
             Text("Noch keine verbundene App gesehen. Werte erscheinen, sobald Thalia die Daten auf diesem Gerät gelesen hat.")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         } else {
             Picker("App", selection: $appSourceID) {
@@ -1626,7 +1626,7 @@ struct ResultEditor: View {
             refPicker
             if let source = appSource {
                 Text(source.label(refs: sourceInfo?.refs ?? []))
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         }
@@ -1662,7 +1662,7 @@ struct ResultEditor: View {
         } else if requiresRef {
             TextField("Konto (id aus der App)", text: $appRef)
             Text("Noch kein Konto aus dieser App gesehen – in der App die Kontostände für Thalia einschalten.")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         }
     }

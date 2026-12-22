@@ -220,6 +220,10 @@ final class AppModel {
     var tourModel: AppModel?
     /// A CSV opened from Files / "Open in" – the import sheet picks it up.
     var pendingImport: URL?
+    /// v18 (WP20): a goal page asked for by a link (thalia://goal/3) – Ziele opens it and sets this back to nil.
+    var pendingGoalKey: String?
+    /// v18 (WP20, Mac): a link asked for the settings window (thalia://settings) – RootView opens it and sets this back.
+    var settingsWindowRequested = false
     /// Today's date; follows the system day (midnight, time zone change, back in the app) (R1).
     var today: DayKey = .today()
     /// Today's pages in order, set by the Today pager; ⌥⌘↓ / ⌥⌘↑ move through them (R35).
@@ -769,7 +773,7 @@ final class AppModel {
         #endif
     }
 
-    /// A CloudKit export or import ended (P4.13): the times for Einstellungen → iCloud & Daten; after an
+    /// A CloudKit export or import ended (P4.13): the times for Einstellungen → iCloud und Daten; after an
     /// import `afterSync` follows as before. P4.11: the evening reminders of days closed elsewhere go at once
     /// (`afterSync` repeats it with the merged data), and the iPhone gets background time for `afterSync`.
     /// P4.18: a full iCloud storage is noted until the next successful export.
@@ -807,14 +811,14 @@ final class AppModel {
         return false
     }
 
-    /// v11 P2.9: a save failed – the line in Einstellungen → iCloud & Daten, and a toast at most every 10 minutes.
+    /// v11 P2.9: a save failed – the line in Einstellungen → iCloud und Daten, and a toast at most every 10 minutes.
     private func saveFailed(_ message: String) {
         let now = Date()
         lastSaveError = SaveFailure(date: now, message: message)
         guard !isSandbox else { return }
         if let last = lastSaveErrorToast, now.timeIntervalSince(last) < AppModel.saveErrorToastInterval { return }
         lastSaveErrorToast = now
-        toasts.show("Konnte nicht speichern – Details unter Einstellungen → iCloud & Daten", symbol: "exclamationmark.triangle.fill")
+        toasts.show("Konnte nicht speichern – Details unter Einstellungen → iCloud und Daten", symbol: "exclamationmark.triangle.fill")
     }
 
     /// What one save changed, read from `ModelContext.didSave` on the posting thread (P4.13): the entities, and
@@ -884,18 +888,7 @@ final class AppModel {
     /// A new day: the selected day and week move along when they were "today" (a day picked on
     /// purpose stays), Today picks its start page anew, the widget gets the new day.
     func refreshToday() {
-        let now = DayKey.today()
-        if now != today {
-            let previous = today
-            if selectedDay == previous {
-                selectedDay = now
-                todayPage = nil
-            }
-            if selectedWeek == previous.week { selectedWeek = now.week }
-            today = now
-            widgetPublisher?.publishNow()
-            AppLog.info("New day", category: "app")
-        }
+        followSystemDay()
         activationTick += 1
         updateMenuBarTitle()
         // v11 P4.15: "Geräte im Abgleich" – also a Mac used only through the menu bar notes itself (every time
@@ -903,6 +896,30 @@ final class AppModel {
         recordDeviceSeen()
         // HEALTHSHARE: every activation and the new day – the daily clean-up and the writer (§1.4.5, §1.4.6).
         if !isSandbox, !launch.isDemo { healthShare.activate(store: store, today: today) }
+    }
+
+    /// The day part of `refreshToday`: on a new day the selected day and week move along when they were "today", Today
+    /// picks its start page anew, the widget gets the new day. v18 (WP20): also the background refresh's first step – without
+    /// what belongs to opening Thalia (Health values, "Geräte im Abgleich").
+    func followSystemDay() {
+        let now = DayKey.today()
+        guard now != today else { return }
+        let previous = today
+        if selectedDay == previous {
+            selectedDay = now
+            todayPage = nil
+        }
+        if selectedWeek == previous.week { selectedWeek = now.week }
+        today = now
+        widgetPublisher?.publishNow()
+        AppLog.info("New day", category: "app")
+    }
+
+    /// v18 (WP20): this device saved a change for iCloud at or after `date` (`noteSaved`) – the background refresh then
+    /// waits a little for the export, so the other devices get it.
+    func hasSyncedChange(since date: Date) -> Bool {
+        guard let change = lastSyncedChange else { return false }
+        return change >= date
     }
 
     /// Back to today: Today tab / sidebar, today's day and week (R7).
@@ -1628,10 +1645,13 @@ final class AppModel {
 
     // MARK: Opening things
 
-    /// A CSV opened from Files or another app, or a deep link (thalia://close-day …).
+    /// A CSV opened from Files or another app, or a deep link (thalia://close-day …). v18 (WP20): links with an argument
+    /// (thalia://day/2026-12-21, thalia://week/2026-W52, thalia://goal/3, thalia://capture/note …) through `ThaliaRoute`;
+    /// a link it can't read goes by its name as before.
     func open(_ url: URL) {
-        if url.scheme == AppInfo.urlScheme {
-            route(url.host() ?? url.lastPathComponent)
+        if (url.scheme ?? "").lowercased() == AppInfo.urlScheme {
+            let link: ThaliaRoute = ThaliaRoute(url: url) ?? .legacy(url.host() ?? url.lastPathComponent)
+            route(link.destination)
             return
         }
         AppLog.info("Opened \(url.lastPathComponent)", category: "import")
@@ -1655,14 +1675,19 @@ final class AppModel {
         var opensSheet: Bool = !AppModel.routesWithoutSheet.contains(name)
         #if os(macOS)
         if name == "glance", fitsGlanceInspector { opensSheet = false }
+        // v18 (WP20): the Mac's settings are a window of their own – an open sheet with input stays as it is.
+        if name == "settings" { opensSheet = false }
         #endif
         if opensSheet, blocksSheetCommands {
             toasts.show("Erst sichern oder verwerfen – dann öffnet Thalia das Ziel.", symbol: "square.and.pencil")
             return
         }
         switch name {
-        case "close-day":
-            let day: DayKey = argument.flatMap { DayKey($0) } ?? dayToClose()
+        case "close-day", "catch-up":
+            // v18 (WP20): "catch-up[:<day>]" – "Gestern nachtragen" on the morning reminder, like Erfassen's „Gestern
+            // nachtragen“ (`CaptureNow`): the closing of yesterday, to fill in what is still open.
+            let fallback: DayKey = name == "catch-up" ? today.adding(days: -1) : dayToClose()
+            let day: DayKey = argument.flatMap { DayKey($0) } ?? fallback
             tab = .today
             sidebar = .today
             selectedDay = day
@@ -1677,34 +1702,36 @@ final class AppModel {
         case "week":
             tab = .week
             sidebar = .week
-            selectedWeek = today.week
+            // v18 (WP20): "week:2026-W52" (thalia://week/2026-W52) shows that week.
+            selectedWeek = argument.flatMap { WeekKey($0) } ?? today.week
         case "goals":
             tab = .goals
             sidebar = .goals
+        case "day":
+            // v18 (WP20): "day:2026-12-21" (thalia://day/…) – Heute on that day.
+            showDay(argument.flatMap { DayKey($0) } ?? today)
+        case "goal":
+            // v18 (WP20): "goal:3" (thalia://goal/3) – Ziele opens the goal's page (`GoalsContent`).
+            closeSheetForPage()
+            tab = .goals
+            sidebar = .goals
+            pendingGoalKey = argument
+        case "capture":
+            // v18 (WP20): thalia://capture/expense|note|measure|work.
+            openCapture(argument ?? "")
+        case "settings":
+            // v18 (WP20): thalia://settings, thalia://settings/widgets.
+            openSettings(page: argument)
         case "import":
             sheet = .importPlan(prompt: true)
         case "work":
-            tab = .today
-            sidebar = .today
-            // v18: power-hours from Theo are entered there – Fokus shows them instead of the work sheet.
-            if captureContext().workFromApps {
-                sheet = .focus(selectedDay)
-                toasts.show("Power-Hours kommen aus Theo", symbol: "arrow.left.arrow.right")
-            } else {
-                sheet = .work(WorkDraft(day: today))
-            }
+            openWork()
         case "create":
             tab = .today
             sidebar = .today
             sheet = .create
         case "expense":
-            // v18: spending from Finn – the list of the day shown (read-only), with a note why there is no new entry.
-            if captureContext().spendingInFinn {
-                sheet = .expenses(captureDay)
-                toasts.show("Ausgaben kommen aus Finn", symbol: "arrow.left.arrow.right")
-            } else {
-                sheet = .expenses(today)
-            }
+            openExpense()
         case "focus":
             sheet = .focus(today)
         case "glance":
@@ -1743,7 +1770,95 @@ final class AppModel {
     }
 
     /// Routes that only switch the tab and open no sheet.
-    static let routesWithoutSheet: Set<String> = ["week", "goals", "today", ""]
+    static let routesWithoutSheet: Set<String> = ["week", "goals", "today", "", "day", "goal"]
+
+    /// "work": the work sheet for today – v18: Fokus when the power-hours come from Theo (they are entered there).
+    private func openWork() {
+        tab = .today
+        sidebar = .today
+        if captureContext().workFromApps {
+            sheet = .focus(selectedDay)
+            toasts.show("Power-Hours kommen aus Theo", symbol: "arrow.left.arrow.right")
+        } else {
+            sheet = .work(WorkDraft(day: today))
+        }
+    }
+
+    /// "expense": today's spending – v18: from Finn the list of the day shown (read-only), with a note why there is no
+    /// new entry.
+    private func openExpense() {
+        if captureContext().spendingInFinn {
+            sheet = .expenses(captureDay)
+            toasts.show("Ausgaben kommen aus Finn", symbol: "arrow.left.arrow.right")
+        } else {
+            sheet = .expenses(today)
+        }
+    }
+
+    /// v18 (WP20): thalia://capture/<kind> – one of Erfassen's sheets for today; without a kind (or another one) Erfassen.
+    private func openCapture(_ kind: String) {
+        switch kind {
+        case "work":
+            openWork()
+        case "expense":
+            openExpense()
+        case "note":
+            tab = .today
+            sidebar = .today
+            sheet = .note(nil, today)
+        case "measure":
+            tab = .today
+            sidebar = .today
+            sheet = .measure(code: "", day: today)
+        default:
+            tab = .today
+            sidebar = .today
+            sheet = .create
+        }
+    }
+
+    /// v18 (WP20): Heute on `day` – a link (thalia://day/…).
+    private func showDay(_ day: DayKey) {
+        closeSheetForPage()
+        tab = .today
+        sidebar = .today
+        selectedDay = day
+        selectedWeek = day.week
+        todayPage = nil
+    }
+
+    /// v18 (WP20): a link to a page (a day, a goal) shows that page – an open sheet without typed input closes; one with
+    /// input stays (Audit v12).
+    private func closeSheetForPage() {
+        guard sheet != nil, !blocksSheetCommands else { return }
+        sheet = nil
+    }
+
+    /// v18 (WP20): thalia://settings[/<page>]. iPhone and iPad: Einstellungen as the sheet – "widgets" (Widgets und
+    /// Kontrollzentrum), "backups" (Sicherungen) or "health" (Apple Health) on top. Mac: the settings window (RootView opens
+    /// it), on the tab the page names ("daten", "hilfe" …; "backups" → Daten).
+    private func openSettings(page: String?) {
+        let name: String = page ?? ""
+        #if os(macOS)
+        if let tab = MacSettingsTab(rawValue: name) {
+            MacSettingsTab.select(tab)
+        } else if name == "backups" {
+            MacSettingsTab.select(.data)
+        }
+        settingsWindowRequested = true
+        #else
+        switch name {
+        case "widgets":
+            sheet = .settingsPage(.widgets)
+        case "backups":
+            sheet = .settingsPage(.backups)
+        case "health":
+            sheet = .settingsPage(.health)
+        default:
+            sheet = .settings
+        }
+        #endif
+    }
 
     // MARK: Launch arguments (screenshots in CI)
 

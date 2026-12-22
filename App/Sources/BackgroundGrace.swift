@@ -63,9 +63,24 @@ enum BackgroundGrace {
         #endif
     }
 
+    /// v18 (WP20): the async twin of `holdForExport` for the background refresh – returns at the first CloudKit export that
+    /// started at or after `saveDate` and has ended, or after `timeout`. It begins no background task of its own: the
+    /// refresh task keeps Thalia awake while it waits. macOS: returns at once.
+    static func waitForExport(after saveDate: Date, timeout: Swift.Duration = .seconds(12)) async {
+        #if os(iOS)
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let wait = ExportWait(saveDate: saveDate, continuation: continuation)
+            waits[ObjectIdentifier(wait)] = wait
+            wait.start(timeout: timeout)
+        }
+        #endif
+    }
+
     #if os(iOS)
     /// Holds that are running, kept alive until they end.
     fileprivate static var holds: [ObjectIdentifier: ExportHold] = [:]
+    /// v18 (WP20): waits of `waitForExport` that are running, kept alive until they end.
+    fileprivate static var waits: [ObjectIdentifier: ExportWait] = [:]
     /// The background task of `beginAfterSync` (P4.11).
     private static var afterSyncTask: UIBackgroundTaskIdentifier = .invalid
     #endif
@@ -146,6 +161,55 @@ private final class ExportHold {
         }
         BackgroundGrace.holds[ObjectIdentifier(self)] = nil
         AppLog.info("Export hold ended: \(reason)", category: "sync")
+    }
+}
+
+/// v18 (WP20): one `waitForExport` – the export observer and the time limit, without a background task; resumes its caller
+/// exactly once.
+@MainActor
+private final class ExportWait {
+    let saveDate: Date
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var observer: NSObjectProtocol?
+    private var timer: Task<Void, Never>?
+
+    init(saveDate: Date, continuation: CheckedContinuation<Void, Never>) {
+        self.saveDate = saveDate
+        self.continuation = continuation
+    }
+
+    func start(timeout: Swift.Duration) {
+        observer = NotificationCenter.default.addObserver(
+            forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: nil
+        ) { [weak self] note in
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event,
+                  event.type == .export, event.endDate != nil else { return }
+            let started: Date = event.startDate
+            Task { @MainActor in self?.exportEnded(startedAt: started) }
+        }
+        timer = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled else { return }
+            self?.end("timeout")
+        }
+    }
+
+    private func exportEnded(startedAt started: Date) {
+        guard started >= saveDate else { return }
+        end("exported")
+    }
+
+    func end(_ reason: String) {
+        guard let waiting = continuation else { return }
+        continuation = nil
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        timer?.cancel()
+        timer = nil
+        BackgroundGrace.waits[ObjectIdentifier(self)] = nil
+        AppLog.info("Export wait ended: \(reason)", category: "sync")
+        waiting.resume()
     }
 }
 #endif

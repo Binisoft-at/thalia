@@ -18,6 +18,7 @@ struct SummaryTile: View {
     var valueColor: Color = .primary
     /// What VoiceOver says instead of value and label (v11 P5.15: "genau 50 €, Ziel unter 50 €"); nil reads both.
     var spoken: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let spoken {
@@ -47,7 +48,7 @@ struct SummaryTile: View {
         // v13: tiles side by side share one height (the row fixes it).
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
-        .animation(Motion.tap, value: value)
+        .animation(reduceMotion ? nil : Motion.tap, value: value)
     }
 }
 
@@ -210,7 +211,7 @@ struct GlanceList: View {
                         Text("Alle Wochenziele")
                         Spacer(minLength: 6)
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.thaliaCaption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
                     .contentShape(.rect)
@@ -338,11 +339,11 @@ private struct GlanceHeader: View {
                 if context.isExcused(day) {
                     // v8: sick or holiday – takes the place of the work-free hint.
                     Label(DayTypes.excusedHint, systemImage: DayTypes.symbol(for: context.dayType(day)))
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 } else if context.isFreeDay(day) {
                     Label(DayTypes.workFreeHint, systemImage: "sun.max")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -375,7 +376,7 @@ private struct GlanceCategoryRow: View {
     }
 
     private var fillTint: Color {
-        entry.isComplete ? .green : Brand.accent
+        entry.isComplete ? Color.statusGreen : Brand.accent
     }
 
     var body: some View {
@@ -384,7 +385,7 @@ private struct GlanceCategoryRow: View {
                 KeyBadge(key: category.key)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(category.title)
-                        .lineLimit(1)
+                        .thaliaLineLimit(1)
                     if entry.due > 0 {
                         ProgressView(value: entry.fill)
                             .tint(fillTint)
@@ -431,7 +432,7 @@ private struct GlanceValueRow: View {
     }
 
     private var valueFont: Font {
-        line.kind == .health ? .caption : .body
+        line.kind == .health ? Font.rowMeta : Font.body
     }
 
     var body: some View {
@@ -650,6 +651,7 @@ private struct GlanceTile: View {
     let value: String
     let detail: String
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -685,7 +687,7 @@ private struct GlanceTile: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .contentShape(.rect)
-            .animation(Motion.tap, value: value)
+            .animation(reduceMotion ? nil : Motion.tap, value: value)
         }
         // v18: the tile gives under the finger and answers the Mac's pointer with a fill in its own corner (a row's
         // square fill would show at the rounded corners).
@@ -738,12 +740,12 @@ struct OpenToDoSection: View {
                                 Text(item.title)
                                     .font(.subheadline)
                                     .foregroundStyle(.primary)
-                                    .lineLimit(1)
+                                    .thaliaLineLimit(1)
                             }
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.thaliaCaption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
                     .contentShape(.rect)
@@ -802,7 +804,7 @@ struct WeeklyOpenSection: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(2)
                                 Text(quotaText(item))
-                                    .font(.caption)
+                                    .font(.rowMeta)
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
@@ -919,7 +921,7 @@ struct YesterdayBanner: View {
             Spacer(minLength: 4)
             Button(action: hide) {
                 Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
+                    .font(.thaliaCaption.weight(.bold))
                     .foregroundStyle(.secondary)
                     .frame(width: 28, height: 28)
                     .contentShape(.rect)

@@ -935,6 +935,15 @@ struct PlanBasisPreviewSheet: View {
     @State private var copied = false
     @State private var picked = false
 
+    /// v18: the prompt's text, monospaced – 11 pt on the Mac, where `.caption` is 10 pt.
+    private static var promptFont: Font {
+        #if os(macOS)
+        return .system(.subheadline, design: .monospaced)
+        #else
+        return .system(.caption, design: .monospaced)
+        #endif
+    }
+
     /// Last week to twelve weeks ahead, plus the week shown.
     private var weeks: [WeekKey] {
         var list: [WeekKey] = (-1...12).map { app.today.week.adding(weeks: $0) }
@@ -956,7 +965,7 @@ struct PlanBasisPreviewSheet: View {
                 }
                 Section {
                     Text(text)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(Self.promptFont)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1246,7 +1255,7 @@ struct PeriodRuleDetailRow: View {
                 KeyBadge(key: line.rule.categoryKey)
                 Text(PlanBasisPage.title(line.rule))
                     .font(.rowDetail.weight(.semibold))
-                    .lineLimit(2)
+                    .thaliaLineLimit(2)
                 Spacer(minLength: 6)
                 PeriodRuleBadge(status: line.status)
             }

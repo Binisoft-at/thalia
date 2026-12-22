@@ -86,4 +86,37 @@ public enum GoalColors {
     public static func inkLight(goal key: String) -> RGB { base(goal: key).darkened(inkDarkening) }
     public static func inkDark(goal key: String) -> RGB { base(goal: key).lightened(inkLightening) }
     public static func fill(goal key: String) -> RGB { base(goal: key).darkened(fillDarkening) }
+
+    // MARK: v18 – "Kontrast erhöhen"
+
+    /// How much stronger the ink gets with "Kontrast erhöhen": 25 % more black in light mode, 25 % more white in dark
+    /// mode – ≥ 7:1 on white and on the dark card (`GoalColorsTests`).
+    public static let highContrastShift: Double = 0.25
+
+    /// Light mode: the ink 25 % darker with "Kontrast erhöhen", else unchanged. Components stay in 0…1.
+    public static func ink(_ rgb: RGB, highContrast: Bool) -> RGB {
+        guard highContrast else { return rgb }
+        return clamped(rgb.darkened(highContrastShift))
+    }
+
+    /// Dark mode: the ink 25 % lighter with "Kontrast erhöhen" (darker would lose contrast on a dark card), else
+    /// unchanged. Components stay in 0…1.
+    public static func inkOnDark(_ rgb: RGB, highContrast: Bool) -> RGB {
+        guard highContrast else { return rgb }
+        return clamped(rgb.lightened(highContrastShift))
+    }
+
+    /// `inkLight(goal:)` and `inkDark(goal:)`, stronger with "Kontrast erhöhen".
+    public static func inkLight(goal key: String, highContrast: Bool) -> RGB {
+        ink(inkLight(goal: key), highContrast: highContrast)
+    }
+
+    public static func inkDark(goal key: String, highContrast: Bool) -> RGB {
+        inkOnDark(inkDark(goal: key), highContrast: highContrast)
+    }
+
+    /// Each component limited to 0…1.
+    static func clamped(_ rgb: RGB) -> RGB {
+        RGB(min(1, max(0, rgb.red)), min(1, max(0, rgb.green)), min(1, max(0, rgb.blue)))
+    }
 }

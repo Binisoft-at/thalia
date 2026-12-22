@@ -30,6 +30,16 @@ enum GoalPalette {
         Color.adaptive(light: Color(goalRGB: GoalColors.inkLight(goal: key)), dark: Color(goalRGB: GoalColors.inkDark(goal: key)))
     }
 
+    /// v18: `ink` with "Kontrast erhöhen" (`highContrast`, from `@Environment(\.colorSchemeContrast)` at the call site):
+    /// light mode 25 % darker, dark mode 25 % lighter – ≥ 7:1 on white and on the dark card (`GoalColorsTests`).
+    /// Without it, exactly `ink(goal:)`.
+    static func ink(goal key: String, highContrast: Bool) -> Color {
+        guard highContrast else { return ink(goal: key) }
+        let light: Color = Color(goalRGB: GoalColors.inkLight(goal: key, highContrast: true))
+        let dark: Color = Color(goalRGB: GoalColors.inkDark(goal: key, highContrast: true))
+        return Color.adaptive(light: light, dark: dark)
+    }
+
     /// A full surface behind white text (a chosen chip, a filled key badge), without a gradient: 35 % black mixed
     /// in – white on it ≥ 5.0:1.
     static func fill(goal key: String) -> Color {

@@ -204,7 +204,7 @@ struct CloseDayForm: View {
                     DisclosureGroup("Ergebnisse (\(workResults.count))") {
                         ForEach(workResults) { block in
                             Label("\(block.task.isEmpty ? block.categoryKey : block.task): \(block.result)", systemImage: "checkmark.circle")
-                                .font(.caption)
+                                .font(.rowMeta)
                         }
                     }
                 }
@@ -286,7 +286,7 @@ struct CloseDayForm: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 if context.quotaProgress(item) != nil {
                                     Text(weeklyHint(item))
-                                        .font(.caption2)
+                                        .font(.thaliaCaption2)
                                         .foregroundStyle(.secondary)
                                 }
                                 quickRow(item)
@@ -299,7 +299,7 @@ struct CloseDayForm: View {
             } footer: {
                 // v13 (S1): one line, the rest on "Mehr".
                 InfoNote("Leer heißt „nicht erfasst“ – kein Versäumnis.",
-                         detail: "Leer heißt „nicht erfasst“ – kein automatisches Versäumnis. Was dran war und nicht passiert ist, ist „Nicht erledigt“, nicht „Entfällt“. Automatische Wochenziele (z. B. stammloop) rechnet Thalia selbst.")
+                         detail: "Leer heißt „nicht erfasst“ – kein automatisches Versäumnis. Was dran war und nicht passiert ist, ist „Nicht erledigt“, nicht „Entfällt“. Automatische Wochenziele (z. B. Power-Hours eines Projekts) rechnet Thalia selbst.")
             }
 
             Section {
@@ -334,11 +334,11 @@ struct CloseDayForm: View {
                             // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
                             HStack(spacing: 8) {
                                 Label("Am anderen Gerät geändert", systemImage: "arrow.triangle.2.circlepath")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.orange)
+                                    .font(.thaliaCaption.weight(.semibold))
+                                    .foregroundStyle(Color.statusOrange)
                                 Spacer(minLength: 6)
                                 Button("Übernehmen") { takeOver(question.id, text: other) }
-                                    .font(.caption.weight(.semibold))
+                                    .font(.thaliaCaption.weight(.semibold))
                                     .buttonStyle(.borderless)
                             }
                         }
@@ -363,7 +363,7 @@ struct CloseDayForm: View {
                     Button {
                         close(proxy)
                     } label: {
-                        Label(closeButtonTitle, systemImage: "moon.stars.fill")
+                        Label(closeButtonTitle, systemImage: "moon.stars")
                             .frame(maxWidth: .infinity)
                     }
                     .thaliaPrimaryAction()
@@ -560,10 +560,10 @@ struct CloseDayForm: View {
         saveAnswers()
         // v13: a good day celebrates in the hero (with its haptic); every other closing gets one here.
         let celebratesNow: Bool = (context.score.days[day]?.score ?? 0) >= 8
-        withAnimation(.snappy) { app.closeDay(day) }
+        withMotion(Animation.snappy) { app.closeDay(day) }
         justClosed = true
         if !celebratesNow { quietCloses += 1 }
-        withAnimation(.snappy) { proxy.scrollTo("hero", anchor: .top) }
+        withMotion(Animation.snappy) { proxy.scrollTo("hero", anchor: .top) }
     }
 
     private func finish() {
@@ -659,7 +659,7 @@ struct CloseDayForm: View {
         let entry: CategoryDay = context.score.category(category.key, on: day)
         return HStack {
             KeyBadge(key: category.key)
-            Text(category.title).lineLimit(1)
+            Text(category.title).thaliaLineLimit(1)
             Spacer()
             if entry.knockedOut {
                 Text("Null-Regel").font(.badgeLabel).foregroundStyle(Color.statusOrange)
@@ -780,7 +780,7 @@ struct CloseDayForm: View {
                 .accessibilityLabel("erreicht")
         case false?:
             Label(missedText(measure), systemImage: "xmark.circle")
-                .font(.caption.weight(.semibold))
+                .font(.thaliaCaption.weight(.semibold))
                 .foregroundStyle(Optional(Mark.missed).textColor)
                 .accessibilityLabel(missedSpoken(measure))
         case nil:

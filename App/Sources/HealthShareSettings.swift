@@ -213,7 +213,7 @@ struct SharedHealthInput: View {
             Button("Eigenen Wert eintragen…") {
                 app.sheet = .measure(code: measure.code, day: day)
             }
-            .font(.caption)
+            .font(.rowMeta)
             .buttonStyle(.borderless)
         }
     }

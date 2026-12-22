@@ -15,6 +15,8 @@ struct WidgetGalleryView: View {
     /// The snapshot in the App Group (nil until the app has written one), read once when the page appears – a
     /// NavigationLink builds this view long before it is opened.
     @State private var stored: TodaySummary? = nil
+    /// v18 (WP21): the details file (the week's days), read with the snapshot.
+    @State private var storedDetails: TodayDetails? = nil
     @State private var didRead = false
 
     init(scrollTarget: String? = nil) {
@@ -25,6 +27,12 @@ struct WidgetGalleryView: View {
     private var summary: TodaySummary {
         if let stored { return stored.resolved(for: app.today) }
         return WidgetGallerySample.summary(today: app.today)
+    }
+
+    /// v18 (WP21): the week's days – the stored file once the app has written a snapshot, else made-up days.
+    private var details: TodayDetails? {
+        if stored != nil { return storedDetails }
+        return TodayDetails.sample(today: app.today)
     }
 
     private var homeFooter: String {
@@ -60,6 +68,7 @@ struct WidgetGalleryView: View {
         guard !didRead else { return }
         didRead = true
         stored = WidgetBridge.read()
+        storedDetails = WidgetBridge.readDetails()
     }
 
     private func scrollToTarget(_ proxy: ScrollViewProxy) async {
@@ -73,6 +82,7 @@ struct WidgetGalleryView: View {
 
     private var homeSection: some View {
         let shown: TodaySummary = summary
+        let shownDetails: TodayDetails? = details
         return Section {
             GalleryWidgetRow(caption: "Heute · klein", width: 170, height: 170, padding: 16) {
                 TodayWidgetContent(summary: shown, family: .systemSmall)
@@ -84,10 +94,10 @@ struct WidgetGalleryView: View {
                 TodayWidgetContent(summary: shown, family: .systemLarge)
             }
             GalleryWidgetRow(caption: "Woche · mittel", width: 364, height: 170, padding: 16) {
-                WeekWidgetContent(summary: shown, family: .systemMedium)
+                WeekWidgetContent(summary: shown, family: .systemMedium, details: shownDetails)
             }
             GalleryWidgetRow(caption: "Woche · groß", width: 364, height: 382, padding: 16) {
-                WeekWidgetContent(summary: shown, family: .systemLarge)
+                WeekWidgetContent(summary: shown, family: .systemLarge, details: shownDetails)
             }
         } header: {
             SectionHeader("Home-Bildschirm")
@@ -99,6 +109,7 @@ struct WidgetGalleryView: View {
     /// Lock Screen widgets have no margin of their own: the preview adds 10 points around 172×76, 76×76 and the line.
     private var lockSection: some View {
         let shown: TodaySummary = summary
+        let shownDetails: TodayDetails? = details
         return Section {
             GalleryWidgetRow(caption: "Heute · rechteckig", width: 192, height: 96, padding: 10, isLockScreen: true) {
                 TodayWidgetContent(summary: shown, family: .accessoryRectangular)
@@ -108,6 +119,13 @@ struct WidgetGalleryView: View {
             }
             GalleryWidgetRow(caption: "Heute · eine Zeile über der Uhr", width: 300, height: 44, padding: 10, isLockScreen: true) {
                 TodayWidgetContent(summary: shown, family: .accessoryInline)
+            }
+            // v18 (WP21): the Week widget on the Lock Screen.
+            GalleryWidgetRow(caption: "Woche · rechteckig", width: 192, height: 96, padding: 10, isLockScreen: true) {
+                WeekWidgetContent(summary: shown, family: .accessoryRectangular, details: shownDetails)
+            }
+            GalleryWidgetRow(caption: "Woche · rund", width: 96, height: 96, padding: 10, isLockScreen: true) {
+                WeekWidgetContent(summary: shown, family: .accessoryCircular, details: shownDetails)
             }
         } header: {
             SectionHeader("Sperrbildschirm")
@@ -119,10 +137,13 @@ struct WidgetGalleryView: View {
             GalleryControlRow(title: "Thalia erfassen", detail: "Öffnet Thalia im Fenster „Erfassen“.", symbol: "plus.circle.fill")
             GalleryControlRow(title: "Power-Hours erfassen", detail: "Öffnet Thalia direkt beim Erfassen von Power-Hours.", symbol: "bolt.fill")
             GalleryControlRow(title: "Ausgabe erfassen", detail: "Öffnet Thalia bei den Ausgaben.", symbol: "eurosign.circle.fill")
+            // v18 (WP21): shows a seal once today is closed.
+            GalleryControlRow(title: "Tag abschließen", detail: "Öffnet den Tagesabschluss. Ist der Tag abgeschlossen, zeigt es ein Siegel.",
+                              symbol: "moon")
         } header: {
             SectionHeader("Steuerelemente")
         } footer: {
-            Text("Für Kontrollzentrum, Sperrbildschirm und Aktionstaste. Aktionstaste: Einstellungen → Aktionstaste → Steuerelement → Thalia.")
+            Text("Kontrollzentrum: „Tag abschließen“ ist neu. Alle passen auch auf den Sperrbildschirm und die Aktionstaste: Einstellungen → Aktionstaste → Steuerelement → Thalia.")
         }
     }
 

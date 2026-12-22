@@ -150,8 +150,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
 
-  # Watch complication and Smart Stack (R86), embedded in the watch app. Reads the snapshot the watch
-  # app writes to the watch's App Group (WidgetPublisher).
+  # Watch complications and Smart Stack (R86; v18: Heute, Power-Hours, Als Nächstes, Woche), embedded in the watch
+  # app. Reads the snapshot the watch app writes to the watch's App Group (WidgetPublisher).
   ThaliaWatchWidgets:
     type: app-extension
     platform: watchOS
@@ -161,6 +161,8 @@ targets:
       - path: Shared/WidgetBridge.swift
       - path: Shared/AppInfo.swift
       - path: Shared/GoalPalette.swift
+      # v18 (WP22): the complications' views, shared with the watch app (its CI gallery).
+      - path: Shared/WatchComplicationViews.swift
     dependencies:
       - package: ThaliaCore
       - package: BinisoftKit

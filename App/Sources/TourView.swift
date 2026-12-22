@@ -141,25 +141,26 @@ private struct ThaliaCoachCard: View {
     var onShow: (() -> Void)? = nil
 
     @State private var isFolded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: isMet ? "checkmark.circle.fill" : step.symbol)
                     .font(.title2)
-                    .foregroundStyle(isMet ? Color.green : Brand.accent)
+                    .foregroundStyle(isMet ? Color.statusGreen : Brand.accent)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(isMet ? "Genau so!" : step.title)
                         .font(.headline)
                     Text("Schritt \(index + 1) von \(count)")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 Button {
-                    withAnimation(.snappy) { isFolded.toggle() }
+                    withMotion(Animation.snappy) { isFolded.toggle() }
                 } label: {
                     Image(systemName: isFolded ? "chevron.down" : "chevron.up")
                         .frame(width: 30, height: 30)
@@ -205,7 +206,7 @@ private struct ThaliaCoachCard: View {
         .padding(.top, 6)
         .padding(.bottom, 4)
         .sensoryFeedback(.success, trigger: isMet) { _, new in new }
-        .animation(.snappy, value: index)
+        .animation(reduceMotion ? nil : Animation.snappy, value: index)
     }
 }
 
@@ -253,7 +254,7 @@ private struct ThaliaCoachModifier: ViewModifier {
         guard var current = progress else { return }
         let ticked = current.observe(newValue)
         guard ticked else { return }
-        withAnimation(.snappy) { progress = current }
+        withMotion(Animation.snappy) { progress = current }
         let index = current.index
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.4))
@@ -264,7 +265,7 @@ private struct ThaliaCoachModifier: ViewModifier {
     private func advance() {
         guard var current = progress else { return }
         if current.next(at: latest ?? snapshot) {
-            withAnimation(.snappy) { progress = current }
+            withMotion(Animation.snappy) { progress = current }
         } else {
             onStop(nil)
             onClose()
@@ -284,7 +285,7 @@ private struct ThaliaCoachModifier: ViewModifier {
     private func goBack() {
         guard var current = progress else { return }
         current.back(at: latest ?? snapshot)
-        withAnimation(.snappy) { progress = current }
+        withMotion(Animation.snappy) { progress = current }
     }
 }
 

@@ -232,7 +232,7 @@ struct ConnectedAppsView: View {
                            isOn: data.spendingInFinn, selection: captureBinding(.spending))
             if data.spendingInFinn && !data.finnDeliversLogged && !data.finnDeliversSpending {
                 Label(ConnectedAppsTexts.finnWithoutLogged, systemImage: "info.circle")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -364,7 +364,7 @@ struct ConnectedAppsView: View {
                 }
                 if data.arrivals.count > ConnectedAppsView.arrivalLimit {
                     Text("… und \(data.arrivals.count - ConnectedAppsView.arrivalLimit) weitere")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             } header: {
@@ -400,10 +400,19 @@ struct ConnectedAppsView: View {
         Section {
             Text(ConnectedAppsTexts.lastRead(data.lastRead, isWatching: data.isWatching))
                 .font(.subheadline)
+            #if os(iOS)
+            // v18 (WP20): the last background read – shows whether iOS lets Thalia look while it's closed.
+            if data.isWatching, !app.launch.isDemo, !app.isSandbox,
+               let background = UserDefaults.standard.object(forKey: BackgroundRefresh.lastRunKey) as? Date {
+                Text("Im Hintergrund nachgesehen: " + ConnectedAppsTexts.stamp(background))
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            #endif
             ForEach(Array(data.problems.prefix(8).enumerated()), id: \.offset) { entry in
                 Label(entry.element, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.statusOrange)
             }
             if data.isWatching {
                 Button("Jetzt nachsehen", systemImage: "arrow.clockwise") { refreshNow() }
@@ -506,7 +515,7 @@ struct SourceSummaryRow: View {
 
     private var formatText: String? { ConnectedAppsTexts.format(summary.formatVersion) }
     private var unusedText: String? { ConnectedAppsTexts.unused(ignored: summary.ignored, unused: summary.unused) }
-    private var formatColor: Color { ConnectedAppsTexts.isNewerFormat(summary.formatVersion) ? Color.orange : Color.secondary }
+    private var formatColor: Color { ConnectedAppsTexts.isNewerFormat(summary.formatVersion) ? Color.statusOrange : Color.secondary }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -514,16 +523,16 @@ struct SourceSummaryRow: View {
                 .font(.subheadline.weight(.medium))
             if let formatText {
                 Text(formatText)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(formatColor)
             }
             Text(ConnectedAppsTexts.facts(count: summary.factCount, days: summary.dayCount))
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             if let unusedText {
                 Text(unusedText)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         }
@@ -563,12 +572,12 @@ struct CategoryChoiceRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text(detail)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                 if needsCheck {
                     Label("Zuordnung prüfen", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.orange)
+                        .font(Font.thaliaCaption.weight(.semibold))
+                        .foregroundStyle(Color.statusOrange)
                 }
             }
         }
@@ -612,7 +621,7 @@ struct CaptureModeRow: View {
                 .fixedSize()
             }
             Text(explanation)
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -620,7 +629,7 @@ struct CaptureModeRow: View {
                 Text(state)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.caption.weight(.semibold))
+            .font(Font.thaliaCaption.weight(.semibold))
             .foregroundStyle(stateColor)
         }
         .accessibilityElement(children: .contain)
@@ -644,12 +653,12 @@ struct MappingRow: View {
                     .lineLimit(1)
             }
             Text(mapping.originLabel)
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
             if mapping.needsCheck {
                 Label("Zuordnung prüfen – in \(sourceName) neu wählen", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .font(Font.thaliaCaption.weight(.semibold))
+                    .foregroundStyle(Color.statusOrange)
             }
         }
         .accessibilityElement(children: .combine)
@@ -666,9 +675,9 @@ struct ArrivalRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(arrival.title)
                 .foregroundStyle(titleColor)
-                .lineLimit(2)
+                .thaliaLineLimit(2)
             Text("\(arrival.day.shortLabel) · \(arrival.source) · \(arrival.detail)")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -708,22 +717,22 @@ struct DerivedWorkRow: View {
                     .font(.system(.headline, design: .rounded))
                     .monospacedDigit()
                 Text("PH")
-                    .font(.caption2.weight(.semibold))
+                    .font(.badgeLabel)
                     .foregroundStyle(.secondary)
             }
             .frame(width: 48, height: 40)
-            .background(GoalPalette.color(category: record.categoryKey).opacity(0.08), in: .rect(cornerRadius: 9, style: .continuous))
+            .background(GoalPalette.color(category: record.categoryKey).opacity(0.08), in: .rect(cornerRadius: Radius.control, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(task)
-                    .lineLimit(2)
+                    .thaliaLineLimit(2)
                 HStack(spacing: 6) {
                     KeyBadge(key: record.categoryKey)
                     Text(categoryTitle)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Label(ConnectedAppsTexts.fromSource(source), systemImage: "arrow.left.arrow.right")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -799,9 +808,9 @@ struct UnassignedWorkRow: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Format.powerHours(record.powerHours)) · \(task)")
-                    .lineLimit(2)
+                    .thaliaLineLimit(2)
                 Label(ConnectedAppsTexts.fromSource(source), systemImage: "arrow.left.arrow.right")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 6)
@@ -823,7 +832,7 @@ struct DerivedMarkNote: View {
 
     var body: some View {
         Text(label)
-            .font(.caption)
+            .font(.rowMeta)
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .accessibilityLabel("Haken aus einer verbundenen App: \(label)")
@@ -848,7 +857,7 @@ struct AppExpenseLine: View {
                 Text(purpose)
                     .foregroundStyle(.secondary)
                 Label(ConnectedAppsTexts.expenseSource(row.source), systemImage: "arrow.left.arrow.right")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 6)
@@ -899,7 +908,7 @@ struct ReadingMeasureInput: View {
                 app.sheet = .reading(day, itemID: nil)
             } label: {
                 Label("Lesen", systemImage: "plus")
-                    .font(.caption.weight(.bold))
+                    .font(Font.thaliaCaption.weight(.bold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .foregroundStyle(.white)
@@ -956,15 +965,15 @@ private struct DayBookLine: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Image(systemName: book.finishedThatDay ? "checkmark.circle.fill" : "book.closed")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(book.amount > 0 || book.finishedThatDay ? Color.statusGreen : Color.secondary)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(book.item.title)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
+                    .font(Font.thaliaCaption.weight(.semibold))
+                    .thaliaLineLimit(1)
                 Text(book.progressText)
-                    .font(.caption2)
+                    .font(Font.thaliaCaption2)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -977,7 +986,7 @@ private struct DayBookLine: View {
             }
             if let amount = book.amountText {
                 Text(amount)
-                    .font(.caption.weight(.bold))
+                    .font(Font.thaliaCaption.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(Color.statusGreen)
             } else {
@@ -1058,7 +1067,7 @@ private struct CountsForText: View {
     var body: some View {
         ForEach(lines, id: \.self) { line in
             Label(line, systemImage: "trophy")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         }
     }
@@ -1296,7 +1305,7 @@ struct MeasureSourceSection: View {
             details
             if let preview = draft.preview(sources: sources) {
                 Text(preview)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -1371,8 +1380,8 @@ struct MeasureSourceSection: View {
         }
         if draft.isResultOnlyKind {
             Text(MeasureSourceDraft.resultOnlyHint)
-                .font(.caption)
-                .foregroundStyle(.orange)
+                .font(.rowMeta)
+                .foregroundStyle(Color.statusOrange)
         }
     }
 
@@ -1426,7 +1435,7 @@ struct ItemLinkRow: View {
                 LabeledContent("Verknüpfung", value: link)
                 if let note = LinkTexts.itemFootnote(code: code, measure: measure) {
                     Text(note)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -1563,7 +1572,7 @@ private struct AppDayLineRow: View {
             }
             Text(title)
                 .foregroundStyle(isGroup ? .secondary : .primary)
-                .lineLimit(2)
+                .thaliaLineLimit(2)
             Spacer(minLength: 8)
             if let value = line.value {
                 Text(value)
@@ -1574,7 +1583,7 @@ private struct AppDayLineRow: View {
                     .layoutPriority(1)
             }
         }
-        .font(isGroup ? .footnote : .callout)
+        .font(isGroup ? Font.thaliaFootnote : Font.callout)
         .padding(.leading, isGroup ? 16 : 0)
     }
 }

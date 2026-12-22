@@ -252,10 +252,15 @@ struct FocusContent: View {
             BarMark(x: .value("Tag", bar.day.weekday.short), y: .value("PH", bar.hours))
                 .foregroundStyle(by: .value("Bereich", areaName(bar.category)))
                 .cornerRadius(4)
+                // v18: VoiceOver reads "Montag" and "3.2 Thema: 2 PH" instead of the axis strings.
+                .accessibilityLabel(Text(bar.day.weekday.name))
+                .accessibilityValue(Text(areaName(bar.category) + ": " + Format.powerHours(bar.hours)))
         }
         .chartForegroundStyleScale(domain: names, range: colors)
         .chartXScale(domain: context.week.days.map(\.weekday.short))
         .frame(height: 170)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Power-Hours von Montag bis Sonntag")
     }
 
     private func areaRow(_ measure: MeasureDefinition, keys: [String]) -> some View {
@@ -489,18 +494,18 @@ private struct AreaRow: View {
             }
             if let dayLine {
                 Text(dayLine)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
             if let hint = scaledHint {
                 // v8: "4,8 statt 8 PH – 2 Tage krank".
                 Text("Ziel \(hint)")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
             if !topics.isEmpty {
                 Text(topics)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -603,7 +608,7 @@ private struct FocusEntryLabel: View {
                         .foregroundStyle(.primary)
                 }
                 Text(detail)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -618,6 +623,7 @@ private struct WorkHistoryChart: View {
     let points: [WeekWorkPoint]
     let shown: WeekKey
     let onSelect: (WeekKey) -> Void
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         let labels: [String] = points.map(\.week.label)
@@ -627,11 +633,21 @@ private struct WorkHistoryChart: View {
                 BarMark(x: .value("Woche", point.week.label), y: .value("PH", point.powerHours))
                     .foregroundStyle(barColor(point))
                     .cornerRadius(4)
+                    // v18: "Ohne Farbe unterscheiden" – a week that reached its target also carries a check.
+                    .annotation(position: .top, spacing: 2) {
+                        StatusSymbolMark(symbol: "checkmark", color: Color.statusGreen,
+                                         isShown: differentiateWithoutColor && point.isReached)
+                    }
+                    // v18: "KW50" and "18 von 22 PH, Ziel erreicht" for VoiceOver.
+                    .accessibilityLabel(Text(point.week.label))
+                    .accessibilityValue(Text(WorkHistoryChart.spokenValue(point)))
             }
             if let uniform {
                 RuleMark(y: .value("Ziel", uniform))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     .foregroundStyle(Color.primary.opacity(0.6))
+                    .accessibilityLabel(Text("Ziel"))
+                    .accessibilityValue(Text(Format.powerHours(uniform)))
             } else {
                 ForEach(targetPoints) { point in
                     LineMark(x: .value("Woche", point.week.label), y: .value("Ziel", point.target ?? 0),
@@ -639,6 +655,8 @@ private struct WorkHistoryChart: View {
                         .interpolationMethod(.stepCenter)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                         .foregroundStyle(Color.primary.opacity(0.6))
+                        .accessibilityLabel(Text("Ziel " + point.week.label))
+                        .accessibilityValue(Text(Format.powerHours(point.target ?? 0)))
                 }
             }
         }
@@ -654,7 +672,16 @@ private struct WorkHistoryChart: View {
             }
         }
         .frame(height: 150)
-        .accessibilityHint("Ein Tipp auf einen Balken zeigt diese Woche")
+        // v18: no gesture hint – the week switcher above ("‹ KW46 ›") pages through the weeks as buttons.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Power-Hours der letzten 8 Wochen")
+    }
+
+    /// "18 von 22 PH, Ziel erreicht" · "18 von 22 PH" · "18 PH" without a target.
+    static func spokenValue(_ point: WeekWorkPoint) -> String {
+        guard let target = point.target, target > 0 else { return Format.powerHours(point.powerHours) }
+        let amounts: String = Format.number(point.powerHours) + " von " + Format.powerHours(target)
+        return point.isReached ? amounts + ", Ziel erreicht" : amounts
     }
 
     /// The same target every week: one dashed line; otherwise a stepped line per week.

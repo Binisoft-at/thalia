@@ -29,8 +29,14 @@ extension TodaySummary {
 /// ThaliaCore and WidgetKit only.
 enum WidgetBridge {
     nonisolated(unsafe) private static var lastPublished: TodaySummary?
+    /// v18 (WP21): the details file as written last (`writeDetails`).
+    nonisolated(unsafe) private static var lastDetails: TodayDetails?
 
     static let pendingFileName = "pending-marks.json"
+
+    /// v18 (WP21): the kind of the Control Center button „Tag abschließen“ (the widget extension's `CloseDayControl`;
+    /// the app reloads it when the snapshot changes).
+    static let closeDayControlKind = "ThaliaCloseDay"
 
     /// Widgets and complications show the new snapshot (iOS and watchOS, R86).
     static func reloadTimelines() {
@@ -45,21 +51,47 @@ enum WidgetBridge {
         return root.appendingPathComponent(AppInfo.name, isDirectory: true)
     }
 
-    /// Writes the summary and reloads the widgets when something changed.
-    static func publish(_ summary: TodaySummary) {
-        guard !summary.hasSameContent(as: lastPublished), let folder else { return }
+    /// Writes the summary and reloads the widgets when something changed. v18 (WP21): true when it wrote.
+    @discardableResult
+    static func publish(_ summary: TodaySummary) -> Bool {
+        guard !summary.hasSameContent(as: lastPublished), let folder else { return false }
         do {
             try SnapshotFile<TodaySummary>(folder: folder, name: TodaySummary.fileName).write(summary)
             lastPublished = summary
             reloadTimelines()
+            return true
         } catch {
             AppLog.warning("Widget snapshot not written: \(error.localizedDescription)", category: "widgets")
+            return false
         }
     }
 
     static func read() -> TodaySummary? {
         guard let folder else { return nil }
         return SnapshotFile<TodaySummary>(folder: folder, name: TodaySummary.fileName).read()
+    }
+
+    // MARK: Details (v18, WP21)
+
+    /// Writes the details next to the snapshot (`<group>/Thalia/today-details-v1.json`) when they changed – a file of its
+    /// own, so `today-v3.json` stays as older widgets read it. Doesn't reload the widgets: true tells the caller it wrote.
+    @discardableResult
+    static func writeDetails(_ details: TodayDetails) -> Bool {
+        guard details != lastDetails, let folder else { return false }
+        do {
+            try SnapshotFile<TodayDetails>(folder: folder, name: TodayDetails.fileName).write(details)
+            lastDetails = details
+            return true
+        } catch {
+            AppLog.warning("Widget details not written: \(error.localizedDescription)", category: "widgets")
+            return false
+        }
+    }
+
+    /// The details as the app wrote them last; nil before the first write (the widgets then draw without them).
+    static func readDetails() -> TodayDetails? {
+        guard let folder else { return nil }
+        return SnapshotFile<TodayDetails>(folder: folder, name: TodayDetails.fileName).read()
     }
 
     // MARK: Ticks from the widget (R87)

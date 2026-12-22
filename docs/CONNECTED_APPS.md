@@ -11,6 +11,7 @@ Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je A
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
 Inhalt: [Neu mit 1.17.0: Finn liefert alle Ausgaben](#neu-mit-thalia-1170-finn-liefert-alle-ausgaben) ·
+[Neu mit 1.17.0: Lesen im Hintergrund](#neu-mit-thalia-1170-lesen-im-hintergrund) ·
 [Neu mit 1.13.0: Was du jeder App sagst](#neu-mit-thalia-1130-was-du-jeder-app-sagst) ·
 [1. So funktioniert es](#1-so-funktioniert-es) · [2. Deine Aufgaben](#2-deine-aufgaben) ·
 [3. Aufträge für die anderen Apps](#3-aufträge-für-die-anderen-apps) · [4. Für Entwickler: was wo liegt](#4-für-entwickler-was-wo-liegt) ·
@@ -145,6 +146,14 @@ wieder einsetzen und im Bericht nennen.
 Version und Build; wie viele Buchungen der letzten 62 Tage bei Bini vorher keine Person bzw. keine Kategorie hatten
 (nur Zahlen); ob der Hintergrund-Abruf jetzt schreibt; wie „Budget übrig“ gerechnet wird.
 ````
+
+## Neu mit Thalia 1.17.0: Lesen im Hintergrund
+
+Thalia liest Dateien von Serena, Finn und Theo jetzt auch im Hintergrund – iOS entscheidet, wann. Am iPhone weckt iOS
+Thalia meist morgens und dann alle paar Stunden; Thalia liest dabei die Dateien der verbundenen Apps und schickt sie an
+iCloud, so sind sie auch auf Mac und Watch, ohne dass du Thalia öffnest. **Was du tust:** Einstellungen (die App von
+Apple) → Allgemein → Hintergrundaktualisierung an, auch für Thalia. Mehr dazu: [SYNC.md](SYNC.md), Abschnitt
+„Hintergrund-Aktualisierung“.
 
 ## Neu mit Thalia 1.13.0: Was du jeder App sagst
 
@@ -449,7 +458,8 @@ Version und Build; welche Dauer George nimmt; ob freie Workouts eine Art haben u
   vollständig aus dem eigenen iCloud-Speicher der App – darum ist es egal, auf welchem Gerät du etwas erledigt hast:
   Theo auf dem iPhone kennt nach seinem Sync auch die am Mac erledigten Aufgaben.
 - **Thalia liest und legt in ihren Eingang.** Thalia sieht nach beim Start, im Vordergrund, alle 5 Minuten solange sie
-  offen ist, nach ihrem eigenen iCloud-Abgleich, beim Tageswechsel und wenn eine App „etwas Neues“ meldet. Je App und
+  offen ist, nach ihrem eigenen iCloud-Abgleich, beim Tageswechsel und wenn eine App „etwas Neues“ meldet – am iPhone
+  ab 1.17.0 auch, wenn iOS Thalia im Hintergrund weckt. Je App und
   Tag speichert sie die Datei im synchronisierten Eingang; ab da sehen alle Geräte mit Thalia die Werte – auch die
   Watch. Der Eingang kommt in die Sicherung („Sicherung erstellen…“), denn die Apps räumen ihre Dateien nach 62 Tagen
   auf.
@@ -462,8 +472,8 @@ Version und Build; welche Dauer George nimmt; ob freie Workouts eine Art haben u
   verschwindet. Abgeschlossene Wochen vor dem aktuellen Abschnitt bleiben, wie sie gewertet wurden (nur „Neu
   berechnen“ in der Woche ändert sie).
 - **Grenze: dasselbe Gerät.** Die App Group ist ein Ordner auf *einem* Gerät. Werte von Theo erreichen Thalia nur über
-  ein Gerät, auf dem **beide** Apps installiert sind und **Thalia geöffnet wird**. Läuft Theo nur auf dem Mac, muss
-  Thalia auf dem Mac ab und zu offen sein. Hinweis in Thalia: „Werte aus anderen Apps erscheinen, sobald Thalia auf
+  ein Gerät, auf dem **beide** Apps installiert sind und **Thalia geöffnet wird** – am iPhone reicht ab 1.17.0 auch,
+  dass iOS Thalia im Hintergrund weckt. Läuft Theo nur auf dem Mac, muss Thalia auf dem Mac ab und zu offen sein. Hinweis in Thalia: „Werte aus anderen Apps erscheinen, sobald Thalia auf
   diesem Gerät geöffnet war.“
 - **Watch-Workouts** kommen über Georges iPhone-App: George auf der Watch → Georges eigener Sync → George auf dem
   iPhone schreibt die Tagesdatei → Thalia auf dem iPhone öffnen. Auf der Watch liest und schreibt keine App

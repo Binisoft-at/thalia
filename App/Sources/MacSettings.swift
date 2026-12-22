@@ -78,7 +78,7 @@ struct MacSettingsView: View {
     }
 }
 
-/// „Allgemein“: Darstellung with the menu bar, Erfassen, Siri und Kurzbefehle, Über.
+/// „Allgemein“: Darstellung with the paper background and the menu bar, Erfassen, Siri und Kurzbefehle, Über.
 private struct MacSettingsGeneralTab: View {
     @Environment(AppModel.self) private var app
     /// v18: Theo delivers the power-hours, Finn the spending (this week) – read in `.task`, as `SettingsView` does.
@@ -99,7 +99,7 @@ private struct MacSettingsGeneralTab: View {
     }
 }
 
-/// „Daten“: iCloud & Daten with the devices, Deine Daten, Diagnose.
+/// „Daten“: iCloud und Daten with the devices, Deine Daten, Diagnose.
 private struct MacSettingsDataTab: View {
     var body: some View {
         NavigationStack {

@@ -3,6 +3,10 @@ import CoreData
 import SwiftData
 import BinisoftKit
 import ThaliaCore
+#if os(iOS)
+// v18 (WP21): ControlCenter – the „Tag abschließen“ control reloads with the snapshot.
+import WidgetKit
+#endif
 
 /// v11 P2.1: where a save comes from. Mac, Watch and iPad score closed weeks themselves only after own
 /// input (`.user`); background work – the inbox, merging, catch-up, an import – is `.maintenance` (so is
@@ -292,6 +296,11 @@ struct TrackerStore {
     /// P8.13: no tomorrow ahead that begins a new week without a plan – the widget falls back to "Neuer Tag"
     /// instead of showing "Kein Plan" on Monday morning.
     func widgetSummary(today: DayKey) -> TodaySummary {
+        widgetSummaryAndContext(today: today).summary
+    }
+
+    /// v18 (WP21): the snapshot and today's week as read for it – the details file is built from the same context.
+    private func widgetSummaryAndContext(today: DayKey) -> (summary: TodaySummary, context: WeekContext) {
         let tomorrow = today.adding(days: 1)
         let inputs: WeekInputs = weekInputs(for: today.week, goalYear: false, today: today)
         let current: WeekContext = inputs.context(today: today)
@@ -299,17 +308,118 @@ struct TrackerStore {
             ? inputs.context(today: tomorrow)
             : weekContext(for: tomorrow.week, today: tomorrow, goalYear: false)
         let nextDay: [TodaySummary]? = (tomorrow.week != today.week && !nextContext.hasPlan) ? nil : [nextContext.todaySummary()]
-        return current.todaySummary().with { $0.nextDay = nextDay }
+        let summary: TodaySummary = current.todaySummary().with { $0.nextDay = nextDay }
+        return (summary: summary, context: current)
     }
 
     /// Writes the widget snapshot (R4, R84). The Mac never writes, neither do in-memory stores.
+    /// v18 (WP21): also the details file (`today-details-v1.json`); a change in either reloads the widgets once, and on
+    /// the iPhone the Control Center button „Tag abschließen“.
     func publishWidget(today: DayKey = .today()) {
         #if os(macOS)
         return
         #else
         guard !isInMemory else { return }
-        WidgetBridge.publish(widgetSummary(today: today))
+        let built: (summary: TodaySummary, context: WeekContext) = widgetSummaryAndContext(today: today)
+        let detailsChanged: Bool = WidgetBridge.writeDetails(widgetDetails(built.context))
+        let summaryChanged: Bool = WidgetBridge.publish(built.summary)
+        if detailsChanged && !summaryChanged {
+            WidgetBridge.reloadTimelines()
+        }
+        #if os(iOS)
+        if detailsChanged || summaryChanged {
+            ControlCenter.shared.reloadControls(ofKind: WidgetBridge.closeDayControlKind)
+        }
         #endif
+        #endif
+    }
+
+    // MARK: Widget details (v18, WP21)
+
+    /// What the widgets read beside the snapshot: the week's days Mo–So from the week's scores, today's categories with
+    /// something due, today's plain counters, the last two power-hour combinations (iPhone only – the watch doesn't
+    /// fetch 60 days of blocks for it), whether next week has a plan and the evening reminder's time.
+    /// Privacy as the snapshot: titles only, never a value from Apple Health.
+    func widgetDetails(_ context: WeekContext) -> TodayDetails {
+        let today: DayKey = context.today
+        var details = TodayDetails()
+        details.version = TodayDetails.currentVersion
+        details.dayKey = today.string
+        if context.hasPlan {
+            details.days = context.week.days.map { day in widgetDayLine(context, day: day) }
+            details.categories = widgetCategoryLines(context)
+            details.measures = widgetMeasureDetails(context)
+        }
+        #if os(iOS)
+        let combos: [WorkCombo] = recentWorkCombos(limit: 2)
+        details.workCombos = combos.map { combo in
+            TodayDetails.WorkComboLine(categoryKey: combo.categoryKey, task: combo.task, powerHours: combo.powerHours)
+        }
+        #endif
+        details.nextWeekHasPlan = hasItems(today.week.adding(weeks: 1))
+        details.reminderMinutes = TrackerStore.eveningReminderMinutes()
+        return details
+    }
+
+    /// One day of the week: its fill up to today, its score once closed, sick or holiday, what is still blank.
+    private func widgetDayLine(_ context: WeekContext, day: DayKey) -> TodayDetails.DayLine {
+        let overall: DayOverall? = context.score.days[day]
+        let closed: Bool = context.isClosed(day)
+        let excused: Bool = context.isExcused(day)
+        let started: Bool = day <= context.today
+        var line = TodayDetails.DayLine(day: day.string)
+        line.fill = (started && !excused) ? overall?.coverage : nil
+        line.score = closed ? overall?.score : nil
+        line.isClosed = closed
+        line.isExcused = excused
+        line.open = (started && !closed && !excused) ? context.openCount(on: day) : nil
+        return line
+    }
+
+    /// Today's categories with something due, in plan order: blank and due required items.
+    private func widgetCategoryLines(_ context: WeekContext) -> [TodayDetails.CategoryLine] {
+        var lines: [TodayDetails.CategoryLine] = []
+        for category in context.categories {
+            let day: CategoryDay = context.score.category(category.key, on: context.today)
+            guard day.due > 0 else { continue }
+            lines.append(TodayDetails.CategoryLine(key: category.key, title: category.title, open: day.blank,
+                                                   total: day.due, goalKey: category.goalKey))
+            if lines.count >= 24 { break }
+        }
+        return lines
+    }
+
+    /// Today's plain counters (at most four): code, today's amount, unit and the + / − step.
+    private func widgetMeasureDetails(_ context: WeekContext) -> [TodayDetails.MeasureDetail] {
+        let today: DayKey = context.today
+        var lines: [TodayDetails.MeasureDetail] = []
+        for measure in context.measures {
+            guard let record = context.record(measure), TrackerStore.isWidgetCounter(record),
+                  context.applies(measure, on: today) else { continue }
+            lines.append(TodayDetails.MeasureDetail(code: measure.code, title: measure.title,
+                                                    amount: context.dayValue(measure, on: today),
+                                                    unit: measure.unit, step: Units.step(measure.unit)))
+            if lines.count >= 4 { break }
+        }
+        return lines
+    }
+
+    /// A plain daily counter (water, pages …): adds up per day and is no Apple Health, power-hour, list, time, text or
+    /// spending value, nor a "Nebensache".
+    static func isWidgetCounter(_ record: MeasureRecord) -> Bool {
+        guard record.period == .day, record.aggregation == .sum, !record.secondary else { return false }
+        return !record.isHealth && !record.isWork && !record.isTime && !record.isText && !record.isExpense && !record.isList
+    }
+
+    /// The evening reminder's time (minutes after midnight) as the app's settings keep it, nil when it is off; the
+    /// defaults (21:45) while nothing is stored.
+    static func eveningReminderMinutes() -> Int? {
+        var settings = ReminderSettings()
+        if let data = UserDefaults.standard.data(forKey: ReminderSettings.storageKey),
+           let stored = try? JSONDecoder().decode(ReminderSettings.self, from: data) {
+            settings = stored
+        }
+        return settings.evening ? settings.eveningMinutes : nil
     }
 
     /// Whether a week has at least one item (one indexed lookup).

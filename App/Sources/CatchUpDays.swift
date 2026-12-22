@@ -21,8 +21,8 @@ struct CatchUpDaysSection: View {
             } header: {
                 SectionHeader("Tage nachtragen")
             } footer: {
-                InfoNote(CatchUp.summary(openDays: open.count) + " – ein Tipp öffnet den Tag.",
-                         detail: "Für Tage, an denen du nicht zum Eintragen gekommen bist: Ein Tipp öffnet den Tag mit allen Punkten und Werten nach Kategorien. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Die Wertung oben rechnet sofort mit.")
+                InfoNote(CatchUp.summary(openDays: open.count) + " – jede Zeile öffnet ihren Tag.",
+                         detail: "Für Tage, an denen du nicht zum Eintragen gekommen bist: Jede Zeile öffnet ihren Tag mit allen Punkten und Werten nach Kategorien. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Die Wertung oben rechnet sofort mit.")
             }
         }
     }
@@ -58,7 +58,7 @@ private struct CatchUpDayRow: View {
                     .thaliaNumber()
                 if status.opens {
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
+                        .font(.thaliaCaption.weight(.bold))
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
                 }
@@ -325,9 +325,9 @@ private struct CatchUpDayList: View {
         } label: {
             HStack(spacing: Space.xs) {
                 Text(next.map { "Weiter: \($0.shortLabel)" } ?? "Zurück zum Abschluss")
-                    .lineLimit(1)
+                    .thaliaLineLimit(1)
                 Image(systemName: next == nil ? "flag.checkered" : "chevron.right")
-                    .font(.caption.weight(.bold))
+                    .font(.thaliaCaption.weight(.bold))
             }
             .font(.rowDetail.weight(.semibold))
             .frame(maxWidth: .infinity)

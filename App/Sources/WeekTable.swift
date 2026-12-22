@@ -655,7 +655,7 @@ private struct WeekTableCategory: View {
     /// R85: "Werte" folds the daily values of the category in and out.
     private func valuesToggle(count: Int) -> some View {
         Button {
-            withAnimation(.snappy) { showsValues.toggle() }
+            withMotion(Animation.snappy) { showsValues.toggle() }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: showsValues ? "chevron.down" : "chevron.right")
@@ -701,7 +701,7 @@ private struct WeekTableValueRow: View {
             HStack(spacing: 6) {
                 Text(measure.title)
                     .font(.callout)
-                    .lineLimit(1)
+                    .thaliaLineLimit(1)
                 if isHealthElsewhere {
                     Text("aus Health am iPhone")
                         .font(.thaliaCaption2)
@@ -730,6 +730,7 @@ private struct WeekTableCategoryDay: View {
     let entry: CategoryDay
     /// v8: a sick or holiday day – "–", it doesn't count.
     var isExcused = false
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     private var text: String {
         if isExcused { return "–" }
@@ -745,6 +746,11 @@ private struct WeekTableCategoryDay: View {
             .monospacedDigit()
             .foregroundStyle(entry.knockedOut ? Color.statusOrange : Color.secondary)
             .frame(width: WeekTableColumns.day)
+            // v18: "Ohne Farbe unterscheiden" – the zero rule also shows its symbol, not only the orange.
+            .overlay(alignment: .topTrailing) {
+                StatusSymbolMark(symbol: "exclamationmark.octagon", color: Color.statusOrange,
+                                 isShown: differentiateWithoutColor && entry.knockedOut && !isExcused)
+            }
     }
 }
 
@@ -772,18 +778,21 @@ private struct WeekTableRow: View {
 
     var body: some View {
         WeekTableGrid(days: context.week.days, shaded: context.data.excusedDays) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title)
-                    .font(.callout)
-                    .lineLimit(2)
-                    .help(item.title)
-                meta
+            // v18: a real button – the Mac's keyboard and VoiceOver reach and press it (before: a tap gesture).
+            Button {
+                app.sheet = .item(item, detailDay)
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                        .font(.callout)
+                        .lineLimit(2)
+                        .help(item.title)
+                    meta
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-            .onTapGesture { app.sheet = .item(item, detailDay) }
-            // v11 P5.6: VoiceOver reads the title as a button that opens the details.
-            .accessibilityAddTraits(.isButton)
+            .buttonStyle(.plain)
             .accessibilityHint("Öffnet die Details")
         } cell: { day in
             WeekMarkCell(context: context, item: item, day: day, isCursor: day == cursorDay,
@@ -1086,7 +1095,7 @@ private struct GoalScoreLine: View {
                 KeyBadge(key: goal.key)
                 Text(goalTitle)
                     .font(.thaliaCaption)
-                    .lineLimit(1)
+                    .thaliaLineLimit(1)
                 Spacer(minLength: 4)
                 // v13 (W1): the value never wraps.
                 Text(scoreText)

@@ -1113,20 +1113,55 @@ private struct WidgetBar: View {
 
 /// The Week widget (medium and large); the family comes in as a parameter like `TodayWidgetContent`. v18: the bars in
 /// the goal colours, a goal without a score as a dashed „–“, the week's power-hours in the head, no filler line.
+/// v18 (WP21): with the details file the head carries the days Mo–So; on the Lock Screen „Woche 6,8“ with the seven days
+/// (rectangular) and the week's ring (circular).
 struct WeekWidgetContent: View {
     let summary: TodaySummary
     let family: WidgetFamily
     /// The timeline entry's date.
     var date: Date = .now
+    /// v18 (WP21): `today-details-v1.json` – nil (or a file of another week) draws the week without its days.
+    var details: TodayDetails? = nil
+
+    /// The day the snapshot is about (it is resolved for the entry's day), else the entry's day.
+    private var shownDay: DayKey {
+        if let key = summary.dayKey, let day = DayKey(key) { return day }
+        return DayKey(date: date)
+    }
+
+    /// The seven days – empty without details for this week.
+    private var strip: [TodayDetails.StripDay] {
+        let day: DayKey = shownDay
+        guard let details, details.hasDays(in: day.week) else { return [] }
+        return details.strip(today: day)
+    }
+
+    private var catchUpText: String? {
+        let day: DayKey = shownDay
+        guard let details, details.hasDays(in: day.week) else { return nil }
+        return details.catchUpText(today: day)
+    }
 
     var body: some View {
+        switch family {
+        case .accessoryCircular:
+            WidgetWeekCircular(summary: summary)
+        case .accessoryRectangular:
+            WidgetWeekRectangular(summary: summary, strip: strip, catchUp: catchUpText)
+        default:
+            system
+        }
+    }
+
+    private var system: some View {
         let isLarge: Bool = family == .systemLarge
         let goals: [WidgetWeekGoal] = WidgetText.weekGoals(summary)
         let spacing: CGFloat = isLarge ? 12 : 8
         let ringSize: CGFloat = isLarge ? 60 : 52
         let barHeight: CGFloat = isLarge ? 96 : 36
-        VStack(alignment: .leading, spacing: spacing) {
-            WeekWidgetHead(summary: summary, ringSize: ringSize)
+        let days: [TodayDetails.StripDay] = strip
+        return VStack(alignment: .leading, spacing: spacing) {
+            WeekWidgetHead(summary: summary, ringSize: ringSize, strip: days)
             WeekGoalBars(goals: goals, barHeight: barHeight)
             if isLarge {
                 WeekGoalList(goals: goals)
@@ -1137,23 +1172,250 @@ struct WeekWidgetContent: View {
 }
 
 /// v18: the Week widget's head – the score ring, „Woche KW51“ and the week's power-hours.
+/// v18 (WP21): with the days, the title and the power-hours share a line and the strip Mo–So sits under them – as high
+/// as the ring, so the widget keeps its height (116 pt on the smallest iPhone).
 private struct WeekWidgetHead: View {
     let summary: TodaySummary
     let ringSize: CGFloat
+    var strip: [TodayDetails.StripDay] = []
 
     var body: some View {
         HStack(spacing: 12) {
             WeekRing(score: summary.weekScore, lineWidth: 5)
                 .frame(width: ringSize, height: ringSize)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Woche \(summary.weekLabel)")
-                    .font(.headline)
-                    .lineLimit(1)
-                    .widgetAccentable()
-                WeekFocusLine(summary: summary)
+            if strip.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    WidgetWeekTitle(summary: summary)
+                    WeekFocusLine(summary: summary)
+                }
+                Spacer(minLength: 0)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        WidgetWeekTitle(summary: summary)
+                        Spacer(minLength: 4)
+                        WidgetWeekFocusCompact(summary: summary)
+                    }
+                    WidgetWeekDayStrip(days: strip)
+                }
             }
-            Spacer(minLength: 0)
         }
+    }
+}
+
+/// „Woche KW51“ – the accent in tinted and clear modes.
+private struct WidgetWeekTitle: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        Text("Woche \(summary.weekLabel)")
+            .font(.headline)
+            .lineLimit(1)
+            .widgetAccentable()
+    }
+}
+
+/// v18 (WP21): the week's power-hours in one short line ("9 von 20 PH") next to the title.
+private struct WidgetWeekFocusCompact: View {
+    let summary: TodaySummary
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "bolt.fill")
+                .imageScale(.small)
+                .foregroundStyle(widgetAccent)
+            Text(WidgetText.weekFocusText(summary))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.caption.weight(.semibold))
+    }
+}
+
+/// v18 (WP21, DESIGN-v13 W3): the days Mo–So – today on an accent capsule, a closed day as a small ring filled by its
+/// score, a sick or holiday day „–“, a past day with points still open an orange dot, days to come only their name.
+private struct WidgetWeekDayStrip: View {
+    let days: [TodayDetails.StripDay]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(days) { day in
+                WidgetWeekDayCell(day: day)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+private struct WidgetWeekDayCell: View {
+    let day: TodayDetails.StripDay
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var isFullColor: Bool { renderingMode == .fullColor }
+
+    /// White on the accent capsule today; days to come and unknown days quieter.
+    private var labelColor: Color {
+        if day.isToday { return isFullColor ? Color.white : Color.primary }
+        if day.state == .upcoming || day.state == .unknown { return Color.secondary }
+        return Color.primary
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(day.label)
+                .font(.system(.caption2, design: .rounded).weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(labelColor)
+                .padding(.horizontal, 4)
+                .background { capsule }
+            WidgetWeekDayMark(day: day)
+                .frame(width: 10, height: 10)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(day.spoken))
+    }
+
+    @ViewBuilder
+    private var capsule: some View {
+        if day.isToday && isFullColor {
+            Capsule().fill(widgetAccent)
+        } else if day.isToday {
+            Capsule().strokeBorder(Color.primary, lineWidth: 1)
+        } else {
+            Color.clear
+        }
+    }
+}
+
+/// The mark under a day's name.
+private struct WidgetWeekDayMark: View {
+    let day: TodayDetails.StripDay
+
+    var body: some View {
+        switch day.state {
+        case .closed, .today:
+            WidgetRingArc(progress: day.fraction, tint: widgetAccent, lineWidth: 2)
+        case .filled:
+            WidgetRingArc(progress: 1, tint: Color.secondary, lineWidth: 2)
+        case .missed:
+            Circle()
+                .fill(Color.orange)
+                .frame(width: 6, height: 6)
+        case .excused:
+            Text("–")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+        case .upcoming, .unknown:
+            Color.clear
+        }
+    }
+}
+
+// MARK: Week on the Lock Screen (v18, WP21)
+
+/// „Woche 6,8“, the seven days as dots and „2 Tage nachtragen“ (else the week's power-hours).
+private struct WidgetWeekRectangular: View {
+    let summary: TodaySummary
+    let strip: [TodayDetails.StripDay]
+    let catchUp: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Woche \(Format.score(summary.weekScore, outOf: false))")
+                .font(.headline)
+                .lineLimit(1)
+                .widgetAccentable()
+            if strip.isEmpty {
+                Text(summary.weekLabel)
+                    .font(.caption)
+                    .lineLimit(1)
+            } else {
+                WidgetWeekLockDots(days: strip)
+            }
+            Text(catchUp ?? WidgetText.weekFocusText(summary))
+                .font(.caption)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The days as small marks for the Lock Screen's one-colour look: closed filled, today a ring, a day still to fill in an
+/// outline, sick or holiday a dash, days to come a point.
+private struct WidgetWeekLockDots: View {
+    let days: [TodayDetails.StripDay]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(days) { day in
+                VStack(spacing: 1) {
+                    Text(day.label)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    WidgetWeekLockDot(day: day)
+                        .frame(width: 7, height: 7)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(day.spoken))
+            }
+        }
+    }
+}
+
+private struct WidgetWeekLockDot: View {
+    let day: TodayDetails.StripDay
+
+    var body: some View {
+        switch day.state {
+        case .closed:
+            Circle()
+                .fill(Color.primary)
+                .widgetAccentable()
+        case .today:
+            Circle()
+                .strokeBorder(Color.primary, lineWidth: 1.5)
+                .widgetAccentable()
+        case .missed:
+            Circle()
+                .strokeBorder(Color.primary, lineWidth: 1)
+        case .filled:
+            Circle()
+                .strokeBorder(Color.secondary, lineWidth: 1)
+        case .excused:
+            Capsule()
+                .fill(Color.secondary)
+                .frame(height: 1.5)
+        case .upcoming, .unknown:
+            Circle()
+                .fill(Color.secondary)
+                .frame(width: 3, height: 3)
+        }
+    }
+}
+
+/// The week's score as a ring with „KW51“.
+private struct WidgetWeekCircular: View {
+    let summary: TodaySummary
+
+    private var fraction: Double {
+        let score: Double = summary.weekScore ?? 0
+        guard score.isFinite else { return 0 }
+        return min(1, max(0, score / 10))
+    }
+
+    var body: some View {
+        Gauge(value: fraction, in: 0...1) {
+            Text(summary.weekLabel)
+        } currentValueLabel: {
+            Text(Format.score(summary.weekScore, outOf: false))
+        }
+        .gaugeStyle(.accessoryCircular)
     }
 }
 

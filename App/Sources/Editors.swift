@@ -326,9 +326,10 @@ struct WorkEditor: View {
         }
     }
 
-    /// v18: the missing field's header turns orange after a tap on the paler button.
+    /// v18: the missing field's header turns orange after a tap on the paler button. Otherwise the non-hierarchical
+    /// `textSecondary` – a header's `.secondary` compounds with the list's own dimming.
     private func headerColor(_ field: WorkField) -> Color {
-        highlighted == field ? Color.statusOrange : Color.secondary
+        highlighted == field ? Color.statusOrange : Color.textSecondary
     }
 
     /// R32: once per area, not per keystroke.
@@ -406,7 +407,7 @@ struct ChipButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if let symbol { Image(systemName: symbol).font(.caption2) }
+                if let symbol { Image(systemName: symbol).font(Font.thaliaCaption2) }
                 Text(title).lineLimit(1)
             }
             .font(.rowDetail.weight(.semibold))
@@ -414,7 +415,7 @@ struct ChipButton: View {
             .padding(.vertical, verticalPadding)
             .frame(minHeight: minHeight)
             .foregroundStyle(isSelected ? Color.white : Color.primary)
-            .background(isSelected ? Color.accentFill : Color.secondary.opacity(0.14), in: .capsule)
+            .background(isSelected ? Color.accentFill : Color.surfaceInset, in: .capsule)
             .contentShape(.capsule)
         }
         // v17: chips give under the finger (a custom style keeps each chip's own tap inside a form row).
@@ -679,7 +680,7 @@ struct MeasureForm: View {
                     // R41: the same hint as every capture sheet.
                     Label("Zählt für \(day.shortLabel) – nicht für heute", systemImage: "exclamationmark.circle.fill")
                         .font(.rowMeta.weight(.semibold))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
                 if let target = record?.target {
                     LabeledContent("Ziel", value: "\(target.label) \(record?.period.label ?? "")")
@@ -748,7 +749,7 @@ struct MeasureForm: View {
                             Text(entry.value.map { Format.measure($0, unit: measure.unit) } ?? entry.text)
                                 .monospacedDigit()
                             if entry.isEstimate {
-                                Text("geschätzt").font(.badgeLabel).foregroundStyle(.orange)
+                                Text("geschätzt").font(.badgeLabel).foregroundStyle(Color.statusOrange)
                             }
                             Spacer()
                             Text(entry.recordedAt.formatted(.thaliaTime))
@@ -784,7 +785,7 @@ struct MeasureForm: View {
                             AxisValueLabel {
                                 if let label = value.as(String.self) { Text(label.split(separator: " ").last.map(String.init) ?? label) }
                             }
-                            .font(.caption2)
+                            .font(Font.thaliaCaption2)
                         }
                     }
                     .frame(height: 150)
@@ -1001,8 +1002,8 @@ private struct WorkBlockLine: View {
                 .foregroundStyle(Brand.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(block.task.isEmpty ? "ohne Beschreibung" : block.task)
-                    .foregroundStyle(block.task.isEmpty ? Color.orange : Color.primary)
-                    .lineLimit(2)
+                    .foregroundStyle(block.task.isEmpty ? Color.statusOrange : Color.primary)
+                    .thaliaLineLimit(2)
                 if !block.result.isEmpty {
                     Text(block.result)
                         .font(.rowMeta)
@@ -1241,7 +1242,7 @@ struct ItemDetailForm: View {
                 if item.isKnockout {
                     Label("Persönliche Null-Regel: „Nicht erledigt“ setzt die Kategorie an diesem Tag auf 0. Die Daten bleiben erhalten.", systemImage: "exclamationmark.octagon")
                         .font(.rowMeta)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
             }
 
@@ -1855,7 +1856,7 @@ struct MeasureDefinitionEditor: View {
             } else if targetIncomplete {
                 Label("Bitte einen Wert für das Ziel eintragen.", systemImage: "exclamationmark.triangle")
                     .font(.rowMeta)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             Picker("Zeitraum", selection: $period) {
                 Text("pro Tag").tag(TargetPeriod.day)
@@ -2437,7 +2438,7 @@ private struct CaptureNowCard: View {
                         Text(title)
                             .font(.cardTitle)
                             .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .thaliaLineLimit(1)
                         Text(detail)
                             .font(.rowMeta)
                             .foregroundStyle(Color.textSecondary)
@@ -2446,7 +2447,7 @@ private struct CaptureNowCard: View {
                     }
                     Spacer(minLength: Space.s)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(Font.thaliaCaption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
                 }
@@ -2555,7 +2556,7 @@ private struct CaptureTile: View {
                     Text(option.title)
                         .font(.cardTitle)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .thaliaLineLimit(1)
                         .minimumScaleFactor(0.8)
                     Text(option.subtitle)
                         .font(.rowMeta)
@@ -2617,7 +2618,7 @@ private struct CaptureRow: View {
                     Text(option.title)
                         .font(.rowTitle)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .thaliaLineLimit(1)
                     Text(option.subtitle)
                         .font(.rowMeta)
                         .foregroundStyle(.secondary)
@@ -2625,7 +2626,7 @@ private struct CaptureRow: View {
                 }
                 Spacer(minLength: Space.s)
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(Font.thaliaCaption.weight(.semibold))
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }

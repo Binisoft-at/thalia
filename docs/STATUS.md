@@ -504,7 +504,7 @@ Letzte Aktualisierung: 2026-12-17 · Arbeitsliste: [TASKS-v17.md](TASKS-v17.md) 
   App-Teile von P3 gegen echtes Core und Shared mit SwiftUI-/Charts-Stubs typgeprüft: P3a die Ziel-, Leseliste- und
   Abschnitt-Ansichten; P3b `ConnectedApps.swift`, `Explainers.swift`, `AppModel.swift`, `TourView.swift`,
   `Expenses.swift` und `Focus.swift` ganz, dazu die geänderten Teile von Heute (Seite einer Kategorie, Punkt-Zeile,
-  Messwert-Zeile, -Menü und -Eingabe, Wochenziele, „Abschluss & Notizen“), des Fensters „Wochenziele“, von
+  Messwert-Zeile, -Menü und -Eingabe, Wochenziele, „Abschluss und Notizen“), des Fensters „Wochenziele“, von
   „Erfassen“, Punkt-Details, Punkt- und Messwert-Editor, „Zuletzt gelöscht“, der Fenster-Auswahl (`SheetContent`,
   `AppChrome`) und der Mac-Menübefehle, nach dem Lückenschluss auch die Kopf-Zeile der Kategorie in Wochenblatt
   und Wochentabelle (mit ihren Zeilen), `WatchPages`, `LogMeasureIntent.refusal` und „Bericht kopieren“ /

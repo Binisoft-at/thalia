@@ -56,3 +56,18 @@ struct OpenExpenseIntent: AppIntent {
         return .result()
     }
 }
+
+/// v18 (WP21): opens Thalia at „Tag abschließen“ – the Control Center button (`CloseDayControl`). The app's Shortcut
+/// „Tag abschließen“ does the same, so this one stays out of the Shortcuts list.
+struct OpenCloseDayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tag abschließen"
+    static let description: IntentDescription? = IntentDescription("Öffnet den Tagesabschluss in Thalia.")
+    static let openAppWhenRun = true
+    static let isDiscoverable: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        PendingRoute.open("close-day")
+        return .result()
+    }
+}

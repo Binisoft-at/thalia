@@ -181,6 +181,9 @@ final class ExchangeMonitor {
     private var lastCatalog: Data?
     /// nil until checked (the Mac: off the main thread, after launch).
     private var hasGroup: Bool?
+    /// v18 (WP20): callers of `refreshAndWait`, resumed when the look they wait for has stored its files (or their time
+    /// is up) – each exactly once.
+    private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     /// The last look: when, what it stored, what couldn't be read (Einstellungen → "Verbundene Apps").
     private(set) var lastRead: Date?
@@ -266,7 +269,54 @@ final class ExchangeMonitor {
         }
     }
 
+    /// v18 (WP20): a look now that returns once it has stored what it found – for the iPhone's background refresh, which
+    /// has only a few seconds. A look already running is waited for first, then one more reads the files as they are now.
+    /// At most `timeout` seconds in all; nothing without the App Group (`isEnabled`).
+    func refreshAndWait(timeout: TimeInterval = 10) async {
+        guard isEnabled else { return }
+        // This look replaces one that was about to start.
+        pending?.cancel()
+        pending = nil
+        let end: Date = Date().addingTimeInterval(timeout)
+        if reading {
+            await nextLook(start: false, until: end)
+        }
+        guard Date() < end else { return }
+        await nextLook(start: true, until: end)
+    }
+
+    /// Waits for the end of the next look (`finish`), starting it with `start`; resumed by `end` at the latest.
+    private func nextLook(start: Bool, until end: Date) async {
+        let id = UUID()
+        let seconds: TimeInterval = max(0, end.timeIntervalSinceNow)
+        let nanoseconds: UInt64 = UInt64(seconds * 1_000_000_000)
+        let deadline = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled else { return }
+            self?.resumeWaiter(id)
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiters[id] = continuation
+            if start { refreshNow() }
+        }
+        deadline.cancel()
+    }
+
+    private func resumeWaiter(_ id: UUID) {
+        waiters.removeValue(forKey: id)?.resume()
+    }
+
+    /// A look ended: everyone waiting goes on.
+    private func resumeWaiters() {
+        guard !waiters.isEmpty else { return }
+        let waiting: [CheckedContinuation<Void, Never>] = Array(waiters.values)
+        waiters = [:]
+        for continuation in waiting { continuation.resume() }
+    }
+
     private func finish(scan: ExchangeScan?, root: URL?, allowed: Bool) {
+        // v18 (WP20): `refreshAndWait` goes on once this look has stored its files (or found none).
+        defer { resumeWaiters() }
         reading = false
         hasGroup = allowed
         if again {

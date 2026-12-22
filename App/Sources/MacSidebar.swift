@@ -12,7 +12,7 @@ enum MacSidebarItem: Hashable {
 }
 
 /// v18 (Mac): the main window's sidebar – "Heute" (or the day shown) with its ring, its hints and its categories,
-/// "Abschluss & Notizen", then Woche, Ziele and Rückblick; the grey lines (F4.1) at its foot. One reader for the day's
+/// "Abschluss und Notizen", then Woche, Ziele and Rückblick; the grey lines (F4.1) at its foot. One reader for the day's
 /// week, shared with those lines while it is today's week. Before, Today had its own 250-pt list next to the page, and
 /// "Heute im Blick" never had room at the default window size.
 struct MacSidebar: View {
@@ -61,7 +61,7 @@ private struct MacSidebarList: View {
                         MacSidebarCategoryRow(context: context, category: category, day: day)
                             .tag(MacSidebarItem.page(.category(category.key)))
                     }
-                    Label("Abschluss & Notizen", systemImage: "moon.stars")
+                    Label("Abschluss und Notizen", systemImage: "moon.stars")
                         .tag(MacSidebarItem.page(.day))
                 } else {
                     noPlanRow

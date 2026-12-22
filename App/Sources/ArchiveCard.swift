@@ -265,7 +265,7 @@ struct ArchiveScores: View {
             ArchiveScoreLine(title: ArchiveLabels.recalculated, value: context.recalculatedScore, note: context.recalculatedNote)
             if let sourceText {
                 Label(sourceText, systemImage: "doc.text.magnifyingglass")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         }
@@ -297,7 +297,7 @@ private struct ArchiveScoreLine: View {
                     .font(.subheadline.weight(.semibold))
                 if let note {
                     Text(note)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -343,14 +343,14 @@ struct ArchiveCard: View {
             if !unmappedLines.isEmpty { unmappedSection }
             if !hasGrades {
                 Text("Keine Kategorien- oder Zielnoten in den Unterlagen – nur die Wertung.")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, inset)
             }
             if context.hasExcusedGrades {
                 Label("Blasse Noten liegen auf Krank- oder Urlaubstagen: Sie bleiben im Archiv und zählen nach heutigen Regeln nicht.",
                       systemImage: "cross.case")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, inset)
             }
@@ -364,7 +364,7 @@ struct ArchiveCard: View {
             Spacer(minLength: 8)
             if let counts = context.archiveCountsText {
                 Text(counts)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
         }
@@ -410,7 +410,7 @@ struct ArchiveCard: View {
                 ArchiveUnmappedRow(context: context, line: line)
             }
             Text("Mit der Bezeichnung aus den Unterlagen gespeichert. Zählt in keiner Rechnung – nichts wird aufgeteilt oder umgedeutet.")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, inset)
@@ -444,14 +444,14 @@ private struct ArchiveLineTitle: View {
                 HStack(spacing: 4) {
                     KeyBadge(key: line.id)
                     Text(mapped)
-                        .font(.caption)
-                        .lineLimit(1)
+                        .font(.rowMeta)
+                        .thaliaLineLimit(1)
                         .foregroundStyle(.secondary)
                 }
             }
             if let today = context.archiveTodayText(line) {
                 Text(today)
-                    .font(.caption2)
+                    .font(.thaliaCaption2)
                     .foregroundStyle(.secondary)
             }
         }
@@ -475,7 +475,7 @@ private struct ArchiveMean: View {
                 .monospacedDigit()
             if let count = ArchiveFormat.count(line) {
                 Text(count)
-                    .font(.caption2)
+                    .font(.thaliaCaption2)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -496,13 +496,13 @@ private struct ArchiveDaysHeader: View {
         if wide {
             WeekTableGrid(days: context.week.days, shaded: context.data.excusedDays) {
                 Text("Bezeichnung in den Unterlagen")
-                    .font(.caption.weight(.semibold))
+                    .font(.thaliaCaption.weight(.semibold))
                     .foregroundStyle(.secondary)
             } cell: { day in
                 ArchiveDayLabel(context: context, day: day)
             } total: {
                 Text("Ø (n)")
-                    .font(.caption.weight(.semibold))
+                    .font(.thaliaCaption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
             .accessibilityHidden(true)
@@ -514,7 +514,7 @@ private struct ArchiveDaysHeader: View {
                 }
                 Spacer(minLength: 4)
                 Text("Ø (n)")
-                    .font(.caption2.weight(.semibold))
+                    .font(.badgeLabel)
                     .foregroundStyle(.secondary)
             }
             .accessibilityHidden(true)
@@ -530,11 +530,11 @@ private struct ArchiveDayLabel: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(day.weekday.short)
-                .font(.caption2.weight(.semibold))
+                .font(.badgeLabel)
                 .foregroundStyle(.secondary)
             if context.isExcused(day) {
                 Image(systemName: DayTypes.symbol(for: context.dayType(day)))
-                    .font(.caption2)
+                    .font(.thaliaCaption2)
                     .foregroundStyle(.secondary)
             }
         }
@@ -579,7 +579,7 @@ private struct ArchiveCategoryRow: View {
     private var cells: some View {
         if line.days.isEmpty {
             Text("nur Wochennote")
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         } else {
             ForEach(context.week.days, id: \.self) { day in
@@ -595,6 +595,9 @@ private struct ArchiveGradeCell: View {
     let line: ArchiveWeek.Line
     let day: DayKey
     let width: CGFloat
+    /// v18: the grade grows with the text size – 11 pt and 24 pt high at the standard size, never smaller.
+    @ScaledMetric(relativeTo: .caption2) private var gradeSize: CGFloat = 11
+    @ScaledMetric(relativeTo: .caption2) private var cellHeight: CGFloat = 24
 
     private var value: Double? { line.days[day] }
     private var isDimmed: Bool { context.isDimmed(line, on: day) }
@@ -623,14 +626,14 @@ private struct ArchiveGradeCell: View {
     var body: some View {
         Text(ArchiveFormat.cell(value))
             .strikethrough(isDimmed, color: Color.secondary)
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .font(.system(size: gradeSize, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .foregroundStyle(textColor)
             .opacity(isDimmed ? 0.55 : 1)
-            .frame(width: width, height: 24)
-            .background(fill, in: .rect(cornerRadius: 6, style: .continuous))
+            .frame(width: width, height: cellHeight)
+            .background(fill, in: .rect(cornerRadius: Radius.cell, style: .continuous))
             .help(helpText)
             .accessibilityLabel(spoken)
     }
@@ -652,7 +655,7 @@ private struct ArchiveUnmappedRow: View {
                     .foregroundStyle(.secondary)
             }
             Text(context.archiveUnmappedDetail(line))
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
@@ -691,7 +694,7 @@ struct ArchiveDayNotice: View {
             if context.isExcused(day), !lines.isEmpty {
                 Label("\(context.excusedName(day)): Die Noten bleiben im Archiv und zählen nach heutigen Regeln nicht.",
                       systemImage: "cross.case")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.secondary)
             }
             Button {
@@ -733,7 +736,7 @@ private struct ArchiveDayGradeRow: View {
                     .lineLimit(2)
                 if !isMapped {
                     Text("ohne Zuordnung")
-                        .font(.caption2)
+                        .font(.thaliaCaption2)
                         .foregroundStyle(.secondary)
                 }
             }

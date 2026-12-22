@@ -14,11 +14,25 @@ Stand 1.10.0 (TASKS-v11). Alle Daten liegen in deinem privaten iCloud (CloudKit,
 | iPhone-Widgets | Schnappschuss in der App Group, geschrieben von der App | nach jeder Änderung (gebündelt, 1,5 s) und nach jedem iCloud-Import – im Vordergrund gebündelt, im Hintergrund sofort |
 | Watch-Komplikation | Schnappschuss der Watch-App | nach Änderungen auf der Watch, beim Öffnen und Schließen der Watch-App (nur nach einer Änderung oder an einem neuen Tag) und nach einem iCloud-Import |
 | ✓ im Widget | läuft in der App; sonst Warteschlange, die die App beim Öffnen abarbeitet | sofort im Widget, in der App beim nächsten Öffnen |
-| Verbundene Apps (Theo, George, Nina, Finn) | nur über ein Gerät, auf dem beide Apps laufen und Thalia nachsieht (Start, Vordergrund, alle 5 Min. – am Mac auch im Hintergrund –, nach dem Abgleich, Tageswechsel, Meldung der App); Thalia legt das Gelesene als `x.<Quelle>.<Tag>` in iCloud ab | auf den anderen Geräten nach dem nächsten Abgleich |
+| Verbundene Apps (Theo, George, Nina, Finn, Serena) | nur über ein Gerät, auf dem beide Apps laufen und Thalia nachsieht (Start, Vordergrund, alle 5 Min. – am Mac auch im Hintergrund –, nach dem Abgleich, Tageswechsel, Meldung der App; am iPhone ab 1.17.0 auch, wenn iOS Thalia im Hintergrund weckt); Thalia legt das Gelesene als `x.<Quelle>.<Tag>` in iCloud ab | auf den anderen Geräten nach dem nächsten Abgleich |
 | Wertung abgeschlossener Wochen | das iPhone wertet; Mac, Watch und iPad werten selbst nur nach eigener Eingabe, für Wochen ohne Health-Punkte (oder geteilt abgedeckt), nach ihrem ersten Abgleich und wenn alle Geräte 1.10.0 haben – und schicken dem iPhone immer eine Anfrage (`rescore.<Woche>`); eingefrorene nur über „Neu berechnen“ | das iPhone rechnet nach seinem nächsten Abgleich nach (höchstens 8 Anfragen je Lauf) |
-| Erinnerungen | je Gerät geplant: Morgen, Abend und Woche je für die nächsten 7 Tage | ein anderswo abgeschlossener Tag bzw. eine abgeschlossene Woche nimmt die Erinnerung nach dem Abgleich weg |
+| Erinnerungen | je Gerät geplant: Morgen, Abend und Woche je für die nächsten 7 Tage – am iPhone ab 1.17.0 auch bei jeder Hintergrund-Aktualisierung neu | ein anderswo abgeschlossener Tag bzw. eine abgeschlossene Woche nimmt die Erinnerung nach dem Abgleich weg |
 | Sicherung | „Sicherung erstellen…“ von Hand; iPhone und Mac legen jede Woche selbst eine Datei in Application Support/Sicherungen ab – nicht in iCloud; nur „Letzte Sicherung“ (`backup.last`) geht über iCloud | „Letzte Sicherung … am iPhone“ nach dem Abgleich auf allen Geräten |
 | Apple Health | **nur auf dem iPhone/iPad**, nie in iCloud (App-Store-Regel 5.1.3(ii)) – außer in der TestFlight-Version mit „Health-Werte mit Mac und Watch teilen“ (unten) | Mac und Watch zeigen „Wert aus Health auf dem iPhone“ |
+
+## Hintergrund-Aktualisierung
+
+Ab 1.17.0 darf iOS Thalia auf dem iPhone ab und zu im Hintergrund wecken, auch wenn du Thalia nicht öffnest. Wann, entscheidet
+iOS: meist morgens und dann alle paar Stunden, je nachdem, wann du Thalia sonst benutzt. Bei jedem Wecken (höchstens etwa
+25 Sekunden) liest Thalia die Dateien der verbundenen Apps – Serenas Schlaf, Finns Ausgaben, Theos Power-Hours – in ihren
+Eingang und schickt sie an iCloud. So sind sie auf Mac, Watch und im Widget, ohne dass du Thalia am iPhone öffnest.
+Außerdem bekommt das Widget den neuen Stand, und die Erinnerungen werden mit den offenen Punkten neu geplant (sie hören
+nicht mehr nach etwa 7 Tagen ohne Öffnen auf). Werten und Zusammenführen macht Thalia dabei nicht – das bleibt beim
+normalen Abgleich.
+
+Was du dafür brauchst: Einstellungen (die App von Apple) → Allgemein → **Hintergrundaktualisierung** an, und dort auch
+für Thalia. Im Stromsparmodus weckt iOS Thalia nicht. Hast du Thalia im App-Umschalter weggewischt, weckt iOS sie erst
+wieder, nachdem du sie einmal geöffnet hast.
 
 ## Health teilen (nur TestFlight)
 
@@ -36,7 +50,7 @@ weg (TASKS-v11 §1.4.12).
 
 ## Selbst prüfen
 
-Einstellungen → iCloud & Daten → **Geräte im Abgleich**: jedes Gerät meldet sich beim Öffnen von Thalia
+Einstellungen → iCloud und Daten → **Geräte im Abgleich**: jedes Gerät meldet sich beim Öffnen von Thalia
 (höchstens alle 10 Minuten, nach einem Update sofort; der Mac auch beim Aktivieren und beim Öffnen des
 Menüleisten-Fensters) mit seiner Version („iPhone · 1.10.0“). Steht bei einem anderen Gerät eine aktuelle Zeit, kommen
 seine Daten an. Ein Gerät der letzten 30 Tage ohne 1.10.0 bekommt „Thalia 1.9 – bitte dort aktualisieren. Bis dahin
@@ -109,4 +123,6 @@ Behoben:
 - Tag oder Woche an einem Gerät wieder geöffnet, während ein anderes Gerät offline dieselbe noch einmal abschließt:
   nach dem Abgleich ist sie abgeschlossen (beim Zusammenführen gewinnt „abgeschlossen“).
 - Siri/Kurzbefehle/Widget-✓ in einem kurzen Hintergrundlauf: andere Geräte sehen es manchmal erst, wenn die App einmal offen war.
+- Hintergrund-Aktualisierung: wann und wie oft, bestimmt iOS; an manchen Tagen kommt sie gar nicht. Werte der
+  verbundenen Apps sind dann wie bisher spätestens da, wenn du Thalia am iPhone öffnest.
 - iCloud drosselt Hintergrund-Pushes; „sofort“ heißt meist Sekunden, manchmal Minuten.

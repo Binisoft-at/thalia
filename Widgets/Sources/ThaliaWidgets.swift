@@ -12,23 +12,32 @@ struct ThaliaWidgets: WidgetBundle {
         CaptureControl()
         PowerHoursControl()
         ExpenseControl()
+        CloseDayControl()
     }
 }
 
+/// v18 (WP21): with the details file (the week's days) and the Smart Stack relevance of the moment.
 struct SummaryEntry: TimelineEntry {
     let date: Date
     let summary: TodaySummary
+    let details: TodayDetails?
+    let relevance: TimelineEntryRelevance?
 }
 
 struct SummaryProvider: TimelineProvider {
     func placeholder(in context: Context) -> SummaryEntry {
-        SummaryEntry(date: Date(), summary: .placeholder)
+        let now = Date()
+        return SummaryEntry(date: now, summary: .placeholder, details: TodayDetails.sample(today: DayKey(date: now)), relevance: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SummaryEntry) -> Void) {
         let now = Date()
-        let summary: TodaySummary = context.isPreview ? .placeholder : SummaryTimeline.stored().resolved(for: DayKey(date: now))
-        completion(SummaryEntry(date: now, summary: summary))
+        if context.isPreview {
+            completion(SummaryEntry(date: now, summary: .placeholder, details: TodayDetails.sample(today: DayKey(date: now)), relevance: nil))
+            return
+        }
+        let summary: TodaySummary = SummaryTimeline.stored().resolved(for: DayKey(date: now))
+        completion(SummaryEntry(date: now, summary: summary, details: WidgetBridge.readDetails(), relevance: nil))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SummaryEntry>) -> Void) {
@@ -40,6 +49,8 @@ struct SummaryProvider: TimelineProvider {
 /// R4: one entry for now and one for midnight. The app writes tomorrow's snapshot ahead; without it the
 /// widget turns into a neutral "Neuer Tag" by itself – a stale day never shows as "Heute" or
 /// "Abgeschlossen".
+/// v18 (WP21): plus an entry wherever the Smart Stack relevance changes (06:00, 10:00, 14:00 and the evening – 90 minutes
+/// before the evening reminder, else 20:00), each with its score (`SmartStackRelevance`).
 enum SummaryTimeline {
     static func stored() -> TodaySummary {
         WidgetBridge.read() ?? .placeholder
@@ -47,14 +58,30 @@ enum SummaryTimeline {
 
     static func plan(now: Date) -> (entries: [SummaryEntry], refresh: Date) {
         let summary = stored()
+        let details: TodayDetails? = WidgetBridge.readDetails()
+        let evening: Int? = details?.reminderMinutes
         let today = DayKey(date: now)
         let tomorrow = today.adding(days: 1)
         let midnight = tomorrow.startDate()
-        let entries = [
-            SummaryEntry(date: now, summary: summary.resolved(for: today)),
-            SummaryEntry(date: midnight, summary: summary.resolved(for: tomorrow)),
-        ]
+        let current: TodaySummary = summary.resolved(for: today)
+        var entries: [SummaryEntry] = [entry(date: now, summary: current, details: details, evening: evening)]
+        for minutes in SmartStackRelevance.changeMinutes(eveningMinutes: evening) {
+            let date: Date = today.date(minutes: Double(minutes))
+            guard date > now, date < midnight else { continue }
+            entries.append(entry(date: date, summary: current, details: details, evening: evening))
+        }
+        let next: TodaySummary = summary.resolved(for: tomorrow)
+        entries.append(entry(date: midnight, summary: next, details: details, evening: evening))
         return (entries, midnight.addingTimeInterval(60))
+    }
+
+    /// One entry with its relevance: a closed, sick or holiday day or a week without a plan stays back.
+    static func entry(date: Date, summary: TodaySummary, details: TodayDetails?, evening: Int?) -> SummaryEntry {
+        let minutes: Int = Int(DayKey.minutes(of: date))
+        let quiet: Bool = summary.isClosed || summary.isExcusedDay || summary.hasPlan == false
+        let score: Double = SmartStackRelevance.score(minutesNow: minutes, isClosed: quiet, openCount: summary.openCount,
+                                                      eveningMinutes: evening)
+        return SummaryEntry(date: date, summary: summary, details: details, relevance: TimelineEntryRelevance(score: Float(score)))
     }
 }
 
@@ -98,8 +125,9 @@ struct WeekWidget: Widget {
         .configurationDisplayName("Woche")
         // v11 P6.3: no fixed number of goals or share per goal – a goal can be excused or new.
         // v18: the head carries the week's power-hours, the bars the goal colours.
-        .description("Die Woche auf einen Blick: Punkte, Ziele und Power-Hours.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        // v18 (WP21): the days Mo–So in the head; on the Lock Screen „Woche 6,8“ with the seven days, and the week's ring.
+        .description("Die Woche auf einen Blick: Tage, Wertung, Ziele und Power-Hours.")
+        .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular])
     }
 }
 
@@ -109,7 +137,7 @@ struct WeekWidgetView: View {
     let entry: SummaryEntry
 
     var body: some View {
-        WeekWidgetContent(summary: entry.summary, family: family, date: entry.date)
+        WeekWidgetContent(summary: entry.summary, family: family, date: entry.date, details: entry.details)
     }
 }
 
@@ -152,5 +180,37 @@ struct PowerHoursControl: ControlWidget {
         }
         .displayName("Power-Hours erfassen")
         .description("Öffnet Thalia direkt beim Erfassen von Power-Hours.")
+    }
+}
+
+/// v18 (WP21): „Tag abschließen“ in Control Center, on the Lock Screen or the Action button – opens the evening review.
+/// Once today is closed it says so with a seal (the app reloads it with every snapshot that changed).
+struct CloseDayControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: WidgetBridge.closeDayControlKind, provider: CloseDayValueProvider()) { isClosed in
+            ControlWidgetButton(action: OpenCloseDayIntent()) {
+                Label(CloseDayControl.title(isClosed: isClosed), systemImage: CloseDayControl.symbol(isClosed: isClosed))
+            }
+        }
+        .displayName("Tag abschließen")
+        .description("Öffnet den Tagesabschluss in Thalia.")
+    }
+
+    static func title(isClosed: Bool) -> String {
+        isClosed ? "Tag abgeschlossen" : "Tag abschließen"
+    }
+
+    static func symbol(isClosed: Bool) -> String {
+        isClosed ? "checkmark.seal.fill" : "moon"
+    }
+}
+
+/// Whether today is closed – from the snapshot in the App Group (a stale day counts as open, like the widgets).
+struct CloseDayValueProvider: ControlValueProvider {
+    var previewValue: Bool { false }
+
+    func currentValue() async throws -> Bool {
+        guard let summary = WidgetBridge.read() else { return false }
+        return summary.resolved(for: DayKey(date: Date())).isClosed
     }
 }

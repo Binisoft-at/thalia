@@ -139,7 +139,7 @@ struct ImportView: View {
         } isTargeted: { targeted in
             dropTargeted = targeted
         }
-        .navigationTitle("Wochenplan & Daten")
+        .navigationTitle("Wochenplan und Daten")
         .inlineNavigationTitle()
         .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
             load(result)
@@ -487,7 +487,7 @@ struct ImportView: View {
             SectionHeader("Exportieren")
         } footer: {
             InfoNote("Dasselbe Format wie der Import.",
-                     detail: "Die CSV hat dasselbe Format wie der Import – bearbeiten und wieder importieren funktioniert. Eine Sicherung erst einspielen, wenn iCloud auf diesem Gerät abgeglichen hat (Einstellungen → iCloud & Daten).")
+                     detail: "Die CSV hat dasselbe Format wie der Import – bearbeiten und wieder importieren funktioniert. Eine Sicherung erst einspielen, wenn iCloud auf diesem Gerät abgeglichen hat (Einstellungen → iCloud und Daten).")
         }
     }
 
@@ -792,7 +792,7 @@ struct ImportPreviewDetails: View {
             DisclosureGroup("Zum Prüfen (\(warnings.count))", isExpanded: $warningsOpen) {
                 ForEach(Array(warnings.enumerated()), id: \.offset) { pair in
                     Label(pair.element, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(Color.statusOrange)
                         .id(pair.offset == 0 ? Self.firstWarningAnchor : "import-warning-\(pair.offset)")
                 }
@@ -805,7 +805,7 @@ struct ImportPreviewDetails: View {
             DisclosureGroup("Nicht gelesen (\(preview.document.skipped.count))", isExpanded: $skippedOpen) {
                 ForEach(Array(preview.document.skipped.enumerated()), id: \.offset) { pair in
                     Label(pair.element, systemImage: "xmark.octagon")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(Color.statusRed)
                         .id(skippedID(pair.offset))
                 }
@@ -817,7 +817,7 @@ struct ImportPreviewDetails: View {
         if !preview.removedItems.isEmpty {
             DisclosureGroup("Entfallen (\(preview.removedItems.count))") {
                 ForEach(preview.removedItems, id: \.self) { key in
-                    Text(Self.code(key)).font(.caption)
+                    Text(Self.code(key)).font(.rowMeta)
                 }
             }
         }

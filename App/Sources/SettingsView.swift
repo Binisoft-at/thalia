@@ -20,7 +20,7 @@ enum SettingsPage: String, Hashable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Einstellungen: appearance, reminders, Apple Health, goal year and structure, help, Siri, iCloud &
+/// Einstellungen: appearance, reminders, Apple Health, goal year and structure, help, Siri, iCloud and
 /// data, import/export, trash, the app log, version. Import and trash open right here (R24).
 /// v18: every section is a small view of its own (`SettingsAppearanceSection` …) – iPhone, iPad and the Mac's sheet show
 /// them as this one list, the Mac's settings window spreads the same pieces over its tabs (`MacSettingsView`).
@@ -131,13 +131,17 @@ struct SettingsCaptureSources {
     }
 }
 
-/// v18: „Darstellung“ – the appearance and, on the Mac, the switch for the menu bar.
+/// v18: „Darstellung“ – the appearance, the warm paper background and, on the Mac, the switch for the menu bar. The Mac's
+/// settings window shows the same section in its tab „Allgemein“ (`MacSettingsView`).
 struct SettingsAppearanceSection: View {
     @Environment(AppModel.self) private var app
+    /// v18 "Papier & Tinte": the warm canvas behind the lists (`ThaliaCanvas`, `Color.paper`) – off by default.
+    @AppStorage("appearance.paper") private var paper = false
 
     var body: some View {
         Section {
             GermanAppearancePicker()
+            Toggle("Papier-Hintergrund", isOn: $paper)
             #if os(macOS)
             Toggle("Thalia in der Menüleiste", isOn: Binding(
                 get: { app.menuBarEnabled },
@@ -146,6 +150,9 @@ struct SettingsAppearanceSection: View {
             #endif
         } header: {
             SectionHeader("Darstellung")
+        } footer: {
+            Text("Ein warmer, ruhiger Hintergrund statt Grau.")
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }
@@ -322,12 +329,12 @@ struct SettingsDataSection: View {
             if BackupWriter.showsSmallNotice(store: app.store) {
                 Label(BackupWriter.smallNotice, systemImage: "exclamationmark.triangle.fill")
                     .font(Font.thaliaFootnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             NavigationLink {
                 ImportView(showPrompt: true, embedded: true)
             } label: {
-                Label("Wochenplan importieren & exportieren…", systemImage: "square.and.arrow.up.on.square")
+                Label("Wochenplan importieren und exportieren…", systemImage: "square.and.arrow.up.on.square")
             }
             NavigationLink {
                 PlanChangesView(week: app.today.week)
@@ -457,7 +464,7 @@ struct HelpListSections: View {
     }
 }
 
-/// "iCloud & Daten" in German (R79), in place of the kit's English section.
+/// "iCloud und Daten" in German (R79), in place of the kit's English section.
 struct ThaliaSyncSection: View {
     @Environment(AppModel.self) private var app
 
@@ -480,13 +487,13 @@ struct ThaliaSyncSection: View {
             if let error = app.sync.state.lastError {
                 Text(SyncGerman.error(error, appName: AppInfo.name))
                     .font(Font.thaliaCaption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             // v11 P2.9: a save that failed on this device.
             if let failure = app.lastSaveError {
                 Text(ThaliaSyncText.saveFailure(failure))
                     .font(Font.thaliaCaption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             NavigationLink {
                 ThaliaDataLocationView()
@@ -494,7 +501,7 @@ struct ThaliaSyncSection: View {
                 Label("Wo deine Daten liegen", systemImage: "lock.icloud")
             }
         } header: {
-            SectionHeader("iCloud & Daten")
+            SectionHeader("iCloud und Daten")
         } footer: {
             InfoNote("Keine Server, keine Konten – nur dein privates iCloud.",
                      detail: "Thalia hat keine Server und keine Konten. Deine Daten synchronisieren über dein privates iCloud zwischen iPhone, iPad, Mac und Apple Watch.")
@@ -506,7 +513,7 @@ struct ThaliaSyncSection: View {
     }
 
     private var dotColor: Color {
-        app.sync.state.isHealthy ? Color.green : Color.orange
+        app.sync.state.isHealthy ? Color.statusGreen : Color.statusOrange
     }
 }
 
@@ -620,7 +627,7 @@ private struct SyncDeviceRow: View {
             if line.isOutdated {
                 Text("Thalia 1.9 – bitte dort aktualisieren. Bis dahin werten Mac und Watch abgeschlossene Wochen nicht selbst.")
                     .font(Font.thaliaCaption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
             if let onRemove {
                 Button("Entfernen", role: .destructive, action: onRemove)
@@ -672,7 +679,7 @@ private struct SyncTimesRow: View {
                 if app.hasUnsentChange(now: timeline.date) {
                     Label("Letzte Änderung noch nicht an iCloud gesendet", systemImage: "exclamationmark.icloud")
                         .font(Font.thaliaCaption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
             }
         }
@@ -711,7 +718,7 @@ struct ThaliaDataLocationView: View {
                 if let error = app.sync.state.lastError {
                     Text(SyncGerman.error(error, appName: AppInfo.name))
                         .font(Font.thaliaCaption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 }
             }
         }
@@ -1576,7 +1583,7 @@ struct TrashView: View {
     private func row(_ line: TrashLine, deletedAt: Date?, purge: TrackerStore.Trash, restore: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(line.title)
-                .lineLimit(2)
+                .thaliaLineLimit(2)
             Text(Self.subtitle(line.subtitle, deletedAt: deletedAt))
                 .font(Font.thaliaCaption)
                 .foregroundStyle(.secondary)

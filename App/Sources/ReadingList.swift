@@ -394,6 +394,15 @@ struct BookRow: View {
     /// The accent for the book being read, neutral for the others.
     private var tileTint: Color { isRunning ? Brand.accent : Color.secondary }
 
+    /// v18: the progress line, rounded – 11 pt on the Mac, where `.caption` is 10 pt.
+    private static var progressFont: Font {
+        #if os(macOS)
+        return .system(.subheadline, design: .rounded)
+        #else
+        return .system(.caption, design: .rounded)
+        #endif
+    }
+
     /// v13: a small cover tile (the book symbol on a soft surface), the title in `rowTitle`, the numbers rounded and
     /// tabular, a running book's progress as the capsule bar.
     var body: some View {
@@ -407,7 +416,7 @@ struct BookRow: View {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(item.title.isEmpty ? "Ohne Titel" : item.title)
                     .font(.rowTitle.weight(.semibold))
-                    .lineLimit(2)
+                    .thaliaLineLimit(2)
                 if !detail.isEmpty {
                     Text(detail)
                         .font(.rowMeta)
@@ -415,7 +424,7 @@ struct BookRow: View {
                         .lineLimit(1)
                 }
                 Text(context.progressText(item))
-                    .font(.system(.caption, design: .rounded))
+                    .font(Self.progressFont)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 if let fraction, isRunning {
@@ -566,11 +575,11 @@ struct ReadingProgressSheet: View {
                 }
                 if let item {
                     Text(context.progressText(item))
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                     if let last = ReadingTexts.lastReadingText(item, progress: context.listProgress) {
                         Text(last)
-                            .font(.caption)
+                            .font(.rowMeta)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -834,8 +843,8 @@ struct BookEditor: View {
             }
             if !totalValid {
                 Label("Bitte eine Zahl größer als 0 eintragen.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.statusOrange)
             }
         }
     }
@@ -855,8 +864,8 @@ struct BookEditor: View {
             }
             if startAtInput == .invalid {
                 Label(startAtWarning, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.statusOrange)
             }
         } footer: {
             Text("Zählt nicht als gelesen – nur was danach dazukommt.")

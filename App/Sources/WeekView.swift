@@ -359,7 +359,7 @@ struct WeekSheet: View {
                 } label: {
                     HStack(spacing: 8) {
                         Label("Wochenziele", systemImage: "target")
-                            .lineLimit(1)
+                            .thaliaLineLimit(1)
                         Spacer(minLength: Space.s)
                         if !targets.isEmpty {
                             // v13 (W1): a head's value never wraps.
@@ -666,7 +666,7 @@ private struct WeekMoreMenu: View {
             if !app.isSandbox {
                 Button("Thalia-Tour", systemImage: "graduationcap") { app.startTour() }
             }
-            Button("Einstellungen", systemImage: "gear") { app.sheet = .settings }
+            Button("Einstellungen", systemImage: "gearshape") { app.sheet = .settings }
         } label: {
             Label("Mehr", systemImage: "ellipsis")
         }
@@ -957,7 +957,7 @@ struct WeekValueCell: View, Equatable {
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(state.tint)
                 .frame(width: width, height: 26)
-                .background(state.applies ? Color.cardBackground : Color.clear, in: .rect(cornerRadius: 6, style: .continuous))
+                .background(state.applies ? Color.cardBackground : Color.clear, in: .rect(cornerRadius: Radius.cell, style: .continuous))
                 .contentShape(.rect)
         }
         // v17: a value cell gives a little under the finger.
@@ -1027,6 +1027,7 @@ struct WeekValueRow: View {
 struct DayHeaderRow: View {
     let context: WeekContext
     let categoryKey: String
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         HStack(spacing: 3) {
@@ -1052,6 +1053,12 @@ struct DayHeaderRow: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .foregroundStyle(entry.knockedOut ? StatusTint(kind: .behind).color : Color.textSecondary)
+                            // v18: "Ohne Farbe unterscheiden" – the zero rule also shows its symbol, not only the orange.
+                            .overlay(alignment: .topTrailing) {
+                                StatusSymbolMark(symbol: "exclamationmark.octagon", color: StatusTint(kind: .behind).color,
+                                                 isShown: differentiateWithoutColor && entry.knockedOut)
+                                    .offset(x: 6)
+                            }
                     }
                 }
                 .frame(width: 30)

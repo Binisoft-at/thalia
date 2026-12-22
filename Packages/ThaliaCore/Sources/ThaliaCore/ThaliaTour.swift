@@ -27,7 +27,7 @@ public enum ThaliaTour {
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
-    /// v17 (v18 round, Kv11): 44 cards in the full tour (welcome, 42 steps, finish) – 43 without `health-share`; the twelve
+    /// v17 (v18 round, Kv11): 47 cards in the full tour (welcome, 45 steps, finish) – 46 without `health-share`; the fifteen
     /// steps with `since: 17` make up "Neu in Thalia" after 1.16.
     /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
     /// (Alles zu einer Kategorie, Erinnerungen mit Zahl) make up "Neu in Thalia" after 1.14.
@@ -48,7 +48,7 @@ public enum ThaliaTour {
     /// v10: 21 cards (welcome, 19 steps, finish); the four steps with `since: 10` (Ergebnisse und Wochen
     /// über 8, Leseliste, Abschnitte, Verbundene Apps) made up "Neu in Thalia" after 1.8.
     /// v9: 17 cards; the step with `since: 9` (Archiv-Wochen) made up "Neu in Thalia" after 1.7. v8 added three
-    /// (Krank & Urlaub, Vergangene Wochen, PDF-Bericht).
+    /// (Krank und Urlaub, Vergangene Wochen, PDF-Bericht).
     /// v7 had 13 cards: colours, the "Wofür" rule, weekly goals, sharing and PDF moved into other cards then.
     public static func catalog(healthShare: Bool) -> TourCatalog<ThaliaTourSnapshot> {
         // HEALTHSHARE: the TestFlight step comes last (P9 removes it before the App Store).
@@ -85,7 +85,7 @@ public enum ThaliaTour {
                 macBody: "Die Hinweise oben in der Liste von „Heute“ – „Besonderheit“ und „Arbeitsfreier Tag“ – klappen mit einem Klick auf eine Zeile zu und wieder auf. Thalia merkt sich das für alle Kategorien und Tage."
             ),
             TourStep(
-                id: "excused", since: 8, symbol: "cross.case", title: "Krank & Urlaub",
+                id: "excused", since: 8, symbol: "cross.case", title: "Krank und Urlaub",
                 body: "Oben auf den Titel tippen → Tagestyp → „Krank“ oder „Urlaub“ (in der Woche: lange auf den Tag drücken). Der Tag zählt dann nicht in die Wochenwertung: nichts ist fällig, keine Abend-Erinnerung, die Spalte in der Woche ist grau. Was deshalb in der Woche nicht mehr ging, zählt halb – 3× Training, 2 gemacht, ab Freitag krank: das dritte zählt als Teilweise. Wochenziele schrumpfen mit, etwa „4,8 statt 8 PH – 2 Tage krank“.",
                 macBody: "Titelmenü in der Symbolleiste → Tagestyp → „Krank“ oder „Urlaub“ (in der Woche: Rechtsklick auf den Tag). Der Tag zählt dann nicht in die Wochenwertung: nichts ist fällig, keine Abend-Erinnerung, die Spalte in der Woche ist grau. Was deshalb nicht mehr ging, zählt halb – 3× Training, 2 gemacht, ab Freitag krank: das dritte zählt als Teilweise. Wochenziele schrumpfen mit („4,8 statt 8 PH – 2 Tage krank“)."
             ),
@@ -144,6 +144,11 @@ public enum ThaliaTour {
             TourStep(
                 id: "reminder-counts", since: 16, symbol: "bell.badge", title: "Erinnerungen mit Zahl",
                 body: "Die Erinnerungen sagen, wie viel noch offen ist: abends „Tagesabschluss · noch 3 offen“, morgens, was von gestern fehlt, und zum Wochenabschluss, an wie vielen Tagen noch etwas fehlt. Ist alles erfasst, steht dort „alles erfasst“."
+            ),
+            TourStep(
+                id: "reminder-actions", since: 17, symbol: "bell.and.waves.left.and.right", title: "Erinnerungen mit Knöpfen",
+                body: "Lange auf eine Erinnerung drücken: „Tag abschließen“, „Gestern nachtragen“ oder „Woche abschließen“ öffnet gleich das Richtige. Ein langer Druck auf + unten bietet Power-Hours, Ausgabe, Messwert und Notiz direkt an.",
+                macBody: "Eine Erinnerung hat Knöpfe: „Tag abschließen“, „Gestern nachtragen“ oder „Woche abschließen“ öffnet gleich das Richtige."
             ),
             TourStep(
                 id: "glance", since: 7, symbol: "eye", title: "Heute im Blick",
@@ -239,14 +244,23 @@ public enum ThaliaTour {
                 body: "Auf der Watch zeigt „Als Nächstes“ alle offenen Punkte – ein Tipp hakt ab, Doppeltippen mit Daumen und Zeigefinger den obersten, „Widerrufen“ holt es zurück. + öffnet das Erfassen: Power-Hours mit einem Tipp wiederholen, Messwerte mit der Krone. In der Bewertung eines Punkts steht „Notiz“ zum Diktieren, abends „Tag abschließen“ direkt auf der ersten Seite."
             ),
             TourStep(
+                id: "complications", since: 17, symbol: "watch.analog", title: "Komplikationen",
+                body: "Fürs Zifferblatt gibt es neben dem Heute-Ring „Als Nächstes“, „Woche“ und „Power-Hours“ – ein Tipp öffnet auf der Watch genau diese Seite."
+            ),
+            TourStep(
                 id: "siri-mark", since: 17, symbol: "mic", title: "Abhaken mit Siri",
                 body: "„Hey Siri, in Thalia abhaken“ erledigt einen Punkt per Sprache, „Messwert in Thalia eintragen“ trägt einen Wert ein, „Wie läuft Thalia heute?“ sagt, was offen ist. × pausiert die Tour – Einstellungen → Hilfe → „Tour fortsetzen“.",
                 macBody: "„In Thalia abhaken“ erledigt einen Punkt per Siri, „Messwert in Thalia eintragen“ trägt einen Wert ein. × pausiert die Tour – Einstellungen → Hilfe → „Tour fortsetzen“."
             ),
             TourStep(
                 id: "widgets-gallery", since: 17, symbol: "square.grid.2x2", title: "Widgets",
-                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓.",
-                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓."
+                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „Woche“ die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“.",
+                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „Woche“ die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“."
+            ),
+            TourStep(
+                id: "paper", since: 17, symbol: "doc.plaintext", title: "Papier-Hintergrund",
+                body: "Einstellungen → Darstellung → „Papier-Hintergrund“ legt einen warmen, ruhigen Grund hinter alle Listen. Mit „Kontrast erhöhen“ in den iPhone-Einstellungen werden Bewertungen und Zielfarben kräftiger.",
+                macBody: "Einstellungen (⌘,) → Allgemein → „Papier-Hintergrund“ legt einen warmen, ruhigen Grund hinter alle Listen. Mit „Kontrast erhöhen“ in den Mac-Bedienungshilfen werden Bewertungen und Zielfarben kräftiger."
             ),
             TourStep(
                 id: "connected-apps", since: 10, symbol: "arrow.left.arrow.right", title: "Verbundene Apps",

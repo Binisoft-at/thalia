@@ -337,7 +337,7 @@ struct ReviewContent: View {
                             } label: {
                                 Label("Woche abschließen", systemImage: "flag.checkered")
                             }
-                            .tint(.orange)
+                            .tint(Color.statusOrange)
                         }
                     }
                     .contextMenu {
@@ -715,7 +715,7 @@ struct WeekHistoryRow: View {
                 Text(rangeText)
                     .font(.rowMeta)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .thaliaLineLimit(1)
                 if let scoresLine {
                     Text(scoresLine)
                         .font(Font.reviewSmallNumber)

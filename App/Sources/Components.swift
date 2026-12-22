@@ -171,7 +171,7 @@ struct MarkCell: View {
     /// A recorded mark bold, a suggestion smaller.
     private var glyphFont: Font {
         let recorded: Bool = dimmedMark != nil || mark != nil
-        return recorded ? Font.callout.weight(.bold) : Font.caption.weight(.semibold)
+        return recorded ? Font.callout.weight(.bold) : Font.thaliaCaption.weight(.semibold)
     }
 
     private var glyphAnimation: Animation? {
@@ -508,6 +508,24 @@ struct GoalBars: View {
     }
 }
 
+/// v18: a status symbol where colour alone would say it ("Ohne Farbe unterscheiden") – above a chart's bar, in the
+/// corner of a week cell; nothing when `isShown` is false. Hidden from VoiceOver: the value says the same in words.
+struct StatusSymbolMark: View {
+    let symbol: String
+    let color: Color
+    let isShown: Bool
+
+    var body: some View {
+        if isShown {
+            Image(systemName: symbol)
+                .font(.badgeLabel)
+                .imageScale(.small)
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// "1.1" in a small capsule. v12 (A3): the goal's ink on its soft surface; `filled` white on the goal's fill – both
 /// ≥ 4.5:1 in light and dark mode.
 struct KeyBadge: View {
@@ -828,7 +846,7 @@ struct CaptureDayRow: View {
             if day != today {
                 Label("Zählt für \(day.shortLabel) – nicht für heute", systemImage: "exclamationmark.circle.fill")
                     .font(.thaliaCaption.weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusOrange)
             }
         }
         .animation(dayAnimation, value: day)
@@ -1156,7 +1174,7 @@ struct WeeklyTargetsList: View {
         return String(hint.dropLast(suffix.count))
     }
 
-    /// One line per scaled target: "Zweite Aufschläge: Ziel 86 statt 100 Stk." – nothing of the rows' lines is lost.
+    /// One line per scaled target: "Seiten: Ziel 86 statt 100 Stk." – nothing of the rows' lines is lost.
     private static func scaledDetail(_ targets: [WeeklyTarget]) -> String {
         let lines: [String] = targets.compactMap { (target: WeeklyTarget) -> String? in
             guard let amounts = scaledAmounts(target) else { return nil }

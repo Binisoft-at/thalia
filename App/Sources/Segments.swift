@@ -270,7 +270,7 @@ struct SegmentWizard: View {
         guard let change = app.store.beginSegment(startWeek: week, title: title, reason: reason, today: app.today) else { return }
         let shown: String = title.trimmingCharacters(in: .whitespaces).isEmpty ? (segments?.nextTitle(today: app.today) ?? "Abschnitt") : title
         RecordToast.show(app, SegmentTexts.toastText(title: shown, week: week), symbol: "flag.2.crossed.fill", change: change)
-        withAnimation(.snappy) { begun = true }
+        withMotion(Animation.snappy) { begun = true }
     }
 }
 
@@ -414,7 +414,7 @@ struct EarlierSegmentsCard: View {
             }
             Spacer(minLength: Space.xs)
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(.thaliaCaption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
         .contentShape(.rect)
@@ -529,7 +529,7 @@ struct SegmentPageContent: View {
                     KeyBadge(key: category.category.key)
                     Text(category.category.title)
                         .font(.rowDetail)
-                        .lineLimit(1)
+                        .thaliaLineLimit(1)
                     Spacer(minLength: Space.xs)
                     Text(SegmentTexts.tallyText(category.tally))
                         .font(.metricInline)
@@ -757,7 +757,7 @@ enum GoalStructureSheet: Identifiable {
 
     static func resultsFooter(_ current: SegmentSpan?) -> String {
         guard let current else {
-            return "Ein Ergebnis hält fest, was am Ende stehen soll. Antippen ändert Ziel, Quelle und Einheit."
+            return "Ein Ergebnis hält fest, was am Ende stehen soll. Ein Ergebnis öffnen, um Ziel, Quelle und Einheit zu ändern."
         }
         return "Aktualisieren: im Ergebnis ein eigenes Ziel für \(current.title) setzen. Neue Ergebnisse gelten ab \(current.title); „Beendet nach“ schließt eines ab."
     }
@@ -795,14 +795,14 @@ struct GoalStructureRow: View {
                     .foregroundStyle(.primary)
                 if !detail.isEmpty {
                     Text(detail)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 4)
             if let tag {
                 Text(tag)
-                    .font(.caption2.weight(.bold))
+                    .font(.thaliaCaption2.weight(.bold))
                     .foregroundStyle(Brand.accent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
