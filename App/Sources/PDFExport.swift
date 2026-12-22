@@ -370,9 +370,9 @@ enum PDFExport {
 
 /// The PDF's fixed light colours, also for the report over several weeks (RangePDF.swift).
 enum PDFStyle {
-    /// v12 (D14): the accent fixed as the icon's teal #13707F – `Brand.accent` (`Color.accentColor`) resolves to
-    /// the system blue when a page is rendered outside a window.
-    static let accent = Color(red: 0.075, green: 0.439, blue: 0.498)
+    /// v12 (D14): the accent fixed – `Brand.accent` (`Color.accentColor`) resolves to the system blue when a page is
+    /// rendered outside a window. v19 (Unison Buddy): Thalia's ocher #8A5A00 (5.9:1 on white), teal #13707F until 1.17.
+    static let accent = Color(red: 0x8A / 255, green: 0x5A / 255, blue: 0x00 / 255)
     static let ink = Color(red: 0.09, green: 0.13, blue: 0.17)
     static let muted = Color(red: 0.42, green: 0.47, blue: 0.52)
     static let paper = Color.white

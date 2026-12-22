@@ -35,11 +35,17 @@ struct AuroraBackground: View {
         #endif
     }
 
+    /// v19 (Unison Buddy): Thalia's warm ochers with a touch of her coral flag – deep enough for white text (the middle
+    /// #9A6508 is 4.9:1); teal, blue and violet until 1.17.
     static let thalia: [Color] = [
-        Color(red: 0.05, green: 0.36, blue: 0.42), Color(red: 0.10, green: 0.55, blue: 0.58), Color(red: 0.36, green: 0.30, blue: 0.70),
-        Color(red: 0.12, green: 0.62, blue: 0.55), Color(red: 0.20, green: 0.45, blue: 0.75), Color(red: 0.55, green: 0.35, blue: 0.75),
-        Color(red: 0.04, green: 0.30, blue: 0.40), Color(red: 0.16, green: 0.50, blue: 0.62), Color(red: 0.30, green: 0.62, blue: 0.70),
+        rgb(0x7A4B00), rgb(0xB07A12), rgb(0xA34A33),
+        rgb(0x8A5A00), rgb(0x9A6508), rgb(0xB5573D),
+        rgb(0x523200), rgb(0x7A4B00), rgb(0x8F5F0A),
     ]
+
+    private static func rgb(_ hex: Int) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 
     var body: some View {
         if animated && !reduceMotion {
@@ -107,7 +113,7 @@ struct HeroCard: View {
     private var primaryText: Color { onGradient ? Color.white : Color.primary }
     private var secondaryText: Color { onGradient ? Color.white.opacity(0.85) : Color.secondary }
     private var ringTrack: Color { onGradient ? Color.white.opacity(0.22) : Color.surfaceInset }
-    private var ringTint: Color { onGradient ? Color.white : Brand.accent }
+    private var ringTint: Color { onGradient ? Color.white : Color.brandGold }
 
     var body: some View {
         HStack(alignment: .center, spacing: compact ? Space.m : Space.l) {
@@ -494,7 +500,9 @@ struct ShareCard: View {
         case .aurora:
             AuroraBackground(animated: false)
         case .clear:
-            LinearGradient(colors: [Color(red: 0.97, green: 0.98, blue: 0.97), Color(red: 0.88, green: 0.95, blue: 0.94)],
+            // v19: the warm paper into a soft gold (teal-white until 1.17).
+            LinearGradient(colors: [Color(red: 0xF8 / 255, green: 0xF7 / 255, blue: 0xF4 / 255),
+                                    Color(red: 0xF3 / 255, green: 0xE6 / 255, blue: 0xC8 / 255)],
                            startPoint: .top, endPoint: .bottom)
         case .night:
             ZStack {
