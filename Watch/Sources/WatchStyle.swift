@@ -4,6 +4,9 @@ import SwiftUI
 enum WatchTokens {
     static let rowHeight: CGFloat = 44
     static let corner: CGFloat = 12
+    /// v19: text on a filled gold control – Thalia's navy #17213B (white on #F1CD79 would be 1.5:1). The watch always
+    /// uses the accent's bright gold (CI run 90: the light #8A5A00 read dim on black).
+    static let onAccent = Color(red: 0x17 / 255, green: 0x21 / 255, blue: 0x3B / 255)
 }
 
 /// v18: the day's ring on the hero – a port of the iPhone's ProgressRing: the track in the tint at 20 %, the arc

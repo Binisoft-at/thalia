@@ -4318,13 +4318,15 @@ struct NoPlanView: View {
     }
 
     /// "Plan einfügen" (the import with the prompt, for exactly this week) and "Woche wiederholen" (the last planned
-    /// week) side by side – below each other where they don't fit.
+    /// week) side by side – below each other where they don't fit. v19: the row at its full width, so it never wins
+    /// with cut labels (CI run 90: „Plan einfüg…“, „Woche wie…“ on the iPhone).
     private var actions: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Space.s) {
                 importButton
                 repeatButton
             }
+            .fixedSize(horizontal: true, vertical: false)
             VStack(alignment: .leading, spacing: Space.s) {
                 importButton
                 repeatButton

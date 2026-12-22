@@ -299,6 +299,7 @@ private struct WatchAmountChip: View {
     var body: some View {
         if isSelected {
             chip.buttonStyle(.borderedProminent)
+                .foregroundStyle(WatchTokens.onAccent)
         } else {
             chip.buttonStyle(.bordered)
         }
