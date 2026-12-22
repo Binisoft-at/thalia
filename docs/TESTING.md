@@ -929,6 +929,8 @@ Tor dort offen wäre.
 - [ ] Heute → ⋯ → „Suchen…“ findet Punkte, Kategorien und Seiten. iPhone-Suche (vom Home-Bildschirm nach unten wischen) → Name einer Kategorie → Thalia öffnet sie.
 - [ ] Großes Widget: „+“ am Zähler zählt einen Schritt; darunter „… · Rückgängig“ – antippen nimmt es zurück. Dasselbe nach ✓.
 - [ ] + → Notiz → „Zurück“ führt wieder zu „Erfassen“ (kein Fensterwechsel).
+- [ ] Home-Bildschirm → Widget hinzufügen → Thalia → „Bereich“; lange drücken → „Widget bearbeiten“ → eine Kategorie wählen; ✓ hakt den Punkt ab.
+- [ ] Handoff (gleicher Apple Account, Handoff in den Systemeinstellungen an): am Mac KW 51 oder eine Kategorie öffnen → iPhone App-Umschalter → Thalia-Banner unten öffnet dieselbe Stelle. Umgekehrt: am iPhone ein Ziel öffnen → am Mac das Thalia-Symbol mit Handoff-Zeichen im Dock → dasselbe Ziel im vorhandenen Fenster.
 
 **Watch**
 - [ ] Thalia öffnen und auf der ersten Seite bleiben: die App bleibt offen (1.17.0 Build 1 beendete sich hier).

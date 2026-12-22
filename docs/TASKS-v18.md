@@ -97,6 +97,16 @@ kein neues CloudKit-Feld, kein neues Ziel und keine neue Berechtigung. CSV weite
 - **Erfassen:** Notiz, Power-Hours, Messwert, Lesen und Jahresziel öffnen sich im selben Fenster (iPhone mit
   Zoom), „Zurück“ führt wieder zu „Erfassen“.
 
+## Welle 7 – Handoff, Widget „Bereich“
+
+- **Handoff:** was auf einem Gerät offen ist (heute, ein Tag, eine Woche, eine Kategorie eines Tages, ein Ziel,
+  Rückblick), öffnet das andere an derselben Stelle – iPhone im App-Umschalter unten, Mac im Dock. Nie Tour, Übung oder
+  Beispieldaten. Links dazu: `thalia://category/<Kategorie>[/<Tag>]`, `thalia://review`.
+- **Widget „Bereich“** (klein, mittel): eine Kategorie von heute mit Ring und offenen Punkten zum Abhaken; welche,
+  wird mit lange drücken → „Widget bearbeiten“ gewählt, sonst die erste mit Offenem. „Rückgängig“ im Heute-Widget nennt
+  auch dort abgehakte Punkte.
+- **iPhone:** der Tagesabschluss heißt oben „Abschluss“ (der lange Titel wurde abgeschnitten).
+
 ## Nach dem ersten CI-Lauf von 1.17.0
 
 - **Watch:** die App beendete sich, sobald die Heute-Seite stehen blieb. Ursache war das „+“ oben rechts (CI-Lauf 81:
@@ -106,14 +116,14 @@ kein neues CloudKit-Feld, kein neues Ziel und keine neue Berechtigung. CSV weite
 
 ## Tour 17
 
-16 neue Schritte („Neu in Thalia“ nach 1.16): Erfasstes faltet sich, Notiz mit langem Druck, Wie zuletzt, Jetzt dran,
+17 neue Schritte („Neu in Thalia“ nach 1.16): Erfasstes faltet sich, Notiz mit langem Druck, Wie zuletzt, Jetzt dran,
 Erinnerungen mit Knöpfen, Vom Abschluss zum neuen Plan, Vom Ziel zur Kategorie, Rückblick mit Schnitt, Deine Bücher
-im Tag, Am Mac schneller, Punkt finden, Als Nächstes auf der Watch, Komplikationen, Abhaken mit Siri, Widgets (mit „+“
-und „Rückgängig“), Papier-Hintergrund.
+im Tag, Am Mac schneller, Punkt finden, Am anderen Gerät weiter, Als Nächstes auf der Watch, Komplikationen, Abhaken mit Siri, Widgets (mit „+“,
+„Rückgängig“ und „Bereich“), Papier-Hintergrund.
 Tests: `Kv11Tests.swift` (`TourSeventeenTests`).
 
 ## Bildschirmfotos (CI)
 
-iPhone: `widgets`, `widgets-more`, `no-plan` neu. Mac: `today-glance`, `week-summary`, `week-cursor`, `menubar`,
+iPhone: `widgets`, `widgets-more`, `widgets-category`, `no-plan` neu. Mac: `today-glance`, `week-summary`, `week-cursor`, `menubar`,
 `settings-window`, `perf`, `quick-find`. Watch: `today`, `next`, `category`, `today-aod`, `week`, `capture`, `power-hours`,
 `power-hours-amount`, `value-editor`, `close-day` und die Komplikationen.

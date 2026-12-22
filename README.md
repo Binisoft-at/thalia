@@ -32,7 +32,8 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
   links (`thalia://day/…`, `week/…`, `goal/…`), Siri („In Thalia abhaken“), watch „Als Nächstes“ with Double Tap and
   three new complications, a „Tag abschließen“ control, Increase Contrast colours and a paper background; ⌘K „Punkt
   finden“ (iPhone: Heute → ⋯ → „Suchen…“), categories and annual goals in Spotlight, „+“ and „Rückgängig“ in the
-  widgets, and Erfassen opening its forms in place.
+  widgets, a configurable „Bereich“ widget (one category as a checklist), Handoff between iPhone, iPad and Mac, and
+  Erfassen opening its forms in place.
 - Tour, hints, in-app explainers (scoring, power-hours, marks), Settings with iCloud status,
   "Wo deine Daten liegen", app log. German throughout.
 
