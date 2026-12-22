@@ -508,12 +508,16 @@ struct PlanBasisEntryEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isNew ? "Neuer Abschnitt" : "Abschnitt bearbeiten")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(!canSave)
                 }
             }
@@ -713,12 +717,16 @@ struct PeriodRuleEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(rule == nil ? "Neue Zeitraum-Regel" : "Zeitraum-Regel")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(!canSave)
                 }
             }
@@ -1104,7 +1112,9 @@ struct PlanBasisPDFSheet: View {
             .navigationTitle("PDF übernehmen")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: false) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Weiter") { onTake(first, last) }
                         .disabled(selected.isEmpty)

@@ -34,20 +34,54 @@ struct WeekView: View {
 struct WeekSheet: View {
     let context: WeekContext
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showContext = false
-    @State private var collapsed: Set<String> = []
+    /// v18: the folded categories stay folded – across tabs and launches (their keys, comma-joined; a local
+    /// preference, not synced).
+    @AppStorage("week.collapsed") private var collapsedRaw = ""
     /// R85: categories whose "Werte" rows are open (folded by default).
     @State private var openValues: Set<String> = []
     /// R55: the weekly targets fold away and stay so.
     @AppStorage("week.goals.expanded") private var goalsExpanded = false
+    /// v18: a jump from a goal bar answers with a light tick.
+    @State private var jumps = 0
+
+    /// The anchor of a category's first row – a goal bar jumps there.
+    static func anchor(_ categoryKey: String) -> String { "week.cat.\(categoryKey)" }
+
+    /// The folded categories' keys.
+    private var collapsed: Set<String> {
+        get { WeekSheet.keys(collapsedRaw) }
+        nonmutating set { collapsedRaw = WeekSheet.raw(newValue) }
+    }
+
+    static func keys(_ raw: String) -> Set<String> {
+        Set(raw.split(separator: ",").map(String.init))
+    }
+
+    static func raw(_ keys: Set<String>) -> String {
+        keys.sorted().joined(separator: ",")
+    }
+
+    /// Folding and opening move only without "Bewegung reduzieren".
+    private var foldAnimation: Animation? { reduceMotion ? nil : Animation.snappy }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            weekList(proxy)
+        }
+        .sensoryFeedback(.selection, trigger: jumps)
+    }
+
+    private func weekList(_ proxy: ScrollViewProxy) -> some View {
         List {
             Section {
-                header
+                header(proxy)
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            // v18: the hero and the week card on the same edge as the category cards below (they have their own
+            // padding).
+            .listRowInsets(EdgeInsets())
 
             if context.isClosed && context.isFrozen {
                 // v10 (Grundregel 2): a closed week before the current segment – "Neu berechnen".
@@ -89,7 +123,33 @@ struct WeekSheet: View {
         .compactListSections()
         .navigationTitle(context.week.label)
         .inlineNavigationTitle()
-        .toolbar { WeekSheetToolbar(context: context, app: app) }
+        .toolbar { WeekSheetToolbar(context: context, app: app, reduceMotion: reduceMotion) }
+    }
+
+    /// v18: a tap on a goal's bar opens its first category if folded and scrolls there.
+    private func goalJump(_ proxy: ScrollViewProxy) -> ((String) -> Void)? {
+        guard context.hasPlan else { return nil }
+        return { key in
+            jump(toGoal: key, proxy: proxy)
+        }
+    }
+
+    private func jump(toGoal key: String, proxy: ScrollViewProxy) {
+        guard let goal = context.goals.first(where: { $0.key == key }),
+              let first = context.categories(of: goal).first else { return }
+        let id: String = WeekSheet.anchor(first.key)
+        let animation: Animation? = reduceMotion ? nil : Motion.page
+        jumps += 1
+        guard collapsed.contains(first.key) else {
+            withAnimation(animation) { proxy.scrollTo(id, anchor: .top) }
+            return
+        }
+        // A folded category has no row to scroll to: open it, then scroll once the list has its rows.
+        collapsed.remove(first.key)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(80))
+            withAnimation(animation) { proxy.scrollTo(id, anchor: .top) }
+        }
     }
 
     /// R65: the day the title and "Details…" open.
@@ -103,11 +163,18 @@ struct WeekSheet: View {
     /// v12 (W1): the calm hero, then one card with the goal bars, the days and the week's context – divided by
     /// lines instead of three cards of their own.
     /// v13: the hero at full size – the ring carries the card, the title in `displayTitle` (DESIGN-v13 §1 "Oura").
-    private var header: some View {
+    private func header(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HeroCard(title: context.week.rangeLabel, subtitle: heroSubtitle,
+            // v18: the week's own title on the hero (the bar already names the dates); "Bearbeiten…" on the hero.
+            HeroCard(title: heroTitle, subtitle: heroSubtitle,
                      value: Format.score(context.heroScore, outOf: false), caption: "Woche",
                      progress: heroProgress, facts: heroFacts)
+                #if os(iOS)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                #endif
+                .contextMenu {
+                    Button("Bearbeiten…", systemImage: "pencil") { app.sheet = .weekInfo(context.week) }
+                }
             if lacksHealthValues {
                 // v11 P6.14 (3): an iPad in a narrow window – the running week reads Apple Health, which only the
                 // iPhone has (never on the iPhone itself).
@@ -116,16 +183,19 @@ struct WeekSheet: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            weekCard
+            weekCard(proxy)
         }
     }
 
-    private var weekCard: some View {
+    private func weekCard(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            goalBars
-            Divider()
-            dayStrip
-            if hasContextLine {
+            goalBars(proxy)
+            // v18: a week from old records has no days to show.
+            if !context.isArchiveWeek {
+                Divider()
+                dayStrip
+            }
+            if contextDetails != nil {
                 Divider()
                 contextLine
             }
@@ -133,10 +203,16 @@ struct WeekSheet: View {
         .thaliaCard(padding: Space.m)
     }
 
-    /// The week has a title or details to show.
-    private var hasContextLine: Bool {
-        guard let plan = context.plan else { return false }
-        return !(plan.title.isEmpty && plan.details.isEmpty)
+    /// v18: the plan's title, else the week's dates ("14.–20. Dez.").
+    private var heroTitle: String {
+        let title: String = context.plan?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return title.isEmpty ? context.week.rangeLabel : title
+    }
+
+    /// v18: the week's details for the line under the days – the title is the hero's; nil without details.
+    private var contextDetails: String? {
+        let details: String = context.plan?.details.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return details.isEmpty ? nil : details
     }
 
     /// v8: a week of only sick or holiday days says "Woche zählt nicht (krank/Urlaub)".
@@ -166,11 +242,11 @@ struct WeekSheet: View {
     }
 
     /// The goals in their colours (R68), with the scoring explainer. v11 P6.1: a frozen closed week shows the
-    /// goal scores it stored.
-    private var goalBars: some View {
+    /// goal scores it stored. v18: a tap on a bar jumps to the goal's categories.
+    private func goalBars(_ proxy: ScrollViewProxy) -> some View {
         HStack(alignment: .center, spacing: 10) {
             GoalBars(scores: context.shownGoalScores(context.goals), height: 28,
-                     keys: context.goals.map(\.key))
+                     keys: context.goals.map(\.key), onSelect: goalJump(proxy))
             Button {
                 app.sheet = .explainer(.scoring)
             } label: {
@@ -192,38 +268,29 @@ struct WeekSheet: View {
         }
     }
 
-    /// R55: the week's context in one line; a tap shows all of it.
+    /// R55: the week's context in one line; a tap shows all of it. v18: only the details – the title is the hero's.
     @ViewBuilder
     private var contextLine: some View {
-        if let plan = context.plan, !(plan.title.isEmpty && plan.details.isEmpty) {
+        if let details = contextDetails {
             Button {
-                withAnimation(.snappy) { showContext.toggle() }
+                withAnimation(foldAnimation) { showContext.toggle() }
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: "text.alignleft")
-                            .foregroundStyle(.secondary)
-                        Text(plan.title.isEmpty ? plan.details : plan.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(showContext ? nil : 1)
-                        Spacer(minLength: 4)
-                        Image(systemName: showContext ? "chevron.up" : "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    if showContext && !plan.title.isEmpty && !plan.details.isEmpty {
-                        Text(plan.details)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "text.alignleft")
+                        .foregroundStyle(.secondary)
+                    Text(details)
+                        .font(.subheadline)
+                        .lineLimit(showContext ? nil : 1)
+                    Spacer(minLength: 4)
+                    Image(systemName: showContext ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .contextMenu {
-                Button("Bearbeiten…", systemImage: "pencil") { app.sheet = .weekInfo(context.week) }
-            }
+            .accessibilityLabel("Wochenkontext: \(details)")
             .accessibilityHint(showContext ? "Klappt den Wochenkontext zu" : "Zeigt den ganzen Wochenkontext")
         }
     }
@@ -233,7 +300,8 @@ struct WeekSheet: View {
     /// The "Archiv" card (decision 9): both scores, the grades; for a past week the way to import it again.
     private var archiveSection: some View {
         Section {
-            ArchiveCard(context: context)
+            // v18: an archive week's two scores are the hero's facts already – not a second time in the card.
+            ArchiveCard(context: context, showsScores: !context.isArchiveWeek)
                 .padding(.vertical, 4)
             if context.week < app.today.week {
                 Button {
@@ -285,7 +353,7 @@ struct WeekSheet: View {
                 }
             } header: {
                 Button {
-                    withAnimation(.snappy) { goalsExpanded.toggle() }
+                    withAnimation(foldAnimation) { goalsExpanded.toggle() }
                 } label: {
                     HStack(spacing: 8) {
                         Label("Wochenziele", systemImage: "target")
@@ -293,15 +361,16 @@ struct WeekSheet: View {
                         Spacer(minLength: Space.s)
                         if !targets.isEmpty {
                             // v13 (W1): a head's value never wraps.
+                            // v18: a colour, not the hierarchical style – that dims twice in a list's header.
                             Text("\(context.weeklyTargetsMet) von \(targets.count) erreicht")
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .fixedSize()
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                         }
                         Image(systemName: goalsExpanded ? "chevron.down" : "chevron.right")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                     .font(.subheadline.weight(.semibold))
                     .contentShape(.rect)
@@ -324,15 +393,19 @@ struct WeekSheet: View {
         let isCollapsed: Bool = collapsed.contains(category.key)
         let showsValues: Bool = openValues.contains(category.key)
         let day: DayKey = detailDay
+        let anchor: String = WeekSheet.anchor(category.key)
         return Section {
+            // v18: the first row carries the category's anchor – a goal bar jumps there.
             if !isCollapsed && !items.isEmpty {
                 DayHeaderRow(context: context, categoryKey: category.key)
+                    .id(anchor)
                 ForEach(items) { item in
                     WeekItemRow(context: context, item: item, detailDay: day)
                 }
             } else if items.isEmpty {
                 Text("Keine Punkte in dieser Woche")
                     .foregroundStyle(.secondary)
+                    .id(anchor)
             }
             if !isCollapsed && !values.isEmpty {
                 valuesToggle(category, count: values.count, isOpen: showsValues)
@@ -347,13 +420,15 @@ struct WeekSheet: View {
             }
         } header: {
             Button {
-                withAnimation(.snappy) {
+                withAnimation(foldAnimation) {
                     if isCollapsed { collapsed.remove(category.key) } else { collapsed.insert(category.key) }
                 }
             } label: {
                 WeekCategoryHead(context: context, category: category, isCollapsed: isCollapsed)
             }
             .buttonStyle(.plain)
+            // v18: VoiceOver's headings rotor steps from category to category.
+            .accessibilityAddTraits(.isHeader)
             .accessibilityHint(isCollapsed ? "Zeigt die Punkte" : "Klappt die Punkte zu")
         }
     }
@@ -361,7 +436,7 @@ struct WeekSheet: View {
     /// R85: "Werte" – folded rows with the category's daily values Mo–So.
     private func valuesToggle(_ category: TrackCategory, count: Int, isOpen: Bool) -> some View {
         Button {
-            withAnimation(.snappy) {
+            withAnimation(foldAnimation) {
                 if isOpen { openValues.remove(category.key) } else { openValues.insert(category.key) }
             }
         } label: {
@@ -403,7 +478,8 @@ private struct WeekCategoryHead: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.s) {
-            KeyBadge(key: category.key)
+            // v18: one key width, so the category names line up.
+            KeyBadge(key: category.key, aligned: true)
             // v11 P6.6: two lines before "✓ ab 8" cuts the name off.
             Text(context.title(of: category))
                 .lineLimit(2)
@@ -432,6 +508,10 @@ private struct WeekCategoryHead: View {
 struct WeekSheetToolbar: ToolbarContent {
     let context: WeekContext
     let app: AppModel
+    /// v18: "Bewegung reduzieren" – the week changes without animation.
+    var reduceMotion = false
+
+    private var weekAnimation: Animation? { reduceMotion ? nil : Animation.snappy }
 
     private var closeTitle: String { context.isClosed ? "Abgeschlossen" : "Woche abschließen" }
     private var closeSymbol: String { context.isClosed ? "checkmark.seal.fill" : "flag.checkered" }
@@ -440,13 +520,13 @@ struct WeekSheetToolbar: ToolbarContent {
         #if os(iOS)
         ToolbarItemGroup(placement: .topBarLeading) {
             Button {
-                withAnimation(.snappy) { app.selectedWeek = context.week.adding(weeks: -1) }
+                withAnimation(weekAnimation) { app.selectedWeek = context.week.adding(weeks: -1) }
             } label: {
                 Label("Vorige Woche", systemImage: "chevron.left")
             }
             .keyboardShortcut("[", modifiers: [.command, .shift])
             Button {
-                withAnimation(.snappy) { app.selectedWeek = context.week.adding(weeks: 1) }
+                withAnimation(weekAnimation) { app.selectedWeek = context.week.adding(weeks: 1) }
             } label: {
                 Label("Nächste Woche", systemImage: "chevron.right")
             }
@@ -475,6 +555,9 @@ struct WeekSheetToolbar: ToolbarContent {
 private struct WeekTitleMenu: View {
     let context: WeekContext
     let app: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var weekAnimation: Animation? { reduceMotion ? nil : Animation.snappy }
 
     private var recentWeeks: [WeekKey] {
         (0..<8).map { app.today.week.adding(weeks: -$0) }
@@ -488,7 +571,7 @@ private struct WeekTitleMenu: View {
         Menu {
             ForEach(recentWeeks, id: \.self) { week in
                 Button {
-                    withAnimation(.snappy) { app.selectedWeek = week }
+                    withAnimation(weekAnimation) { app.selectedWeek = week }
                 } label: {
                     if week == context.week {
                         Label(title(week), systemImage: "checkmark")
@@ -499,7 +582,7 @@ private struct WeekTitleMenu: View {
             }
             Divider()
             Button("Zur aktuellen Woche", systemImage: "calendar") {
-                withAnimation(.snappy) { app.selectedWeek = app.today.week }
+                withAnimation(weekAnimation) { app.selectedWeek = app.today.week }
             }
             .disabled(context.week == app.today.week)
         } label: {
@@ -529,13 +612,48 @@ private struct WeekTitleMenu: View {
 private struct WeekMoreMenu: View {
     let context: WeekContext
     let app: AppModel
+    /// v18: the same folding `WeekSheet` remembers.
+    @AppStorage("week.collapsed") private var collapsedRaw = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The keys of the week's categories, in the sheet's order.
+    private var categoryKeys: [String] {
+        context.goals.flatMap { context.categories(of: $0) }.map(\.key)
+    }
+
+    private var foldedCount: Int {
+        let folded: Set<String> = WeekSheet.keys(collapsedRaw)
+        return categoryKeys.filter { folded.contains($0) }.count
+    }
+
+    /// v18: folds all categories or opens them all again.
+    private func foldAll(_ folds: Bool) {
+        let keys: Set<String> = Set(categoryKeys)
+        var folded: Set<String> = WeekSheet.keys(collapsedRaw)
+        if folds {
+            folded.formUnion(keys)
+        } else {
+            folded.subtract(keys)
+        }
+        let raw: String = WeekSheet.raw(folded)
+        withAnimation(reduceMotion ? nil : Animation.snappy) { collapsedRaw = raw }
+    }
 
     var body: some View {
         let next: WeekKey = context.week.adding(weeks: 1)
+        let total: Int = categoryKeys.count
+        let folded: Int = foldedCount
         Menu {
             Button("\(next.label) planen", systemImage: "sparkles") { app.sheet = .planWeek(next) }
             Button("Bericht", systemImage: "doc.text") { app.sheet = .report(context.week) }
             Button("Wochenkontext bearbeiten…", systemImage: "pencil") { app.sheet = .weekInfo(context.week) }
+            if context.hasPlan && total > 0 {
+                Divider()
+                Button("Alle Kategorien zuklappen", systemImage: "rectangle.compress.vertical") { foldAll(true) }
+                    .disabled(folded == total)
+                Button("Alle aufklappen", systemImage: "rectangle.expand.vertical") { foldAll(false) }
+                    .disabled(folded == 0)
+            }
             Divider()
             // v8: past weeks and several weeks as one PDF.
             Button("Vergangene Woche nachtragen…", systemImage: "clock.arrow.circlepath") { app.sheet = .importPast(pastWeek) }
@@ -902,17 +1020,20 @@ struct WeekItemRow: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title)
-                    .font(.subheadline)
-                    .lineLimit(2)
-                meta
+            // v18: a real button – Full Keyboard Access and VoiceOver can press it (was a tap gesture).
+            Button {
+                app.sheet = .item(item, detailDay)
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                    meta
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-            .onTapGesture { app.sheet = .item(item, detailDay) }
-            // v11 P5.6: VoiceOver reads the title as a button that opens the details.
-            .accessibilityAddTraits(.isButton)
+            .buttonStyle(.plain)
             .accessibilityHint("Öffnet die Details")
             ForEach(context.week.days, id: \.self) { day in
                 WeekMarkCell(context: context, item: item, day: day)

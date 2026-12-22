@@ -122,7 +122,8 @@ targets:
       testTargets: []
 
   # Home and Lock Screen widgets. They read a small snapshot from the shared App Group; ✓ in the
-  # widget runs MarkDoneFromWidgetIntent in the app (WidgetActions.swift).
+  # widget runs MarkDoneFromWidgetIntent in the app (WidgetActions.swift). Their views live in
+  # Shared/WidgetViews.swift (iOS only), so the app's settings can show them too.
   ThaliaWidgets:
     type: app-extension
     platform: iOS
@@ -133,6 +134,7 @@ targets:
       - path: Shared/AppInfo.swift
       - path: Shared/RouteIntents.swift
       - path: Shared/GoalPalette.swift
+      - path: Shared/WidgetViews.swift
       - path: Shared/WidgetActions.swift
     dependencies:
       - package: ThaliaCore

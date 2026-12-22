@@ -88,6 +88,14 @@ struct LogPowerHourIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = intentStore()
+        // v18: power-hours that come from Theo are entered there – a block from Siri would count twice. A dialog, never
+        // an error, so a Shortcut doesn't fail loudly.
+        let now: DayKey = DayKey.today()
+        let week: WeekContext = store.weekContext(for: now.week, today: now, goalYear: false)
+        if week.workFromApps {
+            let shown: String = week.workTotals(on: now).shortText
+            return .result(dialog: "Power-Hours kommen aus Theo – trag sie dort ein. Heute: \(shown).")
+        }
         let what = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty else {
             return .result(dialog: "Woran hast du gearbeitet? Ohne Beschreibung trage ich keine Power-Hours ein.")
@@ -255,12 +263,20 @@ struct AddExpenseIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        // v18: spending recorded in Finn reaches Thalia from there – a booking here (also the Wallet automation
+        // "Transaktion") would count the payment twice. A dialog, never an error.
+        let store = intentStore()
+        let now: DayKey = DayKey.today()
+        let week: WeekContext = store.weekContext(for: now.week, today: now, goalYear: false)
+        if week.spendingInFinn {
+            let shown: String = Format.euro(week.finnSpending(on: now))
+            return .result(dialog: "Ausgaben kommen aus Finn – Thalia übernimmt sie von dort. Heute: \(shown).")
+        }
         let purpose = what.trimmingCharacters(in: .whitespacesAndNewlines)
         let cents = (amount * 100).rounded() / 100
         guard !purpose.isEmpty, cents > 0 else {
             return .result(dialog: "Wofür war die Ausgabe? Ohne Zweck trage ich nichts ein.")
         }
-        let store = intentStore()
         let today = DayKey.today()
         // v11 P4.14: a little background time until iCloud has the save (the dialog doesn't wait).
         let saveDate = Date()

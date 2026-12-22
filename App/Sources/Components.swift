@@ -308,6 +308,11 @@ struct ScoreRing: View {
     /// R68: the goal's colour where the ring belongs to a goal.
     var tint: Color = Brand.accent
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// v18: a new score moves the number only without "Bewegung reduzieren".
+    private var scoreAnimation: Animation? { reduceMotion ? nil : Animation.snappy }
+
     var body: some View {
         ZStack {
             // v13: the signature ring (gradient arc, fills on appear).
@@ -328,14 +333,15 @@ struct ScoreRing: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 if let caption {
+                    // v18: never below 11 pt – "Ø" in the small rings was hard to read.
                     Text(caption)
-                        .font(.system(size: max(9, size * 0.11)))
+                        .font(.system(size: max(11, size * 0.11)))
                         .foregroundStyle(.secondary)
                 }
             }
         }
         .frame(width: size, height: size)
-        .animation(.snappy, value: score)
+        .animation(scoreAnimation, value: score)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(score.map { "Wertung \(Format.score($0)) von 10" } ?? "Noch keine Wertung")
     }
@@ -351,6 +357,9 @@ struct GoalBars: View {
     var keys: [String] = []
     /// v13: grow from zero on appear (off for images rendered off screen).
     var animatesIn = true
+    /// v18: a tap on a goal's bar (its key) – the iPhone week jumps to the goal's categories. nil: the bars are a
+    /// picture only, read by VoiceOver as one element.
+    var onSelect: ((String) -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
@@ -399,24 +408,64 @@ struct GoalBars: View {
         return parts.joined(separator: ", ")
     }
 
+    /// v18: one goal's score as VoiceOver reads it on its own button.
+    private func spokenScore(_ score: Double?) -> String {
+        guard let score else { return "keine Wertung" }
+        return Format.score(score)
+    }
+
     var body: some View {
+        if onSelect == nil {
+            columns
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Jahresziele, gleich gewichtet")
+                .accessibilityValue(spokenScores)
+        } else {
+            // v18: every bar is a button of its own.
+            columns
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Jahresziele, gleich gewichtet")
+        }
+    }
+
+    private var columns: some View {
         HStack(alignment: .bottom, spacing: 3) {
             ForEach(Array(scores.enumerated()), id: \.offset) { index, score in
-                VStack(spacing: 2) {
-                    bar(score, at: index)
-                        .animation(reveal(at: index), value: fillHeight(score))
-                    Text(label(at: index))
-                        .font(.system(.caption2, design: .rounded).weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(.secondary)
-                }
+                column(score, at: index)
             }
         }
         .onAppear { appeared = true }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Jahresziele, gleich gewichtet")
-        .accessibilityValue(spokenScores)
+    }
+
+    /// One goal's column; a button when the bars lead somewhere (`onSelect`).
+    @ViewBuilder
+    private func column(_ score: Double?, at index: Int) -> some View {
+        if let onSelect, keys.indices.contains(index) {
+            let key: String = keys[index]
+            Button {
+                onSelect(key)
+            } label: {
+                columnFace(score, at: index)
+            }
+            .buttonStyle(.thaliaPress(scale: 0.9))
+            .accessibilityLabel("Ziel \(key): \(spokenScore(score))")
+            .accessibilityHint("Zu den Kategorien springen")
+        } else {
+            columnFace(score, at: index)
+        }
+    }
+
+    private func columnFace(_ score: Double?, at index: Int) -> some View {
+        VStack(spacing: 2) {
+            bar(score, at: index)
+                .animation(reveal(at: index), value: fillHeight(score))
+            Text(label(at: index))
+                .font(.system(.caption2, design: .rounded).weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(.secondary)
+        }
+        .contentShape(.rect)
     }
 
     /// One goal: its track in the goal colour at 16 % (like the ring's), the score as the gradient capsule; without a
@@ -446,19 +495,37 @@ struct GoalBars: View {
 struct KeyBadge: View {
     let key: String
     var filled = false
+    /// v18: one width for the keys of a column ("1.1" … "9.9"), so the titles after them line up (the iPhone week's
+    /// category heads). A longer key ("10.1") still gets the room it needs.
+    var aligned = false
     /// R67: the capsule grows with the text; identical at the standard size.
     @ScaledMetric(relativeTo: .caption2) private var horizontalPadding: CGFloat = 6
     @ScaledMetric(relativeTo: .caption2) private var verticalPadding: CGFloat = 2
+    @ScaledMetric(relativeTo: .caption) private var alignedWidth: CGFloat = 30
 
-    init(key: String, filled: Bool = false) {
+    init(key: String, filled: Bool = false, aligned: Bool = false) {
         self.key = key
         self.filled = filled
+        self.aligned = aligned
     }
 
     private var textColor: Color { filled ? Color.white : GoalPalette.ink(goal: key) }
     private var surface: Color { filled ? GoalPalette.fill(goal: key) : GoalPalette.soft(goal: key) }
 
     var body: some View {
+        if aligned {
+            padded
+                .frame(minWidth: alignedWidth)
+                .background(surface, in: .capsule)
+                .foregroundStyle(textColor)
+        } else {
+            padded
+                .background(surface, in: .capsule)
+                .foregroundStyle(textColor)
+        }
+    }
+
+    private var padded: some View {
         Text(key)
             .font(.system(.caption2, design: .rounded).weight(.bold))
             .monospacedDigit()
@@ -467,8 +534,6 @@ struct KeyBadge: View {
             .fixedSize()
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
-            .background(surface, in: .capsule)
-            .foregroundStyle(textColor)
     }
 }
 
@@ -697,6 +762,9 @@ struct SuggestionChips: View {
 struct CaptureDayRow: View {
     @Binding var day: DayKey
     let today: DayKey
+    /// v18: "Anderer Tag…" shows the calendar in a popover.
+    @State private var picksDay = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(day: Binding<DayKey>, today: DayKey) {
         self._day = day
@@ -705,9 +773,23 @@ struct CaptureDayRow: View {
 
     private var yesterday: DayKey { today.adding(days: -1) }
 
+    /// v18: a day the chips don't name – shown as a chip of its own ("Mo, 14. Dez.").
+    private var isOtherDay: Bool { day != today && day != yesterday }
+
+    /// Choosing a day in the calendar takes it and closes the popover.
     private var date: Binding<Date> {
-        Binding(get: { day.startDate() }, set: { day = DayKey(date: $0) })
+        Binding<Date>(get: { day.startDate() }, set: { (newValue: Date) in
+            day = DayKey(date: newValue)
+            picksDay = false
+        })
     }
+
+    /// The last moment of today: nothing is captured for a day still to come.
+    private var latestDate: Date {
+        today.adding(days: 1).startDate().addingTimeInterval(-1)
+    }
+
+    private var dayAnimation: Animation? { reduceMotion ? nil : Animation.snappy }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -717,10 +799,13 @@ struct CaptureDayRow: View {
                     .foregroundStyle(.secondary)
                 ChipButton(title: "Heute", isSelected: day == today) { day = today }
                 ChipButton(title: "Gestern", isSelected: day == yesterday) { day = yesterday }
-                DatePicker("Datum", selection: date, displayedComponents: .date)
-                    .labelsHidden()
-                    .thaliaDateLocale()
-                    .datePickerStyle(.compact)
+                if isOtherDay {
+                    ChipButton(title: day.shortLabel, isSelected: true) { picksDay = true }
+                }
+                ChipButton(title: "Anderer Tag…", isSelected: false, symbol: "calendar") { picksDay = true }
+                    .popover(isPresented: $picksDay) {
+                        dayPicker
+                    }
             }
             if day != today {
                 Label("Zählt für \(day.shortLabel) – nicht für heute", systemImage: "exclamationmark.circle.fill")
@@ -728,7 +813,17 @@ struct CaptureDayRow: View {
                     .foregroundStyle(.orange)
             }
         }
-        .animation(.snappy, value: day)
+        .animation(dayAnimation, value: day)
+    }
+
+    /// v18: the month as a calendar, up to today.
+    private var dayPicker: some View {
+        DatePicker("Tag", selection: date, in: ...latestDate, displayedComponents: .date)
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .thaliaDateLocale()
+            .padding()
+            .presentationCompactAdaptation(.popover)
     }
 }
 

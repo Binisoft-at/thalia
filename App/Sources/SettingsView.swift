@@ -7,11 +7,12 @@ import AppKit
 #endif
 
 /// v11 (§1.8.2): a page of Einstellungen that `SettingsView(initialPage:)` opens right away on top –
-/// "Sicherungen" (`-DemoScreen backup`) and, on iPhone and iPad, Apple Health.
+/// "Sicherungen" (`-DemoScreen backup`) and, on iPhone and iPad, Apple Health and (v18) „Widgets und Kontrollzentrum“.
 enum SettingsPage: String, Hashable, Identifiable {
     case backups
     #if os(iOS)
     case health
+    case widgets
     #endif
 
     var id: String { rawValue }
@@ -30,6 +31,9 @@ struct SettingsView: View {
     @AppStorage(TodaySettings.askConditionalsKey) private var askConditionals = false
     @State private var openPage: SettingsPage? = nil
     @State private var openedInitialPage = false
+    /// v18: Theo delivers the power-hours, Finn the spending (this week, `WeekContext`) – read in `.task`.
+    @State private var workFromApps = false
+    @State private var spendingInFinn = false
 
     init(inSettingsWindow: Bool = false, initialPage: SettingsPage? = nil) {
         self.inSettingsWindow = inSettingsWindow
@@ -50,16 +54,7 @@ struct SettingsView: View {
                 SectionHeader("Darstellung")
             }
 
-            Section {
-                Toggle("Bedingte Punkte zuerst abfragen", isOn: $askConditionals)
-            } header: {
-                SectionHeader("Erfassen")
-            } footer: {
-                // v13 (S1): one line, the rest on "Mehr".
-                InfoNote("Thalia fragt zuerst, ob die Situation heute vorkam.",
-                         detail: "Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
-            }
-
+            // v18: one section „Erfassen“ (was „Tracking“), with „Bedingte Punkte“ last so its note sits right under it.
             Section {
                 NavigationLink {
                     RemindersSettingsView()
@@ -84,18 +79,35 @@ struct SettingsView: View {
                 } label: {
                     Label("Verbundene Apps", systemImage: "arrow.left.arrow.right")
                 }
+                Toggle("Bedingte Punkte zuerst abfragen", isOn: $askConditionals)
             } header: {
-                SectionHeader("Tracking")
+                SectionHeader("Erfassen")
+            } footer: {
+                // v13 (S1): one line, the rest on "Mehr".
+                InfoNote("Thalia fragt zuerst, ob die Situation heute vorkam.",
+                         detail: "Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
             }
 
+            #if os(iOS)
+            // v18: every widget and control, with how to add them.
+            Section {
+                NavigationLink {
+                    WidgetGalleryView()
+                } label: {
+                    Label("Widgets und Kontrollzentrum", systemImage: "square.grid.2x2")
+                }
+            } header: {
+                SectionHeader("Auf dem Home-Bildschirm")
+            }
+            #endif
+
+            // v18: the tour and one link to every explanation (they were twelve rows here).
             Section {
                 Button("Thalia-Tour", systemImage: "graduationcap") { startTour() }
-                NavigationLink { ExplainerView(explainer: .scoring) } label: { Label("Wie wird gerechnet?", systemImage: "function") }
-                NavigationLink { ExplainerView(explainer: .powerHours) } label: { Label("Power-Hours", systemImage: "bolt") }
-                NavigationLink { ExplainerView(explainer: .marks) } label: { Label("Erledigt, Teilweise, Nicht erledigt, Entfällt", systemImage: "checklist") }
-                NavigationLink { ExplainerView(explainer: .suggestions) } label: { Label("Was Thalia rechnet – und was du entscheidest", systemImage: "wand.and.stars") }
-                ForEach(FeatureExplainer.allCases) { feature in
-                    NavigationLink { FeatureExplainerView(feature: feature) } label: { Label(feature.title, systemImage: feature.symbol) }
+                NavigationLink {
+                    HelpListView()
+                } label: {
+                    Label("Erklärungen", systemImage: "questionmark.circle")
                 }
             } header: {
                 SectionHeader("Hilfe")
@@ -103,24 +115,7 @@ struct SettingsView: View {
                 Text("Die Tour läuft auf einer Übungsseite mit einer Beispielwoche – deine Einträge bleiben unberührt.")
             }
 
-            Section {
-                // v13 (S1): each explanation as one line, the rest on "Mehr".
-                InfoNote("„Hey Siri, Power-Hour in Thalia erfassen“",
-                         detail: "„Hey Siri, Power-Hour in Thalia erfassen“ – Siri fragt nach Bereich, Menge und Wofür. „Ausgabe in Thalia“ fragt nach Betrag und Wofür.",
-                         symbol: "mic")
-                // v11 P4.8: the Mac has no Wallet automation – the iPhone's shows up here too.
-                #if os(macOS)
-                InfoNote("Kartenzahlungen per Kurzbefehl auf dem iPhone",
-                         detail: "Auf dem iPhone: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Die Zahlungen erscheinen dann auch hier.",
-                         symbol: "creditcard")
-                #else
-                InfoNote("Kartenzahlungen automatisch per Kurzbefehl",
-                         detail: "Kartenzahlungen automatisch: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Dann landet jede Kartenzahlung von selbst in Thalia; von Hand bleiben nur Barzahlungen.",
-                         symbol: "creditcard")
-                #endif
-            } header: {
-                SectionHeader("Siri und Kurzbefehle")
-            }
+            siriSection
 
             ThaliaSyncSection()
 
@@ -198,6 +193,53 @@ struct SettingsView: View {
             SettingsPageView(page: page)
         }
         .onAppear(perform: appeared)
+        .task { loadCaptureSources() }
+    }
+
+    private var siriSection: some View {
+        Section {
+            // v13 (S1): each explanation as one line, the rest on "Mehr".
+            // v18: what Theo or Finn delivers isn't offered for Siri or a Shortcut.
+            if workFromApps {
+                InfoNote("Power-Hours kommen aus Theo",
+                         detail: "Theo liefert die Power-Hours – Siri und Erfassen bieten sie in Thalia deshalb nicht an.",
+                         symbol: "arrow.left.arrow.right")
+            } else {
+                InfoNote("„Hey Siri, Power-Hour in Thalia erfassen“",
+                         detail: "„Hey Siri, Power-Hour in Thalia erfassen“ – Siri fragt nach Bereich, Menge und Wofür. „Ausgabe in Thalia“ fragt nach Betrag und Wofür.",
+                         symbol: "mic")
+            }
+            if spendingInFinn {
+                InfoNote("Ausgaben kommen aus Finn",
+                         detail: "Finn liefert die Ausgaben – trag Kartenzahlungen dort ein.",
+                         symbol: "creditcard")
+            } else {
+                cardPaymentNote
+            }
+        } header: {
+            SectionHeader("Siri und Kurzbefehle")
+        }
+    }
+
+    /// v11 P4.8: the Mac has no Wallet automation – the iPhone's shows up here too.
+    @ViewBuilder
+    private var cardPaymentNote: some View {
+        #if os(macOS)
+        InfoNote("Kartenzahlungen per Kurzbefehl auf dem iPhone",
+                 detail: "Auf dem iPhone: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Die Zahlungen erscheinen dann auch hier.",
+                 symbol: "creditcard")
+        #else
+        InfoNote("Kartenzahlungen automatisch per Kurzbefehl",
+                 detail: "Kartenzahlungen automatisch: Kurzbefehle → Automation → Transaktion → Aktion „Ausgabe in Thalia“, Betrag = Betrag, Wofür = Händler. Dann landet jede Kartenzahlung von selbst in Thalia; von Hand bleiben nur Barzahlungen.",
+                 symbol: "creditcard")
+        #endif
+    }
+
+    /// v18: whether Theo delivers the power-hours and Finn the spending this week (as „Verbundene Apps“ reads it).
+    private func loadCaptureSources() {
+        let week: WeekContext = app.store.weekContext(for: app.today.week, today: app.today, goalYear: false)
+        workFromApps = week.workFromApps
+        spendingInFinn = week.spendingInFinn
     }
 
     private func appeared() {
@@ -252,14 +294,43 @@ private struct SettingsPageView: View {
 
     var body: some View {
         #if os(iOS)
-        if page == .health {
+        switch page {
+        case .health:
             HealthSettingsView()
-        } else {
+        case .widgets:
+            WidgetGalleryView()
+        case .backups:
             BackupsPage()
         }
         #else
         BackupsPage()
         #endif
+    }
+}
+
+/// v18: Einstellungen → Hilfe → „Erklärungen“ – the explainers that were rows of „Hilfe“, unchanged.
+struct HelpListView: View {
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink { ExplainerView(explainer: .scoring) } label: { Label("Wie wird gerechnet?", systemImage: "function") }
+                NavigationLink { ExplainerView(explainer: .powerHours) } label: { Label("Power-Hours", systemImage: "bolt") }
+                NavigationLink { ExplainerView(explainer: .marks) } label: { Label("Erledigt, Teilweise, Nicht erledigt, Entfällt", systemImage: "checklist") }
+                NavigationLink { ExplainerView(explainer: .suggestions) } label: { Label("Was Thalia rechnet – und was du entscheidest", systemImage: "wand.and.stars") }
+            } header: {
+                SectionHeader("Grundlagen")
+            }
+            Section {
+                ForEach(FeatureExplainer.allCases) { feature in
+                    NavigationLink { FeatureExplainerView(feature: feature) } label: { Label(feature.title, systemImage: feature.symbol) }
+                }
+            } header: {
+                SectionHeader("Funktionen")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Erklärungen")
+        .inlineNavigationTitle()
     }
 }
 

@@ -35,7 +35,9 @@ struct RootView: View {
                     // v16 (TASKS-v16 §5): the reminders carry the open points as they stand when Thalia goes away.
                     app.scheduleReminders()
                 case .inactive:
-                    app.publishWidgetNow()
+                    // v18: no widget write here – Control Center or the app switcher passing by builds no week; leaving
+                    // the app (.background) writes.
+                    break
                 @unknown default:
                     break
                 }
@@ -47,6 +49,8 @@ struct RootView: View {
                 }
                 // The tour opens by itself once after install (and as "Neu in Thalia" after updates).
                 try? await Task.sleep(for: .milliseconds(800))
+                // v18: the launch's reminder plan, off the first frame – unless the first `.active` already planned.
+                app.scheduleRemindersAfterLaunch()
                 app.offerTourIfNeeded()
             }
     }
@@ -115,59 +119,151 @@ private struct TodayAccessory: View {
     /// v13: the bar's numbers roll to their new value – not with "Bewegung reduzieren".
     private var numberAnimation: Animation? { reduceMotion ? nil : Motion.tap }
 
+    /// v18: the widths `ViewThatFits` measures the full form's texts with – they shorten or wrap in the bar, so a long
+    /// line ("Mo · abgeschlossen") keeps "Zu heute" and the moon at the normal text size; they grow with the text size,
+    /// so the short form takes over at large sizes.
+    @ScaledMetric(relativeTo: .subheadline) private var statusIdealWidth: CGFloat = 90
+    @ScaledMetric(relativeTo: .subheadline) private var noPlanIdealWidth: CGFloat = 120
+
     var body: some View {
         let day: DayKey = app.selectedDay
         // v11 P2.14: the day's line needs no goal year.
         WeekReader(week: day.week, today: app.today, goalYear: false) { context in
-            HStack(spacing: 12) {
-                if context.hasPlan {
-                    statusButton(context, day: day)
-                } else {
-                    noPlanButton(day: day)
-                }
-                Spacer(minLength: 4)
-                if day != app.today {
-                    Button {
-                        app.goToToday()
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.title3)
-                            .frame(width: 40, height: 40)
-                            .foregroundStyle(Brand.accent)
-                    }
-                    .buttonStyle(.thaliaPress(scale: 0.9))
-                    .accessibilityLabel("Zu heute")
-                }
+            // v18: the full bar where it fits; beside the minimized tab bar (inline, about half as wide) or at large text
+            // sizes the short form – ring, percentage and "+".
+            ViewThatFits(in: .horizontal) {
+                fullBar(context, day: day)
+                compactBar(context, day: day)
+            }
+        }
+    }
+
+    /// Ring and status, "Zu heute" when another day is shown, closing the day and "+".
+    private func fullBar(_ context: WeekContext, day: DayKey) -> some View {
+        HStack(spacing: 12) {
+            if context.hasPlan {
+                statusButton(context, day: day)
+            } else {
+                noPlanButton(day: day)
+            }
+            Spacer(minLength: 4)
+            if day != app.today {
                 Button {
-                    app.sheet = .closeDay(app.dayToClose(showing: app.selectedDay))
+                    app.goToToday()
                 } label: {
-                    // v13: the moon turns into the seal once the day is closed.
-                    Image(systemName: context.isClosed(day) ? "checkmark.seal.fill" : "moon.stars")
+                    Image(systemName: "arrow.uturn.backward")
                         .font(.title3)
-                        // v17: two tones – the stars and the check a step lighter than the moon and the seal.
-                        .symbolRenderingMode(.hierarchical)
-                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 40, height: 40)
                         .foregroundStyle(Brand.accent)
                 }
                 .buttonStyle(.thaliaPress(scale: 0.9))
-                // v11 P5.6: says what the button does on a closed day.
-                .accessibilityLabel(context.isClosed(day) ? "Tagesabschluss ansehen" : "Tag abschließen")
-                Button {
-                    app.sheet = .create
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.title3.weight(.bold))
-                        .frame(width: 40, height: 40)
-                        .foregroundStyle(.white)
-                        .background(Color.accentFill, in: .circle)
-                }
-                .buttonStyle(.thaliaPress(scale: 0.9))
-                .accessibilityLabel("Erfassen")
+                .accessibilityLabel("Zu heute")
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 6)
+            Button {
+                app.sheet = .closeDay(app.dayToClose(showing: app.selectedDay))
+            } label: {
+                // v13: the moon turns into the seal once the day is closed.
+                Image(systemName: context.isClosed(day) ? "checkmark.seal.fill" : "moon.stars")
+                    .font(.title3)
+                    // v17: two tones – the stars and the check a step lighter than the moon and the seal.
+                    .symbolRenderingMode(.hierarchical)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 40, height: 40)
+                    .foregroundStyle(Brand.accent)
+            }
+            .buttonStyle(.thaliaPress(scale: 0.9))
+            // v11 P5.6: says what the button does on a closed day.
+            .accessibilityLabel(context.isClosed(day) ? "Tagesabschluss ansehen" : "Tag abschließen")
+            captureButton
         }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+    }
+
+    /// v18: the short form – the ring with the day's percentage (or the excused day's name) and "+"; without a plan
+    /// "Kein Plan" and "+".
+    private func compactBar(_ context: WeekContext, day: DayKey) -> some View {
+        HStack(spacing: 8) {
+            if context.hasPlan {
+                compactStatusButton(context, day: day)
+            } else {
+                compactNoPlanButton(day: day)
+            }
+            Spacer(minLength: 4)
+            captureButton
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+    }
+
+    /// "+" opens "Erfassen" – in both forms.
+    private var captureButton: some View {
+        Button {
+            app.sheet = .create
+        } label: {
+            Image(systemName: "plus")
+                .font(.title3.weight(.bold))
+                .frame(width: 40, height: 40)
+                .foregroundStyle(.white)
+                .background(Color.accentFill, in: .circle)
+        }
+        .buttonStyle(.thaliaPress(scale: 0.9))
+        .accessibilityLabel("Erfassen")
+    }
+
+    /// v18: the short form's ring and "78 %"; VoiceOver reads the full form's line ("Heute 78 %").
+    private func compactStatusButton(_ context: WeekContext, day: DayKey) -> some View {
+        let overall: DayOverall? = context.score.days[day]
+        let shownScore: Double? = context.isClosed(day) ? overall?.score : nil
+        let short: String = compactText(context, day: day)
+        let spoken: String = title(context, day: day)
+        return Button {
+            app.sheet = .dayOverview(day)
+        } label: {
+            HStack(spacing: 8) {
+                FillRing(fill: overall?.coverage ?? 0, score: shownScore, size: 24, lineWidth: 3,
+                         excusedSymbol: excusedSymbol(context, day: day))
+                Text(short)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .thaliaNumber()
+                    .animation(numberAnimation, value: short)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.thaliaPress(scale: 0.98))
+        .accessibilityLabel(spoken)
+        .accessibilityHint("Öffnet „Heute im Blick“")
+    }
+
+    /// v18: "Kein Plan" – a tap plans the week, as in the full form.
+    private func compactNoPlanButton(day: DayKey) -> some View {
+        Button {
+            app.sheet = .planWeek(day.week)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "square.and.arrow.down")
+                    .font(.body)
+                    .foregroundStyle(Brand.accent)
+                    .frame(width: 24, height: 24)
+                Text("Kein Plan")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.thaliaPress(scale: 0.98))
+        .accessibilityLabel("Kein Plan – Wochenplan importieren")
+    }
+
+    /// v18: "78 %", "Mo · 78 %" for another day, "✓" once the day is closed (the ring shows the score), the day type
+    /// on a sick or holiday day.
+    private func compactText(_ context: WeekContext, day: DayKey) -> String {
+        let prefix: String = day == app.today ? "" : "\(day.weekday.short) · "
+        if context.isExcused(day) { return prefix + context.excusedName(day) }
+        if context.isClosed(day) { return prefix + "✓" }
+        let coverage: String = context.score.days[day]?.coverageText ?? "0 %"
+        return prefix + coverage
     }
 
     /// Ring and status of the selected day; a tap opens "Heute im Blick".
@@ -200,6 +296,8 @@ private struct TodayAccessory: View {
                             .animation(numberAnimation, value: detail)
                     }
                 }
+                // v18: measured at this width (the real bar gives it the room that is left, as before).
+                .frame(idealWidth: statusIdealWidth, alignment: .leading)
             }
             .contentShape(.rect)
         }
@@ -222,6 +320,8 @@ private struct TodayAccessory: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
+                    // v18: wraps to two lines in the bar – measured that way, so the full form fits the normal bar.
+                    .frame(idealWidth: noPlanIdealWidth, alignment: .leading)
             }
             .contentShape(.rect)
         }
@@ -326,6 +426,8 @@ private struct MacRoot: View {
         .background {
             BackupExporter(app: app)
         }
+        // v18: a weekly plan CSV dragged from the Finder onto the window opens the import, like the Dock icon.
+        .modifier(CSVDropTarget(app: app))
         .onAppear { diagNote("MacRoot appeared") }
     }
 
@@ -334,6 +436,55 @@ private struct MacRoot: View {
         return Binding(get: { model.sidebar }, set: { tab in
             if let tab { model.sidebar = tab }
         })
+    }
+}
+
+/// v18: the Mac window takes a weekly plan CSV dragged from the Finder – the first CSV of the drop goes to the import
+/// (`AppModel.open`, as from the Dock icon), not while a sheet holds unsaved input or the tour is open. A dashed frame
+/// shows while a file is over the window.
+private struct CSVDropTarget: ViewModifier {
+    let app: AppModel
+    @State private var dropping = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if dropping {
+                    CSVDropHint()
+                }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                accept(urls)
+            } isTargeted: { targeted in
+                dropping = targeted
+            }
+    }
+
+    private func accept(_ urls: [URL]) -> Bool {
+        guard let url = urls.first(where: { $0.pathExtension.lowercased() == "csv" }),
+              !app.blocksSheetCommands, app.tour == nil else { return false }
+        app.open(url)
+        return true
+    }
+}
+
+/// v18: the frame while a file is dragged over the Mac window.
+private struct CSVDropHint: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Brand.accent.opacity(0.08))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Brand.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+            Label("Wochenplan hier ablegen", systemImage: "tray.and.arrow.down")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Brand.accent)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(.regularMaterial, in: .capsule)
+        }
+        .padding(12)
+        .allowsHitTesting(false)
     }
 }
 
@@ -423,12 +574,13 @@ struct SyncProblemBar: View {
 }
 
 extension AppSheet {
+    /// v18: also a point's details (ⓘ on Today).
     /// v17: the short forms (day type, week context, conditional items) open at half height – the page stays in view
     /// behind them – and pull up to full height. Everything else opens at full height as before; iPad and Mac
     /// ignore detents.
     var detents: Set<PresentationDetent> {
         switch self {
-        case .dayInfo, .weekInfo, .conditionals: [.medium, .large]
+        case .dayInfo, .weekInfo, .conditionals, .item: [.medium, .large]
         default: [.large]
         }
     }
@@ -444,6 +596,8 @@ struct AppChrome: ViewModifier {
             .sheet(item: $app.sheet) { sheet in
                 SheetContent(sheet: sheet)
                     .presentationDetents(sheet.detents)
+                    // v18: the accessibility screenshots' text size in every sheet, too.
+                    .modifier(DemoTypeSize(size: app.demoTypeSize))
                     .environment(app)
                     .environment(health)
                     .modelContainer(app.container)

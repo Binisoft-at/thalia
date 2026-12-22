@@ -59,7 +59,7 @@ extension WeekContext {
             covered.insert(measure.code)
         }
         for measure in measures where measure.categoryKey == categoryKey && !covered.contains(measure.code) {
-            guard let record = measure.record, record.period == .week, record.target != nil, applies(measure, on: day) else { continue }
+            guard let record = self.record(measure), record.period == .week, record.target != nil, applies(measure, on: day) else { continue }
             goals.append(WeeklyGoal(measure: measure, item: nil))
         }
         return goals
@@ -72,7 +72,7 @@ extension WeekContext {
         let list = measures.filter {
             $0.categoryKey == categoryKey && applies($0, on: day) && !weekly.contains($0.code) && $0.isSecondary == secondary
         }
-        let grouped = Dictionary(grouping: list) { measure in measure.record.map { MeasureGroup($0) } ?? .count }
+        let grouped = Dictionary(grouping: list) { measure in self.record(measure).map { MeasureGroup($0) } ?? .count }
         return grouped.keys.sorted().map { ($0, grouped[$0] ?? []) }
     }
 
@@ -1280,7 +1280,7 @@ struct CategoryPage: View {
     /// The power-hours section shows for work categories and wherever work was logged today.
     private var showsWorkSection: Bool {
         let key: String = category.key
-        let isWorkCategory: Bool = context.measures.contains { $0.record?.source == .work(category: key) }
+        let isWorkCategory: Bool = context.measures.contains { context.record($0)?.source == .work(category: key) }
         // v10: power-hours "aus Theo" show here too.
         return isWorkCategory || context.work(on: day).contains { $0.categoryKey == key }
             || context.derivedWork(on: day).contains { $0.categoryKey == key }
@@ -1669,12 +1669,15 @@ struct CategoryPage: View {
                             .foregroundStyle(Color.primary)
                             .frame(width: CategoryPage.headControlSize, height: CategoryPage.headControlSize)
                             .background(CategoryPage.headControlSurface, in: .circle)
-                            .contentShape(.circle)
+                            // v18: the 34-pt circle inside a 44-pt target – the extra room is transparent.
+                            .frame(minWidth: CategoryPage.headTargetSize, minHeight: CategoryPage.headTargetSize)
+                            .contentShape(.rect)
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)
                     .menuIndicator(.hidden)
                     .fixedSize()
+                    .padding(.horizontal, -CategoryPage.headTargetOutset)
                     .accessibilityLabel("Mehr zu \(category.title)")
                     .accessibilityHint("Alle offenen Punkte auf einmal setzen, Details zeigen")
                 }
@@ -1741,6 +1744,13 @@ struct CategoryPage: View {
     /// v16: the size of the head's round controls (⋯ and the arrow).
     static let headControlSize: CGFloat = 34
 
+    /// v18: the touch target around them – 44 pt (the circle stays 34 pt).
+    static let headTargetSize: CGFloat = 44
+
+    /// v18: the target's extra room on each side, given back to the layout – the circle stays where it stood, its edge
+    /// in line with the cards below.
+    static let headTargetOutset: CGFloat = (headTargetSize - headControlSize) / 2
+
     /// "Weiter: 1.2" / "Zum Abschluss" once everything is recorded (R74). v16: on the iPhone and iPad a round arrow in
     /// the accent that takes ⋯'s place at ⋯'s size, the words as its label – the wide capsule wrapped a longer title
     /// onto a second line and pushed the list down under the finger that had just marked the last item. The Mac's wide
@@ -1760,14 +1770,18 @@ struct CategoryPage: View {
             .padding(.horizontal, Space.m)
             .frame(minHeight: CategoryPage.headControlSize)
             .background(CategoryPage.headControlSurface, in: .capsule)
-            .contentShape(.capsule)
+            .frame(minWidth: CategoryPage.headTargetSize, minHeight: CategoryPage.headTargetSize)
+            .contentShape(.rect)
             #else
             Image(systemName: "arrow.right")
                 .font(.body.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: CategoryPage.headControlSize, height: CategoryPage.headControlSize)
                 .background(Color.accentFill, in: .circle)
-                .contentShape(.circle)
+                // v18: a 44-pt target around the 34-pt circle.
+                .frame(minWidth: CategoryPage.headTargetSize, minHeight: CategoryPage.headTargetSize)
+                .contentShape(.rect)
+                .padding(.horizontal, -CategoryPage.headTargetOutset)
             #endif
         }
         .buttonStyle(.thaliaPress(scale: 0.92))
@@ -1869,6 +1883,10 @@ struct ItemMarkRow: View {
     /// (CI runs 27–39). The row now takes the width it gets and picks its layout from it.
     @State private var rowWidth: CGFloat = 0
     #endif
+    #if os(iOS)
+    /// v18: compact width (iPhone, iPad in Slide Over) never fits the wide row – no need to build and measure it.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     private var isProgress: Bool { item.schedule == .progress }
 
@@ -1900,10 +1918,16 @@ struct ItemMarkRow: View {
         }
         .diagWidth("today row")
         #else
-        ViewThatFits(in: .horizontal) {
-            wideRow(mark: mark, options: options)
-                .frame(minWidth: 640)
+        // v18: on a compact width the stacked row directly – ViewThatFits built and measured the 640-pt row first for
+        // every row on every update, and on an iPhone it never fits.
+        if sizeClass == .compact {
             narrowRow(mark: mark, options: options)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                wideRow(mark: mark, options: options)
+                    .frame(minWidth: 640)
+                narrowRow(mark: mark, options: options)
+            }
         }
         #endif
     }
@@ -1948,16 +1972,10 @@ struct ItemMarkRow: View {
                 }
                 Spacer(minLength: 4)
                 // v16 (TASKS-v16 §4): grey and plain – the borderless style tinted the symbol like a link in every row.
-                Button {
+                // v18: a 44-pt target (`InfoButton`).
+                InfoButton(label: "Details zu \(item.title)") {
                     app.sheet = .item(item, day)
-                } label: {
-                    Image(systemName: "info.circle")
-                        .font(.body)
-                        .foregroundStyle(Color.secondary)
-                        .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Details zu \(item.title)")
             }
             meta
             if let derived {
@@ -2036,7 +2054,7 @@ struct ItemMarkRow: View {
                 }
                 if let progress {
                     ProgressView(value: min(1, progress))
-                        .tint(progress >= 1 ? .green : Brand.accent)
+                        .tint(progress >= 1 ? Color.statusGreen : Brand.accent)
                         .frame(width: 60)
                     Text("Wochenziel \(percent(progress)) %")
                         .font(.caption2)
@@ -2133,9 +2151,25 @@ extension EnvironmentValues {
     }
 }
 
-/// One choice: symbol and word (W2.2 – it says what tapping does). Selected = the thumb in the mark's readable colour
-/// with `.onStatusFill` on it (≥ 5.2:1, v12 A4), a measurement's suggestion = dashed outline, answered rows grey (R36),
-/// unanswered = the symbol in the mark's colour on the track. Tapping the selected one clears it.
+extension Optional where Wrapped == Mark {
+    /// v18: the chosen mark's thumb – the deep colours in light and dark mode alike, with white on them (5.1–5.6:1).
+    /// Dark mode used the bright system colours with black glyphs, the loudest thing on the page. Unanswered symbols
+    /// keep `textColor`, so open rows stay vivid.
+    ///   Erledigt #1E7D3A · Teilweise #A85700 · Nicht erledigt #C62828 · Entfällt #6E6E73; no mark: clear.
+    var thumbFill: Color {
+        switch self {
+        case .done?: return Color(red: 0x1E / 255, green: 0x7D / 255, blue: 0x3A / 255)
+        case .partial?: return Color(red: 0xA8 / 255, green: 0x57 / 255, blue: 0x00 / 255)
+        case .missed?: return Color(red: 0xC6 / 255, green: 0x28 / 255, blue: 0x28 / 255)
+        case .notApplicable?: return Color(red: 0x6E / 255, green: 0x6E / 255, blue: 0x73 / 255)
+        case nil: return Color.clear
+        }
+    }
+}
+
+/// One choice: symbol and word (W2.2 – it says what tapping does). Selected = the thumb in the mark's deep colour
+/// (`thumbFill`) with white on it in both modes (v18), a measurement's suggestion = dashed outline, answered rows grey
+/// (R36), unanswered = the symbol in the mark's colour on the track. Tapping the selected one clears it.
 private struct MarkOptionButton: View {
     let option: Mark
     let selected: Bool
@@ -2165,7 +2199,7 @@ private struct MarkOptionButton: View {
 
     static let thumbID = "today.mark.thumb"
 
-    /// R44: the mark's readable colour (assets "Mark…Text") – symbol, outline, and the thumb once chosen.
+    /// R44: the mark's readable colour (assets "Mark…Text") – the symbol and the outline while not chosen.
     private var textTint: Color { Optional(option).textColor }
 
     /// R36: another choice of this row is chosen.
@@ -2182,24 +2216,21 @@ private struct MarkOptionButton: View {
         typeSize >= .accessibility1 ? 2 : 1
     }
 
-    /// The symbol: on the thumb once chosen, grey in an answered row, else in the mark's colour.
+    /// The symbol: white on the thumb once chosen (v18, both modes), grey in an answered row, else in the mark's colour.
     private var symbolColor: Color {
-        if selected { return Color.onStatusFill }
+        if selected { return Color.white }
         return isMuted ? Color.secondary : textTint
     }
 
-    /// The word: on the thumb once chosen, grey in an answered row, else primary.
+    /// The word: white on the thumb once chosen (v18, both modes), grey in an answered row, else primary.
     private var wordColor: Color {
-        if selected { return Color.onStatusFill }
+        if selected { return Color.white }
         return isMuted ? Color.secondary : Color.primary
     }
 
-    /// The thumb: the mark's colour ("Entfällt" grey).
+    /// The thumb: the mark's deep colour in both modes ("Entfällt" an opaque grey) – white on it 5.1–5.6:1 (v18).
     private var fill: Color {
-        // Audit v12: "Entfällt" in an opaque grey – `.secondary` is translucent, and white on it fell to about 3:1
-        // (#6E6E73: white 5.1:1; dark #AEAEB2: black 9.5:1).
-        if option == .notApplicable { return Color.notApplicableFill }
-        return textTint
+        Optional(option).thumbFill
     }
 
     private var hint: String {
@@ -2327,7 +2358,8 @@ struct MeasureRow: View {
 
     @Environment(AppModel.self) private var app
 
-    private var record: MeasureRecord? { measure.record }
+    /// v18: the week's parsed record (`WeekContext.record`) – `measure.record` parses the stored strings on every read.
+    private var record: MeasureRecord? { context.record(measure) }
     private var value: Double? { context.dayValue(measure, on: day) }
     private var isWeekly: Bool { record?.period == .week }
 
@@ -2353,14 +2385,10 @@ struct MeasureRow: View {
                         .accessibilityLabel(met ? "Ziel erreicht" : "Ziel noch nicht erreicht")
                 }
                 Spacer(minLength: 4)
-                Button {
+                // v18: grey on the Mac too and a 44-pt target (`InfoButton`).
+                InfoButton(label: "Verlauf und Details zu \(measure.title)") {
                     app.sheet = .measure(code: measure.code, day: day)
-                } label: {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Verlauf und Details zu \(measure.title)")
             }
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -2376,8 +2404,9 @@ struct MeasureRow: View {
                                 .font(.caption2.weight(.medium))
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.mini)
-                        .tint(.pink)
+                        // v18: a touchable size, in the accent – pink on its light pink fill read poorly.
+                        .controlSize(.small)
+                        .tint(Color.accentColor)
                     }
                     // HEALTHSHARE: only read – the iPhone takes it over (not next to this device's own suggestion).
                     if let phoneSuggestion, healthSuggestion == nil {
@@ -2436,7 +2465,7 @@ struct MeasureMenu: View {
     /// v10: the day's value is an own one – not the reading list's, not only a connected app's.
     private var hasOwnValue: Bool {
         // HEALTHSHARE: nor the value the iPhone shares.
-        measure.record?.source.listKind == nil && context.valueSource(measure, on: day) == nil
+        context.record(measure)?.source.listKind == nil && context.valueSource(measure, on: day) == nil
             && context.sharedHealthValue(measure, on: day) == nil
     }
 
@@ -2449,11 +2478,11 @@ struct MeasureMenu: View {
             Button("Als Nebensache", systemImage: "square.stack") { app.store.setSecondary(measure, true) }
         }
         // R2: spendings are deleted one by one, work comes from power-hours – neither is cleared here.
-        if context.dayValue(measure, on: day) != nil, measure.record?.isWork != true, !context.isExpense(measure), hasOwnValue {
+        if context.dayValue(measure, on: day) != nil, context.record(measure)?.isWork != true, !context.isExpense(measure), hasOwnValue {
             Button("Wert leeren", systemImage: "xmark.circle") { app.setValue(nil, for: measure, day: day) }
         }
         // v10: the reading list's pages are entered in "Lesen".
-        if measure.record?.source.listKind != nil {
+        if context.record(measure)?.source.listKind != nil {
             Button("Lesen…", systemImage: "book") { app.sheet = .reading(day, itemID: nil) }
         }
     }
@@ -2477,9 +2506,32 @@ struct MeasureInput: View {
     /// v17: count the steps up and down – each one ticks under the finger.
     @State private var stepsUp = 0
     @State private var stepsDown = 0
+    /// v18: the last value before this day (weight and other values that keep their last state) – fetched once per
+    /// measurement and day in `.task`, never in `body`.
+    @State private var lastValue: Double?
 
-    private var record: MeasureRecord? { measure.record }
+    /// v18: the week's parsed record (`WeekContext.record`) – `measure.record` parses the stored strings on every read.
+    private var record: MeasureRecord? { context.record(measure) }
     private var value: Double? { context.dayValue(measure, on: day) }
+
+    /// v18: a value that keeps its last state ("letzter", "schnitt" …) starts from the last one; a sum (Aufschläge,
+    /// Protein) starts at 0 each day.
+    private var usesLastValue: Bool {
+        guard let record else { return false }
+        return record.aggregation != .sum
+    }
+
+    /// v18: the last value while the day has none yet – the field's placeholder, "Wie zuletzt" and the steps' start.
+    private var shownLastValue: Double? {
+        guard value == nil, usesLastValue else { return nil }
+        return lastValue
+    }
+
+    /// v18: the last value is fetched again for another measurement or day, and once the day's value is cleared – not
+    /// for a row that already has its value.
+    private var lastValueTaskID: String {
+        "\(measure.code)|\(day.description)|\(value == nil)"
+    }
 
     private var workCategory: String? {
         if case .work(let category)? = record?.source { return category }
@@ -2538,8 +2590,44 @@ struct MeasureInput: View {
 
     /// W2.1: the buttons say what they do ("− 0,5" / "+ 0,5"), the field shows the unit, and the
     /// quick amounts sit behind a visible "…" instead of a hidden long press.
+    /// v18: with no value today but a last one, the field shows it as its placeholder ("82,4") and "Wie zuletzt (82,4 kg)"
+    /// below takes it over with one tap.
     private func stepper(step: Double, unitLabel: String?, set: @escaping (Double?) -> Void) -> some View {
         let unit: String = unitLabel ?? Units.display(measure.unit)
+        let last: Double? = shownLastValue
+        return VStack(alignment: .trailing, spacing: Space.xxs) {
+            stepperRow(step: step, unit: unit, last: last, set: set)
+            if let last {
+                sameAsLastButton(last, set: set)
+            }
+        }
+        .onAppear { text = value.map { Format.number($0) } ?? "" }
+        .onChange(of: value) { _, newValue in
+            if !focused { text = newValue.map { Format.number($0) } ?? "" }
+        }
+        .sensoryFeedback(.increase, trigger: stepsUp)
+        .sensoryFeedback(.decrease, trigger: stepsDown)
+        .task(id: lastValueTaskID) {
+            let wanted: Bool = value == nil && usesLastValue
+            lastValue = wanted ? app.store.lastValue(code: measure.code, before: day) : nil
+        }
+    }
+
+    /// "Wie zuletzt (82,4 kg)": the last value for today, through the row's own setter.
+    private func sameAsLastButton(_ last: Double, set: @escaping (Double?) -> Void) -> some View {
+        Button("Wie zuletzt (\(Format.measure(last, unit: measure.unit)))") {
+            text = Format.number(last)
+            set(last)
+        }
+        .font(.caption.weight(.semibold))
+        .buttonStyle(.borderless)
+        .accessibilityHint("Trägt den letzten Wert für diesen Tag ein")
+    }
+
+    /// − field + ⋯ on one line.
+    private func stepperRow(step: Double, unit: String, last: Double?, set: @escaping (Double?) -> Void) -> some View {
+        let placeholder: String = last.map { Format.number($0) } ?? "–"
+        let lastHint: String = last.map { "Zuletzt \(Format.measure($0, unit: measure.unit))" } ?? ""
         return HStack(spacing: 5) {
             StepButton(title: "− \(Format.number(step))", prominent: false) {
                 change(by: -step, set: set)
@@ -2547,7 +2635,7 @@ struct MeasureInput: View {
             .disabled(currentAmount() <= 0)
             .accessibilityLabel("\(measure.title) minus \(Format.number(step)) \(unit)")
             HStack(spacing: 3) {
-                TextField("–", text: $text)
+                TextField(placeholder, text: $text)
                     .multilineTextAlignment(.trailing)
                     .font(.system(.callout, design: .rounded).weight(.bold))
                     .monospacedDigit()
@@ -2563,6 +2651,7 @@ struct MeasureInput: View {
                     }
                     // v11 P5.6: what the field is – VoiceOver says itself that it can be edited.
                     .accessibilityLabel(unit.isEmpty ? measure.title : "\(measure.title) in \(unit)")
+                    .accessibilityHint(lastHint)
                 if !unit.isEmpty {
                     Text(unit)
                         .font(.caption2.weight(.semibold))
@@ -2595,21 +2684,17 @@ struct MeasureInput: View {
                     }
                 }
             } label: {
+                // v18: a 44-pt target (was 30 × 34).
                 Image(systemName: "ellipsis")
                     .font(.callout.weight(.bold))
-                    .frame(width: 30, height: 34)
                     .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
             }
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .accessibilityLabel("Weitere Mengen für \(measure.title)")
         }
-        .onAppear { text = value.map { Format.number($0) } ?? "" }
-        .onChange(of: value) { _, newValue in
-            if !focused { text = newValue.map { Format.number($0) } ?? "" }
-        }
-        .sensoryFeedback(.increase, trigger: stepsUp)
-        .sensoryFeedback(.decrease, trigger: stepsDown)
     }
 
     /// The typed text as a value (to the cent); nil when empty or unreadable.
@@ -2619,10 +2704,12 @@ struct MeasureInput: View {
         return Format.parse(trimmed).map { ($0 * 100).rounded() / 100 }
     }
 
-    /// What the steps start from: the typed value while typing, else the saved one (R31).
+    /// What the steps start from: the typed value while typing, else the saved one (R31); v18: with none today the last
+    /// one for a value that keeps its state ("+ 0,1" on 82,4 → 82,5), else 0 (sums).
     private func currentAmount() -> Double {
         if focused, let typed = typedValue() { return typed }
-        return value ?? 0
+        if let value { return value }
+        return shownLastValue ?? 0
     }
 
     /// "+ 0,5" / "− 0,5" / quick amounts: while typing, the typed value is saved first and the step
@@ -2683,11 +2770,14 @@ struct MeasureInput: View {
                 Button {
                     app.setValue(MeasureInput.pickedMinutes(draftTime), for: measure, day: day)
                 } label: {
+                    // v18: the 32-pt circle inside a 44-pt target.
                     Image(systemName: "checkmark")
                         .font(.callout.weight(.bold))
                         .frame(width: 32, height: 32)
                         .background(Brand.accent.opacity(0.15), in: .circle)
                         .foregroundStyle(Brand.accent)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(measure.title): diese Uhrzeit übernehmen")
@@ -2753,13 +2843,16 @@ struct StepButton: View {
 /// A weekly target: bar for the week with an even-pace marker (R47: work doesn't plan on free
 /// days), what today added and, except for work, the value entered right here. Work is read-only –
 /// the power-hours line follows right below (R37). The %-label explains how it counts.
+/// v18: one bar style for every weekly target – "x von y" with the status as a pill over the week's status capsule
+/// (`WeekCapsuleBar`), as in "Wochenziele" and Fokus; the input row under a „Heute“ eyebrow.
 struct WeeklyGoalRow: View {
     let goal: WeeklyGoal
     let context: WeekContext
     let day: DayKey
     @State private var showsExplanation = false
 
-    private var record: MeasureRecord? { goal.measure.record }
+    /// v18: the week's parsed record (`WeekContext.record`).
+    private var record: MeasureRecord? { context.record(goal.measure) }
     private var isWork: Bool { record?.isWork == true }
 
     var body: some View {
@@ -2775,6 +2868,8 @@ struct WeeklyGoalRow: View {
         let pace: Pace? = context.pace(for: goal.measure)
         let status: PaceStatus? = paceStatus(pace, target: target, weekValue: weekValue)
         let hint: String? = scaledHint
+        let barTint: Color = chipTint(status: status, reached: reached)
+        let marker: Double? = barMarker(pace, target: targetValue, reached: reached)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(goal.item?.title ?? goal.measure.title)
@@ -2782,25 +2877,14 @@ struct WeeklyGoalRow: View {
                 Spacer(minLength: 6)
                 percentButton(fraction: fraction, reached: reached, pace: pace, status: status)
             }
-            GoalBar(fraction: fraction, expected: expectedFraction(pace, target: targetValue), reached: reached,
-                    tint: GoalPalette.color(category: goal.measure.categoryKey))
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Text(amountsText(weekValue, target: target))
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
-                    // v11 P1.16: the short word next to "x von y" ("hinter dem Plan", "noch offen") – the chip says "erreicht".
-                    if let status, !reached, status != .reached {
-                        Text(status.label)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(StatusTint(status).color)
-                    }
-                }
+            amountsLine(weekValue: weekValue, target: target, status: status, reached: reached)
+            WeekCapsuleBar(fraction: fraction, tint: barTint, marker: marker)
+            if isWork {
+                // Work has no input row – what today added stands under the bar ("heute +2 PH", "heute frei").
                 Text(todayText(today))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.secondary)
                     .monospacedDigit()
-                Spacer(minLength: 0)
             }
             if let hint {
                 // v8: "4,8 statt 8 PH – 2 Tage krank".
@@ -2811,23 +2895,48 @@ struct WeeklyGoalRow: View {
             // v10 (§1.2.4): "zählt für Ziel 5 · Bücher 3/10".
             CountsForLines(measure: goal.measure, context: context)
             if !isWork {
-                HStack {
-                    Text("Heute eintragen")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 6)
-                    // HEALTHSHARE: a value the iPhone shares is shown with "Eigenen Wert eintragen…", never typed over
-                    // (§1.4.8) – as in `MeasureRow`.
-                    if let shared = context.sharedHealthValue(goal.measure, on: day) {
-                        SharedHealthInput(measure: goal.measure, day: day, value: shared, caption: context.healthShare.sharedCaption)
-                    } else {
-                        MeasureInput(measure: goal.measure, context: context, day: day)
-                    }
-                }
+                inputRow(today: today)
             }
         }
         .padding(.vertical, 4)
         .contextMenu { MeasureMenu(measure: goal.measure, context: context, day: day) }
+    }
+
+    /// v18: "50 von 86 Stk." with the status as a pill ("im Plan", "hinter dem Plan") – the chip says "erreicht".
+    private func amountsLine(weekValue: Double, target: Target?, status: PaceStatus?, reached: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(amountsText(weekValue, target: target))
+                .font(.metricInline)
+                .foregroundStyle(Color.primary)
+                .thaliaNumber()
+            if let status, !reached, status != .reached {
+                StatusPill(status.label, tint: StatusTint(status))
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// v18: the input row – a „Heute“ eyebrow over what today added ("+2 Stk.", "noch nichts"), the input on the right.
+    private func inputRow(today: Double) -> some View {
+        HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Heute")
+                    .font(.eyebrow)
+                    .foregroundStyle(Color.secondary)
+                Text(todayAmount(today))
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.secondary)
+                    .monospacedDigit()
+            }
+            Spacer(minLength: 6)
+            // HEALTHSHARE: a value the iPhone shares is shown with "Eigenen Wert eintragen…", never typed over
+            // (§1.4.8) – as in `MeasureRow`.
+            if let shared = context.sharedHealthValue(goal.measure, on: day) {
+                SharedHealthInput(measure: goal.measure, day: day, value: shared, caption: context.healthShare.sharedCaption)
+            } else {
+                MeasureInput(measure: goal.measure, context: context, day: day)
+            }
+        }
     }
 
     /// "62 %" / "erreicht" – a tap explains the bar and how the target counts. v11 P1.16: coloured by the status
@@ -2945,6 +3054,17 @@ struct WeeklyGoalRow: View {
         return min(1, pace.expected / target)
     }
 
+    /// v18: the bar's tick – none once reached or while nothing is due yet.
+    private func barMarker(_ pace: Pace?, target: Double, reached: Bool) -> Double? {
+        guard !reached, let expected = expectedFraction(pace, target: target), expected > 0 else { return nil }
+        return expected
+    }
+
+    /// v18: what today added, under the „Heute“ eyebrow – "+2 Stk." / "noch nichts".
+    private func todayAmount(_ today: Double) -> String {
+        today > 0 ? "+\(amount(today))" : "noch nichts"
+    }
+
     private func paceLegend(_ pace: Pace?, reached: Bool) -> String? {
         guard let pace, !reached, pace.expected > 0 else { return nil }
         return "Strich = Soll bis heute: \(amount(pace.expected)) (gleichmäßig über die geplanten Tage)"
@@ -2956,36 +3076,6 @@ struct WeeklyGoalRow: View {
         if reached { return "Automatisch: erreicht – jeder Tag mit Eintrag zählt als ✓." }
         if context.data.isComplete { return "Automatisch: Woche vorbei – Tage mit Eintrag zählen ½, ohne Eintrag ✗." }
         return "Automatisch: Tage mit Eintrag zählen als gearbeitet und werden am Wochenende (oder bei Erreichen) rückwirkend bewertet."
-    }
-}
-
-/// Week bar with an even-pace tick.
-struct GoalBar: View {
-    let fraction: Double
-    var expected: Double?
-    var reached = false
-    var tint: Color = Brand.accent
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.15))
-                Capsule()
-                    .fill(reached ? StatusTint(kind: .reached).color : tint)
-                    .frame(width: max(8, geometry.size.width * fraction))
-                if let expected, !reached, expected > 0 {
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.6))
-                        .frame(width: 2, height: 18)
-                        .offset(x: geometry.size.width * expected - 1)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .frame(height: 12)
-        .animation(.snappy, value: fraction)
-        .accessibilityElement()
-        .accessibilityLabel("\(percent(fraction)) Prozent des Wochenziels")
     }
 }
 
@@ -3444,14 +3534,10 @@ struct ExpenseInputRow: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            Button {
+            // v18: grey on the Mac too and a 44-pt target (`InfoButton`).
+            InfoButton(label: "Alle Ausgaben der Woche") {
                 app.sheet = .expenses(day)
-            } label: {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Alle Ausgaben der Woche")
         }
         .padding(.vertical, 2)
     }
@@ -3468,14 +3554,10 @@ struct ExpenseInputRow: View {
                 Text("heute \(Format.euro(total))")
                     .font(.callout.weight(.semibold))
                     .monospacedDigit()
-                Button {
+                // v18: grey on the Mac too and a 44-pt target (`InfoButton`).
+                InfoButton(label: "Alle Ausgaben der Woche") {
                     app.sheet = .expenses(day)
-                } label: {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Alle Ausgaben der Woche")
             }
             HStack(spacing: 6) {
                 HStack(spacing: 3) {
@@ -3962,7 +4044,8 @@ struct TodayToolbar: ToolbarContent {
 
 /// The "Mehr" menus' entries that work on the real data (Heute, Woche, Ziele, Rückblick): import, catching up,
 /// PDFs, the trash, the tour and Settings. v11 P4.19: never in the practice; P5.9: "…" where a window follows.
-private struct MoreMenuDataItems: View {
+/// v18: internal – the Ziele menu uses it too.
+struct MoreMenuDataItems: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {

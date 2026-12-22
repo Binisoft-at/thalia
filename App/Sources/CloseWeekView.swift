@@ -80,8 +80,9 @@ struct CloseWeekForm: View {
                         }
                     } else {
                         ToolbarItem(placement: .cancellationAction) {
-                            // F3: the × stays next to „Abschließen“ on the Mac.
-                            SheetCloseButton(symbolOnly: true, action: finish)
+                            // v18: „Später“ on the Mac and for VoiceOver – not to be confused with „Abschließen“;
+                            // the iPhone keeps the ×.
+                            SheetCloseButton(title: "Später", action: finish)
                         }
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Abschließen") { close(proxy) }
@@ -222,6 +223,7 @@ struct CloseWeekForm: View {
             CatchUpDayView(week: week, day: day, selection: $catchUpDay)
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Woche abschließen")
         .inlineNavigationTitle()
         .onAppear {
@@ -233,7 +235,8 @@ struct CloseWeekForm: View {
         // v11 P5.16: what another device saves meanwhile – untouched fields follow, typed ones ask.
         .onChange(of: storedAnswers) { _, stored in follow(stored) }
         .onDisappear(perform: saveAnswers)
-        .unsavedInput(answers != loadedAnswers, in: app)
+        // v18: the answers are saved when the sheet closes – swiping it away loses nothing.
+        .unsavedInput(answers != loadedAnswers, in: app, guardsDismiss: false)
         // v13: every closing answers with a success haptic; a celebrating one gets it from `HeroCard` (not twice).
         .sensoryFeedback(.success, trigger: quietCloses)
         .sensoryFeedback(.impact(weight: .light), trigger: openMarks)
@@ -256,8 +259,9 @@ struct CloseWeekForm: View {
     private func questionRow(_ question: ReflectionQuestion) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(question.question).font(.subheadline.weight(.semibold))
+            // v18: two lines at least, so the hint shows whole.
             TextField(question.hint, text: binding(question.id), axis: .vertical)
-                .lineLimit(1...8)
+                .lineLimit(2...8)
             if let other = changedElsewhere(question.id) {
                 // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
                 HStack(spacing: 8) {

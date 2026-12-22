@@ -211,12 +211,16 @@ struct WorkEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(!canSave)
                 }
             }
@@ -664,6 +668,7 @@ struct MeasureForm: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(captureTitle(measure.title, day: day, today: app.today))
         .inlineNavigationTitle()
         .sheet(item: $workDraft) { draft in
@@ -924,12 +929,16 @@ struct NoteEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(trimmedText.isEmpty)
                 }
             }
@@ -1099,11 +1108,13 @@ struct ItemDetailForm: View {
             Text("Der nächste Planungs-Prompt sagt der KI, ob der Punkt dauerhaft wegfällt.")
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Punkt")
         .inlineNavigationTitle()
         .onAppear { note = context.markNote(item, on: day) }
         .onDisappear(perform: saveNote)
-        .unsavedInput(isDirty, in: app)
+        // v18: the note is written back when the sheet closes – swiping it away loses nothing.
+        .unsavedInput(isDirty, in: app, guardsDismiss: false)
         .sheet(isPresented: $editing) {
             ItemEditor(week: context.week, item: item)
                 .environment(app)
@@ -1371,12 +1382,16 @@ struct ItemEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(item == nil ? "Neuer Punkt" : "Punkt bearbeiten")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || categoryKey.isEmpty || days.isEmpty)
                 }
             }
@@ -1599,12 +1614,16 @@ struct MeasureDefinitionEditor: View {
                 existingSections
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(measure == nil ? "Neuer Messwert" : "Messwert bearbeiten")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(cannotSave)
                 }
             }
@@ -1823,15 +1842,19 @@ struct DayInfoEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Self.title(day))
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
                         app.store.setDayInfo(day, type: type.trimmingCharacters(in: .whitespacesAndNewlines), note: note)
                         dismiss()
                     }
+                    .keyboardShortcut("s", modifiers: .command)
                 }
             }
             .onAppear {
@@ -1893,15 +1916,19 @@ struct WeekInfoEditor: View {
                     .lineLimit(4...14)
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(week.longLabel)
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
                         app.store.updatePlan(week, title: title, details: details)
                         dismiss()
                     }
+                    .keyboardShortcut("s", modifiers: .command)
                 }
             }
             .onAppear {

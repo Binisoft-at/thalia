@@ -34,13 +34,8 @@ struct ThaliaApp: App {
         // ✓ from the widget runs in the app's process when it can (R87).
         WidgetActions.handler = { action in model.applyWidgetAction(action) }
         #endif
-        if !model.launch.isDemo {
-            Task { @MainActor in
-                // No permission prompt at launch: that comes after the tour or in Settings (R80).
-                _ = await ReminderScheduler.apply(ReminderScheduler.load(), authorize: false,
-                                                  isClosed: { model.skipsEveningReminder($0) })
-            }
-        }
+        // v18: no reminder plan here any more – the first `.active` plans (RootView), or RootView's first task when no
+        // scene change came. No permission prompt at launch: that comes after the tour or in Settings (R80).
     }
 
     var body: some Scene {
@@ -112,6 +107,22 @@ struct ThaliaApp: App {
             .modelContainer(app.container)
             .appearanceFromSettings()
             .tint(Brand.accent)
+            .modifier(DemoTypeSize(size: app.demoTypeSize))
+    }
+}
+
+/// v18: the accessibility screenshots' text size (`-Demo -DemoScreen today-ax` → AX3, `AppModel.demoTypeSize`); nil keeps
+/// the system's size.
+struct DemoTypeSize: ViewModifier {
+    let size: DynamicTypeSize?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let size {
+            content.dynamicTypeSize(size)
+        } else {
+            content
+        }
     }
 }
 
@@ -212,7 +223,8 @@ struct ThaliaCommands: Commands {
     var body: some Commands {
         let _ = diagBody("Commands")
         CommandGroup(replacing: .newItem) {
-            Button("Power-Hours erfassen…") { present { .work(WorkDraft(day: $0.captureDay)) } }
+            // v18: Fokus instead while the power-hours come from Theo (`AppModel.powerHoursSheet`).
+            Button("Power-Hours erfassen…") { present { $0.powerHoursSheet(day: $0.captureDay) } }
                 .keyboardShortcut("n")
                 .disabled(isBlocked)
             Button("Erfassen…") { present { _ in .create } }

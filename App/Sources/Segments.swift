@@ -169,7 +169,7 @@ struct SegmentWizard: View {
             .toolbar { toolbar }
         }
         .task { load() }
-        .unsavedInput(!begun && !reason.trimmingCharacters(in: .whitespaces).isEmpty, in: app)
+        .unsavedInput(hasTypedReason, in: app)
         .thaliaSheetFrame(width: 540, height: 720)
     }
 
@@ -177,7 +177,7 @@ struct SegmentWizard: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             if !begun {
-                Button("Abbrechen") { dismiss() }
+                SheetCancelButton(isDirty: hasTypedReason) { dismiss() }
             }
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -188,6 +188,11 @@ struct SegmentWizard: View {
                     .disabled(!canBegin)
             }
         }
+    }
+
+    /// A typed reason that isn't saved yet (R14) – until the segment has begun.
+    private var hasTypedReason: Bool {
+        !begun && !reason.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private var canBegin: Bool {
@@ -241,6 +246,7 @@ struct SegmentWizard: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Neuer Abschnitt")
         .inlineNavigationTitle()
     }
@@ -287,6 +293,11 @@ struct SegmentEditor: View {
         _reason = State(initialValue: segment.reason)
     }
 
+    /// Title or reason changed and not saved yet (R14).
+    private var isDirty: Bool {
+        title != segment.title || reason != segment.reason
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -306,12 +317,16 @@ struct SegmentEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(segment.title.isEmpty ? "Abschnitt" : segment.title)
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -319,7 +334,7 @@ struct SegmentEditor: View {
                 Button("Löschen", role: .destructive, action: delete)
             }
         }
-        .unsavedInput(title != segment.title || reason != segment.reason, in: app)
+        .unsavedInput(isDirty, in: app)
         .thaliaSheetFrame(width: 440, height: 420)
     }
 
@@ -553,6 +568,11 @@ struct NewGoalEditor: View {
     @State private var title = ""
     @State private var details = ""
 
+    /// Something typed and not saved yet (R14).
+    private var isDirty: Bool {
+        !title.isEmpty || !details.isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -565,17 +585,21 @@ struct NewGoalEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Neues Jahresziel")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Anlegen", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
-        .unsavedInput(!title.isEmpty || !details.isEmpty, in: app)
+        .unsavedInput(isDirty, in: app)
         .thaliaSheetFrame(width: 460, height: 360)
     }
 
@@ -607,6 +631,11 @@ struct NewCategoryEditor: View {
         _goalKey = State(initialValue: goalKey)
     }
 
+    /// Something typed and not saved yet (R14).
+    private var isDirty: Bool {
+        !title.isEmpty || !details.isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -624,12 +653,16 @@ struct NewCategoryEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Neue Kategorie")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Anlegen", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(goalKey.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -639,7 +672,7 @@ struct NewCategoryEditor: View {
                 }
             }
         }
-        .unsavedInput(!title.isEmpty || !details.isEmpty, in: app)
+        .unsavedInput(isDirty, in: app)
         .thaliaSheetFrame(width: 460, height: 380)
     }
 

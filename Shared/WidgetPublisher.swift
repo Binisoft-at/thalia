@@ -72,7 +72,14 @@ final class WidgetPublisher {
                 self.publishAfterImport()
             }
         })
-        publishSoon()
+        // v18: one write a little after launch, off the first frame – and only when needed (`isDirty` starts true, so a
+        // launch writes once; a save in between writes on its own and this one is skipped).
+        pending?.cancel()
+        pending = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.publishIfNeeded()
+        }
     }
 
     /// v11 P8.14, P8.15: after an iCloud import. In the foreground the iPhone writes once, bundled (`afterSync`

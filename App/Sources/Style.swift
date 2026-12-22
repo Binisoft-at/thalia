@@ -1,11 +1,23 @@
 import SwiftUI
 import BinisoftKit
 import ThaliaCore
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 // v12 design system (docs/DESIGN-v12.md §2): calm, clear, built the same everywhere. Colour only with a meaning –
 // goal colour = goal/category, status colour = status (`StatusTint`), accent = action/selection, all else neutral.
 // The goal colours themselves (and `Color.adaptive`, `Color.soft()`) live in Shared/GoalPalette.swift – the
 // widgets and the watch compile them too (R83).
+//
+// v18 rules:
+// - In Kopf- und Fußzeilen nie hierarchisches .secondary – Color.textSecondary.
+//   (In a List `header:`/`footer:` the system already dims, so `.secondary` there compounds to 1.7:1.)
+// - Ein ⋯ pro Bildschirm, immer ganz außen.
+// - Small text through `Font.thaliaCaption`, `.thaliaCaption2`, `.thaliaFootnote` (11 pt on the Mac, never 10).
+// - Animations from button actions through `withMotion { … }`, so "Bewegung reduzieren" is respected there too.
 
 // MARK: Spacing and radii – a 4-pt grid, radii always `style: .continuous`
 
@@ -39,6 +51,34 @@ enum Radius {
 // MARK: Type roles – text styles only (Dynamic Type), nothing below 11 pt (caption2)
 
 extension Font {
+    /// v18: the small text styles – on the Mac `.caption`, `.caption2` and `.footnote` are all 10 pt, so there they
+    /// step up to `.subheadline` (11 pt). iPhone and iPad keep the system sizes.
+    static var thaliaCaption: Font {
+        #if os(macOS)
+        return .subheadline
+        #else
+        return .caption
+        #endif
+    }
+
+    /// v18: `.caption2`, on the Mac 11 pt (`.subheadline`).
+    static var thaliaCaption2: Font {
+        #if os(macOS)
+        return .subheadline
+        #else
+        return .caption2
+        #endif
+    }
+
+    /// v18: `.footnote`, on the Mac 11 pt (`.subheadline`).
+    static var thaliaFootnote: Font {
+        #if os(macOS)
+        return .subheadline
+        #else
+        return .footnote
+        #endif
+    }
+
     /// The big number of a hero ("7,8").
     static var metricHero: Font { .system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit() }
     /// The value of a tile ("11 PH").
@@ -54,11 +94,11 @@ extension Font {
     /// A second line, text in cards.
     static var rowDetail: Font { .subheadline }
     /// Dates, amounts, "1 von 10".
-    static var rowMeta: Font { .caption }
+    static var rowMeta: Font { Font.thaliaCaption }
     /// Footnotes, legends, axes.
-    static var hint: Font { .footnote }
+    static var hint: Font { Font.thaliaFootnote }
     /// Pills, chips, weekday abbreviations.
-    static var badgeLabel: Font { .caption2.weight(.semibold) }
+    static var badgeLabel: Font { Font.thaliaCaption2.weight(.semibold) }
 }
 
 // MARK: v13 type – display roles (docs/DESIGN-v13.md §2)
@@ -70,7 +110,7 @@ extension Font {
     /// v13: a big number outside a ring (a tile's value on a hero, the focus total).
     static var metricDisplay: Font { .system(.title, design: .rounded, weight: .bold).monospacedDigit() }
     /// v13: the small caps-like label above a value ("FOKUS", "HEUTE") – a caption in semibold with a little tracking.
-    static var eyebrow: Font { .caption.weight(.semibold) }
+    static var eyebrow: Font { Font.thaliaCaption.weight(.semibold) }
 }
 
 // MARK: v13 motion – feedback, never decoration; everything still with "Bewegung reduzieren" (§2 "Bewegung")
@@ -84,29 +124,129 @@ enum Motion {
     static let page: Animation = .smooth(duration: 0.35)
     /// v16: a finger on a surface – quick in, a soft spring back out.
     static let press: Animation = .spring(response: 0.22, dampingFraction: 0.7)
+
+    /// v18: the system's "Bewegung reduzieren" where no environment is at hand (button actions, closures). Views
+    /// keep reading `@Environment(\.accessibilityReduceMotion)`.
+    static var isReduced: Bool {
+        #if os(iOS)
+        return UIAccessibility.isReduceMotionEnabled
+        #elseif os(macOS)
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+        return false
+        #endif
+    }
+
+    /// v18: the animation, or nil (no animation) with "Bewegung reduzieren".
+    static func allowed(_ animation: Animation?) -> Animation? {
+        isReduced ? nil : animation
+    }
+}
+
+/// v18: `withAnimation` that respects "Bewegung reduzieren" – with it on, the change happens at once.
+/// `withMotion { page = target }` (Motion.tap), `withMotion(Motion.page) { expanded.toggle() }`.
+@discardableResult
+func withMotion<Result>(_ animation: Animation? = Motion.tap, _ body: () throws -> Result) rethrows -> Result {
+    try withAnimation(Motion.allowed(animation), body)
+}
+
+/// v18: the three press scales – small targets give a little more, wide ones less.
+enum PressScale {
+    /// Small targets: week cells, round buttons, chips.
+    static let small: CGFloat = 0.92
+    /// The default: buttons, tiles, segments.
+    static let regular: CGFloat = 0.96
+    /// Wide surfaces: cards, banners, full-width rows.
+    static let wide: CGFloat = 0.98
 }
 
 /// v16: the press of a tappable surface (chips, mark segments, the head's controls, the accessory). It gives a
 /// little under the finger and springs back, so the tap is felt before the answer arrives. With "Bewegung
 /// reduzieren" only the opacity answers. Same hit area and layout as `.plain`: the scale is a pure effect.
+/// v18: on the Mac a faint fill (`corner`) behind the surface answers the pointer.
 struct ThaliaPressStyle: ButtonStyle {
-    var scale: CGFloat = 0.96
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var scale: CGFloat = PressScale.regular
+    /// The corner radius of the Mac's hover fill – match the surface (`Radius.card` for cards).
+    var corner: CGFloat = Radius.control
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(reduceMotion ? nil : Motion.press, value: configuration.isPressed)
+        PressBody(configuration: configuration, scale: scale, corner: corner)
+    }
+
+    private struct PressBody: View {
+        let configuration: ButtonStyleConfiguration
+        let scale: CGFloat
+        let corner: CGFloat
+
+        @State private var hovering = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.isEnabled) private var isEnabled
+
+        /// The Mac's hover fill: 5 % under the pointer (not on a disabled button), else nothing.
+        private var hoverOpacity: Double {
+            hovering && isEnabled ? 0.05 : 0
+        }
+
+        var body: some View {
+            hoverable(configuration.label)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+                .opacity(configuration.isPressed ? 0.82 : 1)
+                .animation(reduceMotion ? nil : Motion.press, value: configuration.isPressed)
+        }
+
+        /// The Mac only: the hover fill behind the label. iPhone and iPad: the label as it is.
+        @ViewBuilder
+        private func hoverable<Content: View>(_ content: Content) -> some View {
+            #if os(macOS)
+            content
+                .background {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .fill(Color.primary.opacity(hoverOpacity))
+                        .accessibilityHidden(true)
+                }
+                .onHover { hovering = $0 }
+            #else
+            content
+            #endif
+        }
     }
 }
 
 /// v17: a row inside a card lights up under the finger, like a list row, instead of shrinking inside its card.
+/// v18: on the Mac it lights up more faintly under the pointer; no animation with "Bewegung reduzieren".
 struct ThaliaRowPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(Color.primary.opacity(configuration.isPressed ? 0.06 : 0))
-            .animation(Motion.press, value: configuration.isPressed)
+        PressBody(configuration: configuration)
+    }
+
+    private struct PressBody: View {
+        let configuration: ButtonStyleConfiguration
+
+        @State private var hovering = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.isEnabled) private var isEnabled
+
+        /// Pressed 6 %, under the Mac's pointer 4 %, else nothing.
+        private var fill: Double {
+            if configuration.isPressed { return 0.06 }
+            return hovering && isEnabled ? 0.04 : 0
+        }
+
+        var body: some View {
+            hoverable(configuration.label.background(Color.primary.opacity(fill)))
+                .animation(reduceMotion ? nil : Motion.press, value: configuration.isPressed)
+        }
+
+        /// The Mac only: track the pointer. iPhone and iPad: the row as it is.
+        @ViewBuilder
+        private func hoverable<Content: View>(_ content: Content) -> some View {
+            #if os(macOS)
+            content
+                .onHover { hovering = $0 }
+            #else
+            content
+            #endif
+        }
     }
 }
 
@@ -117,8 +257,12 @@ extension ButtonStyle where Self == ThaliaRowPressStyle {
 extension ButtonStyle where Self == ThaliaPressStyle {
     /// A tappable surface that gives a little under the finger (`ThaliaPressStyle`).
     static var thaliaPress: ThaliaPressStyle { ThaliaPressStyle() }
-    /// The same with a stronger or lighter give – small targets take a little more (0.94), wide ones less (0.98).
+    /// The same with a stronger or lighter give – small targets take a little more, wide ones less (`PressScale`).
     static func thaliaPress(scale: CGFloat) -> ThaliaPressStyle { ThaliaPressStyle(scale: scale) }
+    /// v18: the same with the corner of the Mac's hover fill (`Radius.card` for cards).
+    static func thaliaPress(scale: CGFloat, corner: CGFloat) -> ThaliaPressStyle {
+        ThaliaPressStyle(scale: scale, corner: corner)
+    }
 }
 
 // MARK: Surfaces – only here, so `Color.x` and `.background(.x, in:)` both work (§5.7)
@@ -150,6 +294,37 @@ extension ShapeStyle where Self == Color {
         #else
         Color.white.opacity(0.2)
         #endif
+    }
+
+    /// v18: secondary text that stays secondary inside list heads and footers – the hierarchical `.secondary`
+    /// compounds with the dimming the list already applies there (1.7:1). iOS secondaryLabel, Mac
+    /// secondaryLabelColor; both darken further with "Kontrast erhöhen".
+    static var textSecondary: Color {
+        #if os(iOS)
+        Color(uiColor: .secondaryLabel)
+        #elseif os(macOS)
+        Color(nsColor: .secondaryLabelColor)
+        #else
+        Color.secondary
+        #endif
+    }
+
+    /// v18: the third text level (placeholders, a value not yet there) – iOS tertiaryLabel, Mac tertiaryLabelColor.
+    static var textTertiary: Color {
+        #if os(iOS)
+        Color(uiColor: .tertiaryLabel)
+        #elseif os(macOS)
+        Color(nsColor: .tertiaryLabelColor)
+        #else
+        Color.secondary.opacity(0.7)
+        #endif
+    }
+
+    /// v18: the warm "Papier" canvas behind lists (`thaliaCanvas()`), light #F5F3EF, dark #0E0D0C. Cards stay
+    /// `.surfaceCard`.
+    static var paper: Color {
+        Color.adaptive(light: Color(red: 0.961, green: 0.953, blue: 0.937),
+                       dark: Color(red: 0.055, green: 0.051, blue: 0.047))
     }
 
     /// Text and symbols on a status fill (a chosen mark): white in light mode, black in dark mode.
@@ -240,6 +415,53 @@ extension View {
     }
 }
 
+// MARK: v18 – line limits and the paper canvas
+
+/// v18: a title's line limit that lifts at the accessibility text sizes (AX1 and up), so a long title wraps instead
+/// of being cut off. Numbers and keys keep `.lineLimit(1)`.
+struct AdaptiveLineLimit: ViewModifier {
+    let limit: Int
+    @Environment(\.dynamicTypeSize) var size
+
+    func body(content: Content) -> some View {
+        content.lineLimit(size.isAccessibilitySize ? nil : limit)
+    }
+}
+
+/// v18 "Papier & Tinte": the warm paper canvas (`Color.paper`) behind a list, a form or a scroll view – only when
+/// it is turned on (`appearance.paper`, off by default). Off, nothing changes: the list keeps its own background
+/// (`.automatic` is the default) and the canvas behind it is empty. Both modifiers stay in place either way, so
+/// turning it on or off doesn't rebuild the screen (scroll position and open sections stay). A list's own
+/// `.scrollContentBackground(…)` goes before (inside) `.thaliaCanvas()`, so the list's own setting still wins.
+struct ThaliaCanvas: ViewModifier {
+    @AppStorage("appearance.paper") private var paper = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(paper ? Visibility.hidden : Visibility.automatic)
+            .background { canvas }
+    }
+
+    @ViewBuilder
+    private var canvas: some View {
+        if paper {
+            Color.paper.ignoresSafeArea()
+        }
+    }
+}
+
+extension View {
+    /// v18: `lineLimit(n)` that lifts at the accessibility text sizes (`AdaptiveLineLimit`) – for titles.
+    func thaliaLineLimit(_ n: Int) -> some View {
+        modifier(AdaptiveLineLimit(limit: n))
+    }
+
+    /// v18: the paper canvas behind a screen's list or scroll view, when turned on (`ThaliaCanvas`).
+    func thaliaCanvas() -> some View {
+        modifier(ThaliaCanvas())
+    }
+}
+
 extension FormatStyle where Self == Date.FormatStyle {
     /// v17: a time of day the German way ("07:00") – on a device set to English the entries said "7:00 AM". Format it
     /// to a string first (`date.formatted(.thaliaTime)`): `Text(date, format:)` would put the device's language back.
@@ -265,13 +487,13 @@ struct SectionHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(title)
                 .font(.sectionTitle)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Space.s)
             if let trailing {
                 Text(trailing)
                     .font(.metricInline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             if let action {
                 Button(action.title, action: action.run)
@@ -396,7 +618,7 @@ struct InfoNote: View {
     /// CI run 60: "Mehr" / "Weniger" ends the text in the accent (as in the App Store) instead of standing alone on
     /// a line of its own; the whole note is the button.
     private var note: Text {
-        let main: Text = Text(shownText).foregroundStyle(.secondary)
+        let main: Text = Text(shownText).foregroundStyle(Color.textSecondary)
         guard hasMore else { return main }
         let toggle: Text = Text(expanded ? "Weniger" : "Mehr").fontWeight(.semibold).foregroundStyle(Brand.accent)
         return Text("\(main) \(toggle)")
@@ -418,7 +640,7 @@ struct InfoNote: View {
     var body: some View {
         if hasMore {
             Button {
-                withAnimation(Motion.page) { expanded.toggle() }
+                withMotion(Motion.page) { expanded.toggle() }
             } label: {
                 content.contentShape(Rectangle())
             }

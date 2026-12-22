@@ -194,6 +194,8 @@ final class AppModel {
     let sync: SyncMonitor
     let toasts: ToastCenter
     let launch: LaunchOptions
+    /// v18: the text size of an accessibility screenshot (`-Demo -DemoScreen today-ax` → AX3); nil everywhere else.
+    let demoTypeSize: DynamicTypeSize?
     let isSandbox: Bool
 
     var tab: AppTab = .today
@@ -340,6 +342,8 @@ final class AppModel {
     static let saveErrorToastInterval: TimeInterval = 10 * 60
     @ObservationIgnored private var lastSaveErrorToast: Date?
     @ObservationIgnored private var pendingMenuBarTitle: Task<Void, Never>?
+    /// v18: `scheduleReminders` ran since launch (`scheduleRemindersAfterLaunch` then plans nothing more).
+    @ObservationIgnored private var remindersPlannedSinceLaunch = false
     /// v11 P4.17: closed weeks whose weekly reminder was already taken away after a sync.
     @ObservationIgnored private var closedReminderWeeks: Set<WeekKey> = []
     /// v11 P3.13: the weekly automatic backup is being written.
@@ -373,7 +377,16 @@ final class AppModel {
     init(container: ModelContainer, mode: StorageMode, launch: LaunchOptions = .current, isSandbox: Bool = false) {
         self.container = container
         self.mode = mode
-        self.launch = launch
+        // v18: a demo screen ending in "-ax" ("today-ax") opens the screen without it at the accessibility text size
+        // AX3 – every check of `launch.screen` sees the plain name. Only with `-Demo` (its own in-memory store).
+        var options: LaunchOptions = launch
+        var typeSize: DynamicTypeSize? = nil
+        if options.isDemo, let screen = options.screen, screen.hasSuffix("-ax") {
+            options.screen = String(screen.dropLast(3))
+            typeSize = .accessibility3
+        }
+        self.launch = options
+        self.demoTypeSize = typeSize
         self.isSandbox = isSandbox
         self.sync = SyncMonitor(mode: isSandbox ? .demo : mode, appName: AppInfo.name)
         self.toasts = ToastCenter()
@@ -404,7 +417,10 @@ final class AppModel {
         }
         // HEALTHSHARE: the gate from the cache at once, checked again off the start; the clean-up (§1.4.3, §1.4.6).
         startHealthShare()
-        updateMenuBarTitle()
+        // v18: the menu bar's title off the first frame (it builds the week).
+        #if os(macOS)
+        updateMenuBarTitleSoon()
+        #endif
     }
 
     // MARK: HEALTHSHARE – sharing Health values with Mac and watch (TestFlight only, §1.4, P9.2)
@@ -509,6 +525,18 @@ final class AppModel {
 
     /// The day every capture sheet starts with (R41).
     var captureDay: DayKey { selectedDay }
+
+    /// v18: today's week as the capture decisions see it (`workFromApps`, `spendingInFinn` look at today, not at the
+    /// day shown), without the goal year.
+    func captureContext() -> WeekContext {
+        store.weekContext(for: today.week, today: today, goalYear: false)
+    }
+
+    /// v18: "Power-Hours erfassen" (⌘N) – Fokus for `day` when the power-hours come from Theo, else the work sheet.
+    func powerHoursSheet(day: DayKey) -> AppSheet {
+        if captureContext().workFromApps { return .focus(day) }
+        return .work(WorkDraft(day: day))
+    }
 
     /// Menu commands that open a sheet do nothing while a sheet holds unsaved input (R14). v11 P4.5: also a
     /// window opened locally (Ziele, a goal's page, the reading list) – `hasUnsavedInput` is set only by
@@ -1084,10 +1112,18 @@ final class AppModel {
     /// Plans the reminders again (every time the app becomes active, 7 evenings ahead).
     func scheduleReminders(authorize: Bool = false) {
         guard !isSandbox, !launch.isDemo else { return }
+        remindersPlannedSinceLaunch = true
         Task { @MainActor [weak self] in
             guard let self else { return }
             _ = await ReminderScheduler.apply(ReminderScheduler.load(), authorize: authorize, isClosed: { self.skipsEveningReminder($0) })
         }
+    }
+
+    /// v18: the launch's plan off the first frame (no longer in `ThaliaApp.init`) – only when no scene change has
+    /// planned yet (the first `.active` usually does).
+    func scheduleRemindersAfterLaunch() {
+        guard !remindersPlannedSinceLaunch else { return }
+        scheduleReminders()
     }
 
     // MARK: Actions with Undo and feedback
@@ -1530,13 +1566,25 @@ final class AppModel {
         case "work":
             tab = .today
             sidebar = .today
-            sheet = .work(WorkDraft(day: today))
+            // v18: power-hours from Theo are entered there – Fokus shows them instead of the work sheet.
+            if captureContext().workFromApps {
+                sheet = .focus(selectedDay)
+                toasts.show("Power-Hours kommen aus Theo", symbol: "arrow.left.arrow.right")
+            } else {
+                sheet = .work(WorkDraft(day: today))
+            }
         case "create":
             tab = .today
             sidebar = .today
             sheet = .create
         case "expense":
-            sheet = .expenses(today)
+            // v18: spending from Finn – the list of the day shown (read-only), with a note why there is no new entry.
+            if captureContext().spendingInFinn {
+                sheet = .expenses(captureDay)
+                toasts.show("Ausgaben kommen aus Finn", symbol: "arrow.left.arrow.right")
+            } else {
+                sheet = .expenses(today)
+            }
         case "focus":
             sheet = .focus(today)
         case "glance":
@@ -1697,6 +1745,11 @@ final class AppModel {
         case "plan-basis":
             // v12 (§1.1.4): the Planbasis with the demo's neutral sections and rule (`DemoData`).
             sheet = .planBasis
+        case "no-plan":
+            // v18: Today on a day of next week – the demo plans only this week and the last, so it has no plan.
+            tab = .today
+            sidebar = .today
+            selectedDay = today.adding(days: 7)
         default:
             break
         }

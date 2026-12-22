@@ -60,8 +60,9 @@ struct CloseDayForm: View {
                         }
                     } else {
                         ToolbarItem(placement: .cancellationAction) {
-                            // F3: the × stays next to „Abschließen“ on the Mac.
-                            SheetCloseButton(symbolOnly: true, action: finish)
+                            // v18: „Später“ on the Mac and for VoiceOver – not to be confused with „Abschließen“;
+                            // the iPhone keeps the ×.
+                            SheetCloseButton(title: "Später", action: finish)
                         }
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Abschließen") { close(proxy) }
@@ -278,6 +279,7 @@ struct CloseDayForm: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(closed ? "Tag abgeschlossen" : "Tag abschließen")
         .inlineNavigationTitle()
         .onAppear {
@@ -289,7 +291,8 @@ struct CloseDayForm: View {
         // v11 P5.16: what another device saves meanwhile – untouched fields follow, typed ones ask.
         .onChange(of: storedAnswers) { _, stored in follow(stored) }
         .onDisappear(perform: saveAnswers)
-        .unsavedInput(answers != loadedAnswers, in: app)
+        // v18: the answers are saved when the sheet closes – swiping it away loses nothing.
+        .unsavedInput(answers != loadedAnswers, in: app, guardsDismiss: false)
         // v13: every closing answers with a success haptic; a celebrating one gets it from `HeroCard` (not twice).
         .sensoryFeedback(.success, trigger: quietCloses)
         .sheet(item: $sharing) { request in
@@ -758,15 +761,19 @@ struct OverrideSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("\(category.key) \(category.title)")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: false) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
                         app.store.setOverride(categoryKey: category.key, day: day, score: score, reason: reason)
                         dismiss()
                     }
+                    .keyboardShortcut("s", modifiers: .command)
                 }
             }
         }

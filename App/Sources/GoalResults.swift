@@ -1077,10 +1077,14 @@ struct GoalEntrySheet: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCancelButton(isDirty: isDirty) { dismiss() }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Eintragen") { save(context) }
+                    .keyboardShortcut("s", modifiers: .command)
                     .disabled(!canSave(result))
             }
         }
@@ -1223,12 +1227,16 @@ struct GoalEntryEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Eintrag")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(!canSave)
                 }
             }
@@ -1416,12 +1424,16 @@ struct ResultEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(result == nil ? "Neues Ergebnis" : "Ergebnis bearbeiten")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: isDirty) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
+                        .keyboardShortcut("s", modifiers: .command)
                         .disabled(!canSave)
                 }
             }

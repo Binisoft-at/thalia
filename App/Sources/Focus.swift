@@ -153,7 +153,7 @@ struct FocusContent: View {
                     // v8: sick and holiday days scale the weekly PH target.
                     Label("Ziel \(hint)", systemImage: "calendar.badge.minus")
                         .font(.hint)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
             }
             if !bars.isEmpty {
@@ -292,7 +292,7 @@ struct FocusContent: View {
     // MARK: Values
 
     private var workAreas: [MeasureDefinition] {
-        context.measures.filter { $0.record?.isWork == true }
+        context.measures.filter { context.record($0)?.isWork == true }
     }
 
     /// v10: the week's derived power-hours with a category, newest day first.
@@ -343,7 +343,7 @@ struct FocusContent: View {
     }
 
     private func workCategory(_ measure: MeasureDefinition) -> String {
-        if case .work(let category)? = measure.record?.source { return category }
+        if case .work(let category)? = context.record(measure)?.source { return category }
         return measure.categoryKey
     }
 
@@ -459,6 +459,11 @@ private struct AreaRow: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
+                // v18: the area's colour (chart and entries) as a dot – the bar now speaks in the status colour.
+                Circle()
+                    .fill(tint)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
                 Text(measure.title)
                     .font(.cardTitle)
                 Spacer(minLength: 6)
@@ -478,7 +483,9 @@ private struct AreaRow: View {
                 }
             }
             if let pace, pace.target > 0 {
-                GoalBar(fraction: pace.fraction, expected: expectedFraction(pace), reached: shownStatus(pace) == .reached, tint: tint)
+                // v18: the week's one bar style – the status capsule with the even-pace tick, as on Heute and in
+                // "Wochenziele".
+                WeekCapsuleBar(fraction: pace.fraction, tint: StatusTint(shownStatus(pace)).color, marker: marker(pace))
             }
             if let dayLine {
                 Text(dayLine)
@@ -532,7 +539,7 @@ private struct AreaRow: View {
 
     /// The target as it counts this week (scaled for sick and holiday days).
     private var target: Target? {
-        measure.record.flatMap { context.effectiveTarget($0) }
+        context.record(measure).flatMap { context.effectiveTarget($0) }
     }
 
     private var statusColor: Color {
@@ -543,6 +550,12 @@ private struct AreaRow: View {
     private func expectedFraction(_ pace: Pace) -> Double? {
         guard pace.target > 0 else { return nil }
         return min(1, pace.expected / pace.target)
+    }
+
+    /// v18: the bar's tick – none once reached or while nothing is due yet.
+    private func marker(_ pace: Pace) -> Double? {
+        guard shownStatus(pace) != .reached, let expected = expectedFraction(pace), expected > 0 else { return nil }
+        return expected
     }
 
     /// "heute +2 PH" / "So, 15. Nov. noch nichts"; nothing in another week. v11 P5.7: with nothing logged, a sick or
@@ -584,7 +597,7 @@ private struct FocusEntryLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 if task.isEmpty {
                     Text("Beschreibung fehlt")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusOrange)
                 } else {
                     Text(task)
                         .foregroundStyle(.primary)
@@ -657,7 +670,7 @@ private struct WorkHistoryChart: View {
     }
 
     private func barColor(_ point: WeekWorkPoint) -> Color {
-        let base: Color = point.isReached ? .green : GoalPalette.color(goal: "3")
+        let base: Color = point.isReached ? Color.statusGreen : GoalPalette.color(goal: "3")
         return point.week == shown ? base : base.opacity(0.45)
     }
 

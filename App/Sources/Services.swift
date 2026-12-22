@@ -81,10 +81,47 @@ enum ReminderScheduler {
     /// The run `apply` waits for before it starts its own.
     @MainActor private static var running: Task<String, Never>?
 
+    /// v18: what the last run planned – "id|fire date|title|body" per request. A run that would plan the same again (and
+    /// finds those requests still pending) changes nothing.
+    @MainActor static var lastPlanned: [String] = []
+
+    /// Thalia's pending reminders – also the repeating ones of earlier versions; a snoozed evening stays.
+    @MainActor
+    private static func pendingThaliaIDs(_ center: UNUserNotificationCenter) async -> [String] {
+        await center.pendingNotificationRequests().map(\.identifier)
+            .filter { $0.hasPrefix("thalia.") && !$0.hasSuffix(snoozeSuffix) }
+    }
+
+    /// v18: every pending reminder of Thalia goes; the next run plans afresh.
+    @MainActor
+    private static func removePlanned(_ center: UNUserNotificationCenter) async {
+        let old: [String] = await pendingThaliaIDs(center)
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        lastPlanned = []
+    }
+
     @MainActor
     private static func applyNow(_ settings: ReminderSettings, authorize: Bool,
                                  isClosed: @escaping (DayKey) -> Bool) async -> String {
         let center = UNUserNotificationCenter.current()
+        // v18: every reminder off – nothing to count or plan.
+        guard settings.morning || settings.evening || settings.weekly else {
+            await removePlanned(center)
+            return "Keine Erinnerungen geplant."
+        }
+        // v18: the permission first – the open points are counted only when the reminders can show.
+        let status = await center.notificationSettings().authorizationStatus
+        if status != .authorized {
+            await removePlanned(center)
+            guard authorize else { return "Mitteilungen sind für Thalia noch nicht erlaubt." }
+            do {
+                let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+                guard granted else { return "Mitteilungen sind für Thalia ausgeschaltet (Systemeinstellungen → Mitteilungen)." }
+            } catch {
+                AppLog.warning("Notification permission failed: \(error.localizedDescription)", category: "reminders")
+                return "Mitteilungen konnten nicht erlaubt werden."
+            }
+        }
         let skips: ((DayKey) -> Bool)? = skipsDay
         let weekClosed: ((WeekKey) -> Bool)? = isWeekClosed
         let weekPlanned: ((WeekKey) -> Bool)? = weekHasPlan
@@ -96,30 +133,30 @@ enum ReminderScheduler {
         let mornings = settings.morningRequests(from: start, isSkipped: { skips?($0) ?? false }, counts: counts)
         let weeklies = settings.weeklyRequests(from: start, isClosed: { weekClosed?($0) ?? false },
                                                hasPlan: { weekPlanned?($0) ?? false }, counts: counts)
-        // Every pending reminder of Thalia goes first – also the repeating ones of earlier versions.
-        let old = await center.pendingNotificationRequests().map(\.identifier)
-            .filter { $0.hasPrefix("thalia.") && !$0.hasSuffix(snoozeSuffix) }
-        center.removePendingNotificationRequests(withIdentifiers: old)
         let dated: [ReminderSettings.DatedRequest] = mornings + evenings + weeklies
-        guard !dated.isEmpty else { return "Keine Erinnerungen geplant." }
-        let status = await center.notificationSettings().authorizationStatus
-        if status != .authorized {
-            guard authorize else { return "Mitteilungen sind für Thalia noch nicht erlaubt." }
-            do {
-                let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
-                guard granted else { return "Mitteilungen sind für Thalia ausgeschaltet (Systemeinstellungen → Mitteilungen)." }
-            } catch {
-                AppLog.warning("Notification permission failed: \(error.localizedDescription)", category: "reminders")
-                return "Mitteilungen konnten nicht erlaubt werden."
-            }
+        guard !dated.isEmpty else {
+            await removePlanned(center)
+            return "Keine Erinnerungen geplant."
         }
-        registerCategories()
         let now = Date()
+        // v18: the same plan as last time, still pending – nothing is removed or added again.
+        let upcoming: [ReminderSettings.DatedRequest] = dated.filter { fireDate(of: $0) > now }
+        let plan: [String] = upcoming.map { request in
+            "\(request.id)|\(Int(fireDate(of: request).timeIntervalSince1970))|\(request.title)|\(request.body)"
+        }
+        // Every pending reminder of Thalia goes first – also the repeating ones of earlier versions.
+        let old: [String] = await pendingThaliaIDs(center)
+        if !plan.isEmpty, plan == lastPlanned, old.count == plan.count, Set(old) == Set(upcoming.map(\.id)) {
+            return "Erinnerungen unverändert – \(Format.count(plan.count, "Erinnerung", "Erinnerungen")) geplant."
+        }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        lastPlanned = []
+        registerCategories()
         var planned = 0
         let eveningIDs = Set(evenings.map(\.id))
         for request in dated {
-            let fireDate = request.day.date(minutes: Double(request.hour * 60 + request.minute))
-            guard fireDate > now else { continue }
+            let fires: Date = fireDate(of: request)
+            guard fires > now else { continue }
             let content = UNMutableNotificationContent()
             content.title = request.title
             content.body = request.body
@@ -134,8 +171,14 @@ enum ReminderScheduler {
             try? await center.add(UNNotificationRequest(identifier: request.id, content: content, trigger: trigger))
             planned += 1
         }
+        lastPlanned = plan
         AppLog.info("Reminders scheduled: \(planned)", category: "reminders")
         return "\(Format.count(planned, "Erinnerung", "Erinnerungen")) geplant."
+    }
+
+    /// When a dated reminder shows.
+    private static func fireDate(of request: ReminderSettings.DatedRequest) -> Date {
+        request.day.date(minutes: Double(request.hour * 60 + request.minute))
     }
 
     /// v11 P4.17: the week is closed – its weekly review (pending or already shown) goes away. The next
