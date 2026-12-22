@@ -5,13 +5,18 @@ import BinisoftKit
 import ThaliaCore
 
 /// Today on the wrist (U16, R34): page 1 is the hero – the day's ring, what is open per category (a tap opens its
-/// page) and the counters with − / +; v18: page 2 "Als Nächstes" lists every open item of today; then one page per
-/// category with required items or values – ✓ with one tap, ½ / ✗ with a swipe, everything else with two, values
-/// with − / + or the crown.
+/// page) and the counters with − / +; v18: page 2 "Als Nächstes" lists every open item of today, page 3 "Woche" the
+/// week at a glance; then one page per category with required items or values – ✓ with one tap, ½ / ✗ with a swipe,
+/// everything else with two, values with − / + or the crown. The hero's "+" opens the capture list; from 18:00 it
+/// offers "Tag abschließen".
 struct WatchHomeView: View {
     static let firstPage = "today"
     /// v18: the "Als Nächstes" page right after the hero.
     static let nextPage = "next"
+    /// v18: the "Woche" page after "Als Nächstes".
+    static let weekPage = "week"
+    /// v18: from this hour the hero offers "Tag abschließen".
+    static let eveningHour = 18
 
     @State private var today = DayKey.today()
     @State private var page = WatchHomeView.firstPage
@@ -20,30 +25,46 @@ struct WatchHomeView: View {
     @State private var feedback = WatchFeedback()
     /// v18 CI: the `-DemoScreen` page was chosen once.
     @State private var appliedLaunchScreen = false
+    /// v18: it is 18:00 or later – the hero offers "Tag abschließen" (checked on return and on a new day).
+    @State private var isEvening = WatchHomeView.isEveningHour(Date())
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var modelContext
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
-    /// v18 CI: `-Demo -DemoScreen <name>` – "next", "category", "today-aod"; nil outside the demo.
+    /// v18 CI: `-Demo -DemoScreen <name>` – "next", "week", "category", "capture", "power-hours", "power-hours-amount",
+    /// "value-editor", "close-day", "today-aod"; nil outside the demo.
     static let demoScreen: String? = LaunchOptions.current.isDemo ? LaunchOptions.current.screen : nil
     /// v18 CI "today-aod": the hero as it shows in Always-On.
     static var forcesDimmed: Bool { demoScreen == "today-aod" }
+    /// v18 CI "close-day": the hero with "Tag abschließen" at any hour.
+    static var forcesCloseDay: Bool { demoScreen == "close-day" }
+
+    /// 18:00 or later.
+    static func isEveningHour(_ date: Date) -> Bool {
+        Calendar.current.component(.hour, from: date) >= eveningHour
+    }
 
     var body: some View {
         let dimmed: Bool = isLuminanceReduced || WatchHomeView.forcesDimmed
         // v11 P2.14: no goal year (results, segments, entries, category week scores) – like the widget snapshot.
         WeekReader(week: today.week, today: today, goalYear: false) { context in
             let pages = WatchPages.categories(context)
+            // v18: Double Tap belongs to the hero's "Als Nächstes" only while the hero itself shows (no screen pushed).
+            let heroActive: Bool = page == WatchHomeView.firstPage && path.isEmpty
+            let offersClose: Bool = isEvening || WatchHomeView.forcesCloseDay
             TabView(selection: $page) {
                 NavigationStack(path: $path) {
-                    WatchTodayPage(context: context, pages: pages, isActive: page == WatchHomeView.firstPage,
+                    WatchTodayPage(context: context, pages: pages, isActive: heroActive, offersClose: offersClose,
                                    onOpen: { key in page = key },
                                    onNext: { page = WatchHomeView.nextPage },
-                                   onPowerHours: { path.append(WatchRoute.powerHours) })
+                                   onPowerHours: { path.append(WatchRoute.powerHours) },
+                                   onCapture: { path.append(WatchRoute.capture) })
                     .navigationDestination(for: WatchRoute.self) { route in
-                        WatchRouteView(route: route, context: context) { block, powerHours, area in
-                            powerHoursSaved(block, powerHours: powerHours, area: area)
-                        }
+                        WatchRouteView(route: route, context: context,
+                                       onPush: { next in path.append(next) },
+                                       onSaved: { block, powerHours, area in
+                                           powerHoursSaved(block, powerHours: powerHours, area: area)
+                                       })
                     }
                 }
                 .containerBackground(WatchHomeView.heroBackground(dimmed: dimmed), for: .tabView)
@@ -52,15 +73,25 @@ struct WatchHomeView: View {
                     WatchNextPage(context: context, isActive: page == WatchHomeView.nextPage)
                 }
                 .tag(WatchHomeView.nextPage)
+                NavigationStack {
+                    WatchWeekPage(context: context)
+                }
+                .tag(WatchHomeView.weekPage)
                 ForEach(pages) { category in
                     NavigationStack { WatchCategoryPage(context: context, category: category) }
                         .tag(category.key)
                 }
             }
             .tabViewStyle(.verticalPage)
-            .onAppear { applyLaunchScreen(pages) }
+            .onAppear { applyLaunchScreen(context, pages: pages) }
             .onChange(of: pages.count) { _, _ in
-                applyLaunchScreen(pages)
+                applyLaunchScreen(context, pages: pages)
+            }
+            .onChange(of: context.categories.count) { _, _ in
+                applyLaunchScreen(context, pages: pages)
+            }
+            .onChange(of: context.measures.count) { _, _ in
+                applyLaunchScreen(context, pages: pages)
             }
         }
         .overlay(alignment: .bottom) {
@@ -83,22 +114,44 @@ struct WatchHomeView: View {
         return AnyShapeStyle(Color.accentColor.gradient.opacity(0.35))
     }
 
-    /// R1: follows the system's day – on return and at midnight while the app stays open.
+    /// R1: follows the system's day – on return and at midnight while the app stays open. v18: also whether it is evening.
     private func refreshToday() {
         let now = DayKey.today()
         if now != today { today = now }
+        let evening: Bool = WatchHomeView.isEveningHour(Date())
+        if evening != isEvening { isEvening = evening }
     }
 
-    /// v18 CI: "next" opens "Als Nächstes", "category" the first category page (once, as soon as there is one).
-    private func applyLaunchScreen(_ pages: [TrackCategory]) {
+    /// v18 CI: "next" opens "Als Nächstes", "week" the week, "category" the first category page; "capture", "power-hours",
+    /// "power-hours-amount" (the first area) and "value-editor" (the first value) push their screen on the hero – once,
+    /// as soon as the data is there. "close-day" and "today-aod" stay on the hero.
+    private func applyLaunchScreen(_ context: WeekContext, pages: [TrackCategory]) {
         guard !appliedLaunchScreen, let screen = WatchHomeView.demoScreen else { return }
         switch screen {
         case "next":
             page = WatchHomeView.nextPage
             appliedLaunchScreen = true
+        case "week":
+            page = WatchHomeView.weekPage
+            appliedLaunchScreen = true
         case "category":
             guard let first = pages.first else { return }
             page = first.key
+            appliedLaunchScreen = true
+        case "capture":
+            path.append(WatchRoute.capture)
+            appliedLaunchScreen = true
+        case "power-hours":
+            path.append(WatchRoute.powerHours)
+            appliedLaunchScreen = true
+        case "power-hours-amount":
+            guard let area = WatchPowerHourPicker.areas(context).first else { return }
+            path.append(WatchRoute.powerHours)
+            path.append(WatchRoute.powerHourAmount(categoryKey: area.key))
+            appliedLaunchScreen = true
+        case "value-editor":
+            guard let measure = WatchMeasureList.firstEditable(context) else { return }
+            path.append(WatchRoute.valueEditor(code: measure.code))
             appliedLaunchScreen = true
         default:
             appliedLaunchScreen = true
@@ -213,19 +266,23 @@ struct WatchOpenGroup: Identifiable {
     var id: String { key }
 }
 
-/// Page 1 (R34), v18 the hero: the day's ring with "Heute · 3 offen" and the week, what is open per category (a tap
-/// opens its page) and the counters with − / +. The bottom bar: "Power-Hours" (not while they come from the apps) and
-/// "Als Nächstes" – Double Tap opens it.
+/// Page 1 (R34), v18 the hero: the day's ring with "Heute · 3 offen" and the week, "Tag abschließen" from 18:00, what
+/// is open per category (a tap opens its page) and the counters with − / +. The bottom bar: "Power-Hours" (not while
+/// they come from the apps) and "Als Nächstes" – Double Tap opens it; "+" at the top opens the capture list.
 private struct WatchTodayPage: View {
     let context: WeekContext
     let pages: [TrackCategory]
     /// The hero shows (WatchHomeView's selection): only then "Als Nächstes" takes Double Tap – one per screen.
     var isActive: Bool = true
+    /// v18: 18:00 or later (or CI "close-day") – "Tag abschließen" while the day is open.
+    var offersClose: Bool = false
     let onOpen: (String) -> Void
     /// v18: "Als Nächstes" – the page after the hero.
     let onNext: () -> Void
     /// v18: "Power-Hours" – pushes the area picker.
     let onPowerHours: () -> Void
+    /// v18: "+" – pushes the capture list.
+    let onCapture: () -> Void
 
     /// v11 P8.11: the next step without a plan (the status above stays the short "Kein Plan").
     static let noPlanText = "Wochenplan am iPhone oder Mac importieren – danach kommt er über iCloud."
@@ -246,10 +303,14 @@ private struct WatchTodayPage: View {
     var body: some View {
         let groups = WatchPages.openGroups(context, pages: pages)
         let counters = WatchPages.counters(context)
+        let showsClose: Bool = offersClose && context.hasPlan && !context.isClosed(context.today)
         List {
             Section {
                 WatchDayStatus(context: context)
                     .listRowBackground(Color.clear)
+                if showsClose {
+                    WatchCloseDayButton(context: context)
+                }
                 if WatchTodayPage.isLocalOnly {
                     Text(WatchTodayPage.localOnlyText)
                         .font(.caption2)
@@ -290,21 +351,26 @@ private struct WatchTodayPage: View {
         }
         .toolbar {
             WatchHeroToolbar(showsPowerHours: !context.workFromApps, isActive: isActive,
-                             onNext: onNext, onPowerHours: onPowerHours)
+                             onNext: onNext, onPowerHours: onPowerHours, onCapture: onCapture)
         }
         .navigationTitle(context.today.shortLabel)
     }
 }
 
 /// v18: the hero's bottom bar – "Power-Hours" on the left (hidden while they come from the apps), "Als Nächstes" on
-/// the right with Double Tap.
+/// the right with Double Tap; "+" (Erfassen) at the top right.
 private struct WatchHeroToolbar: ToolbarContent {
     let showsPowerHours: Bool
     let isActive: Bool
     let onNext: () -> Void
     let onPowerHours: () -> Void
+    let onCapture: () -> Void
 
     var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Erfassen", systemImage: "plus", action: onCapture)
+                .accessibilityHint("Power-Hours wiederholen oder einen Wert eintragen")
+        }
         ToolbarItemGroup(placement: .bottomBar) {
             if showsPowerHours {
                 Button("Power-Hours", systemImage: "bolt", action: onPowerHours)
@@ -344,6 +410,66 @@ private struct WatchOpenGroupRow: View {
         }
         .accessibilityLabel("\(group.title), \(group.count) offen")
         .accessibilityHint("Öffnet die Seite der Kategorie")
+    }
+}
+
+/// v18: "Tag abschließen" (or "Tag abschließen · 3 bleiben offen", the words of the iPhone's button) on the hero from
+/// 18:00. One confirmation, then the day is closed – the evening questions and notes stay on the iPhone – with a
+/// success tap and "Tag abgeschlossen – Widerrufen" (opens the day again). The ring switches to the day's score.
+private struct WatchCloseDayButton: View {
+    let context: WeekContext
+    @Environment(\.modelContext) private var modelContext
+    @Environment(WatchFeedback.self) private var feedback
+    @State private var asks = false
+
+    /// "Tag abschließen" · "Tag abschließen · 1 bleibt offen" · "Tag abschließen · 3 bleiben offen".
+    static func title(open: Int) -> String {
+        if open == 0 { return "Tag abschließen" }
+        return open == 1 ? "Tag abschließen · 1 bleibt offen" : "Tag abschließen · \(open) bleiben offen"
+    }
+
+    /// Under the dialog's title: what stays open doesn't count; the evening questions stay on the iPhone.
+    static func message(open: Int) -> String {
+        let questions = "Abendfragen und Notizen am iPhone."
+        if open == 0 { return questions }
+        let rest: String = open == 1 ? "1 offener Punkt zählt nicht mit." : "\(open) offene Punkte zählen nicht mit."
+        return "\(rest) \(questions)"
+    }
+
+    var body: some View {
+        let open: Int = context.openCount(on: context.today)
+        let title: String = WatchCloseDayButton.title(open: open)
+        Button {
+            asks = true
+        } label: {
+            Label(title, systemImage: "moon.stars")
+                .font(.footnote.weight(.semibold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: WatchTokens.rowHeight, alignment: .leading)
+        }
+        .tint(Brand.accent)
+        .accessibilityHint("Fragt vorher nach")
+        .confirmationDialog("Tag abschließen?", isPresented: $asks, titleVisibility: .visible) {
+            Button("Abschließen") {
+                close()
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(WatchCloseDayButton.message(open: open))
+        }
+    }
+
+    /// `TrackerStore.closeDay`; "Widerrufen" opens it again (`reopenDay`). The complication follows with the save.
+    private func close() {
+        let day: DayKey = context.today
+        let store = TrackerStore(context: modelContext)
+        store.closeDay(day)
+        WatchHaptic.success.play()
+        feedback.show("Tag abgeschlossen", undo: {
+            store.reopenDay(day)
+            WatchHaptic.click.play()
+        })
     }
 }
 
@@ -700,7 +826,7 @@ private struct WatchItemLabel: View {
 }
 
 /// All marks of one item (R43, R82): words on the buttons, the current mark highlighted, a success tap
-/// when one is set and a click when it is cleared.
+/// when one is set and a click when it is cleared. Kv11: below them "Notiz" – the item's note of the day.
 private struct WatchMarkPicker: View {
     let item: PlanItem
     let context: WeekContext
@@ -716,6 +842,9 @@ private struct WatchMarkPicker: View {
         // v11 P8.5: the ✓ of a connected app – the same line as the row, and "ausblenden" instead of "Leeren".
         let derived: String? = context.derivedMarkLabel(item, on: day)
         let clearTitle: String = context.isDerivedMark(item, on: day) ? "Haken der App ausblenden" : "Leeren"
+        // Kv11: the day's note under the title, and the way to write or change it below the marks.
+        let note: String = context.markNote(item, on: day).trimmingCharacters(in: .whitespacesAndNewlines)
+        let noteTitle: String = note.isEmpty ? "Notiz" : "Notiz bearbeiten"
         ScrollView {
             VStack(spacing: 8) {
                 Text(item.title)
@@ -727,6 +856,14 @@ private struct WatchMarkPicker: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
+                if !note.isEmpty {
+                    Text(note)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.center)
+                        .accessibilityLabel("Notiz: \(note)")
+                }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                     ForEach(options, id: \.self) { option in
                         WatchMarkButton(option: option, isProgress: isProgress, isSelected: option == current) {
@@ -734,6 +871,13 @@ private struct WatchMarkPicker: View {
                         }
                     }
                 }
+                NavigationLink {
+                    WatchItemNoteEditor(item: item, context: context)
+                } label: {
+                    Label(noteTitle, systemImage: "note.text")
+                        .frame(maxWidth: .infinity, minHeight: WatchTokens.rowHeight)
+                }
+                .accessibilityHint("Diktieren oder kritzeln – steht beim Punkt")
                 if current != nil {
                     Button(clearTitle, role: .destructive) {
                         set(nil, day: day)
@@ -756,6 +900,59 @@ private struct WatchMarkPicker: View {
             store.restoreMarks(before)
             WatchHaptic.click.play()
         })
+        dismiss()
+    }
+}
+
+/// Kv11: the item's note of the day on the wrist – dictation, Scribble or the keyboard; prefilled with the stored note,
+/// an emptied text removes it. Like the iPhone's quick note the mark stays as it is (a ✓ from a connected app is kept).
+private struct WatchItemNoteEditor: View {
+    let item: PlanItem
+    let context: WeekContext
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WatchFeedback.self) private var feedback
+    @State private var text = ""
+    @State private var loaded = false
+
+    private var stored: String { context.markNote(item, on: context.today).trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        let changed: Bool = loaded && trimmed != stored
+        List {
+            Section {
+                TextField("Was war heute dabei?", text: $text)
+            } header: {
+                Text(item.title)
+            } footer: {
+                Text("Steht beim Punkt, auch am iPhone.")
+            }
+        }
+        .navigationTitle("Notiz")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Sichern", systemImage: "checkmark") {
+                    save()
+                }
+                .disabled(!changed)
+            }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            text = stored
+            loaded = true
+        }
+    }
+
+    /// `setMarkNote` with the derived ✓, like the iPhone's ItemQuickNoteForm.
+    private func save() {
+        let day: DayKey = context.today
+        let derived: Mark? = context.isDerivedMark(item, on: day) ? context.mark(item, on: day) : nil
+        let note: String = trimmed
+        TrackerStore(context: modelContext).setMarkNote(note, item: item, day: day, derived: derived)
+        WatchHaptic.success.play()
+        feedback.show(note.isEmpty ? "Notiz entfernt" : "Notiz gesichert", undo: nil)
         dismiss()
     }
 }

@@ -40,6 +40,17 @@ struct CloseDayForm: View {
     @State private var justClosed = false
     /// v13: counts closings that don't celebrate – the hero gives the haptic of a celebrating one itself.
     @State private var quietCloses = 0
+    /// v18 (WP17): the PDF from the toolbar's ⋯ – a sheet on this sheet.
+    @State private var pdf: PDFKind?
+    /// Kv11: „Notiz…“ from an item's long press – a sheet on this sheet, never `app.sheet` (that would replace the closing).
+    @State private var noteTarget: CloseNoteRequest?
+    /// v18 (WP17): the reflection field with the keyboard – „Fertig“ above the keyboard, the step bar hides meanwhile.
+    @FocusState private var focusedField: String?
+    /// v18 (WP17): the step bar – the steps whose first row is on screen, the one shown as current, the taps.
+    @State private var visibleSteps: Set<Int> = []
+    @State private var currentStep = 0
+    @State private var stepJumps = 0
+    @State private var lastJump: Date = .distantPast
 
     private var closed: Bool { context.isClosed(day) }
 
@@ -68,6 +79,10 @@ struct CloseDayForm: View {
                             Button("Abschließen") { close(proxy) }
                         }
                     }
+                    // v18 (WP17): PDF and sharing wait in one ⋯ – the sheet starts with the closing itself.
+                    ToolbarItem(placement: .primaryAction) {
+                        moreMenu
+                    }
                 }
                 // A second ⌘↩ on the Mac closes the day; once closed it finishes (R39). v11 P5.17: nothing for a future day.
                 .onChange(of: app.closeRequest) { _, _ in
@@ -77,7 +92,101 @@ struct CloseDayForm: View {
                         close(proxy)
                     }
                 }
+                // v18 (WP17): the four steps at the bottom – where am I, what's done, a tap jumps there.
+                .safeAreaInset(edge: .bottom) {
+                    stepsBar(proxy)
+                }
+                .sensoryFeedback(.selection, trigger: stepJumps)
+                // v18 (WP17): „Fertig“ above the iPhone keyboard of the day's note.
+                .modifier(CloseKeyboardBar(isActive: focusedField != nil, next: nil) { focusedField = nil })
+                .sheet(item: $pdf) { kind in
+                    PDFPreviewSheet(kind: kind, context: context)
+                        .environment(app)
+                        .toastHost(app)
+                }
+                .sheet(item: $noteTarget) { request in
+                    QuickNoteSheet(target: request.target)
+                        .thaliaLocalSheet(app)
+                }
         }
+    }
+
+    /// v18 (WP17): „Tag als PDF“ and, once closed, „Tag als Bild teilen“.
+    private var moreMenu: some View {
+        Menu {
+            Button("Tag als PDF", systemImage: "doc.richtext") {
+                pdf = .day(day)
+            }
+            if closed {
+                Button("Tag als Bild teilen", systemImage: "square.and.arrow.up") {
+                    sharing = ShareRequest(content: .day(day, context: context))
+                }
+            }
+        } label: {
+            Label("Mehr", systemImage: "ellipsis")
+        }
+        .help("Mehr")
+    }
+
+    // MARK: Step bar (v18, WP17)
+
+    static let stepTitles: [String] = ["Belege", "Ergänzen", "Kategorien", "Journal"]
+
+    /// ✓ for „Belege“ when nothing is missing, „Ergänzen“ when every required item has a mark, „Kategorien“ once
+    /// those are final (or the day is closed), „Journal“ with a mark, the switch or a written line.
+    private var stepsDone: [Bool] {
+        let blanksDone: Bool = requiredBlanks.isEmpty
+        return [missingMeasures.isEmpty, blanksDone, blanksDone || closed, journalDone]
+    }
+
+    private var journalDone: Bool {
+        if let journal = context.journalItem, context.mark(journal, on: day) != nil { return true }
+        if answers[ReflectionQuestion.journalField] == "ja" { return true }
+        let written: [String] = ReflectionQuestion.day.map { answers[$0.id] ?? "" }
+        return written.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// Hidden while the iPhone or iPad keyboard is up for the day's note; the Mac keeps it (no keyboard covers the form).
+    @ViewBuilder
+    private func stepsBar(_ proxy: ScrollViewProxy) -> some View {
+        if !CloseStepsBar.hidesWhileTyping(focusedField != nil) {
+            CloseStepsBar(steps: Self.stepTitles, current: currentStep, done: stepsDone) { index in
+                jump(to: index, proxy: proxy)
+            }
+        }
+    }
+
+    private func jump(to index: Int, proxy: ScrollViewProxy) {
+        currentStep = index
+        lastJump = Date()
+        stepJumps += 1
+        withMotion(Motion.page) {
+            proxy.scrollTo(CloseStepsBar.anchor(index), anchor: .top)
+        }
+    }
+
+    /// The first row of a step: the bar's jump target, and it tells the bar which step is on screen.
+    private func stepAnchor<Content: View>(_ content: Content, step index: Int) -> some View {
+        content
+            .id(CloseStepsBar.anchor(index))
+            .onAppear { stepAppeared(index) }
+            .onDisappear { stepDisappeared(index) }
+    }
+
+    private func stepAppeared(_ index: Int) {
+        visibleSteps.insert(index)
+        followScroll()
+    }
+
+    private func stepDisappeared(_ index: Int) {
+        visibleSteps.remove(index)
+        followScroll()
+    }
+
+    /// The topmost step on screen is the current one; right after a tap the tapped one stays.
+    private func followScroll() {
+        guard Date().timeIntervalSince(lastJump) > 0.8, let first = visibleSteps.min() else { return }
+        currentStep = first
     }
 
     private func form(_ proxy: ScrollViewProxy) -> some View {
@@ -89,13 +198,25 @@ struct CloseDayForm: View {
             heroSection(overall)
 
             Section {
-                LabeledContent("Power-Hours", value: workText)
-                ForEach(context.work(on: day).filter { !$0.result.isEmpty }) { block in
-                    Label("\(block.task.isEmpty ? block.categoryKey : block.task): \(block.result)", systemImage: "checkmark.circle")
-                        .font(.caption)
+                stepAnchor(LabeledContent("Power-Hours", value: workText), step: 0)
+                // v18 (WP17): only what's open stays in sight – the PH results and the met targets fold away.
+                if !workResults.isEmpty {
+                    DisclosureGroup("Ergebnisse (\(workResults.count))") {
+                        ForEach(workResults) { block in
+                            Label("\(block.task.isEmpty ? block.categoryKey : block.task): \(block.result)", systemImage: "checkmark.circle")
+                                .font(.caption)
+                        }
+                    }
                 }
-                ForEach(filledMeasures) { measure in
+                ForEach(openFilledMeasures) { measure in
                     evidenceRow(measure)
+                }
+                if !metMeasures.isEmpty {
+                    DisclosureGroup("Erreicht (\(metMeasures.count))") {
+                        ForEach(metMeasures) { measure in
+                            evidenceRow(measure)
+                        }
+                    }
                 }
                 // H1: on the Mac a Health value isn't missing – it comes from the iPhone.
                 ForEach(healthElsewhereMeasures) { measure in
@@ -110,6 +231,7 @@ struct CloseDayForm: View {
                                 Spacer(minLength: 6)
                                 MeasureInput(measure: measure, context: context, day: day)
                             }
+                            .contextMenu { measureMenu(measure) }
                         }
                     }
                 }
@@ -119,6 +241,8 @@ struct CloseDayForm: View {
             }
 
             Section {
+                // v18 (WP17): the step's head – all open items at once, or how it stands.
+                stepAnchor(stepTwoHead, step: 1)
                 if !toFill.isEmpty {
                     // R12: fills only blank items; a mark set on purpose stays.
                     Button {
@@ -133,14 +257,6 @@ struct CloseDayForm: View {
                             differingRow(suggestion)
                         }
                     }
-                }
-                if requiredBlanks.isEmpty && context.isExcused(day) {
-                    // v8: nothing is due on a sick or holiday day.
-                    Label("\(context.excusedName(day)) – nichts ist fällig.", systemImage: DayTypes.symbol(for: context.dayType(day)))
-                        .foregroundStyle(.secondary)
-                } else if requiredBlanks.isEmpty {
-                    Label("Alle Pflichtpunkte haben einen Eintrag.", systemImage: "checkmark.seal")
-                        .foregroundStyle(.secondary)
                 }
                 ForEach(requiredBlanks) { item in
                     quickRow(item)
@@ -187,34 +303,12 @@ struct CloseDayForm: View {
             }
 
             Section {
-                ForEach(context.goals) { goal in
-                    ForEach(context.categories(of: goal)) { category in
-                        let entry = context.score.category(category.key, on: day)
-                        if entry.score != nil || entry.due > 0 {
-                            HStack {
-                                KeyBadge(key: category.key)
-                                Text(category.title).lineLimit(1)
-                                Spacer()
-                                if entry.knockedOut {
-                                    Text("Null-Regel").font(.badgeLabel).foregroundStyle(Color.statusOrange)
-                                }
-                                if entry.overridden, let calculated = entry.calculated {
-                                    Text("statt \(Format.score(calculated))").font(.rowMeta).foregroundStyle(.secondary)
-                                }
-                                // v13: the score as a metric that rolls when it changes.
-                                Text(Format.score(entry.score, outOf: false))
-                                    .font(.metricInline)
-                                    .contentTransition(.numericText())
-                                Button {
-                                    overrideCategory = category
-                                } label: {
-                                    Image(systemName: entry.overridden ? "hand.raised.fill" : "hand.raised")
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Eigene Wertung für \(category.title)")
-                            }
-                        }
-                    }
+                let categories: [TrackCategory] = shownCategories
+                if categories.isEmpty {
+                    stepAnchor(Text("Keine Kategorie fällig.").foregroundStyle(Color.textSecondary), step: 2)
+                }
+                ForEach(categories) { category in
+                    categoryRow(category, isFirst: category.key == categories.first?.key)
                 }
             } header: {
                 SectionHeader("3 · Kategorien bestätigen")
@@ -226,18 +320,16 @@ struct CloseDayForm: View {
             Section {
                 // R58: the plan's journal item is the one source; the switch only without it.
                 if let journal = context.journalItem {
-                    journalRow(journal)
+                    stepAnchor(journalRow(journal), step: 3)
                 } else {
-                    Toggle(isOn: Binding(get: { answers[ReflectionQuestion.journalField] == "ja" },
-                                         set: { answers[ReflectionQuestion.journalField] = $0 ? "ja" : "nein" })) {
-                        Label("Ins Journal eingetragen", systemImage: "book.closed")
-                    }
+                    stepAnchor(journalToggle, step: 3)
                 }
                 ForEach(ReflectionQuestion.day) { question in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(question.question).font(.subheadline.weight(.semibold))
                         TextField(question.hint, text: binding(question.id), axis: .vertical)
                             .lineLimit(1...6)
+                            .focused($focusedField, equals: question.id)
                         if let other = changedElsewhere(question.id) {
                             // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
                             HStack(spacing: 8) {
@@ -405,14 +497,7 @@ struct CloseDayForm: View {
                 }
                 .thaliaPrimaryAction()
             }
-            if closed {
-                Button {
-                    sharing = ShareRequest(content: .day(day, context: context))
-                } label: {
-                    Label("Tag als Bild teilen", systemImage: "square.and.arrow.up")
-                }
-            }
-            PDFButton(kind: .day(day), context: context, title: "Tag als PDF")
+            // v18 (WP17): „Tag als Bild teilen“ and „Tag als PDF“ moved into the toolbar's ⋯.
         } footer: {
             InfoNote("Tagsüber erfassen, abends bewerten.",
                      detail: "Tagsüber erfassen, was passiert. Abends bewerten, was es bedeutet.", symbol: "moon.stars")
@@ -536,6 +621,114 @@ struct CloseDayForm: View {
 
     /// V9.1: what's there is shown, what's missing waits folded away.
     private var filledMeasures: [MeasureDefinition] { dayMeasures.filter { context.dayValue($0, on: day) != nil } }
+    /// v18 (WP17): filled and on target – folded into „Erreicht“.
+    private var metMeasures: [MeasureDefinition] {
+        filledMeasures.filter { targetMet($0, value: context.dayValue($0, on: day)) == true }
+    }
+    /// v18 (WP17): filled, but missed or without a target – stays in sight.
+    private var openFilledMeasures: [MeasureDefinition] {
+        filledMeasures.filter { targetMet($0, value: context.dayValue($0, on: day)) != true }
+    }
+
+    /// v18 (WP17): the day's PH blocks with a result – folded into „Ergebnisse“.
+    private var workResults: [WorkBlock] { context.work(on: day).filter { !$0.result.isEmpty } }
+
+    /// The categories with a score or something due, in the goals' order.
+    private var shownCategories: [TrackCategory] {
+        var shown: [TrackCategory] = []
+        for goal in context.goals {
+            for category in context.categories(of: goal) {
+                let entry: CategoryDay = context.score.category(category.key, on: day)
+                if entry.score != nil || entry.due > 0 { shown.append(category) }
+            }
+        }
+        return shown
+    }
+
+    /// A category with its score and the hand for the own score; the first one is the bar's target for step 3.
+    @ViewBuilder
+    private func categoryRow(_ category: TrackCategory, isFirst: Bool) -> some View {
+        if isFirst {
+            stepAnchor(categoryContent(category), step: 2)
+        } else {
+            categoryContent(category)
+        }
+    }
+
+    private func categoryContent(_ category: TrackCategory) -> some View {
+        let entry: CategoryDay = context.score.category(category.key, on: day)
+        return HStack {
+            KeyBadge(key: category.key)
+            Text(category.title).lineLimit(1)
+            Spacer()
+            if entry.knockedOut {
+                Text("Null-Regel").font(.badgeLabel).foregroundStyle(Color.statusOrange)
+            }
+            if entry.overridden, let calculated = entry.calculated {
+                Text("statt \(Format.score(calculated))").font(.rowMeta).foregroundStyle(.secondary)
+            }
+            // v13: the score as a metric that rolls when it changes.
+            Text(Format.score(entry.score, outOf: false))
+                .font(.metricInline)
+                .contentTransition(.numericText())
+            Button {
+                overrideCategory = category
+            } label: {
+                Image(systemName: entry.overridden ? "hand.raised.fill" : "hand.raised")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Eigene Wertung für \(category.title)")
+        }
+        // Kv11: the own score and „Notiz…“ (a day note „Titel: …“, as on Today's category head) on a long press.
+        .contextMenu { categoryMenu(category) }
+    }
+
+    /// Kv11: a category's long press in the closing – both sheets open on top of it.
+    @ViewBuilder
+    private func categoryMenu(_ category: TrackCategory) -> some View {
+        Button("Eigene Wertung…", systemImage: "hand.raised") {
+            overrideCategory = category
+        }
+        Button("Notiz…", systemImage: "note.text") {
+            noteTarget = CloseNoteRequest(target: .topic(title: category.title, day: day))
+        }
+    }
+
+    /// v18 (WP17): the head of step 2 – „Alle n offenen auf einmal …“ (with Widerrufen in the toast) from two open
+    /// items on, else how it stands. Always one row: the step bar jumps here.
+    @ViewBuilder
+    private var stepTwoHead: some View {
+        let open: [PlanItem] = context.tickable(requiredBlanks, on: day)
+        if requiredBlanks.isEmpty && context.isExcused(day) {
+            // v8: nothing is due on a sick or holiday day.
+            Label("\(context.excusedName(day)) – nichts ist fällig.", systemImage: DayTypes.symbol(for: context.dayType(day)))
+                .foregroundStyle(.secondary)
+        } else if requiredBlanks.isEmpty {
+            Label("Alle Pflichtpunkte haben einen Eintrag.", systemImage: "checkmark.seal")
+                .foregroundStyle(.secondary)
+        } else if open.count >= 2 {
+            QuickAllMenu(items: open, day: day, context: context, scope: day.shortLabel,
+                         title: "Alle \(open.count) offenen auf einmal …")
+        } else {
+            Label(openText, systemImage: "circle.dashed")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// "Noch 1 Pflichtpunkt offen." · "Noch 3 Pflichtpunkte offen."
+    private var openText: String {
+        let count: Int = requiredBlanks.count
+        return count == 1 ? "Noch 1 Pflichtpunkt offen." : "Noch \(count) Pflichtpunkte offen."
+    }
+
+    /// Without a journal item in the plan: the switch "Ins Journal eingetragen".
+    private var journalToggle: some View {
+        Toggle(isOn: Binding(get: { answers[ReflectionQuestion.journalField] == "ja" },
+                             set: { answers[ReflectionQuestion.journalField] = $0 ? "ja" : "nein" })) {
+            Label("Ins Journal eingetragen", systemImage: "book.closed")
+        }
+    }
+
     /// H1: only what this device can fill in counts as missing.
     private var missingMeasures: [MeasureDefinition] { dayMeasures.filter { context.countsAsMissing($0, on: day) } }
     private var healthElsewhereMeasures: [MeasureDefinition] {
@@ -562,6 +755,19 @@ struct CloseDayForm: View {
             }
         }
         .buttonStyle(.plain)
+        // Kv11: „Notiz…“ on a long press, as on Today.
+        .contextMenu { measureMenu(measure) }
+    }
+
+    /// Kv11: a measure's long press in the closing – the value sheet and a day note „Titel: …“, both on top of it.
+    @ViewBuilder
+    private func measureMenu(_ measure: MeasureDefinition) -> some View {
+        Button("Wert eintragen…", systemImage: "square.and.pencil") {
+            measureCode = MeasureRequest(code: measure.code, day: day)
+        }
+        Button("Notiz…", systemImage: "note.text") {
+            noteTarget = CloseNoteRequest(target: .topic(title: measure.title, day: day))
+        }
     }
 
     /// R66: a met target shows its check; a missed one its own symbol and "verfehlt · Ziel ≤ 23:00".
@@ -628,6 +834,9 @@ struct CloseDayForm: View {
             }
         }
         .padding(.vertical, 2)
+        // v18 (WP17): one VoiceOver stop – the marks as actions. Kv11: „Notiz…“ on a long press.
+        .modifier(voiceOverRow(item))
+        .contextMenu { itemMenu(item) }
     }
 
     /// R12: "Fahrrad fahren: Teilweise → Erledigt" with "Übernehmen".
@@ -645,6 +854,8 @@ struct CloseDayForm: View {
             }
             .buttonStyle(.borderless)
         }
+        // Kv11: „Notiz…“ on a long press.
+        .contextMenu { itemMenu(suggestion.item) }
     }
 
     /// An open item with its marks as direct buttons; the title opens the details. Wide rows
@@ -664,6 +875,42 @@ struct CloseDayForm: View {
             }
         }
         .padding(.vertical, 2)
+        // v18 (WP17): one VoiceOver stop per item – title, mark and details, the marks as actions.
+        .modifier(voiceOverRow(item))
+        // Kv11: the marks, „Notiz…“ right after them, the details.
+        .contextMenu { itemMenu(item) }
+    }
+
+    /// v18 (WP17): the row for VoiceOver (`MarkRowAccessibility`); a double-tap opens the details.
+    private func voiceOverRow(_ item: PlanItem) -> MarkRowAccessibility {
+        MarkRowAccessibility(title: item.title, mark: context.mark(item, on: day), options: context.options(item, on: day),
+                             isProgress: item.schedule == .progress, detail: spokenDetail(item),
+                             onDetails: { itemSheet = item },
+                             set: { (value: Mark?) in app.setMark(value, item: item, day: day) })
+    }
+
+    /// "2 von 3 diese Woche, Notiz: …" – what the row shows beside the title and marks.
+    private func spokenDetail(_ item: PlanItem) -> String {
+        var parts: [String] = []
+        if let quota = context.quotaProgress(item) { parts.append("\(quota.done) von \(quota.target) diese Woche") }
+        let note: String = context.markNote(item, on: day)
+        if !note.isEmpty { parts.append(note) }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Kv11: an item's long press in the closing – the marks, „Notiz…“ right after them, the details. Both sheets open
+    /// on top of the closing, which stays.
+    @ViewBuilder
+    private func itemMenu(_ item: PlanItem) -> some View {
+        let options: [Mark] = context.options(item, on: day)
+        if !options.isEmpty {
+            MarkMenu(current: context.mark(item, on: day), options: options) { app.setMark($0, item: item, day: day) }
+            Divider()
+        }
+        Button(context.markNote(item, on: day).isEmpty ? "Notiz…" : "Notiz bearbeiten…", systemImage: "note.text") {
+            noteTarget = CloseNoteRequest(target: .item(item, day))
+        }
+        Button("Details…", systemImage: "info.circle") { itemSheet = item }
     }
 
     private func quickTitle(_ item: PlanItem) -> some View {
@@ -778,5 +1025,191 @@ struct OverrideSheet: View {
             }
         }
         .thaliaSheetFrame(width: 440, height: 320)
+    }
+}
+
+// MARK: Closing steps (v18, WP17)
+
+/// v18 (WP17): the steps of a closing in a glass capsule at the bottom – ✓ for a done step, the current one filled in
+/// the accent, a tap jumps there (the form scrolls with its `ScrollViewReader`). Where the words don't fit, only the
+/// current step keeps its word.
+struct CloseStepsBar: View {
+    let steps: [String]
+    let current: Int
+    /// ✓ per step; a missing entry counts as open.
+    let done: [Bool]
+    let jump: (Int) -> Void
+
+    init(steps: [String], current: Int, done: [Bool] = [], jump: @escaping (Int) -> Void) {
+        self.steps = steps
+        self.current = current
+        self.done = done
+        self.jump = jump
+    }
+
+    /// The scroll id of a step's first row.
+    static func anchor(_ index: Int) -> String { "close-step-\(index)" }
+
+    /// iPhone and iPad: the bar steps aside while a closing's text field has the keyboard. The Mac keeps it – no
+    /// keyboard covers the form there, and the form doesn't jump on every click into a field.
+    static func hidesWhileTyping(_ isTyping: Bool) -> Bool {
+        #if os(iOS)
+        return isTyping
+        #else
+        return false
+        #endif
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            chips(showsAllTitles: true)
+            chips(showsAllTitles: false)
+        }
+        .padding(Space.xs)
+        .floatingGlass(cornerRadius: 22)
+        .padding(.horizontal, Space.l)
+        .padding(.bottom, Space.xs)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func chips(showsAllTitles: Bool) -> some View {
+        HStack(spacing: Space.xxs) {
+            ForEach(Array(steps.indices), id: \.self) { index in
+                chip(index, showsTitle: showsAllTitles || index == current)
+            }
+        }
+        .fixedSize()
+    }
+
+    private func chip(_ index: Int, showsTitle: Bool) -> some View {
+        let title: String = steps[index]
+        let isCurrent: Bool = index == current
+        let isDone: Bool = index < done.count && done[index]
+        let state: String = isDone ? "erledigt" : "offen"
+        return Button {
+            jump(index)
+        } label: {
+            CloseStepChip(number: index + 1, title: title, isCurrent: isCurrent, isDone: isDone, showsTitle: showsTitle)
+        }
+        .buttonStyle(.thaliaPress(scale: PressScale.small))
+        .accessibilityLabel("Schritt \(index + 1) von \(steps.count): \(title)")
+        .accessibilityValue(state)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .help(title)
+    }
+}
+
+/// One step: number or ✓ in a small circle, the word beside it.
+private struct CloseStepChip: View {
+    let number: Int
+    let title: String
+    let isCurrent: Bool
+    let isDone: Bool
+    let showsTitle: Bool
+    @ScaledMetric(relativeTo: .caption2) private var badge: CGFloat = 20
+
+    init(number: Int, title: String, isCurrent: Bool, isDone: Bool, showsTitle: Bool) {
+        self.number = number
+        self.title = title
+        self.isCurrent = isCurrent
+        self.isDone = isDone
+        self.showsTitle = showsTitle
+    }
+
+    /// White on the accent for the current step; the done ✓ in green; open steps secondary.
+    private var badgeFill: Color {
+        if isCurrent { return Color.white.opacity(0.25) }
+        if isDone { return Color.statusGreen.opacity(0.16) }
+        return Color.primary.opacity(0.08)
+    }
+
+    private var badgeInk: Color {
+        if isCurrent { return Color.white }
+        if isDone { return Color.statusGreen }
+        return Color.textSecondary
+    }
+
+    private var titleInk: Color {
+        if isCurrent { return Color.white }
+        return isDone ? Color.primary : Color.textSecondary
+    }
+
+    private var chipFill: Color {
+        isCurrent ? Color.accentFill : Color.clear
+    }
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            ZStack {
+                Circle()
+                    .fill(badgeFill)
+                if isDone {
+                    Image(systemName: "checkmark")
+                        .font(.badgeLabel.weight(.bold))
+                        .foregroundStyle(badgeInk)
+                } else {
+                    Text(String(number))
+                        .font(.badgeLabel)
+                        .monospacedDigit()
+                        .foregroundStyle(badgeInk)
+                }
+            }
+            .frame(width: badge, height: badge)
+            if showsTitle {
+                Text(title)
+                    .font(.badgeLabel)
+                    .foregroundStyle(titleInk)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .padding(.leading, Space.xs)
+        .padding(.trailing, showsTitle ? Space.s : Space.xs)
+        .padding(.vertical, Space.xs)
+        .background(chipFill, in: .capsule)
+        .contentShape(.capsule)
+    }
+}
+
+/// Kv11: a quick note opened inside a closing – a sheet on top of it (`QuickNoteSheet`), never through `app.sheet`,
+/// which would replace the closing.
+struct CloseNoteRequest: Identifiable {
+    let target: QuickNoteTarget
+    var id: String { target.id }
+}
+
+/// v18 (WP17): iPhone and iPad – above the keyboard of a closing's text fields „Weiter“ to the next question (when
+/// there is one) and „Fertig“. Only while one of those fields has the focus, so other fields keep their own bar. The
+/// Mac has Tab.
+struct CloseKeyboardBar: ViewModifier {
+    let isActive: Bool
+    let next: (() -> Void)?
+    let done: () -> Void
+
+    init(isActive: Bool, next: (() -> Void)?, done: @escaping () -> Void) {
+        self.isActive = isActive
+        self.next = next
+        self.done = done
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    if isActive {
+                        Spacer()
+                        if let next {
+                            Button("Weiter", action: next)
+                        }
+                        Button("Fertig", action: done)
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
+        #else
+        content
+        #endif
     }
 }

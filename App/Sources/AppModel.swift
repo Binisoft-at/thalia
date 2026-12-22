@@ -290,7 +290,7 @@ final class AppModel {
         let sidebar: CGFloat = showsSidebarStorage ? sidebarWidthStorage + 1 : 0
         return mainWindowWidthStorage - sidebar
     }
-    /// v11 P4.1: "Heute im Blick" fits as the right column next to Today's list and page – the detail is at least
+    /// v11 P4.1: "Heute im Blick" fits as the right column next to Today's page (v18: the list is in the sidebar) – the room is at least
     /// `glanceInspectorWidth` wide (on from 20 pt above, off from 20 pt below: no flicker while dragging). The
     /// stored choice (`showsGlanceInspector`) stays; while the column doesn't fit, ⌘0, the toolbar button, the day
     /// ring and the sidebar card open the sheet (`showDayOverview`). Always true on iPhone and iPad.
@@ -368,16 +368,18 @@ final class AppModel {
     /// v11 P4.18: `-FakeSyncProblem local|memory|quota` (debug builds): shows that line without the real state.
     private let fakeSyncProblem: String? = UserDefaults.standard.string(forKey: "FakeSyncProblem")
     #endif
-    /// v11 P4.1 (Mac): Today's category list beside the page, and the page's least width.
+    /// v11 P4.1 (Mac): Today's category list beside the page, and the page's least width. v18: the list only on the
+    /// tour's practice page – the main window lists the categories in its sidebar (`MacSidebar`).
     static let todayListWidth: CGFloat = 250
     static let todayPageMinWidth: CGFloat = 400
-    /// v11 P4.1: the detail width each inspector needs – Today: list 250 + page 400 + column 300 and the
-    /// dividers (CI runs 41–52 showed 889 pt without the column: AppKit had added the sidebar to the stack's
-    /// least width, which the stack no longer asks for); week: the table as the Mac lays it out (CI runs 38/39:
-    /// 748 pt with the demo week, more than `WeekTableColumns.minWidth` + 40) + column 240 – and the margin on
-    /// either side of it. Below that the column opens as a sheet.
-    static let glanceInspectorWidth: CGFloat = 980
-    static let weekSummaryWidth: CGFloat = 1000
+    /// v11 P4.1: the room each inspector needs next to the sidebar (`roomWidth`) – and the margin on either side of it.
+    /// Below that the column opens as a sheet. v18: Today has no list column of its own any more (`MacSidebar`) –
+    /// page about 420 + column 300 + divider and slack (before: list 250 + page 400 + column 300, 980; the column
+    /// never fitted at the default window size); week: the table at `WeekTableColumns.minWidth` (470) + 40 padding +
+    /// column 270 + divider and slack (before 1000, from the table's 748 pt in CI runs 38/39, before
+    /// `weekTableWindowMinWidth` capped its ideal width).
+    static let glanceInspectorWidth: CGFloat = 740
+    static let weekSummaryWidth: CGFloat = 840
     static let inspectorMargin: CGFloat = 20
     /// When an inspector last came or went (P4.1): a jump of the width right after it doesn't switch it back.
     @ObservationIgnored private var lastInspectorFitChange: Date = .distantPast
@@ -1887,9 +1889,70 @@ final class AppModel {
             tab = .today
             sidebar = .today
             selectedDay = today.adding(days: 7)
+        case "today-glance":
+            // v18 (Mac): Today with "Heute im Blick" as the right column – in memory only (the stored choice stays).
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+            inspectorStorage = true
+        case "week-summary":
+            // v18 (Mac): the week table with its "Wochenübersicht" column – in memory only.
+            tab = .week
+            sidebar = .week
+            selectedWeek = today.week
+            weekSummaryStorage = true
+        case "week-cursor":
+            // v18 (Mac): the week table – it shows its keyboard cursor for this screen by itself (WeekTable).
+            tab = .week
+            sidebar = .week
+            selectedWeek = today.week
+        case "perf":
+            // v18 (Mac): Today, then ten marks set and taken back as taps would, and the probe's numbers in the log.
+            tab = .today
+            sidebar = .today
+            selectedDay = today
+            #if os(macOS)
+            startPerfRun()
+            #endif
         default:
+            // "menubar" and "settings-window" open their windows in ThaliaApp.
             break
         }
         if launch.startTour { startTour() }
     }
+
+    #if os(macOS)
+    /// v18 (`-Demo -DemoScreen perf`, Mac): once the window is built, sets a mark on up to 10 open items of today and
+    /// takes it back (300 ms apart, like taps through `setMark`) and writes `PerfProbe.dump()` to the log after each
+    /// item – the numbers of the CI run's Mac log (week builds, cache hits, times), even when CI ends the app (about
+    /// 12 s after the launch) before the last item. Demo data only (its own in-memory store).
+    private func startPerfRun() {
+        guard launch.isDemo, !isSandbox else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self else { return }
+            let day: DayKey = self.today
+            let context: WeekContext = self.store.weekContext(for: day.week, today: day, goalYear: false)
+            let openItems: [PlanItem] = Array(context.openToDo(on: day).prefix(10))
+            self.logPerf("start, \(openItems.count) open items")
+            var done: Int = 0
+            for item in openItems {
+                guard let mark = context.options(item, on: day).first else { continue }
+                self.setMark(mark, item: item, day: day)
+                try? await Task.sleep(for: .milliseconds(300))
+                self.setMark(nil, item: item, day: day)
+                try? await Task.sleep(for: .milliseconds(300))
+                done += 1
+                self.logPerf("item \(done)/\(openItems.count)")
+            }
+        }
+    }
+
+    /// v18: one line of the perf run – "perf: run, item 3/10 · context builds 4, cache hits 31, …". As a notice, like
+    /// LaunchDiagnostics' own perf lines: `log show` (CI's mac-log.txt) leaves info lines out without `--info`.
+    private func logPerf(_ step: String) {
+        let line: String = "run, \(step) · \(PerfProbe.dump())"
+        AppLog.notice(line, category: "perf")
+    }
+    #endif
 }

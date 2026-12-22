@@ -289,7 +289,7 @@ private struct TodayAccessory: View {
                         .animation(numberAnimation, value: heading)
                     if !detail.isEmpty {
                         Text(detail)
-                            .font(.caption)
+                            .font(.rowMeta)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .thaliaNumber()
@@ -367,29 +367,16 @@ private struct MacRoot: View {
     var body: some View {
         let _ = diagBody("MacRoot")
         NavigationSplitView(columnVisibility: $columns) {
-            // v11 P4.4: a click into the empty part of the list keeps the page (the sidebar never becomes nil).
-            List(selection: sidebarSelection) {
-                Label("Heute", systemImage: "sun.max").tag(AppTab.today)
-                Label("Woche", systemImage: "tablecells").tag(AppTab.week)
-                Label("Ziele", systemImage: "target").tag(AppTab.goals)
-                Label("Rückblick", systemImage: "chart.bar.xaxis").tag(AppTab.review)
-            }
-            .diagWidth("sidebar")
-            // v11 P4.1: the sidebar's width (the room for page and inspector is the window without it).
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.width
-            } action: { width in
-                if abs(app.sidebarWidth - width) >= 1 { app.sidebarWidth = width }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
-                    // v11 P4.18: a lasting sync problem at the foot of the sidebar.
-                    SyncProblemBar(compact: true)
-                    // F4.1: today and the week in a few grey lines, always in view.
-                    SidebarGlance()
+            // v18: the day's categories stand in the sidebar (`MacSidebar`, 220–340 pt) – Today shows only its page and
+            // "Heute im Blick" (three columns instead of four). v11 P4.4: the selection never becomes nil.
+            MacSidebar()
+                .diagWidth("sidebar")
+                // v11 P4.1: the sidebar's width (the room for page and inspector is the window without it).
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { width in
+                    if abs(app.sidebarWidth - width) >= 1 { app.sidebarWidth = width }
                 }
-            }
         } detail: {
             NavigationStack {
                 switch app.sidebar ?? .today {
@@ -429,13 +416,6 @@ private struct MacRoot: View {
         // v18: a weekly plan CSV dragged from the Finder onto the window opens the import, like the Dock icon.
         .modifier(CSVDropTarget(app: app))
         .onAppear { diagNote("MacRoot appeared") }
-    }
-
-    private var sidebarSelection: Binding<AppTab?> {
-        let model: AppModel = app
-        return Binding(get: { model.sidebar }, set: { tab in
-            if let tab { model.sidebar = tab }
-        })
     }
 }
 
@@ -539,7 +519,7 @@ struct SyncProblemBar: View {
                         app.syncProblemDismissed = true
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.caption.weight(.semibold))
+                            .font(Font.thaliaCaption.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
@@ -554,7 +534,8 @@ struct SyncProblemBar: View {
     }
 
     private var textFont: Font {
-        compact ? Font.caption : Font.footnote.weight(.medium)
+        // v18: the 11-pt roles – on the Mac `.caption` and `.footnote` would be 10 pt.
+        compact ? Font.thaliaCaption : Font.thaliaFootnote.weight(.medium)
     }
 
     /// Red when nothing is saved (the marks' readable red, R44), else orange.
@@ -564,6 +545,7 @@ struct SyncProblemBar: View {
 
     private func openSyncSettings() {
         #if os(macOS)
+        MacSettingsTab.select(.data)
         openSettings()
         NSApp.activate()
         #else

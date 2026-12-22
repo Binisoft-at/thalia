@@ -120,3 +120,56 @@ public enum CaptureDecision {
         return result
     }
 }
+
+// v18: "Erfassen" knows what is due now – in the evening closing the day comes first, in the morning yesterday's open
+// points, otherwise the day's open points, its empty values, a note.
+
+/// What the capture sheet puts first.
+public enum CaptureFocus: Equatable, Sendable {
+    /// Evening, the day not closed: „Tag abschließen“.
+    case closeDay
+    /// Morning, yesterday still has open points: „Gestern nachtragen“.
+    case catchUpYesterday
+    /// The day has open points.
+    case item
+    /// The day has values still to enter.
+    case measure
+    /// Nothing open: a note.
+    case note
+}
+
+/// The capture sheet's first suggestion – a pure function of the clock and what is open.
+public enum CaptureNow {
+    /// The evening starts this many minutes before the evening reminder.
+    public static let eveningLead = 90
+    /// Without an evening reminder the evening starts at 20:00.
+    public static let eveningFallback = 20 * 60
+    /// Yesterday is offered until 11:00.
+    public static let catchUpUntil = 11 * 60
+
+    /// When the evening starts: 90 minutes before the evening reminder; 20:00 without one or for a reminder before noon
+    /// (one after midnight belongs to the night, not to the day's evening).
+    public static func eveningStart(reminderMinutes: Int?) -> Int {
+        guard let reminderMinutes, reminderMinutes >= 12 * 60 else { return eveningFallback }
+        return reminderMinutes - eveningLead
+    }
+
+    /// The focus at `minutesNow` (minutes since midnight): `closeDay` in the evening while the day is open,
+    /// `catchUpYesterday` before 11:00 while yesterday has open points, `item` with open points today, `measure` with
+    /// values still to enter, else `note`.
+    public static func focus(minutesNow: Int, eveningReminderMinutes: Int?, isDayClosed: Bool, yesterdayOpen: Int,
+                             openCount: Int, missingValues: Int = 0) -> CaptureFocus {
+        if !isDayClosed, minutesNow >= eveningStart(reminderMinutes: eveningReminderMinutes) { return .closeDay }
+        if minutesNow < catchUpUntil, yesterdayOpen > 0 { return .catchUpYesterday }
+        if openCount > 0 { return .item }
+        if missingValues > 0 { return .measure }
+        return .note
+    }
+
+    /// The quick chips below the suggestion: open points and empty values, at most `limit`; values first when the
+    /// focus is on them, else points first.
+    public static func chipOrder<Element>(focus: CaptureFocus, items: [Element], values: [Element], limit: Int = 5) -> [Element] {
+        let ordered: [Element] = focus == .measure ? values + items : items + values
+        return Array(ordered.prefix(max(0, limit)))
+    }
+}

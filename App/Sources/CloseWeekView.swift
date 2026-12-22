@@ -41,6 +41,18 @@ struct CloseWeekForm: View {
     @State private var openMarks = 0
     /// v15 (TASKS-v15 §2): the day opened from "Tage nachtragen".
     @State private var catchUpDay: DayKey?
+    /// v18 (WP17): the PDF from the toolbar's ⋯ – a sheet on this sheet.
+    @State private var pdf: PDFKind?
+    /// Kv11: „Notiz…“ from an item's long press – a sheet on this sheet, never `app.sheet` (that would replace the closing).
+    @State private var noteTarget: CloseNoteRequest?
+    /// v18 (WP17): the question with the keyboard – „Weiter“ above the iPhone keyboard; the step bar hides meanwhile.
+    @FocusState private var focusedField: String?
+    /// v18 (WP17): the step bar – the steps whose first row is on screen, the one shown as current, the taps.
+    @State private var visibleSteps: Set<Int> = []
+    @State private var currentStep = 0
+    @State private var stepJumps = 0
+    @State private var lastJump: Date = .distantPast
+    @Environment(\.openURL) private var openURL
 
     private var week: WeekKey { context.week }
     private var next: WeekKey { week.adding(weeks: 1) }
@@ -88,6 +100,10 @@ struct CloseWeekForm: View {
                             Button("Abschließen") { close(proxy) }
                         }
                     }
+                    // v18 (WP17): sharing and the PDF wait in one ⋯ instead of between the steps.
+                    ToolbarItem(placement: .primaryAction) {
+                        moreMenu
+                    }
                 }
                 // ⇧⌘↩ again on the Mac closes the week; once closed it finishes (R39, R40).
                 .onChange(of: app.closeRequest) { _, _ in
@@ -98,8 +114,160 @@ struct CloseWeekForm: View {
                     }
                 }
                 .task { await showFeedbackForScreenshot(proxy) }
+                // v18 (WP17): the steps at the bottom – where am I, what's done, a tap jumps there.
+                .safeAreaInset(edge: .bottom) {
+                    stepsBar(proxy)
+                }
+                .sensoryFeedback(.selection, trigger: stepJumps)
+                // v18 (WP17): „Weiter“ through the week's questions above the iPhone keyboard.
+                .modifier(CloseKeyboardBar(isActive: focusedField != nil, next: nextFieldAction(proxy)) { focusedField = nil })
+                .sheet(item: $pdf) { kind in
+                    PDFPreviewSheet(kind: kind, context: context)
+                        .environment(app)
+                        .toastHost(app)
+                }
+                .sheet(item: $noteTarget) { request in
+                    QuickNoteSheet(target: request.target)
+                        .thaliaLocalSheet(app)
+                }
         }
     }
+
+    /// v18 (WP17): „Woche teilen“ and „Woche als PDF“.
+    private var moreMenu: some View {
+        Menu {
+            Button("Woche teilen", systemImage: "square.and.arrow.up") {
+                sharing = ShareRequest(content: .week(context))
+            }
+            Button("Woche als PDF", systemImage: "doc.richtext") {
+                pdf = .week(week)
+            }
+        } label: {
+            Label("Mehr", systemImage: "ellipsis")
+        }
+        .help("Mehr")
+    }
+
+    // MARK: Step bar (v18, WP17)
+
+    /// "Planen" only while the next week can still be planned here.
+    private var stepTitles: [String] {
+        let titles: [String] = ["Nachtragen", "Rückmeldung", "Reflexion", "Abschluss"]
+        return plansNextWeek ? titles + ["Planen"] : titles
+    }
+
+    /// Where each step's tap scrolls to; "Nachtragen" without open days (or closed) goes to the top.
+    private var stepTargets: [String] {
+        let catchUp: String = catchUpDays.isEmpty || closed ? "hero" : CloseWeekForm.catchUpAnchor
+        return [catchUp, CloseWeekForm.feedbackAnchor, CloseWeekForm.reflectionAnchor, CloseWeekForm.finishAnchor,
+                CloseWeekForm.planningAnchor]
+    }
+
+    /// The days with something still open (the same list as "Tage nachtragen").
+    private var catchUpDays: [DayKey] {
+        CatchUp.openDays(CatchUp.days(of: week, today: context.today), overall: context.score.days)
+    }
+
+    /// ✓ for „Nachtragen“ without open days, „Rückmeldung“ with a written line, „Reflexion“ from three answers on,
+    /// „Abschluss“ when closed, „Planen“ once the prompt is copied.
+    private var stepsDone: [Bool] {
+        let answered: Int = reflectionQuestions.filter { (question: ReflectionQuestion) -> Bool in isAnswered(question.id) }.count
+        let feedbackDone: Bool = isAnswered(ReflectionQuestion.feedbackField)
+        return [closed || catchUpDays.isEmpty, feedbackDone, answered >= 3, closed, copiedPrompt]
+    }
+
+    /// Something written in the field (here or saved).
+    private func isAnswered(_ field: String) -> Bool {
+        let text: String = answers[field] ?? ""
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Hidden while the iPhone or iPad keyboard is up for a question; the Mac keeps it.
+    @ViewBuilder
+    private func stepsBar(_ proxy: ScrollViewProxy) -> some View {
+        if !CloseStepsBar.hidesWhileTyping(focusedField != nil) {
+            CloseStepsBar(steps: stepTitles, current: min(currentStep, stepTitles.count - 1), done: stepsDone) { index in
+                jump(to: index, proxy: proxy)
+            }
+        }
+    }
+
+    private func jump(to index: Int, proxy: ScrollViewProxy) {
+        let targets: [String] = stepTargets
+        guard index < targets.count else { return }
+        currentStep = index
+        lastJump = Date()
+        stepJumps += 1
+        withMotion(Motion.page) {
+            proxy.scrollTo(targets[index], anchor: .top)
+        }
+    }
+
+    /// The first row of a step: the bar's jump target (`id`), and it tells the bar which step is on screen.
+    private func stepAnchor<Content: View>(_ content: Content, id: String, step index: Int) -> some View {
+        content
+            .id(id)
+            .onAppear { stepAppeared(index) }
+            .onDisappear { stepDisappeared(index) }
+    }
+
+    private func stepAppeared(_ index: Int) {
+        visibleSteps.insert(index)
+        followScroll()
+    }
+
+    private func stepDisappeared(_ index: Int) {
+        visibleSteps.remove(index)
+        followScroll()
+    }
+
+    /// The topmost step on screen is the current one; right after a tap the tapped one stays.
+    private func followScroll() {
+        guard Date().timeIntervalSince(lastJump) > 0.8, let first = visibleSteps.min() else { return }
+        currentStep = first
+    }
+
+    /// The scroll ids of the first rows of "Wochenreflexion", "Abschluss" and "Nächste Woche".
+    static let reflectionAnchor = "close-week-reflection"
+    static let finishAnchor = "close-week-finish"
+    static let planningAnchor = "close-week-planning"
+
+    // MARK: Keyboard (v18, WP17)
+
+    /// The questions in the form's order: "Rückmeldung", then the reflection.
+    private var fieldOrder: [String] {
+        [ReflectionQuestion.feedbackField] + reflectionQuestions.map(\.id)
+    }
+
+    /// „Weiter“ to the next question; nil on the last one (only „Fertig“ then). The form scrolls there first: a row
+    /// the form hasn't laid out yet can't take the focus, so the focus follows a moment later.
+    private func nextFieldAction(_ proxy: ScrollViewProxy) -> (() -> Void)? {
+        let order: [String] = fieldOrder
+        guard let current = focusedField, let index = order.firstIndex(of: current), index + 1 < order.count else {
+            return nil
+        }
+        let following: String = order[index + 1]
+        let target: String = scrollID(forField: following)
+        return {
+            withMotion(Motion.page) {
+                proxy.scrollTo(target, anchor: .center)
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                focusedField = following
+            }
+        }
+    }
+
+    /// The scroll id of a question's row: "Rückmeldung" and the first reflection question carry their step's anchor.
+    private func scrollID(forField field: String) -> String {
+        if field == ReflectionQuestion.feedbackField { return CloseWeekForm.feedbackAnchor }
+        if field == reflectionQuestions.first?.id { return CloseWeekForm.reflectionAnchor }
+        return CloseWeekForm.questionAnchor(field)
+    }
+
+    /// The scroll id of a reflection question after the first one.
+    static func questionAnchor(_ field: String) -> String { "close-week-question-" + field }
 
     /// v13: the CI screenshot `close-week-feedback` opens the running week scrolled to "Rückmeldung" and "Noch offen
     /// diese Woche" (demo only).
@@ -128,7 +296,8 @@ struct CloseWeekForm: View {
 
     private func form(_ proxy: ScrollViewProxy) -> some View {
         Form {
-            WeekSummarySections(context: context, celebrate: celebrates, showsReflection: false, heroNote: healthNote)
+            WeekSummarySections(context: context, celebrate: celebrates, showsReflection: false, heroNote: healthNote,
+                                onNote: { (target: QuickNoteTarget) in noteTarget = CloseNoteRequest(target: target) })
 
             // v15 (TASKS-v15 §2): days not filled in yet – each opens as one list to catch up before closing.
             if !closed {
@@ -136,18 +305,7 @@ struct CloseWeekForm: View {
                     .id(CloseWeekForm.catchUpAnchor)
             }
 
-            Section {
-                HStack {
-                    Button {
-                        sharing = ShareRequest(content: .week(context))
-                    } label: {
-                        Label("Woche teilen", systemImage: "square.and.arrow.up")
-                    }
-                    Spacer()
-                    PDFShareButton(context: context)
-                }
-                .buttonStyle(.borderless)
-            }
+            // v18 (WP17): "Woche teilen" and "Woche als PDF" moved into the toolbar's ⋯.
 
             // v13 (TASKS-v13 §1.1.2): the feedback from outside first, then what is still open this week.
             feedbackSection
@@ -155,7 +313,7 @@ struct CloseWeekForm: View {
 
             Section {
                 ForEach(reflectionQuestions) { question in
-                    questionRow(question)
+                    reflectionRow(question)
                 }
             } header: {
                 SectionHeader("Wochenreflexion")
@@ -167,11 +325,7 @@ struct CloseWeekForm: View {
 
             Section {
                 if closed {
-                    Button(action: finish) {
-                        Label("Fertig", systemImage: "checkmark")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .thaliaPrimaryAction()
+                    stepAnchor(finishButton, id: CloseWeekForm.finishAnchor, step: 3)
                     // v11 P6.8: quieter than "Fertig"; Widerrufen in the toast, a frozen week asks first.
                     Button(action: reopen) {
                         Label("Woche wieder öffnen", systemImage: "lock.open")
@@ -181,17 +335,11 @@ struct CloseWeekForm: View {
                 } else {
                     if runsUntilSunday {
                         // v11 P4.16: a Saturday closing stays possible.
-                        Label("Diese Woche läuft noch bis Sonntag.", systemImage: "calendar")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.statusOrange)
+                        stepAnchor(sundayNote, id: CloseWeekForm.finishAnchor, step: 3)
+                        closeButton(proxy)
+                    } else {
+                        stepAnchor(closeButton(proxy), id: CloseWeekForm.finishAnchor, step: 3)
                     }
-                    Button {
-                        close(proxy)
-                    } label: {
-                        Label("Woche abschließen", systemImage: "flag.checkered")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .thaliaPrimaryAction()
                 }
                 Button(action: copyReport) {
                     Label(copiedReport ? "Wochenbericht kopiert" : "Wochenbericht kopieren", systemImage: copiedReport ? "checkmark" : "doc.on.doc")
@@ -262,6 +410,7 @@ struct CloseWeekForm: View {
             // v18: two lines at least, so the hint shows whole.
             TextField(question.hint, text: binding(question.id), axis: .vertical)
                 .lineLimit(2...8)
+                .focused($focusedField, equals: question.id)
             if let other = changedElsewhere(question.id) {
                 // v11 P5.16: typed here, changed on another device meanwhile – the own text wins unless taken.
                 HStack(spacing: 8) {
@@ -278,14 +427,58 @@ struct CloseWeekForm: View {
         .padding(.vertical, 2)
     }
 
+    /// A reflection question; the first one is the step bar's target for „Reflexion“.
+    @ViewBuilder
+    private func reflectionRow(_ question: ReflectionQuestion) -> some View {
+        if question.id == reflectionQuestions.first?.id {
+            stepAnchor(questionRow(question), id: CloseWeekForm.reflectionAnchor, step: 2)
+        } else {
+            // „Weiter“ above the keyboard scrolls here.
+            questionRow(question)
+                .id(CloseWeekForm.questionAnchor(question.id))
+        }
+    }
+
+    /// "Fertig" of a closed week – the primary action then.
+    private var finishButton: some View {
+        Button(action: finish) {
+            Label("Fertig", systemImage: "checkmark")
+                .frame(maxWidth: .infinity)
+        }
+        .thaliaPrimaryAction()
+    }
+
+    /// v11 P4.16: a Saturday closing stays possible, but said.
+    private var sundayNote: some View {
+        Label("Diese Woche läuft noch bis Sonntag.", systemImage: "calendar")
+            .font(.subheadline)
+            .foregroundStyle(Color.statusOrange)
+    }
+
+    private func closeButton(_ proxy: ScrollViewProxy) -> some View {
+        Button {
+            close(proxy)
+        } label: {
+            Label(closeTitle, systemImage: "flag.checkered")
+                .frame(maxWidth: .infinity)
+        }
+        .thaliaPrimaryAction()
+    }
+
+    /// v18 (WP17): "Woche abschließen · 2 Tage offen" – like "Tag abschließen · 3 bleiben offen", no dialog.
+    private var closeTitle: String {
+        let open: Int = WeekSummarySections.openDays(of: context).count
+        if open == 0 { return "Woche abschließen" }
+        return open == 1 ? "Woche abschließen · 1 Tag offen" : "Woche abschließen · \(open) Tage offen"
+    }
+
     /// "Rückmeldung": what someone close told you this week and the next step – the first thing the next
     /// planning reads (the week report's first question).
     @ViewBuilder
     private var feedbackSection: some View {
         if let question = feedbackQuestion {
             Section {
-                questionRow(question)
-                    .id(CloseWeekForm.feedbackAnchor)
+                stepAnchor(questionRow(question), id: CloseWeekForm.feedbackAnchor, step: 1)
             } header: {
                 SectionHeader("Rückmeldung")
             } footer: {
@@ -310,9 +503,10 @@ struct CloseWeekForm: View {
             Section {
                 ForEach(open) { entry in
                     OpenWeeklyRow(entry: entry) {
-                        openMarks += 1
-                        withAnimation(Motion.tap) { app.markOpenWeeklyItem(entry.record, week: context) }
+                        markOpenWeekly(entry)
                     }
+                    // Kv11: the ✓, then „Notiz…“ on a long press.
+                    .contextMenu { openWeeklyMenu(entry) }
                 }
             } header: {
                 SectionHeader("Noch offen diese Woche")
@@ -330,8 +524,33 @@ struct CloseWeekForm: View {
             let quota = context.quotaProgress(item)
             let count: String = quota.map { "\($0.done) von \($0.target)" } ?? ""
             let day: DayKey? = context.dayToMark(record, today: context.today)
-            return OpenWeeklyEntry(record: record, count: count, day: day)
+            return OpenWeeklyEntry(record: record, item: item, count: count, day: day)
         }
+    }
+
+    private func markOpenWeekly(_ entry: OpenWeeklyEntry) {
+        openMarks += 1
+        withAnimation(Motion.tap) { app.markOpenWeeklyItem(entry.record, week: context) }
+    }
+
+    /// Kv11: "✓ für So" and „Notiz…“ – the note of today in a running week, else of the day a ✓ would go to.
+    @ViewBuilder
+    private func openWeeklyMenu(_ entry: OpenWeeklyEntry) -> some View {
+        if let day = entry.day {
+            Button("Erledigt am \(day.weekday.name)", systemImage: "checkmark.circle") {
+                markOpenWeekly(entry)
+            }
+            Divider()
+        }
+        let noteDay: DayKey = openWeeklyNoteDay(entry)
+        Button(context.markNote(entry.item, on: noteDay).isEmpty ? "Notiz…" : "Notiz bearbeiten…", systemImage: "note.text") {
+            noteTarget = CloseNoteRequest(target: .item(entry.item, noteDay))
+        }
+    }
+
+    private func openWeeklyNoteDay(_ entry: OpenWeeklyEntry) -> DayKey {
+        if week.contains(context.today) { return context.today }
+        return entry.day ?? week.days.last ?? week.monday
     }
 
     // MARK: Reflection from another device (v11 P5.16)
@@ -373,20 +592,25 @@ struct CloseWeekForm: View {
 
     // MARK: Next week (R56)
 
-    /// After closing: "1 · Prompt kopieren", "2 · CSV einfügen". Before: the prompt with a hint.
+    /// v18 (WP17): after closing one tap copies the prompt and opens ChatGPT; „Antwort einsetzen“ opens the import with
+    /// its paste button, the paste button here takes the copied answer straight into the preview. Before closing: the
+    /// prompt with a hint.
     private var planningSection: some View {
         Section {
             if closed {
-                Button(action: copyPrompt) {
-                    Label(copiedPrompt ? "1 · Prompt kopiert" : "1 · Prompt kopieren", systemImage: copiedPrompt ? "checkmark" : "sparkles")
+                stepAnchor(handoffButton, id: CloseWeekForm.planningAnchor, step: 4)
+                Button {
+                    openImport(with: nil)
+                } label: {
+                    Label("Antwort einsetzen", systemImage: "doc.on.clipboard")
+                        .frame(maxWidth: .infinity)
                 }
-                Button(action: pastePlan) {
-                    Label("2 · CSV einfügen", systemImage: "doc.on.clipboard")
+                .thaliaSecondaryAction()
+                HandoffPasteRow { pasted in
+                    openImport(with: pasted)
                 }
             } else {
-                Label("Erst abschließen – dann kennt der Prompt verfehlte Ziele.", systemImage: "exclamationmark.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.statusOrange)
+                stepAnchor(planningHint, id: CloseWeekForm.planningAnchor, step: 4)
                 Button(action: copyPrompt) {
                     Label(copiedPrompt ? "Planungs-Prompt kopiert" : "Planungs-Prompt für \(next.label) kopieren",
                           systemImage: copiedPrompt ? "checkmark" : "sparkles")
@@ -401,9 +625,24 @@ struct CloseWeekForm: View {
         } header: {
             SectionHeader("Nächste Woche · \(next.label)")
         } footer: {
-            InfoNote("Prompt kopieren, die Antwort unter „2 · CSV einfügen“ einsetzen.",
-                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. In ChatGPT einfügen, deine Sonntagsnachricht anhängen und die Antwort unter „2 · CSV einfügen“ einsetzen.")
+            InfoNote("Prompt kopieren und ChatGPT öffnen, dann die Antwort einsetzen.",
+                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. Ein Tipp kopiert ihn und öffnet ChatGPT: einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Einsetzen“ tippen – die Vorschau zeigt, was importiert wird.")
         }
+    }
+
+    /// The primary action of a closed week: copy the prompt, open ChatGPT.
+    private var handoffButton: some View {
+        Button(action: copyPromptAndOpenChatGPT) {
+            Label("Prompt kopieren und ChatGPT öffnen", systemImage: copiedPrompt ? "checkmark" : "sparkles")
+                .frame(maxWidth: .infinity)
+        }
+        .thaliaPrimaryAction()
+    }
+
+    private var planningHint: some View {
+        Label("Erst abschließen – dann kennt der Prompt verfehlte Ziele.", systemImage: "exclamationmark.circle")
+            .font(.subheadline)
+            .foregroundStyle(Color.statusOrange)
     }
 
     /// Saved first, so the answers just typed are in the prompt.
@@ -413,9 +652,19 @@ struct CloseWeekForm: View {
         copiedPrompt = true
     }
 
-    private func pastePlan() {
+    /// v18 (WP17): the prompt on the clipboard, ChatGPT in the browser or its app.
+    private func copyPromptAndOpenChatGPT() {
+        copyPrompt()
+        openURL(ChatGPTLink.url)
+    }
+
+    /// v18 (WP17): the import in place of this sheet (the answers are saved first) – with the pasted answer already in
+    /// its preview, or with its paste button ready.
+    private func openImport(with text: String?) {
         saveAnswers()
-        app.sheet = .planWeek(next)
+        // The practice offers no import – nothing waits for a later one there.
+        PlanHandoff.text = app.isSandbox ? nil : text
+        app.sheet = .importPlan(prompt: false)
     }
 
     private func copyReport() {
@@ -492,6 +741,8 @@ struct WeekSummarySections: View {
     var showsReflection = true
     /// v11 P7.1: a line under the hero ("Hier ohne Werte aus Apple Health gewertet – …"); nil shows none.
     var heroNote: String? = nil
+    /// Kv11: „Notiz…“ on a missed promise's long press (the closing shows it as its own sheet); nil offers none.
+    var onNote: ((QuickNoteTarget) -> Void)? = nil
 
     private var week: WeekKey { context.week }
 
@@ -554,8 +805,7 @@ struct WeekSummarySections: View {
             if !missed.isEmpty {
                 DisclosureGroup("Verpasste Zusagen (\(missed.count))") {
                     ForEach(missed) { entry in
-                        Text("\(entry.day.weekday.short) · \(entry.item.categoryKey) \(entry.item.title)")
-                            .font(.caption)
+                        missedRow(entry)
                     }
                 }
             }
@@ -663,8 +913,28 @@ struct WeekSummarySections: View {
     }
 
     /// Days not closed yet – sick and holiday days don't need closing (v8).
-    private var openDays: [DayKey] {
-        week.days.filter { $0 <= context.today && !context.isClosed($0) && !context.isExcused($0) }
+    private var openDays: [DayKey] { Self.openDays(of: context) }
+
+    /// v18 (WP17): also the count on "Woche abschließen · 2 Tage offen".
+    static func openDays(of context: WeekContext) -> [DayKey] {
+        context.week.days.filter { $0 <= context.today && !context.isClosed($0) && !context.isExcused($0) }
+    }
+
+    /// "Di · 1.1 Laufen" – with „Notiz…“ on a long press where the closing offers it (Kv11).
+    @ViewBuilder
+    private func missedRow(_ entry: MissedMark) -> some View {
+        let line: Text = Text("\(entry.day.weekday.short) · \(entry.item.categoryKey) \(entry.item.title)")
+            .font(.caption)
+        if let onNote {
+            line
+                .contextMenu {
+                    Button("Notiz…", systemImage: "note.text") {
+                        onNote(.item(entry.item, entry.day))
+                    }
+                }
+        } else {
+            line
+        }
     }
 
     private var openDaysText: String {
@@ -741,6 +1011,7 @@ private struct GoalScoreRing: View {
 /// no day of the week is free any more).
 private struct OpenWeeklyEntry: Identifiable {
     let record: ItemRecord
+    let item: PlanItem
     let count: String
     let day: DayKey?
     var id: String { record.key }

@@ -86,6 +86,12 @@ struct PastWeekImportView: View {
     @State private var replacesArchives = false
     @State private var showFilePicker = false
     @State private var confirmingReplace = false
+    /// v18 (WP17): counts previews to scroll to – a pasted, dropped or loaded text (not typing).
+    @State private var revealPreview = 0
+    /// v18 (WP17): counts taps on „Zur ersten Warnung“.
+    @State private var revealWarning = 0
+    /// v18 (WP17): text is dragged over the sheet (Mac, iPad).
+    @State private var dropTargeted = false
 
     // c) Nur Wertung
     @State private var scoreText = ""
@@ -114,7 +120,32 @@ struct PastWeekImportView: View {
         .thaliaSheetFrame(width: 600, height: 820)
     }
 
+    /// v18 (WP17): the form scrolls to the preview once a pasted text is read, and to the first warning on request.
     private var form: some View {
+        ScrollViewReader { proxy in
+            formContent
+                .onChange(of: revealPreview) {
+                    scroll(proxy, to: previewTarget, after: 150)
+                }
+                .onChange(of: revealWarning) {
+                    scroll(proxy, to: firstWarningTarget, after: 350)
+                }
+        }
+    }
+
+    /// A moment later, so a section that just appeared (or a group that just opened) is laid out first.
+    private func scroll(_ proxy: ScrollViewProxy, to anchor: String, after milliseconds: Int) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(milliseconds))
+            withMotion(Motion.page) {
+                proxy.scrollTo(anchor, anchor: .top)
+            }
+        }
+    }
+
+    static let previewAnchor = "past-import-preview"
+
+    private var formContent: some View {
         Form {
             waySection
             switch way {
@@ -135,6 +166,17 @@ struct PastWeekImportView: View {
             }
         }
         .formStyle(.grouped)
+        .overlay {
+            if dropTargeted {
+                ImportDropHint()
+            }
+        }
+        // v18 (WP17): text dragged from ChatGPT or a browser onto the sheet (Mac, iPad) goes into the field.
+        .dropDestination(for: String.self) { texts, _ in
+            acceptDrop(texts)
+        } isTargeted: { targeted in
+            dropTargeted = targeted
+        }
         .navigationTitle("Vergangene Woche nachtragen")
         .inlineNavigationTitle()
         .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
@@ -221,7 +263,7 @@ struct PastWeekImportView: View {
             weekPicker("Woche", selection: $target)
             if targetItemCount > 0 {
                 Label(planExistsText, systemImage: "checkmark.circle")
-                    .font(.subheadline)
+                    .font(.rowDetail)
                 Button("\(target.label) in der Woche öffnen", systemImage: "tablecells") { openWeek(target) }
                 if !targetIsClosed {
                     Button("\(target.label) abschließen", systemImage: "flag.checkered") { app.sheet = .closeWeek(target) }
@@ -247,7 +289,7 @@ struct PastWeekImportView: View {
                 }
             } else {
                 Text("Noch keine Woche mit Plan. Erst einen Wochenplan importieren – oder den Weg „Mit ChatGPT“ nehmen.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         } header: {
             SectionHeader("Woche")
@@ -365,12 +407,12 @@ struct PastWeekImportView: View {
         Section {
             CSVInputRows(text: $text, placeholder: "ChatGPTs ganze Antwort oder nur die CSV hier einfügen") { pasted in
                 text = pasted
-                runPreview(pasted)
+                runPreview(pasted, reveal: true)
             } onFile: {
                 showFilePicker = true
             }
             Toggle("Leere Felder als ✗ zählen", isOn: $blanksAsMissed)
-            Button("Vorschau", systemImage: "eye") { runPreview(text) }
+            Button("Vorschau", systemImage: "eye") { runPreview(text, reveal: true) }
                 .disabled(Self.isBlank(text))
         } header: {
             SectionHeader("2 · CSV einfügen")
@@ -394,30 +436,39 @@ struct PastWeekImportView: View {
         Section {
             if preview.weekSummaries.isEmpty {
                 Text(preview.headline)
-                    .font(.headline)
+                    .font(.cardTitle)
+                    .id(Self.previewAnchor)
+            }
+            if hasWarnings(preview) {
+                // v18 (WP17): to the first week with warnings, else the folded ones open.
+                Button("Zur ersten Warnung", systemImage: "exclamationmark.triangle") {
+                    revealWarning += 1
+                }
+                .foregroundStyle(Color.statusOrange)
             }
             ForEach(preview.weekSummaries, id: \.week) { summary in
                 PastWeekSummaryRow(summary: summary)
+                    .id(summaryID(summary, in: preview))
             }
             ForEach(preview.replacements, id: \.week) { replacement in
                 Label(replacement.text, systemImage: "exclamationmark.triangle.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.statusOrange)
             }
             // v11 P3.4 (b): a set "Krank"/"Urlaub" stays against the file ("Fr 27.11.: bleibt „Urlaub“ – …").
             ForEach(preview.notices, id: \.self) { notice in
                 Label(notice, systemImage: "exclamationmark.triangle.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.statusOrange)
             }
             if !preview.otherLines.isEmpty {
                 DisclosureGroup("Im Einzelnen") {
                     ForEach(preview.otherLines, id: \.self) { line in
-                        Text(line).font(.caption)
+                        Text(line).font(.rowMeta)
                     }
                 }
             }
-            ImportPreviewDetails(preview: preview, warnings: otherWarnings(preview))
+            ImportPreviewDetails(preview: preview, warnings: otherWarnings(preview), reveal: revealWarning)
             Button {
                 if preview.replacements.isEmpty {
                     apply(preview)
@@ -446,6 +497,37 @@ struct PastWeekImportView: View {
         }
     }
 
+    /// v18 (WP17): a week with its own warnings, or warnings and unread rows folded away below.
+    private func hasWarnings(_ preview: ImportPreview) -> Bool {
+        firstWarningWeek(preview) != nil
+            || ImportPreviewDetails.hasFoldedWarnings(preview, warnings: otherWarnings(preview))
+    }
+
+    private func firstWarningWeek(_ preview: ImportPreview) -> WeekKey? {
+        preview.weekSummaries.first { !$0.warnings.isEmpty }?.week
+    }
+
+    /// The first week with warnings carries the warning's jump target, else the first week the preview's.
+    private func summaryID(_ summary: ImportWeekSummary, in preview: ImportPreview) -> String {
+        if summary.week == firstWarningWeek(preview) { return Self.firstWarningWeekAnchor }
+        if summary.week == preview.weekSummaries.first?.week { return Self.previewAnchor }
+        return "past-week-" + summary.week.string
+    }
+
+    /// Where the preview starts: the headline, or the first week (which may carry the warning's target).
+    private var previewTarget: String {
+        guard let preview, let first = preview.weekSummaries.first else { return Self.previewAnchor }
+        return first.week == firstWarningWeek(preview) ? Self.firstWarningWeekAnchor : Self.previewAnchor
+    }
+
+    static let firstWarningWeekAnchor = "past-import-first-warning-week"
+
+    /// „Zur ersten Warnung“: the first week with warnings, else the first folded warning.
+    private var firstWarningTarget: String {
+        guard let preview, firstWarningWeek(preview) != nil else { return ImportPreviewDetails.firstWarningAnchor }
+        return Self.firstWarningWeekAnchor
+    }
+
     /// Warnings that belong to no week of the file (the others stand under their week).
     private func otherWarnings(_ preview: ImportPreview) -> [String] {
         let shown = Set(preview.weekSummaries.flatMap(\.warnings))
@@ -469,8 +551,8 @@ struct PastWeekImportView: View {
             }
             if let computedScore {
                 Label(computedText(computedScore), systemImage: "info.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.textSecondary)
             }
             Button {
                 saveScore()
@@ -573,7 +655,7 @@ struct PastWeekImportView: View {
         }
     }
 
-    private func runPreview(_ content: String) {
+    private func runPreview(_ content: String, reveal: Bool = false) {
         problem = nil
         previewText = content
         previewBlanks = blanksAsMissed
@@ -587,14 +669,30 @@ struct PastWeekImportView: View {
         preview = result
         if result.document.isEmpty && result.document.skipped.isEmpty {
             problem = "Keine Zeilen gefunden. Die erste Zeile muss die Kopfzeile sein: \(PastWeekPrompt.header)"
+        } else if reveal {
+            revealPreview += 1
         }
+    }
+
+    /// v18 (WP17): dropped text (several pieces joined by lines) – the "Mit ChatGPT" way, straight into its preview.
+    private func acceptDrop(_ texts: [String]) -> Bool {
+        let joined: String = texts.joined(separator: "\n")
+        guard !Self.isBlank(joined) else { return false }
+        way = .chat
+        if let url = ImportFile.droppedFileURL(joined) {
+            load(.success(url))
+        } else {
+            text = joined
+            runPreview(joined, reveal: true)
+        }
+        return true
     }
 
     private func load(_ result: Result<URL, Error>) {
         let file = ImportFile.read(result)
         if let content = file.text {
             text = content
-            runPreview(content)
+            runPreview(content, reveal: true)
         } else {
             problem = file.problem
         }
@@ -618,33 +716,33 @@ private struct PastWeekSummaryRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text(summary.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.sectionTitle)
                 if summary.isArchive {
                     // v9: only the week's value, day types and grades – no items, nothing missed.
                     ArchiveTag()
                 }
                 Spacer(minLength: 8)
                 Text(summary.status)
-                    .font(.caption.weight(.semibold))
+                    .font(.badgeLabel)
                     .foregroundStyle(statusColor)
             }
             if !summary.detail.isEmpty {
                 Text(summary.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.textSecondary)
             }
             ForEach(summary.warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.statusOrange)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
     private var statusColor: Color {
-        if summary.isReplaced { return .orange }
+        if summary.isReplaced { return Color.statusOrange }
         if summary.hasChanges { return Brand.accent }
-        return .secondary
+        return Color.textSecondary
     }
 }

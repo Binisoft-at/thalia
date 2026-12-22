@@ -49,6 +49,13 @@ struct ThaliaApp: App {
             mainContent
         }
         .defaultSize(width: 1180, height: 820)
+        // v18: a fresh window fills most of its screen (up to 1440 × 940), centred – macOS keeps a size the user chose.
+        .defaultWindowPlacement { _, context in
+            let visible: CGRect = context.defaultDisplay.visibleRect
+            let size: CGSize = MainWindow.idealSize(in: visible)
+            let origin: CGPoint = CGPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2)
+            return WindowPlacement(origin, size: size)
+        }
         // macOS may otherwise finish launching without the main window (see MainWindowGuard).
         .defaultLaunchBehavior(.presented)
         .commands {
@@ -57,16 +64,15 @@ struct ThaliaApp: App {
             ThaliaCommands(app: app)
         }
 
+        // v18: a settings window with toolbar tabs (`MacSettingsView`) – the iPhone's list stays the sheet's.
         Settings {
-            NavigationStack {
-                SettingsView(inSettingsWindow: true)
-            }
-            .modifier(SettingsToastLayer(app: app))
-            .environment(app)
-            .environment(health)
-            .modelContainer(app.container)
-            .appearanceFromSettings()
-            .frame(minWidth: 540, minHeight: 640)
+            MacSettingsView()
+                .modifier(SettingsToastLayer(app: app))
+                .environment(app)
+                .environment(health)
+                .modelContainer(app.container)
+                .appearanceFromSettings()
+                .frame(minWidth: MacSettingsView.width, minHeight: 640)
         }
 
         MenuBarExtra(isInserted: menuBarInserted) {
@@ -101,7 +107,7 @@ struct ThaliaApp: App {
     #endif
 
     private var mainContent: some View {
-        RootView()
+        MainWindowRoot(demoPanel: demoPanel)
             .environment(app)
             .environment(health)
             .modelContainer(app.container)
@@ -109,7 +115,64 @@ struct ThaliaApp: App {
             .tint(Brand.accent)
             .modifier(DemoTypeSize(size: app.demoTypeSize))
     }
+
+    /// v18: the CI screenshots `menubar` and `settings-window` (Mac, `-Demo` only) show that panel in the main window.
+    private var demoPanel: String? {
+        guard app.launch.isDemo else { return nil }
+        return app.launch.screen
+    }
 }
+
+/// The main window's content: RootView – v18: on the Mac, for the demo screenshots `menubar` and `settings-window`, the
+/// menu bar's panel or the settings window's tabs instead (neither is a window CI can capture by itself).
+private struct MainWindowRoot: View {
+    let demoPanel: String?
+
+    var body: some View {
+        #if os(macOS)
+        if demoPanel == "menubar" {
+            MacDemoPanel(width: 340) {
+                MenuBarContent()
+            }
+        } else if demoPanel == "settings-window" {
+            MacDemoPanel(width: MacSettingsView.width) {
+                MacSettingsView(inSettingsWindow: false)
+                    .frame(minHeight: 560)
+            }
+        } else {
+            RootView()
+        }
+        #else
+        RootView()
+        #endif
+    }
+}
+
+#if os(macOS)
+/// v18: a panel on the window's background for the demo screenshots (`MainWindowRoot`).
+private struct MacDemoPanel<Content: View>: View {
+    let width: CGFloat
+    let content: Content
+
+    init(width: CGFloat, @ViewBuilder content: () -> Content) {
+        self.width = width
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .frame(width: width)
+            .background(Color.surfaceCard, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(Color.hairline)
+            }
+            .padding(Space.xl)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.surfaceBackground)
+    }
+}
+#endif
 
 /// v18: the accessibility screenshots' text size (`-Demo -DemoScreen today-ax` → AX3, `AppModel.demoTypeSize`); nil keeps
 /// the system's size.
@@ -131,6 +194,14 @@ struct DemoTypeSize: ViewModifier {
 /// new one only when it was closed.
 @MainActor
 enum MainWindow {
+    /// v18: a fresh window's size – up to 1440 × 940, a little smaller than the screen's free area, never below the
+    /// window's minimum (900 × 620, `MacRoot`).
+    nonisolated static func idealSize(in visible: CGRect) -> CGSize {
+        let width: CGFloat = max(900, min(1440, visible.width - 48))
+        let height: CGFloat = max(620, min(940, visible.height - 24))
+        return CGSize(width: width, height: height)
+    }
+
     static var existing: NSWindow? {
         NSApp.windows.first { window in
             (window.identifier?.rawValue.hasPrefix("main") ?? false) && (window.isVisible || window.isMiniaturized)
@@ -218,6 +289,8 @@ struct ThaliaCommands: Commands {
     let app: AppModel
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    /// v18: Hilfe → „Tastaturkürzel“ opens the settings window on its tab „Hilfe“.
+    @Environment(\.openSettings) private var openSettings
     #endif
 
     var body: some Commands {
@@ -268,6 +341,25 @@ struct ThaliaCommands: Commands {
                 .disabled(isBlocked || isTourOpen || app.isMakingBackup)
             #endif
         }
+        // v18: Ablage → „Woche drucken…“ (⌘P) opens the week's PDF, which prints. Grey while a PDF is open – its own
+        // „Drucken“ (⌘P) acts then.
+        CommandGroup(replacing: .printItem) {
+            Button("Woche drucken…") { printWeek() }
+                .keyboardShortcut("p")
+                .disabled(isBlocked || isTourOpen || isPDFOpen)
+        }
+        #if os(macOS)
+        // v18: Darstellung – the two right columns as switches with a checkmark (they were in „Gehe zu“).
+        CommandGroup(after: .sidebar) {
+            Toggle("Heute im Blick", isOn: action(isOn: isGlanceShown) { showGlance() })
+                .keyboardShortcut("0")
+                .disabled(isGlanceBlocked)
+            // v11 P4.6: the week table's right column (the shortcut moved here from its toolbar button).
+            Toggle("Wochenübersicht", isOn: action(isOn: isWeekSummaryShown) { toggleWeekSummary() })
+                .keyboardShortcut("0", modifiers: [.command, .option])
+                .disabled(isBlocked)
+        }
+        #endif
         CommandMenu("Gehe zu") {
             // v11 P4.5: a page change would close a local window with typed input (Ziele, a goal's page, the reading
             // list) – grey while one holds some, like the sheet commands.
@@ -284,6 +376,7 @@ struct ThaliaCommands: Commands {
                 .keyboardShortcut("4")
                 .disabled(isBlocked)
             Divider()
+            #if os(iOS)
             Button("Heute im Blick") { showGlance() }
                 .keyboardShortcut("0")
                 .disabled(isGlanceBlocked)
@@ -291,6 +384,7 @@ struct ThaliaCommands: Commands {
             Button("Wochenübersicht") { toggleWeekSummary() }
                 .keyboardShortcut("0", modifiers: [.command, .option])
                 .disabled(isBlocked)
+            #endif
             Button("Fokus (Power-Hours)") { present { .focus($0.selectedDay) } }
                 .keyboardShortcut("5")
                 .disabled(isBlocked)
@@ -335,6 +429,11 @@ struct ThaliaCommands: Commands {
                 .disabled(isBlocked)
             Button("Power-Hours") { present { _ in .explainer(.powerHours) } }
                 .disabled(isBlocked)
+            #if os(macOS)
+            Divider()
+            // v18: every shortcut of these menus, in Einstellungen → Hilfe.
+            Button("Tastaturkürzel") { showShortcuts() }
+            #endif
         }
     }
 
@@ -354,6 +453,32 @@ struct ThaliaCommands: Commands {
         if case .closeWeek = app.commandTarget.sheet { return true }
         return false
     }
+
+    /// v18: a PDF is open (a week's or day's, or the range report) – its own ⌘P prints.
+    private var isPDFOpen: Bool {
+        let sheet: AppSheet? = app.commandTarget.sheet
+        if case .pdf = sheet { return true }
+        if case .rangePDF = sheet { return true }
+        return false
+    }
+
+    #if os(macOS)
+    /// v18: Darstellung → „Heute im Blick“ has its checkmark while the column shows next to Today.
+    private var isGlanceShown: Bool {
+        isOnToday && app.commandTarget.showsGlanceColumn
+    }
+
+    /// v18: Darstellung → „Wochenübersicht“ has its checkmark while the column shows next to the week table.
+    private var isWeekSummaryShown: Bool {
+        isOnWeek && app.commandTarget.showsWeekSummaryColumn
+    }
+
+    /// v18: a menu switch that shows `isOn` (read with the menu) and runs `run` when chosen – the column commands keep
+    /// their own logic (switching to the page, the sheet while the window is too narrow).
+    private func action(isOn: Bool, run: @escaping () -> Void) -> Binding<Bool> {
+        Binding(get: { isOn }, set: { _ in run() })
+    }
+    #endif
 
     /// Day and category commands only act on Today (R35, R62).
     private var isOnToday: Bool { isShowing(.today) }
@@ -454,6 +579,15 @@ struct ThaliaCommands: Commands {
         target.showDayOverview(target.captureDay)
     }
 
+    /// ⌘P (v18): the PDF of the week shown – on Heute the week of the day shown. It prints from there.
+    private func printWeek() {
+        let target = app.commandTarget
+        guard !target.blocksSheetCommands, !isTourOpen, !isPDFOpen else { return }
+        let week: WeekKey = isOnToday ? target.selectedDay.week : target.selectedWeek
+        showMainWindow()
+        target.sheet = .pdf(.week(week))
+    }
+
     /// ⌥⌘0 (P4.6).
     private func toggleWeekSummary() {
         guard !isBlocked else { return }
@@ -503,4 +637,13 @@ struct ThaliaCommands: Commands {
         showMainWindow()
         app.startTour()
     }
+
+    #if os(macOS)
+    /// v18: Hilfe → „Tastaturkürzel“: the settings window on its tab „Hilfe“ (an open one switches to it).
+    private func showShortcuts() {
+        MacSettingsTab.select(.help)
+        openSettings()
+        NSApp.activate()
+    }
+    #endif
 }

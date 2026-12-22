@@ -45,10 +45,10 @@ struct ExplainerView: View {
                  example: "Mo 10, Di 5, Rest ohne Punkte → 7,5")
             Step(number: 3, title: "Jahresziel",
                  text: "Durchschnitt seiner Kategorien – gleich gewichtet innerhalb des Ziels.",
-                 example: "Fit Body = (8,0 + 6,0) ÷ 2 = 7,0")
+                 example: "Fitness = (8,0 + 6,0) ÷ 2 = 7,0")
             Step(number: 4, title: "Woche",
-                 text: "Durchschnitt der Jahresziele. Jedes Jahresziel zählt gleich viel – Fit Body mit zwei Kategorien wiegt so viel wie Schlaf mit einer, Binisoft mit fünf nicht mehr.",
-                 example: "Fit Body 7,0 und Schlaf 4,0 → (7,0 + 4,0) ÷ 2 = 5,5 – nicht (8 + 6 + 4) ÷ 3")
+                 text: "Durchschnitt der Jahresziele. Jedes Jahresziel zählt gleich viel – Fitness mit zwei Kategorien wiegt so viel wie Schlaf mit einer, Arbeit mit fünf nicht mehr.",
+                 example: "Fitness 7,0 und Schlaf 4,0 → (7,0 + 4,0) ÷ 2 = 5,5 – nicht (8 + 6 + 4) ÷ 3")
             VStack(alignment: .leading, spacing: 8) {
                 Label("Wichtig", systemImage: "exclamationmark.circle")
                     .font(.headline)
@@ -71,15 +71,15 @@ struct ExplainerView: View {
 
     private var powerHours: some View {
         let example = WorkTotals([
-            WorkRecord(id: "s", day: .today(), categoryKey: "3.2", task: "stammloop", powerHours: 8),
+            WorkRecord(id: "s", day: .today(), categoryKey: "3.2", task: "Website", powerHours: 8),
             WorkRecord(id: "t", day: .today(), categoryKey: "3.3", task: "Nachhilfe", powerHours: 16),
-            WorkRecord(id: "h", day: .today(), categoryKey: "3.4", task: "HAEB", powerHours: 3),
+            WorkRecord(id: "h", day: .today(), categoryKey: "3.4", task: "Handbuch", powerHours: 3),
             WorkRecord(id: "o", day: .today(), categoryKey: "3.5", task: "Sonstiges", powerHours: 1),
         ])
         return Group {
             Step(number: 1, title: "Eine Power-Hour (PH) = 50 Minuten Fokus",
                  text: "Keine 60-Minuten-Stunde. Pausen zählen nicht.",
-                 example: "8 PH stammloop + 3 PH HAEB + 1 PH Sonstiges = 12 PH")
+                 example: "8 PH Website + 3 PH Handbuch + 1 PH Sonstiges = 12 PH")
             Step(number: 2, title: "Nachhilfe zählt genauso",
                  text: "Eine Nachhilfestunde (50 Minuten) ist 1 PH, eine Doppelstunde 2 PH. Abweichungen erfasst du in 0,25-Schritten.",
                  example: "16 PH Nachhilfe")
@@ -89,7 +89,7 @@ struct ExplainerView: View {
             Step(number: 4, title: "Schnell erfassen",
                  text: powerHoursCaptureText,
                  example: "Menge 2 PH · Wofür „Thema A“ · +")
-            Text("Jeder Eintrag braucht einen Bereich und ein „Wofür“ – ohne Beschreibung sichert Thalia keine Power-Hours. Vorschläge kommen aus deinen Einträgen der letzten Monate im selben Bereich. Höchstens zwei aktive Hauptprojekte: stammloop und HAEB.")
+            Text("Jeder Eintrag braucht einen Bereich und ein „Wofür“ – ohne Beschreibung sichert Thalia keine Power-Hours. Vorschläge kommen aus deinen Einträgen der letzten Monate im selben Bereich. Höchstens zwei aktive Hauptprojekte gleichzeitig.")
                 .font(.subheadline)
                 .thaliaCard()
         }
@@ -121,13 +121,13 @@ struct ExplainerView: View {
                 }
             }
             Text(markingText)
-                .font(.footnote)
+                .font(Font.thaliaFootnote)
                 .foregroundStyle(.secondary)
             Text("Fortschrittspunkte heißen „Gearbeitet“ und „Nicht heute“ – am Wochenende zählt, wie weit das Wochenziel erreicht ist.")
-                .font(.footnote)
+                .font(Font.thaliaFootnote)
                 .foregroundStyle(.secondary)
             Text("An Krank- und Urlaubstagen ist nichts fällig. Markierungen von vorher bleiben gespeichert, zählen aber nicht und erscheinen gedimmt; zurück auf „Arbeitstag“ zählen sie wieder.")
-                .font(.footnote)
+                .font(Font.thaliaFootnote)
                 .foregroundStyle(.secondary)
         }
         .thaliaCard()
@@ -163,13 +163,13 @@ struct ExplainerView: View {
     private var suggestions: some View {
         Group {
             Step(number: 1, title: "Objektive Einträge – Thalia rechnet",
-                 text: "Minuten, Seiten, TEREA, Ausgaben, Trainingseinheiten, Bettzeit: Summen, Fortschritt und klare Schwellen.",
+                 text: "Minuten, Seiten, Gläser Wasser, Ausgaben, Trainingseinheiten, Bettzeit: Summen, Fortschritt und klare Schwellen.",
                  example: "Protein 162 g ≥ 150 → Vorschlag „Erledigt“ für „Proteinziel erreichen“")
             Step(number: 2, title: "Berichtete Erledigung – dein Eintrag zählt",
                  text: "Journal geschrieben? Block wie geplant? Anruf gemacht? Dein Haken ist der Beleg. Thalia schließt nicht aus anderen Daten darauf.",
                  example: "Viele Schritte belegen keine geplante Cardio-Einheit.")
             Step(number: 3, title: "Subjektives Urteil – deine Entscheidung",
-                 text: "War die Familienzeit aufmerksam? Hat HAEB-Druck auf andere Arbeit abgefärbt? Das trägst du ein oder bestätigst es – nichts wird still überschrieben.",
+                 text: "War die Familienzeit aufmerksam? Hat Termindruck auf andere Arbeit abgefärbt? Das trägst du ein oder bestätigst es – nichts wird still überschrieben.",
                  example: "Eigene Kategorie-Wertung im Tagesabschluss")
             Text("Apple Health liefert nur Vorschläge. Sie zählen erst, wenn du sie übernimmst; ein eigener Wert hat Vorrang. Sensible Einträge – Rauchen, Alkohol, Finanzen, Sexualität, Beziehungen – sind sachlich, ohne Moral.")
                 .font(.subheadline)
@@ -199,13 +199,22 @@ private struct Step: View {
                     .font(.rowDetail)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(example)
-                    .font(.system(.footnote, design: .monospaced))
+                    .font(Step.exampleFont)
                     .padding(Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
             }
         }
         .thaliaCard()
+    }
+
+    /// v18: the example's monospaced footnote – 11 pt on the Mac, where `.footnote` is 10 pt.
+    private static var exampleFont: Font {
+        #if os(macOS)
+        return .system(.subheadline, design: .monospaced)
+        #else
+        return .system(.footnote, design: .monospaced)
+        #endif
     }
 }
 
@@ -276,7 +285,7 @@ struct FeatureExplainerLinks: View {
                         Label(feature.title, systemImage: feature.symbol)
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
+                            .font(Font.thaliaFootnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
                     .contentShape(.rect)
@@ -412,7 +421,7 @@ struct FeatureExplainerView: View {
                  example: "Letzte 8 Wochen · + Wochenübersicht je Woche · 42 Seiten")
             Step(number: 3, title: "Was drinsteht",
                  text: "Deckblatt mit Ø-Ring, Kacheln, Balken je Woche und den Jahreszielen mit Ø und Trend; eine Übersicht mit einer Zeile je Woche (Wertung, Ziele in Zielfarbe, PH, abgeschlossene Tage, Krank/Urlaub, Wochenziele); Power-Hours je Bereich; danach die Wochenseiten. Die Seitenzahlen laufen durch.",
-                 example: "1 Fit Body · Ø 7,2 · ↑ steigend")
+                 example: "1 Fitness · Ø 7,2 · ↑ steigend")
             Step(number: 4, title: "Erzeugen und teilen",
                  text: rangePDFShareText,
                  example: "Seite 37 von 120")
@@ -569,4 +578,98 @@ extension Explainer {
         "Ziele → ⋯ oben"
         #endif
     }
+}
+
+// MARK: v18 – Tastaturkürzel
+
+/// v18: every keyboard shortcut of the menus (`ThaliaCommands`) and of Heute, in two columns – the keys right-aligned,
+/// what they do next to them, a small head per menu. Einstellungen → Hilfe on the Mac (also Hilfe → „Tastaturkürzel“).
+struct KeyboardShortcutsList: View {
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.l, verticalSpacing: Space.s) {
+            ForEach(KeyboardShortcutLine.all) { line in
+                GridRow {
+                    Text(line.keys)
+                        .font(.metricInline)
+                        .gridColumnAlignment(.trailing)
+                        .accessibilityLabel(line.spokenKeys)
+                        // A head has no keys – nothing for VoiceOver to stop on.
+                        .accessibilityHidden(line.isHead)
+                    Text(line.title)
+                        .font(line.isHead ? Font.eyebrow : Font.rowDetail)
+                        .foregroundStyle(line.isHead ? Color.textSecondary : Color.primary)
+                        .padding(.top, line.isHead ? Space.s : 0)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(line.traits)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// v18: one line of `KeyboardShortcutsList` – a head („Erfassen“) has no keys. The keys are the ones `ThaliaCommands`
+/// sets (and Heute's 1–4); keep both in step.
+struct KeyboardShortcutLine: Identifiable {
+    let keys: String
+    let title: String
+    var isHead: Bool { keys.isEmpty }
+    var id: String { keys + "|" + title }
+    /// A head is a heading for VoiceOver.
+    var traits: AccessibilityTraits { isHead ? [.isHeader] : [] }
+
+    init(_ keys: String, _ title: String) {
+        self.keys = keys
+        self.title = title
+    }
+
+    static func head(_ title: String) -> KeyboardShortcutLine {
+        KeyboardShortcutLine("", title)
+    }
+
+    /// The keys in words for VoiceOver („Befehl Umschalt N“).
+    var spokenKeys: String {
+        let words: [(String, String)] = [
+            ("⌘", "Befehl "), ("⇧", "Umschalt "), ("⌥", "Wahl "), ("↩", "Return"),
+            ("↑", "Pfeil nach oben"), ("↓", "Pfeil nach unten"), ("–", " bis "), ("/", " und "),
+        ]
+        var text: String = keys
+        for (symbol, word) in words {
+            text = text.replacingOccurrences(of: symbol, with: word)
+        }
+        return text
+    }
+
+    static let all: [KeyboardShortcutLine] = [
+        .head("Erfassen"),
+        KeyboardShortcutLine("⌘N", "Power-Hours erfassen (Fokus, wenn Theo sie liefert)"),
+        KeyboardShortcutLine("⇧⌘N", "Erfassen"),
+        KeyboardShortcutLine("⌥⌘N", "Notiz"),
+        KeyboardShortcutLine("⇧⌘E", "Messwert eintragen"),
+        KeyboardShortcutLine("⌥⌘J", "Jahresziel eintragen"),
+        KeyboardShortcutLine("⌥⌘L", "Lesen"),
+        .head("Abschließen"),
+        KeyboardShortcutLine("⌘↩", "Tag abschließen"),
+        KeyboardShortcutLine("⇧⌘↩", "Woche abschließen"),
+        .head("Ablage"),
+        KeyboardShortcutLine("⇧⌘I", "Wochenplan importieren"),
+        KeyboardShortcutLine("⌘P", "Woche drucken"),
+        KeyboardShortcutLine("⌥⌘P", "Zeitraum als PDF"),
+        KeyboardShortcutLine("⌘S", "Sichern im offenen Fenster"),
+        .head("Gehe zu"),
+        KeyboardShortcutLine("⌘1 – ⌘4", "Heute, Woche, Ziele, Rückblick"),
+        KeyboardShortcutLine("⌘5", "Fokus (Power-Hours)"),
+        KeyboardShortcutLine("⌘6", "Ausgaben"),
+        KeyboardShortcutLine("⌘T", "Zu heute"),
+        KeyboardShortcutLine("⌘[ / ⌘]", "Vorheriger, nächster Tag"),
+        KeyboardShortcutLine("⇧⌘[ / ⇧⌘]", "Vorige, nächste Woche"),
+        KeyboardShortcutLine("⌥⌘↑ / ⌥⌘↓", "Vorige, nächste Kategorie"),
+        .head("Darstellung"),
+        KeyboardShortcutLine("⌘0", "Heute im Blick"),
+        KeyboardShortcutLine("⌥⌘0", "Wochenübersicht"),
+        .head("Auf „Heute“"),
+        KeyboardShortcutLine("1 – 4", "Erledigt, Teilweise, Nicht erledigt, Entfällt"),
+        .head("Thalia"),
+        KeyboardShortcutLine("⌘,", "Einstellungen"),
+    ]
 }

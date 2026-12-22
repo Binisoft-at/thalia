@@ -22,6 +22,8 @@ enum SettingsPage: String, Hashable, Identifiable {
 
 /// Einstellungen: appearance, reminders, Apple Health, goal year and structure, help, Siri, iCloud &
 /// data, import/export, trash, the app log, version. Import and trash open right here (R24).
+/// v18: every section is a small view of its own (`SettingsAppearanceSection` …) – iPhone, iPad and the Mac's sheet show
+/// them as this one list, the Mac's settings window spreads the same pieces over its tabs (`MacSettingsView`).
 struct SettingsView: View {
     /// The Mac's own settings window (not a sheet on the main window).
     var inSettingsWindow = false
@@ -30,7 +32,6 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(TodaySettings.askConditionalsKey) private var askConditionals = false
     @State private var openPage: SettingsPage? = nil
     @State private var openedInitialPage = false
     /// v18: Theo delivers the power-hours, Finn the spending (this week, `WeekContext`) – read in `.task`.
@@ -44,20 +45,124 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                GermanAppearancePicker()
-                #if os(macOS)
-                Toggle("Thalia in der Menüleiste", isOn: Binding(
-                    get: { app.menuBarEnabled },
-                    set: { app.menuBarEnabled = $0 }
-                ))
-                #endif
-            } header: {
-                SectionHeader("Darstellung")
-            }
+            SettingsAppearanceSection()
 
             // v18: one section „Erfassen“ (was „Tracking“), with „Bedingte Punkte“ last so its note sits right under it.
+            SettingsCaptureSection()
+
+            #if os(iOS)
+            // v18: every widget and control, with how to add them.
             Section {
+                NavigationLink {
+                    WidgetGalleryView()
+                } label: {
+                    Label("Widgets und Kontrollzentrum", systemImage: "square.grid.2x2")
+                }
+            } header: {
+                SectionHeader("Auf dem Home-Bildschirm")
+            }
+            #endif
+
+            // v18: the tour and one link to every explanation (they were twelve rows here).
+            SettingsHelpSection(inSettingsWindow: inSettingsWindow)
+
+            SettingsSiriSection(workFromApps: workFromApps, spendingInFinn: spendingInFinn)
+
+            ThaliaSyncSection()
+
+            SettingsDataSection()
+
+            SettingsDiagnosisSection()
+
+            SettingsAboutSection()
+        }
+        .formStyle(.grouped)
+        // v12 (S5, E1): inline and centred like every sheet.
+        .navigationTitle("Einstellungen")
+        .inlineNavigationTitle()
+        .toolbar {
+            if !inSettingsWindow {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton { dismiss() }
+                }
+            }
+        }
+        .navigationDestination(item: $openPage) { page in
+            SettingsPageView(page: page)
+        }
+        .onAppear(perform: appeared)
+        .task { loadCaptureSources() }
+    }
+
+    /// v18: whether Theo delivers the power-hours and Finn the spending this week (as „Verbundene Apps“ reads it).
+    private func loadCaptureSources() {
+        let sources: SettingsCaptureSources = SettingsCaptureSources.load(app)
+        workFromApps = sources.workFromApps
+        spendingInFinn = sources.spendingInFinn
+    }
+
+    private func appeared() {
+        #if os(macOS)
+        // v11 P4.2: the Settings window stays when the main window was closed – a reminder or a Shortcut tapped
+        // meanwhile opens the main window through this `openWindow`.
+        if inSettingsWindow { MainWindow.remember(openWindow) }
+        #endif
+        showInitialPage()
+    }
+
+    /// The page asked for at the start, once – back from it, Einstellungen stays.
+    private func showInitialPage() {
+        guard !openedInitialPage else { return }
+        openedInitialPage = true
+        if let initialPage { openPage = initialPage }
+    }
+}
+
+/// v18: whether Theo delivers the power-hours and Finn the spending this week – what „Siri und Kurzbefehle“ says.
+struct SettingsCaptureSources {
+    var workFromApps = false
+    var spendingInFinn = false
+
+    /// Today's week without the goal year, as „Verbundene Apps“ reads it.
+    @MainActor
+    static func load(_ app: AppModel) -> SettingsCaptureSources {
+        let week: WeekContext = app.store.weekContext(for: app.today.week, today: app.today, goalYear: false)
+        return SettingsCaptureSources(workFromApps: week.workFromApps, spendingInFinn: week.spendingInFinn)
+    }
+}
+
+/// v18: „Darstellung“ – the appearance and, on the Mac, the switch for the menu bar.
+struct SettingsAppearanceSection: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Section {
+            GermanAppearancePicker()
+            #if os(macOS)
+            Toggle("Thalia in der Menüleiste", isOn: Binding(
+                get: { app.menuBarEnabled },
+                set: { app.menuBarEnabled = $0 }
+            ))
+            #endif
+        } header: {
+            SectionHeader("Darstellung")
+        }
+    }
+}
+
+/// v18: „Erfassen“ – the pages for reminders, Apple Health, goal year and connected apps (`showsLinks`; the Mac's
+/// settings window has tabs for them), then „Bedingte Punkte zuerst abfragen“ with its note.
+struct SettingsCaptureSection: View {
+    var showsLinks = true
+    @AppStorage(TodaySettings.askConditionalsKey) private var askConditionals = false
+
+    init(showsLinks: Bool = true) {
+        self.showsLinks = showsLinks
+    }
+
+    var body: some View {
+        Section {
+            if showsLinks {
                 NavigationLink {
                     RemindersSettingsView()
                 } label: {
@@ -81,128 +186,83 @@ struct SettingsView: View {
                 } label: {
                     Label("Verbundene Apps", systemImage: "arrow.left.arrow.right")
                 }
-                Toggle("Bedingte Punkte zuerst abfragen", isOn: $askConditionals)
-            } header: {
-                SectionHeader("Erfassen")
-            } footer: {
-                // v13 (S1): one line, the rest on "Mehr".
-                InfoNote("Thalia fragt zuerst, ob die Situation heute vorkam.",
-                         detail: "Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
             }
+            Toggle("Bedingte Punkte zuerst abfragen", isOn: $askConditionals)
+        } header: {
+            SectionHeader("Erfassen")
+        } footer: {
+            // v13 (S1): one line, the rest on "Mehr".
+            InfoNote("Thalia fragt zuerst, ob die Situation heute vorkam.",
+                     detail: "Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
+        }
+    }
+}
 
-            #if os(iOS)
-            // v18: every widget and control, with how to add them.
-            Section {
-                NavigationLink {
-                    WidgetGalleryView()
-                } label: {
-                    Label("Widgets und Kontrollzentrum", systemImage: "square.grid.2x2")
-                }
-            } header: {
-                SectionHeader("Auf dem Home-Bildschirm")
+/// v18: „Hilfe“ – a paused tour, the tour and (`showsExplainerLink`) the page with every explanation; the Mac's
+/// settings window lists the explanations right below instead.
+struct SettingsHelpSection: View {
+    var inSettingsWindow = false
+    var showsExplainerLink = true
+    @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+
+    init(inSettingsWindow: Bool = false, showsExplainerLink: Bool = true) {
+        self.inSettingsWindow = inSettingsWindow
+        self.showsExplainerLink = showsExplainerLink
+    }
+
+    var body: some View {
+        Section {
+            // v18: a tour paused with × goes on where it stopped.
+            if let resumeTitle = tourResumeTitle {
+                Button(resumeTitle, systemImage: "play.circle") { startTour(resume: true) }
             }
-            #endif
-
-            // v18: the tour and one link to every explanation (they were twelve rows here).
-            Section {
-                // v18: a tour paused with × goes on where it stopped.
-                if let resumeTitle = tourResumeTitle {
-                    Button(resumeTitle, systemImage: "play.circle") { startTour(resume: true) }
-                }
-                Button("Thalia-Tour", systemImage: "graduationcap") { startTour() }
+            Button("Thalia-Tour", systemImage: "graduationcap") { startTour() }
+            if showsExplainerLink {
                 NavigationLink {
                     HelpListView()
                 } label: {
                     Label("Erklärungen", systemImage: "questionmark.circle")
                 }
-            } header: {
-                SectionHeader("Hilfe")
-            } footer: {
-                Text("Die Tour läuft auf einer Übungsseite mit einer Beispielwoche – deine Einträge bleiben unberührt.")
             }
-
-            siriSection
-
-            ThaliaSyncSection()
-
-            Section {
-                // v11 P3.13, §1.6.5: one name everywhere – it builds off the main thread and saves `backup.last`.
-                BackupExportButton()
-                NavigationLink {
-                    BackupsPage()
-                } label: {
-                    Label("Sicherungen", systemImage: "clock.arrow.circlepath")
-                }
-                if BackupWriter.showsSmallNotice(store: app.store) {
-                    Label(BackupWriter.smallNotice, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
-                NavigationLink {
-                    ImportView(showPrompt: true, embedded: true)
-                } label: {
-                    Label("Wochenplan importieren & exportieren…", systemImage: "square.and.arrow.up.on.square")
-                }
-                NavigationLink {
-                    PlanChangesView(week: app.today.week)
-                } label: {
-                    Label("Meine Änderungen am Plan", systemImage: "pencil.and.list.clipboard")
-                }
-                NavigationLink {
-                    ArchiveView()
-                } label: {
-                    Label("Archiv ersetzter Wochen", systemImage: "archivebox")
-                }
-                NavigationLink {
-                    TrashView(embedded: true)
-                } label: {
-                    Label("Zuletzt gelöscht", systemImage: "trash")
-                }
-            } header: {
-                SectionHeader("Deine Daten")
-            } footer: {
-                BackupStatusFooter()
-            }
-
-            Section {
-                NavigationLink {
-                    LogView(appName: AppInfo.name, mode: app.mode)
-                } label: {
-                    Label("App-Protokoll", systemImage: "doc.text.magnifyingglass")
-                }
-            } header: {
-                SectionHeader("Diagnose")
-            } footer: {
-                InfoNote("Das Protokoll enthält keine Einträge, nur Abläufe.",
-                         detail: "Wenn etwas nicht funktioniert: App-Protokoll → Protokoll kopieren, und in den Chat einfügen. Es enthält keine Einträge, nur Abläufe.")
-            }
-
-            Section {
-                LabeledContent("Version", value: AppVersion.main.display)
-                LabeledContent("Speicher", value: SyncGerman.storage(app.mode))
-            } header: {
-                SectionHeader("Über")
-            }
+        } header: {
+            SectionHeader("Hilfe")
+        } footer: {
+            Text("Die Tour läuft auf einer Übungsseite mit einer Beispielwoche – deine Einträge bleiben unberührt.")
         }
-        .formStyle(.grouped)
-        // v12 (S5, E1): inline and centred like every sheet.
-        .navigationTitle("Einstellungen")
-        .inlineNavigationTitle()
-        .toolbar {
-            if !inSettingsWindow {
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetCloseButton { dismiss() }
-                }
-            }
-        }
-        .navigationDestination(item: $openPage) { page in
-            SettingsPageView(page: page)
-        }
-        .onAppear(perform: appeared)
-        .task { loadCaptureSources() }
     }
 
-    private var siriSection: some View {
+    /// v18: „Tour fortsetzen (Schritt 12 von 32)“ while a tour paused with × waits; nil otherwise.
+    private var tourResumeTitle: String? {
+        guard let index = app.tourResumeIndex() else { return nil }
+        let count: Int = app.tourCatalog.allSteps.count
+        return "Tour fortsetzen (Schritt \(index + 1) von \(count))"
+    }
+
+    /// Mac settings window: the tour runs in the main window, so that comes to the front first and
+    /// the settings window closes (it is the key window right now) (R24). v18: `resume` opens it at the paused step.
+    private func startTour(resume: Bool = false) {
+        #if os(macOS)
+        if inSettingsWindow {
+            let settings = NSApp.keyWindow
+            MainWindow.show(openWindow)
+            settings?.close()
+        }
+        #endif
+        if resume {
+            app.resumeTour()
+        } else {
+            app.startTour()
+        }
+    }
+}
+
+/// v18: „Siri und Kurzbefehle“ – what Theo or Finn delivers isn't offered for Siri or a Shortcut.
+struct SettingsSiriSection: View {
+    let workFromApps: Bool
+    let spendingInFinn: Bool
+
+    var body: some View {
         Section {
             // v18: ticking a point by voice (`MarkItemIntent`).
             InfoNote("„Hey Siri, in Thalia abhaken“",
@@ -244,51 +304,84 @@ struct SettingsView: View {
                  symbol: "creditcard")
         #endif
     }
+}
 
-    /// v18: whether Theo delivers the power-hours and Finn the spending this week (as „Verbundene Apps“ reads it).
-    private func loadCaptureSources() {
-        let week: WeekContext = app.store.weekContext(for: app.today.week, today: app.today, goalYear: false)
-        workFromApps = week.workFromApps
-        spendingInFinn = week.spendingInFinn
-    }
+/// v18: „Deine Daten“ – backups, import and export, the plan's changes, the archive and the trash (R24: they open here).
+struct SettingsDataSection: View {
+    @Environment(AppModel.self) private var app
 
-    private func appeared() {
-        #if os(macOS)
-        // v11 P4.2: the Settings window stays when the main window was closed – a reminder or a Shortcut tapped
-        // meanwhile opens the main window through this `openWindow`.
-        if inSettingsWindow { MainWindow.remember(openWindow) }
-        #endif
-        showInitialPage()
-    }
-
-    /// The page asked for at the start, once – back from it, Einstellungen stays.
-    private func showInitialPage() {
-        guard !openedInitialPage else { return }
-        openedInitialPage = true
-        if let initialPage { openPage = initialPage }
-    }
-
-    /// v18: „Tour fortsetzen (Schritt 12 von 32)“ while a tour paused with × waits; nil otherwise.
-    private var tourResumeTitle: String? {
-        guard let index = app.tourResumeIndex() else { return nil }
-        let count: Int = app.tourCatalog.allSteps.count
-        return "Tour fortsetzen (Schritt \(index + 1) von \(count))"
-    }
-
-    /// Mac settings window: the tour runs in the main window, so that comes to the front first and
-    /// the settings window closes (it is the key window right now) (R24). v18: `resume` opens it at the paused step.
-    private func startTour(resume: Bool = false) {
-        #if os(macOS)
-        if inSettingsWindow {
-            let settings = NSApp.keyWindow
-            MainWindow.show(openWindow)
-            settings?.close()
+    var body: some View {
+        Section {
+            // v11 P3.13, §1.6.5: one name everywhere – it builds off the main thread and saves `backup.last`.
+            BackupExportButton()
+            NavigationLink {
+                BackupsPage()
+            } label: {
+                Label("Sicherungen", systemImage: "clock.arrow.circlepath")
+            }
+            if BackupWriter.showsSmallNotice(store: app.store) {
+                Label(BackupWriter.smallNotice, systemImage: "exclamationmark.triangle.fill")
+                    .font(Font.thaliaFootnote)
+                    .foregroundStyle(.orange)
+            }
+            NavigationLink {
+                ImportView(showPrompt: true, embedded: true)
+            } label: {
+                Label("Wochenplan importieren & exportieren…", systemImage: "square.and.arrow.up.on.square")
+            }
+            NavigationLink {
+                PlanChangesView(week: app.today.week)
+            } label: {
+                Label("Meine Änderungen am Plan", systemImage: "pencil.and.list.clipboard")
+            }
+            NavigationLink {
+                ArchiveView()
+            } label: {
+                Label("Archiv ersetzter Wochen", systemImage: "archivebox")
+            }
+            NavigationLink {
+                TrashView(embedded: true)
+            } label: {
+                Label("Zuletzt gelöscht", systemImage: "trash")
+            }
+        } header: {
+            SectionHeader("Deine Daten")
+        } footer: {
+            BackupStatusFooter()
         }
-        #endif
-        if resume {
-            app.resumeTour()
-        } else {
-            app.startTour()
+    }
+}
+
+/// v18: „Diagnose“ – the app log.
+struct SettingsDiagnosisSection: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Section {
+            NavigationLink {
+                LogView(appName: AppInfo.name, mode: app.mode)
+            } label: {
+                Label("App-Protokoll", systemImage: "doc.text.magnifyingglass")
+            }
+        } header: {
+            SectionHeader("Diagnose")
+        } footer: {
+            InfoNote("Das Protokoll enthält keine Einträge, nur Abläufe.",
+                     detail: "Wenn etwas nicht funktioniert: App-Protokoll → Protokoll kopieren, und in den Chat einfügen. Es enthält keine Einträge, nur Abläufe.")
+        }
+    }
+}
+
+/// v18: „Über“ – version and storage.
+struct SettingsAboutSection: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Section {
+            LabeledContent("Version", value: AppVersion.main.display)
+            LabeledContent("Speicher", value: SyncGerman.storage(app.mode))
+        } header: {
+            SectionHeader("Über")
         }
     }
 }
@@ -335,25 +428,32 @@ private struct SettingsPageView: View {
 struct HelpListView: View {
     var body: some View {
         Form {
-            Section {
-                NavigationLink { ExplainerView(explainer: .scoring) } label: { Label("Wie wird gerechnet?", systemImage: "function") }
-                NavigationLink { ExplainerView(explainer: .powerHours) } label: { Label("Power-Hours", systemImage: "bolt") }
-                NavigationLink { ExplainerView(explainer: .marks) } label: { Label("Erledigt, Teilweise, Nicht erledigt, Entfällt", systemImage: "checklist") }
-                NavigationLink { ExplainerView(explainer: .suggestions) } label: { Label("Was Thalia rechnet – und was du entscheidest", systemImage: "wand.and.stars") }
-            } header: {
-                SectionHeader("Grundlagen")
-            }
-            Section {
-                ForEach(FeatureExplainer.allCases) { feature in
-                    NavigationLink { FeatureExplainerView(feature: feature) } label: { Label(feature.title, systemImage: feature.symbol) }
-                }
-            } header: {
-                SectionHeader("Funktionen")
-            }
+            HelpListSections()
         }
         .formStyle(.grouped)
         .navigationTitle("Erklärungen")
         .inlineNavigationTitle()
+    }
+}
+
+/// v18: „Grundlagen“ and „Funktionen“ – the rows of „Erklärungen“, also right in the Mac's settings tab „Hilfe“.
+struct HelpListSections: View {
+    var body: some View {
+        Section {
+            NavigationLink { ExplainerView(explainer: .scoring) } label: { Label("Wie wird gerechnet?", systemImage: "function") }
+            NavigationLink { ExplainerView(explainer: .powerHours) } label: { Label("Power-Hours", systemImage: "bolt") }
+            NavigationLink { ExplainerView(explainer: .marks) } label: { Label("Erledigt, Teilweise, Nicht erledigt, Entfällt", systemImage: "checklist") }
+            NavigationLink { ExplainerView(explainer: .suggestions) } label: { Label("Was Thalia rechnet – und was du entscheidest", systemImage: "wand.and.stars") }
+        } header: {
+            SectionHeader("Grundlagen")
+        }
+        Section {
+            ForEach(FeatureExplainer.allCases) { feature in
+                NavigationLink { FeatureExplainerView(feature: feature) } label: { Label(feature.title, systemImage: feature.symbol) }
+            }
+        } header: {
+            SectionHeader("Funktionen")
+        }
     }
 }
 
@@ -379,13 +479,13 @@ struct ThaliaSyncSection: View {
             }
             if let error = app.sync.state.lastError {
                 Text(SyncGerman.error(error, appName: AppInfo.name))
-                    .font(.caption)
+                    .font(Font.thaliaCaption)
                     .foregroundStyle(.orange)
             }
             // v11 P2.9: a save that failed on this device.
             if let failure = app.lastSaveError {
                 Text(ThaliaSyncText.saveFailure(failure))
-                    .font(.caption)
+                    .font(Font.thaliaCaption)
                     .foregroundStyle(.orange)
             }
             NavigationLink {
@@ -519,12 +619,12 @@ private struct SyncDeviceRow: View {
             }
             if line.isOutdated {
                 Text("Thalia 1.9 – bitte dort aktualisieren. Bis dahin werten Mac und Watch abgeschlossene Wochen nicht selbst.")
-                    .font(.caption)
+                    .font(Font.thaliaCaption)
                     .foregroundStyle(.orange)
             }
             if let onRemove {
                 Button("Entfernen", role: .destructive, action: onRemove)
-                    .font(.caption)
+                    .font(Font.thaliaCaption)
                     .buttonStyle(.borderless)
             }
         }
@@ -571,7 +671,7 @@ private struct SyncTimesRow: View {
                     .monospacedDigit()
                 if app.hasUnsentChange(now: timeline.date) {
                     Label("Letzte Änderung noch nicht an iCloud gesendet", systemImage: "exclamationmark.icloud")
-                        .font(.caption)
+                        .font(Font.thaliaCaption)
                         .foregroundStyle(.orange)
                 }
             }
@@ -605,12 +705,12 @@ struct ThaliaDataLocationView: View {
                 }
                 if let reason = SyncGerman.reason(app.mode) {
                     Text(reason)
-                        .font(.caption)
+                        .font(Font.thaliaCaption)
                         .foregroundStyle(.secondary)
                 }
                 if let error = app.sync.state.lastError {
                     Text(SyncGerman.error(error, appName: AppInfo.name))
-                        .font(.caption)
+                        .font(Font.thaliaCaption)
                         .foregroundStyle(.orange)
                 }
             }
@@ -747,7 +847,7 @@ struct RemindersSettingsView: View {
                 #endif
             }
             if !status.isEmpty {
-                Section { Text(status).font(.caption).foregroundStyle(.secondary) }
+                Section { Text(status).font(Font.thaliaCaption).foregroundStyle(.secondary) }
             }
         }
         .formStyle(.grouped)
@@ -811,7 +911,7 @@ struct HealthSettingsView: View {
                         Task { await health.requestAccess() }
                     }
                     if let message = health.message {
-                        Text(message).font(.caption).foregroundStyle(.secondary)
+                        Text(message).font(Font.thaliaCaption).foregroundStyle(.secondary)
                     }
                 }
             } footer: {
@@ -1478,7 +1578,7 @@ struct TrashView: View {
             Text(line.title)
                 .lineLimit(2)
             Text(Self.subtitle(line.subtitle, deletedAt: deletedAt))
-                .font(.caption)
+                .font(Font.thaliaCaption)
                 .foregroundStyle(.secondary)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -1587,7 +1687,7 @@ struct ArchiveView: View {
                     Text((archive.week?.label ?? archive.weekKey) + (archive.title.isEmpty ? "" : " · \(archive.title)"))
                         .font(.body.weight(.medium))
                     Text(ArchiveView.detail(archive))
-                        .font(.caption)
+                        .font(Font.thaliaCaption)
                         .foregroundStyle(.secondary)
                 }
                 .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -1666,12 +1766,12 @@ struct PlanChangesView: View {
                             .font(.body.weight(.medium))
                         if !change.detail.isEmpty {
                             Text(change.detail)
-                                .font(.caption)
+                                .font(Font.thaliaCaption)
                                 .foregroundStyle(.secondary)
                         }
                         Toggle("Auch in den nächsten Wochen", isOn: Binding(get: { change.carryOver },
                                                                             set: { app.store.setCarryOver(change, $0) }))
-                            .font(.caption)
+                            .font(Font.thaliaCaption)
                     }
                 }
             } footer: {

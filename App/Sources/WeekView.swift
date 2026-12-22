@@ -28,6 +28,8 @@ struct WeekView: View {
                 WeekSheet(context: context)
             }
         }
+        // v18 (WP16): the paper canvas behind the week, when it is turned on (`ThaliaCanvas`).
+        .thaliaCanvas()
     }
 }
 
@@ -283,7 +285,7 @@ struct WeekSheet: View {
                         .lineLimit(showContext ? nil : 1)
                     Spacer(minLength: 4)
                     Image(systemName: showContext ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.semibold))
+                        .font(.thaliaCaption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -366,11 +368,11 @@ struct WeekSheet: View {
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .fixedSize()
-                                .foregroundStyle(Color.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                         Image(systemName: goalsExpanded ? "chevron.down" : "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.secondary)
+                            .font(.thaliaCaption.weight(.semibold))
+                            .foregroundStyle(Color.textSecondary)
                     }
                     .font(.subheadline.weight(.semibold))
                     .contentShape(.rect)
@@ -451,7 +453,7 @@ struct WeekSheet: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 Image(systemName: isOpen ? "chevron.down" : "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.thaliaCaption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
             .font(.subheadline)
@@ -496,8 +498,8 @@ private struct WeekCategoryHead: View {
                 .fixedSize()
                 .thaliaNumber()
             Image(systemName: chevron)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.thaliaCaption.weight(.semibold))
+                .foregroundStyle(Color.textSecondary)
         }
         .font(.subheadline.weight(.semibold))
         .contentShape(.rect)
@@ -594,12 +596,12 @@ private struct WeekTitleMenu: View {
                         .font(.headline)
                         .foregroundStyle(Color.primary)
                     Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.secondary)
+                        .font(.thaliaCaption2.weight(.bold))
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Text(context.week.rangeLabel)
-                    .font(.caption2)
-                    .foregroundStyle(Color.secondary)
+                    .font(.thaliaCaption2)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
         .tint(Color.primary)
@@ -744,14 +746,15 @@ struct WeekDayHeader: View {
         width == nil ? day.weekday.short : "\(day.weekday.short) \(day.day)."
     }
 
+    /// v18 (WP16): 11 pt on the Mac (`thaliaCaption`), the system sizes on iPhone and iPad.
     private var titleFont: Font {
-        width == nil ? .badgeLabel : .caption.weight(.semibold)
+        width == nil ? Font.badgeLabel : Font.thaliaCaption.weight(.semibold)
     }
 
     /// v13 (W3): white on the accent capsule today (≥ 5.7:1, `accentFill`).
     private var titleColor: Color {
         if isToday { return Color.white }
-        return width == nil ? .secondary : .primary
+        return width == nil ? Color.textSecondary : Color.primary
     }
 
     private var titleFill: Color { isToday ? Color.accentFill : Color.clear }
@@ -761,7 +764,7 @@ struct WeekDayHeader: View {
     /// v13 (W3): the closed day's score as a number (`metricInline`), every other state small and grey.
     private var statusFont: Font { showsRing ? .metricInline : .badgeLabel }
 
-    private var statusColor: Color { showsRing ? Color.primary : Color.secondary }
+    private var statusColor: Color { showsRing ? Color.primary : Color.textSecondary }
 
     private var maxWidth: CGFloat? {
         width == nil ? .infinity : nil
@@ -823,7 +826,7 @@ struct WeekDayHeader: View {
             Text(title)
                 .font(titleFont)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(titleColor)
                 .padding(.horizontal, titlePadding)
                 .padding(.vertical, Space.xxs)
@@ -867,8 +870,8 @@ struct WeekDayHeader: View {
                 .frame(width: ringDiameter, height: ringDiameter)
         } else {
             Image(systemName: symbol)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.thaliaCaption)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }
@@ -903,39 +906,91 @@ enum WeekValues {
     }
 }
 
-/// R85: one day's value of a measurement; a tap records it for that day.
-struct WeekValueCell: View {
-    let context: WeekContext
-    let measure: MeasureDefinition
-    let day: DayKey
+/// v18 (WP16): a stable key for the sheet a cell opens – its `id`, except a power-hour draft, which gets a new id each
+/// time. Two cells with the same key open the same thing.
+enum WeekCellSheetKey {
+    static func of(_ sheet: AppSheet?) -> String? {
+        guard let sheet else { return nil }
+        if case .work(let draft) = sheet {
+            return "work-\(draft.day.string)-\(draft.categoryKey)"
+        }
+        return sheet.id
+    }
+}
+
+/// v18 (WP16): what one value cell shows – plain values the row reads from the week, so after a change only the cells
+/// whose values changed draw again (`.equatable()`).
+struct WeekValueCellState: Equatable {
+    /// "70,5 kg", "23:10", "·".
+    var text: String
+    /// Green met, red missed, plain without a target, grey without a value.
+    var tint: Color
+    /// The measurement is due that day – the cell sits on the card surface.
+    var applies: Bool
+    /// The tooltip ("Gewicht · Mo, 16. Nov.").
+    var help: String
+    /// What VoiceOver reads.
+    var spoken: String
+    /// Which sheet a tap opens (`WeekCellSheetKey`).
+    var sheetKey: String
+}
+
+/// R85: one day's value of a measurement; a tap records it for that day. v18 (WP16): only plain values (`state`), never
+/// the week – equal cells are skipped when the week changes.
+struct WeekValueCell: View, Equatable {
+    let state: WeekValueCellState
+    /// The sheet a tap opens (named by `state.sheetKey`).
+    let sheet: AppSheet
     let width: CGFloat
     @Environment(AppModel.self) private var app
 
+    static func == (lhs: WeekValueCell, rhs: WeekValueCell) -> Bool {
+        lhs.state == rhs.state && lhs.width == rhs.width
+    }
+
     var body: some View {
-        let value: Double? = context.dayValue(measure, on: day)
-        let applies: Bool = context.applies(measure, on: day)
-        Button {
-            app.sheet = MarkCell.valueSheet(for: measure, context: context, day: day)
-        } label: {
-            Text(WeekValues.text(value, measure: measure))
+        Button(action: openSheet) {
+            Text(state.text)
                 .font(.system(.caption2, design: .rounded).weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .foregroundStyle(WeekValues.color(value, measure: measure))
+                .foregroundStyle(state.tint)
                 .frame(width: width, height: 26)
-                .background(applies ? Color.cardBackground : Color.clear, in: .rect(cornerRadius: 6, style: .continuous))
+                .background(state.applies ? Color.cardBackground : Color.clear, in: .rect(cornerRadius: 6, style: .continuous))
                 .contentShape(.rect)
         }
         // v17: a value cell gives a little under the finger.
         .buttonStyle(.thaliaPress(scale: 0.9))
-        .help(helpText)
-        .accessibilityLabel("\(day.weekday.name), \(measure.title): \(WeekValues.spoken(value, measure: measure))")
+        .help(state.help)
+        .accessibilityLabel(state.spoken)
+    }
+
+    private func openSheet() {
+        app.sheet = sheet
+    }
+}
+
+extension WeekValueCell {
+    /// Reads the cell's values from the week; the cell keeps only them.
+    init(context: WeekContext, measure: MeasureDefinition, day: DayKey, width: CGFloat) {
+        let value: Double? = context.dayValue(measure, on: day)
+        let sheet: AppSheet = MarkCell.valueSheet(for: measure, context: context, day: day)
+        self.sheet = sheet
+        self.width = width
+        self.state = WeekValueCellState(
+            text: WeekValues.text(value, measure: measure),
+            tint: WeekValues.color(value, measure: measure),
+            applies: context.applies(measure, on: day),
+            help: WeekValueCell.helpText(context: context, measure: measure, day: day),
+            spoken: "\(day.weekday.name), \(measure.title): \(WeekValues.spoken(value, measure: measure))",
+            sheetKey: WeekCellSheetKey.of(sheet) ?? ""
+        )
     }
 
     /// "Gewicht · Mo, 16. Nov."; v11 P6.14: on the Mac with "Wert aus Health auf dem iPhone" where only the iPhone
     /// has the value.
-    private var helpText: String {
+    static func helpText(context: WeekContext, measure: MeasureDefinition, day: DayKey) -> String {
         let base: String = "\(measure.title) · \(day.shortLabel)"
         guard context.isHealthElsewhere(measure, on: day) else { return base }
         return base + "\n" + WeekContext.healthElsewhereHint
@@ -955,13 +1010,14 @@ struct WeekValueRow: View {
                     .lineLimit(2)
                 if let target = measure.record?.target {
                     Text("Ziel \(target.label)")
-                        .font(.caption2)
+                        .font(.thaliaCaption2)
                         .foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(context.week.days, id: \.self) { day in
                 WeekValueCell(context: context, measure: measure, day: day, width: 30)
+                    .equatable()
             }
         }
     }
@@ -975,27 +1031,27 @@ struct DayHeaderRow: View {
     var body: some View {
         HStack(spacing: 3) {
             Text("Tag")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.thaliaCaption2)
+                .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(context.week.days, id: \.self) { day in
                 let entry = context.score.category(categoryKey, on: day)
                 VStack(spacing: 0) {
                     Text(day.weekday.short)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(day == context.today ? Brand.accent : .secondary)
+                        .font(.thaliaCaption2.weight(.semibold))
+                        .foregroundStyle(day == context.today ? Brand.accent : Color.textSecondary)
                     if context.isExcused(day) {
                         // v8: sick / holiday – the column doesn't count.
                         Image(systemName: DayTypes.symbol(for: context.dayType(day)))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.thaliaCaption2)
+                            .foregroundStyle(Color.textSecondary)
                     } else {
                         Text(entry.score.map { Format.score($0) } ?? "·")
                             .font(.system(.caption2, design: .rounded))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .foregroundStyle(entry.knockedOut ? StatusTint(kind: .behind).color : Color.secondary)
+                            .foregroundStyle(entry.knockedOut ? StatusTint(kind: .behind).color : Color.textSecondary)
                     }
                 }
                 .frame(width: 30)
@@ -1039,6 +1095,7 @@ struct WeekItemRow: View {
             .accessibilityHint("Öffnet die Details")
             ForEach(context.week.days, id: \.self) { day in
                 WeekMarkCell(context: context, item: item, day: day)
+                    .equatable()
                     .frame(width: 30, height: 30)
             }
         }
@@ -1075,62 +1132,157 @@ struct WeekItemRow: View {
                         .foregroundStyle(progress >= 1 ? Color.statusGreen : Color.secondary)
                 }
             }
-            .font(.caption2)
+            .font(.thaliaCaption2)
         }
     }
 }
 
-/// R9/R63/R65/R66: one item on one day – the same rules in the iPhone week and the Mac table.
-/// Free days and automatic items can't be marked; an automatic item opens its value instead.
-struct WeekMarkCell: View {
-    let context: WeekContext
-    let item: PlanItem
-    let day: DayKey
-    @Environment(AppModel.self) private var app
+/// v18 (WP16): what one mark cell shows – plain values the row reads from the week, so after a change only the cells
+/// whose values changed draw again (`.equatable()`), not all seven cells of every row.
+struct WeekMarkCellState: Equatable {
+    var mark: Mark?
+    /// Planned that day (not optional).
+    var applies: Bool
+    var isToday: Bool
+    var suggestion: Mark?
+    /// The marks the item allows that day.
+    var options: [Mark]
+    var hasNote: Bool
+    /// v8: a mark kept from before the day became sick or holiday.
+    var dimmedMark: Mark?
+    /// v8: "Krank" / "Urlaub" where the item was planned.
+    var excusedName: String?
+    /// The tooltip ("Mi, 18. Nov. · Erledigt").
+    var help: String
+    /// R66: read before the mark ("Mittwoch, Fahrrad fahren").
+    var accessibilityPrefix: String
+    /// Which value an automatic item opens (`WeekCellSheetKey`); nil for items marked by hand.
+    var sheetKey: String?
+}
 
+extension WeekMarkCellState {
     /// "Mi, 18. Nov. · Erledigt".
     static func helpText(_ mark: Mark?, item: PlanItem, day: DayKey) -> String {
         let word: String = mark?.label(progress: item.schedule == .progress) ?? "Nicht erfasst"
         return "\(day.shortLabel) · \(word)"
     }
 
-    private func opener(_ sheet: AppSheet?) -> (() -> Void)? {
-        guard let sheet else { return nil }
-        let model: AppModel = app
-        return { model.sheet = sheet }
+    /// Reads one item's day from the week.
+    init(context: WeekContext, item: PlanItem, day: DayKey, valueSheet: AppSheet?) {
+        let mark: Mark? = context.mark(item, on: day)
+        let planned: Bool = item.days.contains(day.weekday)
+        let excused: Bool = context.isExcused(day)
+        self.mark = mark
+        self.applies = planned && item.schedule != .optional
+        self.isToday = day == context.today
+        self.suggestion = context.suggestion(item, on: day)
+        self.options = context.options(item, on: day)
+        self.hasNote = !context.markNote(item, on: day).isEmpty
+        self.dimmedMark = context.excusedMark(item, on: day)
+        // v8: "Krank" / "Urlaub" on a sick or holiday day where the item was planned.
+        if excused && planned {
+            self.excusedName = context.excusedName(day)
+        } else {
+            self.excusedName = nil
+        }
+        // "Mi, 18. Nov. · Erledigt"; v8: "Fr, 20. Nov. · Krank – zählt nicht".
+        if excused {
+            self.help = "\(day.shortLabel) · \(context.excusedName(day)) – zählt nicht"
+        } else {
+            self.help = WeekMarkCellState.helpText(mark, item: item, day: day)
+        }
+        self.accessibilityPrefix = "\(day.weekday.name), \(item.title)"
+        self.sheetKey = WeekCellSheetKey.of(valueSheet)
+    }
+}
+
+/// R9/R63/R65/R66: one item on one day – the same rules in the iPhone week and the Mac table.
+/// Free days and automatic items can't be marked; an automatic item opens its value instead.
+/// v18 (WP16): only plain values (`state`), never the week – equal cells are skipped when the week changes. In the Mac
+/// and iPad table a click also puts the keyboard cursor on the cell (`position`, `onSelect`).
+struct WeekMarkCell: View, Equatable {
+    let item: PlanItem
+    let day: DayKey
+    let state: WeekMarkCellState
+    /// The sheet a tap on an automatic item opens (named by `state.sheetKey`).
+    let valueSheet: AppSheet?
+    /// v18 (WP16): the table's keyboard cursor stands here.
+    var isCursor = false
+    /// v18 (WP16): the cell's place in the table (nil in the iPhone week).
+    var position: WeekCursor? = nil
+    /// v18 (WP16): a click hands the cell's place to the table.
+    var onSelect: ((WeekCursor) -> Void)? = nil
+    @Environment(AppModel.self) private var app
+
+    /// "Mi, 18. Nov. · Erledigt".
+    static func helpText(_ mark: Mark?, item: PlanItem, day: DayKey) -> String {
+        WeekMarkCellState.helpText(mark, item: item, day: day)
+    }
+
+    static func == (lhs: WeekMarkCell, rhs: WeekMarkCell) -> Bool {
+        guard lhs.item === rhs.item, lhs.day == rhs.day else { return false }
+        return lhs.state == rhs.state && lhs.isCursor == rhs.isCursor && lhs.position == rhs.position
     }
 
     var body: some View {
-        let mark: Mark? = context.mark(item, on: day)
-        let valueSheet: AppSheet? = MarkCell.valueSheet(for: item, context: context, day: day)
         MarkCell(
-            mark: mark,
-            applies: item.days.contains(day.weekday) && item.schedule != .optional,
-            isToday: day == context.today,
-            suggestion: context.suggestion(item, on: day),
-            options: context.options(item, on: day),
-            hasNote: !context.markNote(item, on: day).isEmpty,
-            accessibilityPrefix: "\(day.weekday.name), \(item.title)",
-            help: cellHelp(mark),
-            onOpenValue: opener(valueSheet),
+            mark: state.mark,
+            applies: state.applies,
+            isToday: state.isToday,
+            suggestion: state.suggestion,
+            options: state.options,
+            hasNote: state.hasNote,
+            accessibilityPrefix: state.accessibilityPrefix,
+            help: state.help,
+            onOpenValue: valueOpener,
             // Kv11: straight to the note, without the details around it.
-            onAddNote: { app.sheet = .quickNote(.item(item, day)) },
-            dimmedMark: context.excusedMark(item, on: day),
-            excusedName: excusedName,
-            onSet: { app.setMark($0, item: item, day: day) }
+            onAddNote: addNote,
+            dimmedMark: state.dimmedMark,
+            excusedName: state.excusedName,
+            isCursor: isCursor,
+            onSet: setMark
         )
     }
 
-    /// "Mi, 18. Nov. · Erledigt"; v8: "Fr, 20. Nov. · Krank – zählt nicht".
-    private func cellHelp(_ mark: Mark?) -> String {
-        guard context.isExcused(day) else { return WeekMarkCell.helpText(mark, item: item, day: day) }
-        return "\(day.shortLabel) · \(context.excusedName(day)) – zählt nicht"
+    /// v18 (WP16): the table's cursor follows the click.
+    private func select() {
+        guard let position, let onSelect else { return }
+        onSelect(position)
     }
 
-    /// v8: "Krank" / "Urlaub" on a sick or holiday day where the item was planned.
-    private var excusedName: String? {
-        guard context.isExcused(day), item.days.contains(day.weekday) else { return nil }
-        return context.excusedName(day)
+    private func setMark(_ mark: Mark?) {
+        select()
+        app.setMark(mark, item: item, day: day)
+    }
+
+    private func addNote() {
+        select()
+        app.sheet = .quickNote(.item(item, day))
+    }
+
+    private func openValue(_ sheet: AppSheet) {
+        select()
+        app.sheet = sheet
+    }
+
+    private var valueOpener: (() -> Void)? {
+        guard let sheet = valueSheet else { return nil }
+        return { openValue(sheet) }
+    }
+}
+
+extension WeekMarkCell {
+    /// Reads the cell's values from the week; the cell keeps only them.
+    init(context: WeekContext, item: PlanItem, day: DayKey, isCursor: Bool = false, position: WeekCursor? = nil,
+         onSelect: ((WeekCursor) -> Void)? = nil) {
+        let sheet: AppSheet? = MarkCell.valueSheet(for: item, context: context, day: day)
+        self.item = item
+        self.day = day
+        self.valueSheet = sheet
+        self.state = WeekMarkCellState(context: context, item: item, day: day, valueSheet: sheet)
+        self.isCursor = isCursor
+        self.position = position
+        self.onSelect = onSelect
     }
 }
 

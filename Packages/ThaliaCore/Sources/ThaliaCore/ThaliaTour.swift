@@ -27,7 +27,7 @@ public enum ThaliaTour {
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
-    /// v17 (v18 round, Kv11): 41 cards in the full tour (welcome, 39 steps, finish) – 40 without `health-share`; the nine
+    /// v17 (v18 round, Kv11): 44 cards in the full tour (welcome, 42 steps, finish) – 43 without `health-share`; the twelve
     /// steps with `since: 17` make up "Neu in Thalia" after 1.16.
     /// v16: 32 cards in the full tour (welcome, 30 steps, finish) – 31 without `health-share`; the steps with `since: 16`
     /// (Alles zu einer Kategorie, Erinnerungen mit Zahl) make up "Neu in Thalia" after 1.14.
@@ -126,6 +126,10 @@ public enum ThaliaTour {
                 body: "Messwerte merken sich den letzten Stand: Er steht grau im Feld, „Wie zuletzt“ übernimmt ihn mit einem Tipp."
             ),
             TourStep(
+                id: "capture-now", since: 17, symbol: "sparkles", title: "Jetzt dran",
+                body: "„Erfassen“ zeigt oben, was jetzt dran ist: abends der Tagesabschluss, morgens ein offener Vortag, sonst der nächste offene Punkt oder ein fehlender Messwert – ein Tipp, und es geht los."
+            ),
+            TourStep(
                 id: "undo", symbol: "arrow.uturn.backward", title: "Fehler sind kein Problem",
                 body: "Einen Power-Hour-Eintrag nach links wischen und löschen – dann im Hinweis auf „Widerrufen“. Der Hinweis erscheint immer im obersten Fenster.",
                 macBody: "Rechtsklick auf einen Power-Hour-Eintrag → Löschen, dann im Hinweis auf „Widerrufen“ – oder ⌘Z.",
@@ -166,6 +170,11 @@ public enum ThaliaTour {
                 id: "catch-up", since: 15, symbol: "calendar.badge.clock", title: "Tage nachtragen",
                 body: "„Woche abschließen“ → „Tage nachtragen“: jeder Tag der Woche bis heute mit dem, was noch offen ist. Ein Tipp öffnet den Tag als eine Liste nach Kategorien – Punkte abhaken, Werte eintragen. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Für Tage, an denen das Eintragen nicht geklappt hat.",
                 macBody: "„Woche abschließen“ (⇧⌘↩) → „Tage nachtragen“: jeder Tag der Woche bis heute mit dem, was noch offen ist. Ein Klick öffnet den Tag als eine Liste nach Kategorien – Punkte abhaken, Werte eintragen. „Weiter“ führt zum nächsten offenen Tag, danach zurück zum Abschluss. Für Tage, an denen das Eintragen nicht geklappt hat."
+            ),
+            TourStep(
+                id: "week-handoff", since: 17, symbol: "arrow.up.forward.app", title: "Vom Abschluss zum neuen Plan",
+                body: "Nach dem Wochenabschluss kopiert „Prompt kopieren und ChatGPT öffnen“ den Planungs-Prompt und öffnet ChatGPT; „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein langer Druck auf einen Punkt „Notiz…“.",
+                macBody: "Nach dem Wochenabschluss kopiert „Prompt kopieren und ChatGPT öffnen“ den Planungs-Prompt und öffnet ChatGPT; „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein Rechtsklick auf einen Punkt „Notiz…“."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",
@@ -221,8 +230,13 @@ public enum ThaliaTour {
                 macBody: "Oben in der Menüleiste zeigt Thalia den Tag und erfasst Power-Hours und Ausgaben, ohne das Fenster zu öffnen. Auf iPhone und Watch: Widgets zum Abhaken, Komplikation, Siri."
             ),
             TourStep(
+                id: "mac-desk", since: 17, symbol: "macbook", title: "Am Mac schneller",
+                body: "Am Mac stehen die Kategorien von heute in der Seitenleiste. In der Woche wählen die Pfeiltasten ein Feld, 1–4 bewerten, N öffnet die Notiz. Die Menüleiste hakt offene Punkte direkt ab, und die Einstellungen haben eigene Tabs.",
+                macBody: "Die Kategorien von heute stehen in der Seitenleiste. Woche: Pfeiltasten wählen ein Feld, 1–4 bewerten, N öffnet die Notiz, ⌫ löscht die Bewertung, Esc beendet. Die Menüleiste hakt offene Punkte direkt ab. + in der Symbolleiste öffnet „Erfassen“, gedrückt halten zeigt alle Wege; „Zu heute“ springt zurück (⌘T). Einstellungen (⌘,) haben Tabs."
+            ),
+            TourStep(
                 id: "watch-next", since: 17, symbol: "applewatch", title: "Als Nächstes auf der Watch",
-                body: "Auf der Watch zeigt „Als Nächstes“ alle offenen Punkte – ein Tipp hakt ab, Doppeltippen mit Daumen und Zeigefinger den obersten. Wischen setzt die anderen Bewertungen, „Widerrufen“ holt sie zurück."
+                body: "Auf der Watch zeigt „Als Nächstes“ alle offenen Punkte – ein Tipp hakt ab, Doppeltippen mit Daumen und Zeigefinger den obersten, „Widerrufen“ holt es zurück. + öffnet das Erfassen: Power-Hours mit einem Tipp wiederholen, Messwerte mit der Krone. In der Bewertung eines Punkts steht „Notiz“ zum Diktieren, abends „Tag abschließen“ direkt auf der ersten Seite."
             ),
             TourStep(
                 id: "siri-mark", since: 17, symbol: "mic", title: "Abhaken mit Siri",

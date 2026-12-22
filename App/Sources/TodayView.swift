@@ -418,6 +418,8 @@ extension View {
 /// iPad (wide) and Mac: categories on the left, the page on the right, "Heute im Blick" as the right
 /// column (R59). Mac: the list can be dragged between 220 and 340 pt (R60, v11 P4.1); iPad keeps 270 pt.
 /// v11 P4.1: the column shows only while it fits – the stored choice stays, too narrow opens it as a sheet.
+/// v18: the Mac's main window lists the categories in its sidebar (`MacSidebar`) – here only the page and the column;
+/// the tour's practice page keeps the list.
 private struct TodaySplit: View {
     let context: WeekContext
     let day: DayKey
@@ -444,25 +446,34 @@ private struct TodaySplit: View {
     @ViewBuilder
     private var split: some View {
         #if os(macOS)
-        // v11 P4.1: a plain stack instead of HSplitView. The split view made the detail 1117 pt wide in a 1024 pt
-        // window (CI runs 38–40, already since run 27) – it grew while the page's own rows were only 451 pt –
-        // and pushed the sidebar and the marks out of the window. The list keeps a fixed width; it can't be
-        // dragged any more.
-        HStack(spacing: 0) {
-            list
-                .frame(width: AppModel.todayListWidth)
-                .diagWidth("today list")
-            Divider()
+        if app.isSandbox {
+            // v18: the tour's practice page has no main sidebar (TourView) – it keeps its own category list.
+            // v11 P4.1: a plain stack instead of HSplitView. The split view made the detail 1117 pt wide in a 1024 pt
+            // window (CI runs 38–40, already since run 27) – it grew while the page's own rows were only 451 pt –
+            // and pushed the sidebar and the marks out of the window. The list keeps a fixed width; it can't be
+            // dragged any more.
+            HStack(spacing: 0) {
+                list
+                    .frame(width: AppModel.todayListWidth)
+                    .diagWidth("today list")
+                Divider()
+                detail
+                    .frame(minWidth: AppModel.todayPageMinWidth, maxWidth: .infinity)
+                    .diagWidth("today page")
+            }
+            // CI run 52: AppKit adds the floating sidebar (238 pt) to the least width the content asks for – once in
+            // the split view of "Heute im Blick", once in the window's – so list 250 + page 400 held the detail at
+            // 889 pt and the window at 1127 pt, past 1024 pt (the week: 510 → 748 → 986 pt, which fits). The stack
+            // now asks for no least width of its own; the window keeps its 900 pt (MacRoot), which leaves list and
+            // page their room.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        } else {
+            // v18: the main window lists the day's categories in its sidebar (`MacSidebar`) – the page takes the whole
+            // detail next to "Heute im Blick", and asks for no least width of its own (CI run 52, above).
             detail
-                .frame(minWidth: AppModel.todayPageMinWidth, maxWidth: .infinity)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .diagWidth("today page")
         }
-        // CI run 52: AppKit adds the floating sidebar (238 pt) to the least width the content asks for – once in
-        // the split view of "Heute im Blick", once in the window's – so list 250 + page 400 held the detail at
-        // 889 pt and the window at 1127 pt, past 1024 pt (the week: 510 → 748 → 986 pt, which fits). The stack
-        // now asks for no least width of its own; the window keeps its 900 pt (MacRoot), which leaves list and
-        // page their room.
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         #else
         HStack(spacing: 0) {
             list
@@ -4325,7 +4336,7 @@ private struct NoPlanStep: View {
 /// Toolbar of Today (R62). iPhone: the date as a title menu and the ring (R38); "+" sits at the
 /// bottom (accessory). iPad: the title, "Heute im Blick" and the menu. Mac (v12 M2): ‹ › as symbols, closing the
 /// day as the one button with its name, "Erfassen" and the "Heute im Blick" column as symbols with a tooltip –
-/// "Zu heute" is in the title menu and Gehe zu (⌘T).
+/// "Zu heute" is in the title menu and Gehe zu (⌘T); v18 also as a symbol while another day is shown.
 /// A plain toolbar on purpose: the customizable one (`.toolbar(id:)`) crashed the Mac app inside
 /// AppKit's toolbar layout (NSToolbarItemViewer minSize, 1.6.0 build 47).
 struct TodayToolbar: ToolbarContent {
@@ -4357,6 +4368,14 @@ struct TodayToolbar: ToolbarContent {
                 .labelStyle(.iconOnly)
                 .help("Nächster Tag (⌘])")
         }
+        if day != context.today {
+            // v18: a visible way back while another day is shown (as on the iPhone's bar) – also ⌘T and the title menu.
+            ToolbarItem(placement: .navigation) {
+                Button { app.goToToday() } label: { Label("Zu heute", systemImage: "arrow.uturn.backward") }
+                    .labelStyle(.iconOnly)
+                    .help("Zu heute (⌘T)")
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             Button {
                 app.sheet = .closeDay(app.dayToClose(showing: day))
@@ -4367,14 +4386,9 @@ struct TodayToolbar: ToolbarContent {
             .help("Tag abschließen (⌘↩)")
         }
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                app.sheet = .create
-            } label: {
-                Label("Erfassen", systemImage: "plus")
-            }
-            // v12 (M2): a symbol like on Woche, Ziele and Rückblick; VoiceOver still says "Erfassen".
-            .labelStyle(.iconOnly)
-            .help("Erfassen (⇧⌘N)")
+            // v12 (M2): a symbol like on Woche, Ziele and Rückblick; VoiceOver still says "Erfassen". v18: a click opens
+            // "Erfassen", holding it the common captures (`MacCaptureMenu`).
+            MacCaptureMenu(week: day.week, workFromApps: context.workFromApps, spendingInFinn: context.spendingInFinn)
         }
         ToolbarItem(placement: .primaryAction) {
             Button {
@@ -4492,21 +4506,40 @@ private struct TodayTitleMenu: View {
 #endif
 
 /// Toolbar of Woche, Ziele and Rückblick: on the Mac "+" as a symbol (iPhone has it at the bottom), on
-/// iPhone/iPad the menu with import, trash, tour and settings.
+/// iPhone/iPad the menu with import, trash, tour and settings. v18 (Mac): "+" holds the common captures
+/// (`MacCaptureMenu`); on Woche a symbol leads back to the running week while another one is shown.
 struct MainToolbar: ToolbarContent {
     @Environment(AppModel.self) private var app
 
+    #if os(macOS)
+    /// v18: Woche shows another week than the running one – ⌘T ("Zu heute") leads back there.
+    @MainActor private var showsThisWeek: Bool {
+        (app.sidebar ?? .today) == .week && app.selectedWeek != app.today.week
+    }
+
+    /// v18: "Punkt anlegen…" in the week shown on Woche, else in the day's week.
+    @MainActor private var captureWeek: WeekKey {
+        (app.sidebar ?? .today) == .week ? app.selectedWeek : app.captureDay.week
+    }
+    #endif
+
     var body: some ToolbarContent {
         #if os(macOS)
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                app.sheet = .create
-            } label: {
-                Label("Erfassen", systemImage: "plus")
+        if showsThisWeek {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    app.refreshToday()
+                    app.selectedWeek = app.today.week
+                } label: {
+                    Label("Diese Woche", systemImage: "arrow.uturn.backward")
+                }
+                .labelStyle(.iconOnly)
+                .help("Diese Woche (⌘T)")
             }
+        }
+        ToolbarItem(placement: .primaryAction) {
             // v12 (M2): a symbol with its tooltip – the one button with a word is the closing.
-            .labelStyle(.iconOnly)
-            .help("Erfassen (⇧⌘N)")
+            MacCaptureMenuReader(week: captureWeek)
         }
         #else
         ToolbarItem(placement: .topBarTrailing) {
@@ -4522,4 +4555,59 @@ struct MainToolbar: ToolbarContent {
         #endif
     }
 }
+
+#if os(macOS)
+/// v18 (Mac): the capture menu where no week is read yet (Woche, Ziele, Rückblick) – whether power-hours and spending
+/// come from the apps is decided on today's week, as `AppModel.captureContext` does. Read like the sidebar's week
+/// (`MacSidebar`), so the shared cache hands out the same one.
+struct MacCaptureMenuReader: View {
+    let week: WeekKey
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        WeekReader(week: app.today.week, today: app.today) { context in
+            MacCaptureMenu(week: week, workFromApps: context.workFromApps, spendingInFinn: context.spendingInFinn)
+        }
+    }
+}
+
+/// v18 (Mac): "+" in the toolbar – a click opens "Erfassen" (⇧⌘N), holding it offers the common captures on the day
+/// shown, with the same sheets as the Ablage menu. Power-hours and spending are left out while they come from Theo and
+/// Finn (as in "Erfassen").
+struct MacCaptureMenu: View {
+    let week: WeekKey
+    let workFromApps: Bool
+    let spendingInFinn: Bool
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Menu {
+            captureItems
+        } label: {
+            Label("Erfassen", systemImage: "plus")
+        } primaryAction: {
+            app.sheet = .create
+        }
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+        .help("Erfassen (⇧⌘N)")
+    }
+
+    @ViewBuilder
+    private var captureItems: some View {
+        if !workFromApps {
+            Button("Power-Hours…", systemImage: "bolt") { app.sheet = .work(WorkDraft(day: app.captureDay)) }
+        }
+        if !spendingInFinn {
+            Button("Ausgabe…", systemImage: "eurosign.circle") { app.sheet = .expenses(app.captureDay) }
+        }
+        Button("Messwert…", systemImage: "ruler") { app.sheet = .measure(code: "", day: app.captureDay) }
+        Button("Notiz…", systemImage: "note.text") { app.sheet = .note(nil, app.captureDay) }
+        Button("Lesen…", systemImage: "book") { app.sheet = .reading(app.captureDay, itemID: nil) }
+        Button("Punkt anlegen…", systemImage: "checklist") { app.sheet = .newItem(week, categoryKey: nil) }
+        Divider()
+        Button("Alle Möglichkeiten…", systemImage: "square.grid.2x2") { app.sheet = .create }
+    }
+}
+#endif
 

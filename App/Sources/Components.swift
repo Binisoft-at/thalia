@@ -81,6 +81,8 @@ struct MarkCell: View {
     var dimmedMark: Mark? = nil
     /// v8: "Krank" on a sick or holiday day (read out: "zählt nicht").
     var excusedName: String? = nil
+    /// v18 (WP16): the keyboard cursor of the Mac and iPad week table stands on this cell – a ring in the accent.
+    var isCursor = false
     let onSet: (Mark?) -> Void
 
     @State private var hovering = false
@@ -190,6 +192,7 @@ struct MarkCell: View {
         if isInert {
             face
                 .opacity(dimming)
+                .overlay { cursorRing }
                 .help(help)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spokenText)
@@ -200,6 +203,8 @@ struct MarkCell: View {
             // v17: a cell gives a little under the finger before its mark changes.
             .buttonStyle(.thaliaPress(scale: 0.88))
             .opacity(dimming)
+            // v18 (WP16): the cursor at full strength, also on a dimmed cell.
+            .overlay { cursorRing }
             .onHover { hovering = $0 }
             .help(help)
             .contextMenu { menu }
@@ -253,6 +258,19 @@ struct MarkCell: View {
         }
         .frame(minWidth: 30, minHeight: 30)
         .contentShape(.rect)
+    }
+
+    /// v18 (WP16): the keyboard cursor – a 2-pt ring in the accent just outside the cell, so it reads apart from
+    /// today's frame. VoiceOver reads the cell as before.
+    @ViewBuilder
+    private var cursorRing: some View {
+        if isCursor {
+            RoundedRectangle(cornerRadius: Radius.cell + 1.5, style: .continuous)
+                .stroke(Brand.accent, lineWidth: 2)
+                .padding(-1.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder
@@ -546,7 +564,7 @@ struct DayTypeChip: View {
     var body: some View {
         Label(type.isEmpty ? "Tagestyp" : type, systemImage: DayTypes.symbol(for: type))
             .labelStyle(DayTypeLabelStyle(compact: compact))
-            .font(.caption.weight(.medium))
+            .font(.thaliaCaption.weight(.medium))
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Color.secondary.opacity(0.12), in: .capsule)
@@ -629,7 +647,7 @@ struct ExcusedDayCard: View {
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Nichts ist fällig. Werte lassen sich trotzdem eintragen. Bei „n× pro Woche“ zählt, was deshalb fehlt, halb.")
-                    .font(.caption)
+                    .font(.thaliaCaption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 DayTypeMenu(app: app, day: day, current: type, title: "Typ ändern", showsCurrent: false)
@@ -698,7 +716,7 @@ struct DayNoteLabel: View {
             } icon: {
                 Image(systemName: "pin.fill")
             }
-            .font(.caption)
+            .font(.thaliaCaption)
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
         }
@@ -796,7 +814,7 @@ struct CaptureDayRow: View {
             WrapLayout(spacing: 6) {
                 Text("Tag:")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 ChipButton(title: "Heute", isSelected: day == today) { day = today }
                 ChipButton(title: "Gestern", isSelected: day == yesterday) { day = yesterday }
                 if isOtherDay {
@@ -809,7 +827,7 @@ struct CaptureDayRow: View {
             }
             if day != today {
                 Label("Zählt für \(day.shortLabel) – nicht für heute", systemImage: "exclamationmark.circle.fill")
-                    .font(.caption.weight(.semibold))
+                    .font(.thaliaCaption.weight(.semibold))
                     .foregroundStyle(.orange)
             }
         }
@@ -993,7 +1011,7 @@ struct WeeklyTargetRow: View {
                 Spacer(minLength: 6)
                 if onOpen != nil {
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
+                        .font(.thaliaCaption2.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
             }

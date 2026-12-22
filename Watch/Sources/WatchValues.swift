@@ -72,9 +72,13 @@ struct WatchMeasureRow: View {
     var body: some View {
         row
             .sheet(isPresented: $isEditing) {
-                WatchValueEditor(title: measure.title, unit: measure.unit, start: editorStart,
-                                 requiresChange: editorRequiresChange) { newValue in
-                    save(newValue)
+                // v18: in a NavigationStack, so "Sichern" sits in the top bar (always visible, also Double Tap).
+                NavigationStack {
+                    WatchValueEditor(title: measure.title, unit: measure.unit, start: editorStart,
+                                     requiresChange: editorRequiresChange,
+                                     target: WatchMeasureRow.dayTarget(context.record(measure))) { newValue in
+                        save(newValue)
+                    }
                 }
             }
     }
@@ -308,6 +312,12 @@ struct WatchMeasureRow: View {
         return Format.measure(value, unit: unit)
     }
 
+    /// v18: the target the crown editor's ring shows – a day's target only (a week's isn't reached in one day), no times.
+    static func dayTarget(_ record: MeasureRecord?) -> Target? {
+        guard let record, record.period == .day, !record.isTime, let target = record.target, !target.isTime else { return nil }
+        return target.scaleMax > 0 ? target : nil
+    }
+
     /// v11 P8.9: "Ziel ≥ 8" for the day's target, "Ziel ≥ 20 pro Woche" for a week's; nil without a target.
     static func targetText(_ record: MeasureRecord?) -> String? {
         guard let record, let target = record.target else { return nil }
@@ -344,20 +354,28 @@ struct WatchMeasureRow: View {
 /// R81: the crown sets a value in the unit's step (kg 0,1 · l 0,25 · € 0,5 · h 0,25 · else 1),
 /// "Sichern" writes it as the day's value. v11 P8.8: with `requiresChange` (Health values) "Sichern" waits until
 /// the value differs from the start – a value only shown never becomes an own entry.
+/// v18: the crown is on the number at once (focus by default), a ring around it shows the value against the day's
+/// target (green once met), and "Sichern" sits in the top bar (Double Tap) – no scrolling. The presenter puts it in a
+/// NavigationStack (a sheet) or pushes it.
 struct WatchValueEditor: View {
     let title: String
     let unit: String
     let start: Double
     let requiresChange: Bool
+    /// v18: the day's target (`WatchMeasureRow.dayTarget`); nil shows the number alone.
+    let target: Target?
     let onSave: (Double) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var value: Double
+    @FocusState private var crownFocused: Bool
 
-    init(title: String, unit: String, start: Double, requiresChange: Bool = false, onSave: @escaping (Double) -> Void) {
+    init(title: String, unit: String, start: Double, requiresChange: Bool = false, target: Target? = nil,
+         onSave: @escaping (Double) -> Void) {
         self.title = title
         self.unit = unit
         self.start = start
         self.requiresChange = requiresChange
+        self.target = target
         self.onSave = onSave
         _value = State(initialValue: start)
     }
@@ -375,50 +393,126 @@ struct WatchValueEditor: View {
         return (snapped * 1_000_000).rounded() / 1_000_000
     }
 
+    /// "Ziel ≥ 8 l" under the ring; the crown hint without a target.
+    private var hint: String {
+        guard let target else { return "Mit der Krone einstellen" }
+        let shown: String = Units.display(unit)
+        return shown.isEmpty ? "Ziel \(target.label)" : "Ziel \(target.label) \(shown)"
+    }
+
     var body: some View {
-        let shown = Format.measure(result, unit: unit)
-        ScrollView {
-            VStack(spacing: 6) {
-                Text(title)
-                    .font(.footnote)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                Text(shown)
-                    .font(.title2.monospacedDigit().weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: .infinity)
-                    .focusable()
-                    .digitalCrownRotation($value, from: 0, through: upperBound, by: step, sensitivity: .medium,
-                                          isContinuous: false, isHapticFeedbackEnabled: true)
-                    .accessibilityLabel(title)
-                    .accessibilityValue(shown)
-                Text("Mit der Krone einstellen")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Button {
-                        value = max(0, result - step)
-                    } label: {
-                        Image(systemName: "minus")
-                    }
-                    .accessibilityLabel("Weniger")
-                    Button {
-                        value = min(upperBound, result + step)
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Mehr")
+        let current: Double = result
+        let shown: String = Format.measure(current, unit: unit)
+        let locked: Bool = isUnchanged
+        VStack(spacing: 5) {
+            Text(title)
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            WatchValueDial(shown: shown, value: current, target: target)
+                .focusable()
+                .focused($crownFocused)
+                .digitalCrownRotation($value, from: 0, through: upperBound, by: step, sensitivity: .medium,
+                                      isContinuous: false, isHapticFeedbackEnabled: true)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(title)
+                .accessibilityValue(shown)
+                .accessibilityHint("Mit der Krone einstellen")
+            Text(hint)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            HStack(spacing: 6) {
+                Button {
+                    value = max(0, result - step)
+                } label: {
+                    Image(systemName: "minus")
                 }
-                .buttonStyle(.bordered)
-                Button("Sichern") {
+                .accessibilityLabel("Weniger")
+                Button {
+                    value = min(upperBound, result + step)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("Mehr")
+            }
+            .buttonStyle(.bordered)
+        }
+        .defaultFocus($crownFocused, true)
+        .onAppear { crownFocused = true }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Sichern", systemImage: "checkmark") {
                     if !isUnchanged { onSave(result) }
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
                 .tint(Brand.accent)
-                .disabled(isUnchanged)
+                .disabled(locked)
+                .watchPrimaryAction(!locked)
             }
         }
+    }
+}
+
+/// v18: the number in the editor – inside a ring (value against the day's target, green once met) when there is one.
+private struct WatchValueDial: View {
+    let shown: String
+    let value: Double
+    let target: Target?
+
+    /// The ring's size – the editor fits a 41-mm face without scrolling.
+    static let ringSize: CGFloat = 76
+
+    var body: some View {
+        if let target {
+            let met: Bool = target.isMet(value)
+            let tint: Color = met ? Color.green : Brand.accent
+            WatchRing(progress: value / target.scaleMax, label: shown, lineWidth: 7, tint: tint)
+                .frame(width: WatchValueDial.ringSize, height: WatchValueDial.ringSize)
+                .frame(maxWidth: .infinity)
+        } else {
+            Text(shown)
+                .font(.title2.monospacedDigit().weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 56)
+        }
+    }
+}
+
+/// v18: the crown editor as its own screen (the route `.valueEditor`, CI "value-editor") – it starts at today's value,
+/// else at the last one before today (R81), and writes the day's value like the row.
+struct WatchValueEditorScreen: View {
+    let measure: MeasureDefinition
+    let context: WeekContext
+    @Environment(\.modelContext) private var modelContext
+    @State private var start: Double?
+
+    var body: some View {
+        Group {
+            if let start {
+                WatchValueEditor(title: measure.title, unit: measure.unit, start: start,
+                                 target: WatchMeasureRow.dayTarget(context.record(measure))) { newValue in
+                    save(newValue)
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .onAppear {
+            guard start == nil else { return }
+            let store = TrackerStore(context: modelContext)
+            let today: Double? = context.dayValue(measure, on: context.today)
+            let earlier: Double? = store.lastValue(code: measure.code, before: context.today)
+            let first: Double = today ?? earlier ?? 0
+            start = first
+        }
+    }
+
+    private func save(_ value: Double) {
+        _ = TrackerStore(context: modelContext).setDayValue(code: measure.code, day: context.today, value: value)
+        WatchHaptic.success.play()
     }
 }

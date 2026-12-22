@@ -43,17 +43,17 @@ private struct CatchUpDayRow: View {
                          excusedSymbol: status == .excused ? DayTypes.symbol(for: context.dayType(day)) : nil)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(day.shortLabel)
-                        .font(.body.weight(.semibold))
+                        .font(.rowTitle.weight(.semibold))
                         .foregroundStyle(.primary)
                     if context.isClosed(day) {
                         Text("Tag abgeschlossen")
-                            .font(.caption)
+                            .font(.rowMeta)
                             .foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: Space.s)
                 Text(status == .excused ? context.excusedName(day) : status.label)
-                    .font(.subheadline.weight(isOpen(status) ? .semibold : .regular))
+                    .font(.rowDetail.weight(isOpen(status) ? .semibold : .regular))
                     .foregroundStyle(isOpen(status) ? Color.statusOrange : Color.secondary)
                     .thaliaNumber()
                 if status.opens {
@@ -92,8 +92,13 @@ struct CatchUpDayView: View {
     }
 }
 
-/// One day as a list: head with ring, "Alle offenen Punkte …", then each category with its points and values, then
-/// "Weiter".
+/// v18: "Offen" shows only what was open when the day opened; "Alle" every point and value.
+private enum CatchUpFilter: Hashable {
+    case open, all
+}
+
+/// One day as a list: head with ring, "Offen | Alle", "Alle offenen …", then each category with its points and values;
+/// "Weiter" floats at the bottom, always in reach.
 private struct CatchUpDayList: View {
     let context: WeekContext
     let day: DayKey
@@ -102,6 +107,13 @@ private struct CatchUpDayList: View {
     @Environment(HealthService.self) private var health
     /// The spending being changed in an input row (R46).
     @State private var editingExpense: MeasureEntry?
+    /// v18: "Offen" by default.
+    @State private var filter: CatchUpFilter = .open
+    /// v18: what was open as the day opened (points without a mark, values without a value) – a row stays while it is
+    /// filled in, so nothing jumps away under the finger.
+    @State private var openAtStart: Set<String> = []
+    /// The day `openAtStart` belongs to; until it is set the open rows are read live.
+    @State private var openDay: DayKey?
 
     /// The day's points of a category as Today shows them first: not derived, not secondary, not met elsewhere.
     private func items(_ category: TrackCategory) -> [PlanItem] {
@@ -110,29 +122,104 @@ private struct CatchUpDayList: View {
         }
     }
 
+    /// The day's values of a category in their groups' order.
+    private func measures(_ category: TrackCategory) -> [MeasureDefinition] {
+        context.measureGroups(categoryKey: category.key, on: day).flatMap { $0.measures }
+    }
+
+    private static func itemKey(_ item: PlanItem) -> String { "i|" + item.code }
+    private static func measureKey(_ measure: MeasureDefinition) -> String { "m|" + measure.code }
+
+    /// What is open right now: points without a mark, values still missing.
+    private func currentOpen() -> Set<String> {
+        var keys: Set<String> = []
+        for category in context.todayCategories(day) {
+            for item in items(category) where context.mark(item, on: day) == nil {
+                keys.insert(CatchUpDayList.itemKey(item))
+            }
+            for measure in measures(category) where context.countsAsMissing(measure, on: day) {
+                keys.insert(CatchUpDayList.measureKey(measure))
+            }
+        }
+        return keys
+    }
+
+    /// The rows "Offen" shows: as the day opened, read live until then.
+    private var shownOpen: Set<String> {
+        openDay == day ? openAtStart : currentOpen()
+    }
+
     var body: some View {
         let categories: [TrackCategory] = context.todayCategories(day)
+        let open: Set<String> = shownOpen
+        let showsAll: Bool = filter == .all
+        let visible: [TrackCategory] = showsAll ? categories : categories.filter { hasOpenRows($0, open: open) }
+        let complete: Bool = CatchUp.status(context.score.days[day]) == .complete
+        let onlyOpen: Set<String>? = showsAll ? nil : open
         List {
             Section {
                 head
+                Picker("", selection: $filter) {
+                    Text("Offen").tag(CatchUpFilter.open)
+                    Text("Alle").tag(CatchUpFilter.all)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("Zeigen")
             }
-            ForEach(categories, id: \.key) { category in
-                categorySection(category)
+            if !showsAll && visible.isEmpty {
+                Section {
+                    allDone
+                }
             }
-            Section {
-                nextButton
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+            ForEach(visible, id: \.key) { category in
+                categorySection(category, open: onlyOpen)
             }
         }
         .compactListSections()
+        .safeAreaInset(edge: .bottom) {
+            nextButton
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.s)
+        }
         .navigationTitle(day.shortLabel)
         .inlineNavigationTitle()
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: day) { _, _ in editingExpense = nil }
+        .sensoryFeedback(.success, trigger: complete) { old, new in !old && new }
+        .onAppear { remember(day) }
+        .onChange(of: day) { _, newDay in
+            editingExpense = nil
+            remember(newDay)
+        }
         .task(id: day) {
             await health.load(day: day, measures: context.measures.compactMap(\.record))
         }
+    }
+
+    /// v18: the open rows of a newly shown day, read once.
+    private func remember(_ shown: DayKey) {
+        guard openDay != shown else { return }
+        openAtStart = currentOpen()
+        openDay = shown
+    }
+
+    private func hasOpenRows(_ category: TrackCategory, open: Set<String>) -> Bool {
+        items(category).contains { open.contains(CatchUpDayList.itemKey($0)) }
+            || measures(category).contains { open.contains(CatchUpDayList.measureKey($0)) }
+    }
+
+    /// v18: "Offen" with nothing (left) to fill in.
+    private var allDone: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Label("Alles erfasst", systemImage: "checkmark.circle.fill")
+                .font(.rowTitle.weight(.semibold))
+                .foregroundStyle(Color.statusGreen)
+            Text("„Alle“ zeigt jeden Punkt und Wert des Tages.")
+                .font(.rowMeta)
+                .foregroundStyle(Color.textSecondary)
+        }
+        .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Head
@@ -146,7 +233,7 @@ private struct CatchUpDayList: View {
                 FillRing(fill: overall?.coverage ?? 0, score: nil, size: 52, lineWidth: 6, showsValue: true)
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(day.longLabel)
-                        .font(.headline)
+                        .font(.cardTitle)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(headSentence(status))
                         .font(.rowDetail)
@@ -157,7 +244,7 @@ private struct CatchUpDayList: View {
             }
             .accessibilityElement(children: .combine)
             if tickable.contains(where: { context.mark($0, on: day) == nil }) {
-                QuickAllMenu(items: tickable, day: day, context: context, scope: day.shortLabel, title: "Alle offenen Punkte des Tages …")
+                QuickAllMenu(items: tickable, day: day, context: context, scope: day.shortLabel, title: "Alle offenen …")
             }
         }
         .padding(.vertical, Space.xs)
@@ -175,19 +262,22 @@ private struct CatchUpDayList: View {
 
     // MARK: Categories
 
+    /// `open`: only these rows ("Offen"); nil: every row ("Alle").
     @ViewBuilder
-    private func categorySection(_ category: TrackCategory) -> some View {
-        let points: [PlanItem] = items(category)
-        let groups = context.measureGroups(categoryKey: category.key, on: day)
-        if !points.isEmpty || !groups.isEmpty {
+    private func categorySection(_ category: TrackCategory, open: Set<String>?) -> some View {
+        let points: [PlanItem] = items(category).filter { item in
+            open.map { $0.contains(CatchUpDayList.itemKey(item)) } ?? true
+        }
+        let values: [MeasureDefinition] = measures(category).filter { measure in
+            open.map { $0.contains(CatchUpDayList.measureKey(measure)) } ?? true
+        }
+        if !points.isEmpty || !values.isEmpty {
             Section {
                 ForEach(points) { item in
                     ItemMarkRow(item: item, context: context, day: day)
                 }
-                ForEach(groups, id: \.group) { group in
-                    ForEach(group.measures) { measure in
-                        measureRow(measure)
-                    }
+                ForEach(values) { measure in
+                    measureRow(measure)
                 }
             } header: {
                 categoryHeader(category)
@@ -225,12 +315,13 @@ private struct CatchUpDayList: View {
 
     // MARK: Weiter
 
-    /// "Weiter: Di, 8. Dez." to the next day with something open; after the last: back to the closing.
+    /// "Weiter: Di, 8. Dez." to the next day with something open; after the last: back to the closing. v18: floats at
+    /// the bottom, always in reach.
     private var nextButton: some View {
         let days: [DayKey] = CatchUp.days(of: context.week, today: context.today)
         let next: DayKey? = CatchUp.next(after: day, days: days, overall: context.score.days)
         return Button {
-            withAnimation(.snappy) { selection = next }
+            withMotion(.snappy) { selection = next }
         } label: {
             HStack(spacing: Space.xs) {
                 Text(next.map { "Weiter: \($0.shortLabel)" } ?? "Zurück zum Abschluss")
@@ -238,10 +329,11 @@ private struct CatchUpDayList: View {
                 Image(systemName: next == nil ? "flag.checkered" : "chevron.right")
                     .font(.caption.weight(.bold))
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.rowDetail.weight(.semibold))
             .frame(maxWidth: .infinity)
         }
-        .thaliaSecondaryAction()
+        .buttonStyle(.glassProminent)
+        .tint(Color.accentFill)
         .controlSize(.large)
     }
 }

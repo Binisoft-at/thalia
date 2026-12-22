@@ -1,5 +1,5 @@
-/// Thalia in the Mac menu bar (R96): today's status, power-hours and a spending without opening
-/// the window. On by default, switch in Settings. (The key is known on every platform, because
+/// Thalia in the Mac menu bar (R96): today's status, today's open points to mark (v18), power-hours and a spending
+/// without opening the window. On by default, switch in Settings. (The key is known on every platform, because
 /// AppModel reads it.)
 enum MenuBarSettings {
     static let enabledKey = "menubar.enabled"
@@ -64,10 +64,10 @@ struct MenuBarContent: View {
             }
             Button("Einstellungen…", systemImage: "gearshape") { openThaliaSettings() }
                 .buttonStyle(.borderless)
-                .font(.caption)
+                .font(Font.thaliaCaption)
         }
         .padding(14)
-        .frame(width: 330)
+        .frame(width: MenuBarContent.width)
         .onAppear {
             reload()
             // v11 P4.15: a Mac used only through the menu bar notes itself in "Geräte im Abgleich".
@@ -82,6 +82,11 @@ struct MenuBarContent: View {
     private func captureContent(_ context: WeekContext) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             MenuBarStatus(context: context, day: app.today)
+            // v18: today's open points with ✓ ½ ✗ – not on a sick or holiday day (nothing is due).
+            if context.hasPlan && !context.isExcused(app.today) {
+                Divider()
+                MenuBarOpenSection(context: context, day: app.today) { openToday() }
+            }
             if !context.workFromApps {
                 Divider()
                 workSection
@@ -111,7 +116,7 @@ struct MenuBarContent: View {
         if let toast = app.toasts.current, toast.id == lastToastID {
             HStack(spacing: 8) {
                 Label(toast.message, systemImage: "checkmark.circle.fill")
-                    .font(.caption)
+                    .font(Font.thaliaCaption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                 Spacer(minLength: 4)
@@ -120,7 +125,7 @@ struct MenuBarContent: View {
                         app.toasts.performUndo()
                         reload()
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(Font.thaliaCaption.weight(.semibold))
                     .buttonStyle(.borderless)
                 }
             }
@@ -237,8 +242,18 @@ struct MenuBarContent: View {
 
     // MARK: Window
 
+    /// v18: the panel's width – room for six open points with their three marks.
+    static let width: CGFloat = 340
+
     private func openMain() {
         MainWindow.show(openWindow)
+    }
+
+    /// v18: „+3 weitere in Thalia“ – the main window on Heute, today (not while a window there holds typed input).
+    private func openToday() {
+        openMain()
+        guard !app.blocksSheetCommands else { return }
+        app.goToToday()
     }
 
     /// v11 P4.7: Thalia's settings window, in front.
@@ -268,6 +283,181 @@ struct MenuBarCategory: Identifiable {
     let title: String
     var id: String { key }
     var label: String { title.isEmpty ? key : "\(key) \(title)" }
+}
+
+/// v18: today's open points (`WeekContext.openToDo`, as many as the ring counts) – the first six with ✓ ½ ✗ (the marks
+/// the point allows), then „+3 weitere in Thalia“. A marked point leaves the list; its line offers „Widerrufen“ for a
+/// few seconds. Nothing open: „Alles Wichtige ist erfasst“.
+private struct MenuBarOpenSection: View {
+    let context: WeekContext
+    let day: DayKey
+    let openMore: () -> Void
+    @Environment(AppModel.self) private var app
+    /// The point marked last here – its line with „Widerrufen“.
+    @State private var lastMarked: MenuBarMarked?
+
+    /// How many points the panel lists.
+    static let limit = 6
+
+    var body: some View {
+        let open: [PlanItem] = context.openToDo(on: day)
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(MenuBarOpenSection.header(count: open.count))
+                .font(.sectionTitle)
+                .monospacedDigit()
+            if open.isEmpty {
+                Label("Alles Wichtige ist erfasst", systemImage: "checkmark.seal")
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.textSecondary)
+            } else {
+                ForEach(Array(open.prefix(MenuBarOpenSection.limit))) { (item: PlanItem) in
+                    MenuBarOpenRow(item: item, marks: marks(for: item)) { mark in
+                        apply(mark, item: item)
+                    }
+                }
+                if open.count > MenuBarOpenSection.limit {
+                    Button("+\(open.count - MenuBarOpenSection.limit) weitere in Thalia") { openMore() }
+                        .buttonStyle(.borderless)
+                        .font(Font.thaliaCaption.weight(.semibold))
+                        .help("Öffnet Heute im Hauptfenster")
+                }
+            }
+            if let lastMarked {
+                MenuBarMarkedRow(marked: lastMarked) { undo(lastMarked) }
+            }
+        }
+        .task(id: lastMarked?.id) {
+            // The line with „Widerrufen“ goes after a few seconds.
+            guard lastMarked != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            lastMarked = nil
+        }
+    }
+
+    /// ✓ ½ ✗ – those the point allows on the day (a weekly point may lose one); none for a point its measurement marks.
+    private func marks(for item: PlanItem) -> [Mark] {
+        guard !context.isDerived(item) else { return [] }
+        let allowed: [Mark] = context.options(item, on: day)
+        return [Mark.done, Mark.partial, Mark.missed].filter { allowed.contains($0) }
+    }
+
+    /// „Noch offen · 9“.
+    static func header(count: Int) -> String {
+        count == 0 ? "Noch offen" : "Noch offen · \(count)"
+    }
+
+    private func apply(_ mark: Mark, item: PlanItem) {
+        let previous: Mark? = context.mark(item, on: day)
+        app.setMark(mark, item: item, day: day)
+        lastMarked = MenuBarMarked(item: item, day: day, mark: mark, previous: previous)
+    }
+
+    private func undo(_ marked: MenuBarMarked) {
+        app.setMark(marked.previous, item: marked.item, day: marked.day)
+        lastMarked = nil
+    }
+}
+
+/// v18: a point marked in the menu bar, for „Widerrufen“.
+private struct MenuBarMarked {
+    let id = UUID()
+    let item: PlanItem
+    let day: DayKey
+    let mark: Mark
+    let previous: Mark?
+}
+
+/// v18: „1.1 Titel  ✓ ½ ✗“ – one open point in the menu bar.
+private struct MenuBarOpenRow: View {
+    let item: PlanItem
+    let marks: [Mark]
+    let onMark: (Mark) -> Void
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            KeyBadge(key: item.categoryKey)
+            Text(item.title)
+                .font(.rowDetail)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(item.title)
+            ForEach(marks, id: \.self) { mark in
+                MenuBarMarkButton(mark: mark, title: item.title, isProgress: isProgress) {
+                    onMark(mark)
+                }
+            }
+        }
+    }
+
+    /// Progress points say „Gearbeitet“ (R43).
+    private var isProgress: Bool { item.schedule == .progress }
+}
+
+/// v18: one of ✓ ½ ✗ – the symbol in the mark's readable colour, the word as help and for VoiceOver.
+private struct MenuBarMarkButton: View {
+    let mark: Mark
+    let title: String
+    let isProgress: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: MenuBarMarkButton.symbol(mark))
+                .font(Font.body.weight(.semibold))
+                .foregroundStyle(MenuBarMarkButton.color(mark))
+                .frame(width: 24, height: 22)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .help(word)
+        .accessibilityLabel("\(word): \(title)")
+    }
+
+    private var word: String { mark.label(progress: isProgress) }
+
+    /// ✓ ½ ✗ as SF Symbols, as Today's mark buttons draw them.
+    static func symbol(_ mark: Mark) -> String {
+        switch mark {
+        case .done: return "checkmark"
+        case .partial: return "circle.lefthalf.filled"
+        case .missed: return "xmark"
+        case .notApplicable: return "minus"
+        }
+    }
+
+    static func color(_ mark: Mark) -> Color {
+        switch mark {
+        case .done: return Color.statusGreen
+        case .partial: return Color.statusOrange
+        case .missed: return Color.statusRed
+        case .notApplicable: return Color.textSecondary
+        }
+    }
+}
+
+/// v18: „✓ Titel“ with „Widerrufen“ after a mark in the menu bar.
+private struct MenuBarMarkedRow: View {
+    let marked: MenuBarMarked
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            // The mark itself leads („✗ Titel“) – no checkmark symbol next to a ✗.
+            Text(text)
+                .font(Font.thaliaCaption)
+                .foregroundStyle(Color.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: Space.xs)
+            Button("Widerrufen", action: undo)
+                .font(Font.thaliaCaption.weight(.semibold))
+                .buttonStyle(.borderless)
+        }
+    }
+
+    /// „✓ Titel“.
+    private var text: String { marked.mark.symbol + " " + marked.item.title }
 }
 
 /// "Heute · Mo, 16. Nov." and "73 % erfasst · 11 offen".

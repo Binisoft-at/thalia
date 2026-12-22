@@ -27,6 +27,10 @@ struct WorkEditor: View {
     /// The last three combinations, loaded once (R33).
     @State private var combos: [WorkCombo] = []
     @FocusState private var taskFocused: Bool
+    /// v18: the field the paler primary button pointed at – its header is orange until it is filled.
+    @State private var highlighted: WorkField?
+    /// v18: counts taps on the paler button – each one gives a warning tick.
+    @State private var missingTaps = 0
     /// Description, result and next step as the sheet opened (R14).
     private let initialTexts: [String]
 
@@ -115,103 +119,57 @@ struct WorkEditor: View {
         "\(combo.categoryKey) · \(combo.task) · \(Format.powerHours(combo.powerHours))"
     }
 
+    /// v18: what the primary button still waits for – "Bereich", then "Beschreibung"; nil when ready.
+    private var missingField: WorkField? {
+        if categoryKey.isEmpty { return .area }
+        if trimmedTask.isEmpty { return .task }
+        if powerHours <= 0 { return .amount }
+        return nil
+    }
+
+    /// v18: "1 PH buchen" when ready ("Sichern" while changing an entry), else what is missing: "Noch: Bereich".
+    private var bookTitle: String {
+        if let missingField { return "Noch: \(missingField.title)" }
+        return draft.block == nil ? "\(Format.powerHours(powerHours)) buchen" : "Änderung sichern"
+    }
+
+    /// v18: what VoiceOver says while the button can't book yet.
+    private var bookHint: String {
+        missingField == nil ? "" : "Führt zum fehlenden Feld"
+    }
+
+    /// v18: a "Zuletzt" chip is selected while the form holds exactly its area, description and amount.
+    private func isApplied(_ combo: WorkCombo) -> Bool {
+        combo.categoryKey == categoryKey && combo.task == trimmedTask && abs(combo.powerHours - powerHours) < 0.001
+    }
+
+    /// v18: the order of what has to be chosen – day, the last combinations, area, description, amount, result.
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    CaptureDayRow(day: $day, today: app.today)
-                }
-                if draft.block == nil, !combos.isEmpty {
+            ScrollViewReader { proxy in
+                Form {
                     Section {
-                        ForEach(combos) { combo in
-                            Button {
-                                apply(combo)
-                            } label: {
-                                Label(comboTitle(combo), systemImage: "clock.arrow.circlepath")
-                                    .lineLimit(1)
-                            }
-                        }
-                    } header: {
-                        Text("Zuletzt")
-                    } footer: {
-                        Text("Ein Tipp füllt Bereich, Wofür und Menge – „Sichern“ oder Return bucht.")
+                        CaptureDayRow(day: $day, today: app.today)
                     }
-                }
-                Section {
-                    WrapLayout(spacing: 8) {
-                        ForEach(chipCategories) { category in
-                            ChipButton(title: categoryLine(category), isSelected: category.key == categoryKey) {
-                                categoryKey = category.key
+                    recentSection
+                    areaSection
+                    taskSection
+                    amountSection
+                    moreSection
+                    bookSection(proxy)
+                    if let block = draft.block {
+                        Section {
+                            Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
+                                app.trash([block])
+                                dismiss()
                             }
                         }
                     }
-                    .padding(.vertical, 2)
-                    if !menuCategories.isEmpty {
-                        Picker("Anderer Bereich", selection: menuSelection) {
-                            Text("–").tag("")
-                            ForEach(menuCategories) { category in
-                                Text(categoryLine(category)).tag(category.key)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                } header: {
-                    Text("Bereich (Pflicht)")
-                } footer: {
-                    if categoryKey.isEmpty {
-                        Label("Wähle, wofür die Power-Hours zählen.", systemImage: "hand.point.up.left")
-                    }
                 }
-                Section {
-                    HStack(spacing: 8) {
-                        ForEach(PowerHour.quick, id: \.self) { value in
-                            ChipButton(title: Format.number(value), isSelected: abs(powerHours - value) < 0.001) {
-                                powerHours = value
-                            }
-                        }
-                    }
-                    Stepper(value: $powerHours, in: 0.25...16, step: 0.25) {
-                        LabeledContent("Power-Hours", value: Format.powerHours(powerHours))
-                    }
-                } header: {
-                    Text("Power-Hours")
-                } footer: {
-                    // v13 (S1): the conversion in one line, the rest on "Mehr".
-                    InfoNote(powerHourSummary, detail: powerHourDetail)
-                }
-                Section {
-                    TextField("Woran? (Pflicht, z. B. Thema A)", text: $task)
-                        .focused($taskFocused)
-                        .submitLabel(.done)
-                        .onSubmit(save)
-                    SuggestionChips(suggestions: suggestions, typed: task, selected: task) { suggestion in
-                        task = suggestion
-                    }
-                } header: {
-                    Text("Beschreibung (Pflicht)")
-                } footer: {
-                    InfoNote("Ohne Beschreibung keine Power-Hours.",
-                             detail: "Ohne Beschreibung keine Power-Hours: so weißt du später, woran du gearbeitet hast. Vorschläge kommen aus deinen Einträgen der letzten Monate in diesem Bereich.")
-                }
-                Section {
-                    DisclosureGroup("Ergebnis und nächster Schritt", isExpanded: $showsMore) {
-                        TextField("Konkretes Ergebnis", text: $result, axis: .vertical)
-                            .lineLimit(1...5)
-                        TextField("Nächster Schritt oder Blocker", text: $nextStep, axis: .vertical)
-                            .lineLimit(1...4)
-                    }
-                }
-                if let block = draft.block {
-                    Section {
-                        Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
-                            app.trash([block])
-                            dismiss()
-                        }
-                    }
-                }
+                .formStyle(.grouped)
+                .scrollDismissesKeyboard(.interactively)
+                .sensoryFeedback(.warning, trigger: missingTaps)
             }
-            .formStyle(.grouped)
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
             .inlineNavigationTitle()
             .toolbar {
@@ -233,12 +191,144 @@ struct WorkEditor: View {
                     if !categoryKey.isEmpty { taskFocused = true }
                 }
             }
-            .onChange(of: categoryKey) { _, _ in
+            .onChange(of: categoryKey) { _, newKey in
                 loadSuggestions()
+                if !newKey.isEmpty, highlighted == .area { highlighted = nil }
+            }
+            .onChange(of: task) { _, _ in
+                if !trimmedTask.isEmpty, highlighted == .task { highlighted = nil }
             }
         }
         .unsavedInput(isDirty, in: app)
         .thaliaSheetFrame(width: 480, height: 640)
+    }
+
+    /// R33: the last three combinations as chips – a tap fills area, description and amount; booking stays the button
+    /// below (K1).
+    @ViewBuilder
+    private var recentSection: some View {
+        if draft.block == nil, !combos.isEmpty {
+            Section {
+                WrapLayout(spacing: 8) {
+                    ForEach(combos) { combo in
+                        ChipButton(title: comboTitle(combo), isSelected: isApplied(combo), symbol: "clock.arrow.circlepath") {
+                            apply(combo)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            } header: {
+                Text("Zuletzt")
+            } footer: {
+                Text("Ein Tipp füllt Bereich, Beschreibung und Menge – gebucht wird erst mit dem Knopf unten.")
+            }
+        }
+    }
+
+    private var areaSection: some View {
+        Section {
+            WrapLayout(spacing: 8) {
+                ForEach(chipCategories) { category in
+                    ChipButton(title: categoryLine(category), isSelected: category.key == categoryKey) {
+                        categoryKey = category.key
+                    }
+                }
+            }
+            .padding(.vertical, 2)
+            .id(WorkField.area.rawValue)
+            if !menuCategories.isEmpty {
+                Picker("Anderer Bereich", selection: menuSelection) {
+                    Text("–").tag("")
+                    ForEach(menuCategories) { category in
+                        Text(categoryLine(category)).tag(category.key)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        } header: {
+            Text("Bereich (Pflicht)")
+                .foregroundStyle(headerColor(.area))
+        } footer: {
+            if categoryKey.isEmpty {
+                Label("Wähle, wofür die Power-Hours zählen.", systemImage: "hand.point.up.left")
+                    .foregroundStyle(headerColor(.area))
+            }
+        }
+    }
+
+    private var taskSection: some View {
+        Section {
+            TextField("Woran? (Pflicht, z. B. Thema A)", text: $task)
+                .focused($taskFocused)
+                .submitLabel(.done)
+                .onSubmit(save)
+                .id(WorkField.task.rawValue)
+            SuggestionChips(suggestions: suggestions, typed: task, selected: task) { suggestion in
+                task = suggestion
+            }
+        } header: {
+            Text("Beschreibung (Pflicht)")
+                .foregroundStyle(headerColor(.task))
+        } footer: {
+            InfoNote("Ohne Beschreibung keine Power-Hours.",
+                     detail: "Ohne Beschreibung keine Power-Hours: so weißt du später, woran du gearbeitet hast. Vorschläge kommen aus deinen Einträgen der letzten Monate in diesem Bereich.")
+        }
+    }
+
+    private var amountSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                ForEach(PowerHour.quick, id: \.self) { value in
+                    ChipButton(title: Format.number(value), isSelected: abs(powerHours - value) < 0.001) {
+                        powerHours = value
+                    }
+                }
+            }
+            .id(WorkField.amount.rawValue)
+            Stepper(value: $powerHours, in: 0.25...16, step: 0.25) {
+                LabeledContent("Power-Hours", value: Format.powerHours(powerHours))
+            }
+        } header: {
+            Text("Power-Hours")
+        } footer: {
+            // v13 (S1): the conversion in one line, the rest on "Mehr".
+            InfoNote(powerHourSummary, detail: powerHourDetail)
+        }
+    }
+
+    private var moreSection: some View {
+        Section {
+            DisclosureGroup("Ergebnis und nächster Schritt", isExpanded: $showsMore) {
+                TextField("Konkretes Ergebnis", text: $result, axis: .vertical)
+                    .lineLimit(1...5)
+                TextField("Nächster Schritt oder Blocker", text: $nextStep, axis: .vertical)
+                    .lineLimit(1...4)
+            }
+        }
+    }
+
+    /// v18: the one primary action – "1 PH buchen"; while something is missing it is paler, says what ("Noch: Bereich")
+    /// and a tap leads there (like "Ausgaben").
+    private func bookSection(_ proxy: ScrollViewProxy) -> some View {
+        Section {
+            Button {
+                saveOrShowMissing(proxy)
+            } label: {
+                Label(bookTitle, systemImage: "bolt.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .thaliaPrimaryAction()
+            .opacity(canSave ? 1 : 0.45)
+            .animation(Motion.tap, value: canSave)
+            .accessibilityHint(bookHint)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    /// v18: the missing field's header turns orange after a tap on the paler button.
+    private func headerColor(_ field: WorkField) -> Color {
+        highlighted == field ? Color.statusOrange : Color.secondary
     }
 
     /// R32: once per area, not per keystroke.
@@ -260,6 +350,19 @@ struct WorkEditor: View {
         taskFocused = true
     }
 
+    /// v18 (as "Ausgaben"): the button books when area and description are there; otherwise it scrolls to the field
+    /// that is missing, marks its header and, for the description, puts the cursor there.
+    private func saveOrShowMissing(_ proxy: ScrollViewProxy) {
+        guard let missing = missingField else {
+            save()
+            return
+        }
+        missingTaps += 1
+        highlighted = missing
+        withMotion(Motion.page) { proxy.scrollTo(missing.rawValue, anchor: .center) }
+        if missing == .task { taskFocused = true }
+    }
+
     private func save() {
         guard canSave else { return }
         if let block = draft.block {
@@ -272,6 +375,20 @@ struct WorkEditor: View {
                               result: result, nextStep: nextStep)
         }
         dismiss()
+    }
+}
+
+/// v18: the power-hours fields the primary button can point at.
+private enum WorkField: String {
+    case area, task, amount
+
+    /// "Bereich", "Beschreibung", "Menge" – as in "Noch: Bereich".
+    var title: String {
+        switch self {
+        case .area: return "Bereich"
+        case .task: return "Beschreibung"
+        case .amount: return "Menge"
+        }
     }
 }
 
@@ -292,7 +409,7 @@ struct ChipButton: View {
                 if let symbol { Image(systemName: symbol).font(.caption2) }
                 Text(title).lineLimit(1)
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.rowDetail.weight(.semibold))
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
             .frame(minHeight: minHeight)
@@ -312,6 +429,8 @@ struct ChipButton: View {
 struct MeasureSheet: View {
     let code: String
     let day: DayKey
+    /// v18: opened to type a value straight away (a chip in "Erfassen") – the value field takes the focus on appear.
+    var autofocus = false
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
@@ -321,7 +440,7 @@ struct MeasureSheet: View {
                 if code.isEmpty {
                     MeasurePicker(context: context, day: day)
                 } else if let measure = context.measure(code: code) {
-                    MeasureForm(measure: measure, day: day, context: context)
+                    MeasureForm(measure: measure, day: day, context: context, autofocus: autofocus)
                 } else {
                     ContentUnavailableView("Messwert nicht gefunden", systemImage: "ruler",
                                            description: Text("In dieser Woche gibt es keinen Messwert „\(code)“."))
@@ -458,6 +577,11 @@ struct MeasureForm: View {
     @FocusState private var valueFocused: Bool
     /// v17: counts the quick "+1"/"+5" taps – each one ticks under the finger.
     @State private var quickAdds = 0
+    /// v18: "Schätzung oder Notiz" folded – open while either is set.
+    @State private var showsExtras = false
+    /// v18: the last value before the day (weight and other latest-value measures), loaded once per day – never in
+    /// the body.
+    @State private var previous: Double?
     /// v11 P5.4: chosen in "Messwert eintragen" – the value field takes the focus; Today's ⓘ and "Verlauf und
     /// Einträge…" open without.
     private let autofocus: Bool
@@ -548,13 +672,13 @@ struct MeasureForm: View {
             Section {
                 LabeledContent(day.shortLabel) {
                     Text(dayValueText)
-                        .font(.title3.weight(.bold))
+                        .font(.metricValue)
                         .monospacedDigit()
                 }
                 if day != app.today {
                     // R41: the same hint as every capture sheet.
                     Label("Zählt für \(day.shortLabel) – nicht für heute", systemImage: "exclamationmark.circle.fill")
-                        .font(.caption.weight(.semibold))
+                        .font(.rowMeta.weight(.semibold))
                         .foregroundStyle(.orange)
                 }
                 if let target = record?.target {
@@ -564,7 +688,7 @@ struct MeasureForm: View {
                     }
                 }
                 if !measure.details.isEmpty {
-                    Text(measure.details).font(.caption).foregroundStyle(.secondary)
+                    Text(measure.details).font(.rowMeta).foregroundStyle(.secondary)
                 }
             }
 
@@ -596,7 +720,7 @@ struct MeasureForm: View {
             if context.sharedHealthValue(measure, on: day) != nil {
                 Section {
                     Label(context.healthShare.sharedCaption, systemImage: context.healthShare.writerSymbol)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .foregroundStyle(.secondary)
                 } footer: {
                     Text("Ein eigener Wert für den Tag geht vor.")
@@ -605,7 +729,7 @@ struct MeasureForm: View {
             } else if let phone = context.sharedHealthSuggestion(measure, on: day) {
                 Section {
                     Label(context.healthShare.suggestionText(phone, unit: measure.unit), systemImage: context.healthShare.writerSymbol)
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -624,11 +748,11 @@ struct MeasureForm: View {
                             Text(entry.value.map { Format.measure($0, unit: measure.unit) } ?? entry.text)
                                 .monospacedDigit()
                             if entry.isEstimate {
-                                Text("geschätzt").font(.caption2).foregroundStyle(.orange)
+                                Text("geschätzt").font(.badgeLabel).foregroundStyle(.orange)
                             }
                             Spacer()
                             Text(entry.recordedAt.formatted(.thaliaTime))
-                                .font(.caption)
+                                .font(.rowMeta)
                                 .foregroundStyle(.secondary)
                         }
                         .swipeActions {
@@ -685,6 +809,28 @@ struct MeasureForm: View {
             guard !Task.isCancelled else { return }
             valueFocused = true
         }
+        // v18: "Wie zuletzt" – the value before the day, read once per day.
+        .task(id: day.string) {
+            loadPrevious()
+        }
+    }
+
+    /// v18: a measure whose last entry counts (weight, sleep …) offers its last value; sums start at 0.
+    private var offersPrevious: Bool {
+        !isSum && !isTime && !isText && !isWork && !isExpense && !isList
+    }
+
+    private func loadPrevious() {
+        guard offersPrevious else {
+            previous = nil
+            return
+        }
+        previous = app.store.lastValue(code: measure.code, before: day)
+    }
+
+    /// "82,4 kg".
+    private func previousText(_ value: Double) -> String {
+        Format.measure(value, unit: measure.unit)
     }
 
     /// R3: power-hours only with an area and what they were for – the day's entries and the sheet.
@@ -760,12 +906,21 @@ struct MeasureForm: View {
                     .thaliaDateLocale()
             } else {
                 HStack {
-                    TextField("Wert", text: $valueText)
+                    TextField(valuePlaceholder, text: $valueText)
                         .decimalKeyboard()
                         .focused($valueFocused)
                         .onSubmit(addEntry)
-                        .keypadButton("Fertig", isActive: valueFocused) { addEntry() }
+                        .keypadButton("Eintragen", isActive: valueFocused) { addEntry() }
                     Text(Units.display(measure.unit)).foregroundStyle(.secondary)
+                }
+                if let previous, valueText.isEmpty, context.dayValue(measure, on: day) == nil {
+                    // v18 (K1): fills the field – "Eintragen" books.
+                    Button {
+                        valueText = Format.number(previous)
+                        valueFocused = true
+                    } label: {
+                        Label("Wie zuletzt (\(previousText(previous)))", systemImage: "clock.arrow.circlepath")
+                    }
                 }
                 if isSum {
                     HStack {
@@ -780,8 +935,11 @@ struct MeasureForm: View {
                     .sensoryFeedback(.increase, trigger: quickAdds)
                 }
             }
-            Toggle("Schätzung", isOn: $estimate)
-            TextField("Notiz (optional)", text: $note)
+            // v18: the rarely used extras fold away – the entry is value and "Eintragen".
+            DisclosureGroup("Schätzung oder Notiz", isExpanded: $showsExtras) {
+                Toggle("Schätzung", isOn: $estimate)
+                TextField("Notiz (optional)", text: $note)
+            }
             Button {
                 addEntry()
             } label: {
@@ -805,12 +963,31 @@ struct MeasureForm: View {
             value = Format.parse(valueText)
         }
         let typed: String = isText ? text.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        app.store.addEntry(code: measure.code, day: day, value: value, text: typed, estimate: estimate, note: note)
+        let entry: MeasureEntry = app.store.addEntry(code: measure.code, day: day, value: value, text: typed,
+                                                     estimate: estimate, note: note)
+        // v18: every save answers – the toast with Undo, like a value typed on Today.
+        let store: TrackerStore = app.store
+        app.toasts.show("\(measure.title): \(entryText(value: value, text: typed))", symbol: "checkmark.circle.fill") {
+            _ = store.trash([entry])
+        }
         valueText = ""
         text = ""
         note = ""
         estimate = false
+        showsExtras = false
         valueFocused = false
+    }
+
+    /// "82,4 kg", "22:30" or the typed text.
+    private func entryText(value: Double?, text: String) -> String {
+        guard let value else { return text }
+        return Format.measure(value, unit: measure.unit)
+    }
+
+    /// v18: "zuletzt 82,4" while a last value is known, else "Wert".
+    private var valuePlaceholder: String {
+        guard let previous, context.dayValue(measure, on: day) == nil else { return "Wert" }
+        return "zuletzt \(Format.number(previous))"
     }
 }
 
@@ -828,14 +1005,14 @@ private struct WorkBlockLine: View {
                     .lineLimit(2)
                 if !block.result.isEmpty {
                     Text(block.result)
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
             Spacer(minLength: 6)
             Text(Format.powerHours(block.hours))
-                .font(.callout.weight(.semibold))
+                .font(.metricInline)
                 .monospacedDigit()
         }
         .contentShape(.rect)
@@ -953,8 +1130,15 @@ struct NoteEditor: View {
         if let note {
             // R41: a changed day moves the note.
             app.store.update(note, kind: kind, text: trimmedText, day: day)
+            // v18: every save answers.
+            app.toasts.show("Notiz gesichert", symbol: "note.text")
         } else {
-            app.store.addNote(day: day, kind: kind, text: trimmedText)
+            let added: DayNote = app.store.addNote(day: day, kind: kind, text: trimmedText)
+            // v18: every save answers – a new note with Undo.
+            let store: TrackerStore = app.store
+            app.toasts.show("Notiz gesichert", symbol: "note.text") {
+                _ = store.trash([added])
+            }
         }
         dismiss()
     }
@@ -1035,12 +1219,12 @@ struct ItemDetailForm: View {
                     HStack {
                         KeyBadge(key: item.categoryKey)
                         Text(context.category(item.categoryKey)?.title ?? "")
-                            .font(.caption)
+                            .font(.rowMeta)
                             .foregroundStyle(.secondary)
                     }
-                    Text(item.title).font(.title3.weight(.bold))
+                    Text(item.title).font(.displayTitle)
                     if !item.details.isEmpty {
-                        Text(item.details).font(.subheadline)
+                        Text(item.details).font(.rowDetail)
                     }
                 }
                 LabeledContent("Tage", value: item.days.label)
@@ -1056,7 +1240,7 @@ struct ItemDetailForm: View {
                 }
                 if item.isKnockout {
                     Label("Persönliche Null-Regel: „Nicht erledigt“ setzt die Kategorie an diesem Tag auf 0. Die Daten bleiben erhalten.", systemImage: "exclamationmark.octagon")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.orange)
                 }
             }
@@ -1086,7 +1270,7 @@ struct ItemDetailForm: View {
                 HStack(spacing: 4) {
                     ForEach(context.week.days, id: \.self) { d in
                         VStack(spacing: 3) {
-                            Text(d.weekday.short).font(.caption2).foregroundStyle(.secondary)
+                            Text(d.weekday.short).font(Font.thaliaCaption2).foregroundStyle(.secondary)
                             weekCell(d)
                                 .frame(height: 32)
                         }
@@ -1135,7 +1319,7 @@ struct ItemDetailForm: View {
         let options: [Mark] = context.options(item, on: day)
         if options.isEmpty {
             Label(emptyText, systemImage: "wand.and.stars")
-                .font(.subheadline)
+                .font(.rowDetail)
                 .foregroundStyle(.secondary)
             if let sheet = MarkCell.valueSheet(for: item, context: context, day: day) {
                 Button("Wert eintragen", systemImage: "square.and.pencil") { valueSheet = sheet }
@@ -1427,6 +1611,8 @@ struct ItemEditor: View {
                 record.dayRule = dayRule
                 app.store.update(added, with: record, carryOver: carryOver)
             }
+            // v18: every save answers.
+            app.toasts.show("Punkt angelegt", symbol: "plus.circle")
         }
         dismiss()
     }
@@ -1664,11 +1850,11 @@ struct MeasureDefinitionEditor: View {
             }
             if let target {
                 Text(target.sentence(period: period, unit: unit))
-                    .font(.callout.weight(.medium))
+                    .font(.rowDetail.weight(.medium))
                     .foregroundStyle(.secondary)
             } else if targetIncomplete {
                 Label("Bitte einen Wert für das Ziel eintragen.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(.orange)
             }
             Picker("Zeitraum", selection: $period) {
@@ -1772,6 +1958,8 @@ struct MeasureDefinitionEditor: View {
                 }
                 app.store.update(added, with: record, carryOver: carryOver)
             }
+            // v18: every save answers.
+            app.toasts.show("Messwert angelegt", symbol: "ruler")
         }
         dismiss()
     }
@@ -1951,16 +2139,16 @@ struct WeekInfoEditor: View {
 /// v13 (S2): the capture sheet in Thalia's own parts (the kit's `CreateSheet` built its tiles with the kit card):
 /// four tiles – accent symbol on the accent's soft square, title, one meta line, all the same height –, then the
 /// rest as rows with a single subtitle line. One way out: × (iPhone) or „Schließen“ (Mac).
+/// v18: it knows what is due now – in the evening „Tag abschließen“ on top, in the morning „Gestern nachtragen“, then
+/// at most five chips for the day's open points and empty values (`CaptureNow`).
 struct ThaliaCreateSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    /// v18: a chip opens the value or the point right here – a value with its field focused.
+    @State private var pushed: CapturePush?
 
     /// R31/R75: every shortcut of the capture commands – Mac and iPad only.
     static let shortcutNote = "⌘N Power-Hours · ⇧⌘N Erfassen · ⌥⌘N Notiz · ⇧⌘E Messwert eintragen · ⌘↩ Tag abschließen · ⇧⌘↩ Woche abschließen · ⇧⌘I Wochenplan importieren"
-
-    private var footnote: String? {
-        PlatformInfo.isPhone ? nil : ThaliaCreateSheet.shortcutNote
-    }
 
     var body: some View {
         // R41: every option records on the day the app shows; the title names it when it isn't today.
@@ -1968,7 +2156,10 @@ struct ThaliaCreateSheet: View {
         NavigationStack {
             // v13 (TASKS-v13 §1.3): the week knows whether power-hours come from Theo and spending from Finn.
             WeekReader(week: day.week, today: app.today, goalYear: false) { context in
-                content(options(day: day, context: context))
+                CaptureSheetPage(day: day, context: context, pushed: $pushed)
+                    .navigationDestination(item: $pushed) { target in
+                        CapturePushedView(target: target, day: day, context: context)
+                    }
             }
             .navigationTitle(captureTitle("Erfassen", day: day, today: app.today))
             .inlineNavigationTitle()
@@ -1980,10 +2171,98 @@ struct ThaliaCreateSheet: View {
         }
         .thaliaSheetFrame(width: 520, height: 640)
     }
+}
 
-    private func content(_ all: [CreateOption]) -> some View {
-        ScrollView {
+/// v18: what a chip of the capture sheet opens inside the sheet.
+enum CapturePush: Hashable {
+    /// A value of the week (its code): the value form with the field focused.
+    case measure(String)
+    /// A point of the week (its code): the point with its marks for the day.
+    case item(String)
+
+    var id: String {
+        switch self {
+        case .measure(let code): return "measure-" + code
+        case .item(let code): return "item-" + code
+        }
+    }
+}
+
+/// v18: one chip – what it opens, its title, its symbol.
+private struct CaptureChip: Identifiable {
+    let target: CapturePush
+    let title: String
+    let symbol: String
+
+    var id: String { target.id }
+}
+
+/// v18: the sheet's content for one week. Reads yesterday's week only when it is needed – a Monday morning on today's
+/// page – like Today's "gestern offen" banner.
+private struct CaptureSheetPage: View {
+    let day: DayKey
+    let context: WeekContext
+    @Binding var pushed: CapturePush?
+    @Environment(AppModel.self) private var app
+
+    private var yesterday: DayKey { app.today.adding(days: -1) }
+
+    /// Minutes since midnight, read when the sheet draws.
+    private var minutesNow: Int { Int(DayKey.minutes(of: Date())) }
+
+    /// Yesterday only counts on today's page before 11:00.
+    private var asksYesterday: Bool {
+        day == app.today && minutesNow < CaptureNow.catchUpUntil
+    }
+
+    private var readsYesterdaysWeek: Bool {
+        asksYesterday && !context.week.contains(yesterday)
+    }
+
+    var body: some View {
+        if readsYesterdaysWeek {
+            WeekReader(week: yesterday.week, today: app.today, goalYear: false) { previous in
+                page(yesterdayOpen: CaptureSheetPage.openCount(previous, on: yesterday))
+            }
+        } else {
+            page(yesterdayOpen: asksYesterday ? CaptureSheetPage.openCount(context, on: yesterday) : 0)
+        }
+    }
+
+    /// Open points of a day that still counts: 0 for a closed, sick or holiday day and without a plan.
+    static func openCount(_ context: WeekContext, on day: DayKey) -> Int {
+        guard context.hasPlan, context.week.contains(day), !context.isClosed(day), !context.isExcused(day) else { return 0 }
+        return context.openCount(on: day)
+    }
+
+    /// The evening reminder's time (Einstellungen → Erinnerungen); nil while it is off.
+    private var eveningReminder: Int? {
+        let settings: ReminderSettings = ReminderScheduler.load()
+        return settings.evening ? settings.eveningMinutes : nil
+    }
+
+    /// The day to close is closed (or sick, on holiday) – nothing to suggest.
+    private func isSettled(_ closing: DayKey) -> Bool {
+        guard context.week.contains(closing) else { return app.skipsEveningReminder(closing) }
+        return context.isClosed(closing) || context.isExcused(closing)
+    }
+
+    private func page(yesterdayOpen: Int) -> some View {
+        let closing: DayKey = app.dayToClose(showing: day)
+        let points: [PlanItem] = openPoints
+        let values: [MeasureDefinition] = missingValues
+        let focus: CaptureFocus = CaptureNow.focus(minutesNow: minutesNow, eveningReminderMinutes: eveningReminder,
+                                                   isDayClosed: isSettled(closing), yesterdayOpen: yesterdayOpen,
+                                                   openCount: points.count, missingValues: values.count)
+        let chips: [CaptureChip] = CaptureNow.chipOrder(focus: focus, items: points.map { itemChip($0) },
+                                                                  values: values.map { valueChip($0) })
+        let all: [CreateOption] = options(focus: focus)
+        return ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
+                suggestion(focus, closing: closing, yesterdayOpen: yesterdayOpen)
+                if !chips.isEmpty {
+                    CaptureChipRow(title: chipsTitle, chips: chips) { pushed = $0 }
+                }
                 CaptureTileGrid(options: all.filter(\.isFeatured))
                 CaptureRowList(options: all.filter { !$0.isFeatured })
                 if let footnote {
@@ -1999,17 +2278,93 @@ struct ThaliaCreateSheet: View {
         .background(Color.surfaceBackground)
     }
 
+    private var footnote: String? {
+        PlatformInfo.isPhone ? nil : ThaliaCreateSheet.shortcutNote
+    }
+
+    // MARK: Now
+
+    /// v18: the top row – „Tag abschließen“ in the evening, „Gestern nachtragen“ in the morning; nothing otherwise.
+    @ViewBuilder
+    private func suggestion(_ focus: CaptureFocus, closing: DayKey, yesterdayOpen: Int) -> some View {
+        switch focus {
+        case .closeDay:
+            CaptureNowCard(title: "Tag abschließen", detail: closeDetail(closing), symbol: "moon.stars.fill") {
+                app.sheet = .closeDay(closing)
+            }
+        case .catchUpYesterday:
+            CaptureNowCard(title: "Gestern nachtragen", detail: "\(yesterdayOpen) offen · ergänzen und abschließen",
+                           symbol: "clock.arrow.circlepath") {
+                app.sheet = .closeDay(yesterday)
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    /// "Heute · noch 3 offen" · "Heute · Journal und Wertung".
+    private func closeDetail(_ closing: DayKey) -> String {
+        let label: String = closing.relativeLabel(today: app.today)
+        let open: Int = CaptureSheetPage.openCount(context, on: closing)
+        return open > 0 ? "\(label) · noch \(open) offen" : "\(label) · Journal und Wertung"
+    }
+
+    /// "Noch offen · Heute" · "Noch offen · Mo, 14. Dez.".
+    private var chipsTitle: String {
+        "Noch offen · \(day.relativeLabel(today: app.today))"
+    }
+
+    /// The day's open points one tap can answer: due, without a mark, not a "Nebensache", not automatic. None for a
+    /// day still to come.
+    private var openPoints: [PlanItem] {
+        guard day <= app.today, !context.isExcused(day) else { return [] }
+        return context.blanks(on: day).filter { item in
+            !item.isSecondary && !context.isDerived(item) && !context.options(item, on: day).isEmpty
+        }
+    }
+
+    /// The day's empty values to type in – what "Messwert eintragen" offers, due on the day and still without a value.
+    private var missingValues: [MeasureDefinition] {
+        guard day <= app.today else { return [] }
+        return CaptureSheetPage.enterable(context).filter { measure in
+            !measure.isSecondary && context.record(measure)?.period != .week && context.countsAsMissing(measure, on: day)
+        }
+    }
+
+    /// v13 (TASKS-v13 §1.3.5), as `MeasurePicker`: what a connected app delivers isn't entered here.
+    static func enterable(_ context: WeekContext) -> [MeasureDefinition] {
+        context.measures.filter { measure in
+            guard let record = context.record(measure) else { return true }
+            if record.source.appSource != nil { return false }
+            if record.isWork && context.workFromApps { return false }
+            if record.isExpense && context.spendingInFinn { return false }
+            return true
+        }
+    }
+
+    private func itemChip(_ item: PlanItem) -> CaptureChip {
+        CaptureChip(target: .item(item.code), title: item.title, symbol: "circle")
+    }
+
+    private func valueChip(_ measure: MeasureDefinition) -> CaptureChip {
+        CaptureChip(target: .measure(measure.code), title: measure.title, symbol: "ruler")
+    }
+
+    // MARK: Options
+
     /// v13 (TASKS-v13 §1.3.1, §1.3.2): what the apps deliver has no tile – "Power-Hours" while they come from Theo,
     /// "Ausgabe" while spending is entered in Finn (Einstellungen → Verbundene Apps → "Werte aus den Apps").
-    private func hiddenOptions(_ context: WeekContext) -> Set<String> {
+    /// v18: "Tag abschließen" leaves the list while it stands on top.
+    private func hiddenOptions(focus: CaptureFocus) -> Set<String> {
         var hidden: Set<String> = []
         if context.workFromApps { hidden.insert("ph") }
         if context.spendingInFinn { hidden.insert("expense") }
+        if focus == .closeDay { hidden.insert("close") }
         return hidden
     }
 
-    private func options(day: DayKey, context: WeekContext) -> [CreateOption] {
-        let hidden: Set<String> = hiddenOptions(context)
+    private func options(focus: CaptureFocus) -> [CreateOption] {
+        let hidden: Set<String> = hiddenOptions(focus: focus)
         return options(day: day).filter { !hidden.contains($0.id) }
     }
 
@@ -2025,7 +2380,7 @@ struct ThaliaCreateSheet: View {
                          symbol: "bolt.fill") { app.sheet = .work(WorkDraft(day: day)) },
             CreateOption(id: "expense", title: "Ausgabe", subtitle: "Betrag und wofür – Tag und Woche im Blick",
                          symbol: "eurosign.circle.fill") { app.sheet = .expenses(day) },
-            CreateOption(id: "measure", title: "Messwert eintragen", subtitle: "Gewicht, Aufschläge, Schlaf, TEREA …",
+            CreateOption(id: "measure", title: "Messwert eintragen", subtitle: "Gewicht, Schlaf, Schritte …",
                          symbol: "ruler.fill") { app.sheet = .measure(code: "", day: day) },
             CreateOption(id: "note", title: "Notiz", subtitle: NoteKind.listText,
                          symbol: "note.text") { app.sheet = .note(nil, day) },
@@ -2046,6 +2401,116 @@ struct ThaliaCreateSheet: View {
             CreateOption(id: "focus", title: "Fokus ansehen", subtitle: "Power-Hours von Tag und Woche, je Bereich",
                          symbol: "bolt", isFeatured: false) { app.sheet = .focus(day) },
         ]
+    }
+}
+
+/// v18: "Jetzt dran" – one accent card on top: symbol on the accent's soft square, title, one meta line, a chevron.
+private struct CaptureNowCard: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let action: () -> Void
+    @ScaledMetric(relativeTo: .title3) private var symbolBox: CGFloat = 40
+
+    init(title: String, detail: String, symbol: String, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("Jetzt dran")
+                .font(.eyebrow)
+                .foregroundStyle(Color.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Button(action: action) {
+                HStack(spacing: Space.m) {
+                    Image(systemName: symbol)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Brand.accent)
+                        .frame(width: symbolBox, height: symbolBox)
+                        .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(title)
+                            .font(.cardTitle)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text(detail)
+                            .font(.rowMeta)
+                            .foregroundStyle(Color.textSecondary)
+                            .monospacedDigit()
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: Space.s)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .thaliaCard(padding: Space.m, accent: Brand.accent)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.thaliaPress(scale: PressScale.wide))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(detail)
+        }
+    }
+}
+
+/// v18: the day's open points and empty values as chips (at most five) – a tap opens it in the sheet; nothing is
+/// booked by the tap (K1).
+private struct CaptureChipRow: View {
+    let title: String
+    let chips: [CaptureChip]
+    let open: (CapturePush) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(title)
+                .font(.eyebrow)
+                .foregroundStyle(Color.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            WrapLayout(spacing: Space.s) {
+                ForEach(chips) { chip in
+                    ChipButton(title: chip.title, isSelected: false, symbol: chip.symbol) {
+                        open(chip.target)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// v18: what a chip opens, pushed inside the capture sheet – the value form (field focused) or the point.
+private struct CapturePushedView: View {
+    let target: CapturePush
+    let day: DayKey
+    let context: WeekContext
+
+    var body: some View {
+        switch target {
+        case .measure(let code):
+            if let measure = context.measure(code: code) {
+                MeasureForm(measure: measure, day: day, context: context, autofocus: true)
+            } else {
+                gone
+            }
+        case .item(let code):
+            if let item = context.items.first(where: { $0.code == code }) {
+                ItemDetailForm(item: item, day: day, context: context)
+            } else {
+                gone
+            }
+        }
+    }
+
+    private var gone: some View {
+        ContentUnavailableView("Nicht mehr in dieser Woche", systemImage: "questionmark.circle",
+                               description: Text("Der Plan hat sich inzwischen geändert."))
     }
 }
 

@@ -41,8 +41,8 @@ struct Kv11SpendingTests {
 struct TourSeventeenTests {
     @Test func newSteps() {
         #expect(ThaliaTour.version == 17)
-        let new = ["folded-rows", "quick-note", "last-value", "goal-bars", "review-mean", "day-books", "watch-next", "siri-mark",
-                   "widgets-gallery"]
+        let new = ["folded-rows", "quick-note", "last-value", "capture-now", "week-handoff", "goal-bars", "review-mean", "day-books",
+                   "mac-desk", "watch-next", "siri-mark", "widgets-gallery"]
         #expect(ThaliaTour.catalog.allSteps.filter { $0.since == 17 }.map(\.id) == new)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)

@@ -227,7 +227,7 @@ struct GlanceList: View {
         if !categories.isEmpty {
             Section {
                 ForEach(categories) { category in
-                    GlanceCategoryRow(category: category, entry: context.score.category(category.key, on: day)) {
+                    GlanceCategoryRow(category: category, entry: context.score.category(category.key, on: day), day: day) {
                         onOpen(.category(category.key))
                     }
                 }
@@ -356,11 +356,14 @@ private struct GlanceHeader: View {
     }
 }
 
-/// A category of the day: fill and "3/5", or its score once complete; a tap opens it in Today.
+/// A category of the day: fill and "3/5", or its score once complete; a tap opens it in Today. v18: the row answers
+/// the Mac's pointer; its context menu opens it or takes a quick note (Kv11).
 private struct GlanceCategoryRow: View {
     let category: TrackCategory
     let entry: CategoryDay
+    let day: DayKey
     let onOpen: () -> Void
+    @Environment(AppModel.self) private var app
 
     private var trailing: String {
         if entry.isComplete { return Format.score(entry.score, outOf: false) }
@@ -397,7 +400,13 @@ private struct GlanceCategoryRow: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.thaliaRowPress)
+        .contextMenu {
+            Button("Öffnen", systemImage: "arrow.forward.circle", action: onOpen)
+            Button("Notiz…", systemImage: "note.text") {
+                app.sheet = .quickNote(.topic(title: category.title, day: day))
+            }
+        }
     }
 }
 
@@ -678,18 +687,25 @@ private struct GlanceTile: View {
             .contentShape(.rect)
             .animation(Motion.tap, value: value)
         }
-        .buttonStyle(.plain)
+        // v18: the tile gives under the finger and answers the Mac's pointer with a fill in its own corner (a row's
+        // square fill would show at the rounded corners).
+        .buttonStyle(.thaliaPress(scale: PressScale.regular, corner: Radius.control))
+        .contextMenu {
+            Button("Öffnen", systemImage: "arrow.forward.circle", action: action)
+        }
         .accessibilityHint("Öffnet \(title)")
     }
 }
 
 /// "Noch zu tun": the blank required items by category (R5 – as many as the ring counts); a tap
-/// jumps there. With nothing open, `onClose` offers "Tag abschließen" (R50).
+/// jumps there. With nothing open, `onClose` offers "Tag abschließen" (R50). v18: the rows answer the Mac's pointer;
+/// their context menu opens the category or takes a note on one of its items (Kv11).
 struct OpenToDoSection: View {
     let context: WeekContext
     let day: DayKey
     let onOpen: (TodayPage) -> Void
     var onClose: (() -> Void)? = nil
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         let open: [PlanItem] = context.openToDo(on: day)
@@ -730,11 +746,27 @@ struct OpenToDoSection: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
+                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.thaliaRowPress)
+                .contextMenu {
+                    rowMenu(key: key, items: byCategory[key] ?? [])
+                }
             }
         } header: {
             SectionHeader(OpenToDoSection.heading(count: open.count))
+        }
+    }
+
+    /// "Öffnen", then "Notiz zu „…“…" for each open item of the category.
+    @ViewBuilder
+    private func rowMenu(key: String, items: [PlanItem]) -> some View {
+        Button("Öffnen", systemImage: "arrow.forward.circle") { onOpen(.category(key)) }
+        Divider()
+        ForEach(items) { item in
+            Button("Notiz zu „\(item.title)“…", systemImage: "note.text") {
+                app.sheet = .quickNote(.item(item, day))
+            }
         }
     }
 
@@ -745,11 +777,13 @@ struct OpenToDoSection: View {
 }
 
 /// "Diese Woche noch · n": n×-per-week items due today whose quota isn't reached yet, with
-/// "2 von 3 diese Woche" (R5); a tap jumps to the category.
+/// "2 von 3 diese Woche" (R5); a tap jumps to the category. v18: the rows answer the Mac's pointer; their context menu
+/// opens the category or takes a note on the item (Kv11).
 struct WeeklyOpenSection: View {
     let context: WeekContext
     let day: DayKey
     let onOpen: (TodayPage) -> Void
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         let open: [PlanItem] = context.openWeeklyToDo(on: day)
@@ -776,7 +810,11 @@ struct WeeklyOpenSection: View {
                         }
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.thaliaRowPress)
+                    .contextMenu {
+                        Button("Öffnen", systemImage: "arrow.forward.circle") { onOpen(.category(item.categoryKey)) }
+                        Button("Notiz…", systemImage: "note.text") { app.sheet = .quickNote(.item(item, day)) }
+                    }
                 }
             } header: {
                 SectionHeader("Diese Woche noch · \(open.count)")
@@ -989,14 +1027,28 @@ struct WeeklyGoalsPage: View {
 
 /// Grey, always visible under the navigation: today and the week in a few lines. "HEUTE" shows
 /// "Heute im Blick" as the right column (R59), the other lines open their view.
+/// v18: the sidebar (`MacSidebar`) hands in the week it reads – used while it is today's, so no reader of its own;
+/// `showsDay` false leaves out today's lines and yesterday's while the sidebar's head already shows them.
 struct SidebarGlance: View {
+    var context: WeekContext? = nil
+    var showsDay = true
     @Environment(AppModel.self) private var app
+
+    /// The caller's week when it is today's as of the same today.
+    private var sharedContext: WeekContext? {
+        guard let context, context.week == app.today.week, context.today == app.today else { return nil }
+        return context
+    }
 
     var body: some View {
         let _ = diagBody("SidebarGlance")
-        // v11 P2.14: a few lines of today and the week – no results, segments or entries of the goal year.
-        WeekReader(week: app.today.week, today: app.today, goalYear: false) { context in
-            SidebarGlanceText(context: context, day: app.today)
+        if let shared = sharedContext {
+            SidebarGlanceText(context: shared, day: app.today, showsDay: showsDay)
+        } else {
+            // v11 P2.14: a few lines of today and the week – no results, segments or entries of the goal year.
+            WeekReader(week: app.today.week, today: app.today, goalYear: false) { context in
+                SidebarGlanceText(context: context, day: app.today, showsDay: showsDay)
+            }
         }
     }
 }
@@ -1004,6 +1056,8 @@ struct SidebarGlance: View {
 private struct SidebarGlanceText: View {
     let context: WeekContext
     let day: DayKey
+    /// v18: today's head (the "Heute im Blick" link, its lines) and yesterday's line.
+    var showsDay = true
     @Environment(AppModel.self) private var app
 
     /// "73 % erfasst · 11 offen" – the ring's count (R5).
@@ -1044,22 +1098,24 @@ private struct SidebarGlanceText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            SidebarLink(help: glanceHelp, action: toggleGlance) {
-                VStack(alignment: .leading, spacing: 2) {
-                    // v12 (M4): a head in the section style instead of 9.5-pt capitals.
-                    Text("Heute · \(day.shortLabel)")
-                        .font(.sectionTitle)
-                        .foregroundStyle(.primary)
-                    Text(dayLine)
-                        .monospacedDigit()
-                    if !dayNote.isEmpty {
-                        Text("Besonderheit: \(dayNote)")
-                            .lineLimit(2)
+            if showsDay {
+                SidebarLink(help: glanceHelp, action: toggleGlance) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        // v12 (M4): a head in the section style instead of 9.5-pt capitals.
+                        Text("Heute · \(day.shortLabel)")
+                            .font(.sectionTitle)
+                            .foregroundStyle(.primary)
+                        Text(dayLine)
+                            .monospacedDigit()
+                        if !dayNote.isEmpty {
+                            Text("Besonderheit: \(dayNote)")
+                                .lineLimit(2)
+                        }
                     }
                 }
+                // v11 P5.1: Tue–Sun yesterday is in this week – no reader of its own.
+                YesterdayBanner(today: day, style: .sidebar, context: context)
             }
-            // v11 P5.1: Tue–Sun yesterday is in this week – no reader of its own.
-            YesterdayBanner(today: day, style: .sidebar, context: context)
             SidebarLink(help: "Fokus öffnen") {
                 app.sheet = .focus(day)
             } content: {

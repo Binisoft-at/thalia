@@ -61,7 +61,7 @@ struct PlanBasisView: View {
             if let problem {
                 Section {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .foregroundStyle(StatusTint(kind: .behind).color)
                 }
             }
@@ -69,11 +69,17 @@ struct PlanBasisView: View {
                 kindSection(kind, entries: PlanBasisPage.entries(entries, kind: kind))
             }
             rulesSection(rules)
-            toolsSection(log)
+            toolsSection(log, hasEntries: !entries.isEmpty)
         }
         .formStyle(.grouped)
         .navigationTitle("Planbasis")
         .inlineNavigationTitle()
+        .toolbar {
+            // v18: adding sits at the top, not after every entry.
+            ToolbarItem(placement: .primaryAction) {
+                addMenu
+            }
+        }
         .sheet(item: $sheet) { shown in
             PlanBasisSheetContent(sheet: shown) { next in sheet = next }
                 .thaliaLocalSheet(app)
@@ -142,7 +148,10 @@ struct PlanBasisView: View {
                     Button("Löschen", systemImage: "trash", role: .destructive) { delete(rule) }
                 }
             }
-            Button("Regel hinzufügen", systemImage: "plus") { sheet = .rule(nil) }
+            if rules.isEmpty {
+                // v18: with rules the toolbar's + adds one; without, the empty section offers it itself.
+                Button("Regel hinzufügen", systemImage: "plus") { sheet = .rule(nil) }
+            }
         } header: {
             SectionHeader("Zeitraum-Regeln")
         } footer: {
@@ -151,16 +160,33 @@ struct PlanBasisView: View {
         }
     }
 
-    private func toolsSection(_ log: PlanBasisLog) -> some View {
+    /// v18: the toolbar's + – a section, a period rule, a file.
+    private var addMenu: some View {
+        Menu {
+            Button("Abschnitt hinzufügen", systemImage: "text.badge.plus", action: addEntry)
+            Button("Regel hinzufügen", systemImage: "calendar.badge.plus") { sheet = .rule(nil) }
+            Button("Aus Datei übernehmen…", systemImage: "doc.badge.plus", action: chooseFile)
+        } label: {
+            Label("Hinzufügen", systemImage: "plus")
+        }
+        .help("Abschnitt, Regel oder Datei hinzufügen")
+    }
+
+    private func toolsSection(_ log: PlanBasisLog, hasEntries: Bool) -> some View {
         Section {
-            Button("Abschnitt hinzufügen", systemImage: "plus") {
-                sheet = .entry(app.store.newPlanBasisEntry(), isNew: true, source: nil)
+            if !hasEntries {
+                // v18: the first section also from here; later the toolbar's + adds one.
+                Button("Abschnitt hinzufügen", systemImage: "plus", action: addEntry)
             }
-            Button("Text einfügen", systemImage: "doc.on.clipboard") { pasteText() }
-            Button("Aus Datei übernehmen…", systemImage: "doc.badge.plus") {
-                problem = nil
-                importsFile = true
+            // v18: the system's paste button – no question about the clipboard; the text becomes a draft.
+            PasteButton(payloadType: String.self) { strings in
+                let pasted: String = strings.joined(separator: "\n")
+                Task { @MainActor in
+                    takePasted(pasted)
+                }
             }
+            .labelStyle(.titleAndIcon)
+            Button("Aus Datei übernehmen…", systemImage: "doc.badge.plus", action: chooseFile)
             Button("Vorschau im Prompt", systemImage: "eye") { sheet = .preview }
             Button("Änderungsprotokoll", systemImage: "clock.arrow.circlepath") { sheet = .log(log) }
         } header: {
@@ -183,12 +209,21 @@ struct PlanBasisView: View {
         RecordToast.show(app, "„\(PlanBasisPage.title(rule))“ gelöscht", symbol: "trash.fill", change: change)
     }
 
-    /// "Text einfügen": the clipboard's text as a draft.
-    private func pasteText() {
+    private func addEntry() {
+        sheet = .entry(app.store.newPlanBasisEntry(), isNew: true, source: nil)
+    }
+
+    private func chooseFile() {
+        problem = nil
+        importsFile = true
+    }
+
+    /// v18: pasted text (the system's paste button) as a draft.
+    private func takePasted(_ text: String) {
         problem = nil
         let order: Int = app.store.nextPlanBasisOrder()
-        guard let text = Clipboard.string, let draft = PlanBasisDraft.entry(from: text, order: order) else {
-            problem = "Die Zwischenablage enthält keinen Text."
+        guard let draft = PlanBasisDraft.entry(from: text, order: order) else {
+            problem = "Der eingefügte Text ist leer."
             return
         }
         sheet = .entry(draft, isNew: true, source: "Aus der Zwischenablage")
@@ -345,15 +380,15 @@ struct PeriodRuleRow: View {
                 }
             }
             Text(detail)
-                .font(.caption)
+                .font(.rowMeta)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
             Text(rule.triggerText)
-                .font(.caption)
+                .font(.rowMeta)
                 .foregroundStyle(.secondary)
             if let line {
                 Text(line.status.summary)
-                    .font(.caption)
+                    .font(.rowMeta)
                     .monospacedDigit()
             }
         }
@@ -495,7 +530,7 @@ struct PlanBasisEntryEditor: View {
                 if let source {
                     Section {
                         Label("Entwurf · \(source) – bitte prüfen, dann sichern.", systemImage: "doc.text.magnifyingglass")
-                            .font(.subheadline)
+                            .font(.rowDetail)
                     }
                 }
                 basicsSection
@@ -563,7 +598,7 @@ struct PlanBasisEntryEditor: View {
             }
             if rangeIsBackwards {
                 Label("Das Ende liegt vor dem Beginn.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(StatusTint(kind: .behind).color)
             }
         } header: {
@@ -576,7 +611,7 @@ struct PlanBasisEntryEditor: View {
     private var textSection: some View {
         Section {
             TextEditor(text: $text)
-                .font(.body)
+                .font(.rowTitle)
                 .frame(minHeight: 200)
         } header: {
             Text("Text")
@@ -750,11 +785,11 @@ struct PeriodRuleEditor: View {
                 PeriodRuleBadge(status: line.status)
                 Spacer(minLength: 6)
                 Text(line.score.text)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.metricInline)
                     .monospacedDigit()
             }
             Text(line.status.summary)
-                .font(.subheadline)
+                .font(.rowDetail)
                 .monospacedDigit()
         } header: {
             SectionHeader("Stand heute")
@@ -779,7 +814,7 @@ struct PeriodRuleEditor: View {
                 .thaliaDateLocale()
             if rangeIsBackwards {
                 Label("Das Ende liegt vor dem Beginn.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(.rowMeta)
                     .foregroundStyle(StatusTint(kind: .behind).color)
             }
         } footer: {
@@ -799,7 +834,7 @@ struct PeriodRuleEditor: View {
                 TextField("Schwelle (z. B. > 0)", text: $threshold)
                 if !thresholdIsValid {
                     Label("Schwelle wie „> 0“ oder „>= 2“ eingeben.", systemImage: "exclamationmark.triangle")
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(StatusTint(kind: .behind).color)
                 }
             }
@@ -984,7 +1019,7 @@ struct PlanBasisLogSheet: View {
                 }
                 ForEach(lines.indices, id: \.self) { index in
                     Text(lines[index])
-                        .font(.subheadline)
+                        .font(.rowDetail)
                         .monospacedDigit()
                 }
             }
@@ -1101,7 +1136,7 @@ struct PlanBasisPDFSheet: View {
                 }
                 Section {
                     Text(PlanBasisPDFSheet.preview(selected))
-                        .font(.caption)
+                        .font(.rowMeta)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } header: {
@@ -1210,16 +1245,16 @@ struct PeriodRuleDetailRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 KeyBadge(key: line.rule.categoryKey)
                 Text(PlanBasisPage.title(line.rule))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.rowDetail.weight(.semibold))
                     .lineLimit(2)
                 Spacer(minLength: 6)
                 PeriodRuleBadge(status: line.status)
             }
             Text("\(line.rule.rangeText) · Zeitraum-Wertung \(line.score.text)")
-                .font(.caption)
+                .font(.rowMeta)
                 .monospacedDigit()
             Text(line.status.summary)
-                .font(.caption)
+                .font(.rowMeta)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }

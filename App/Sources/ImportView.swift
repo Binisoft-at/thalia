@@ -54,6 +54,12 @@ struct ImportView: View {
     @State private var isBackingUp = false
     /// v11 P3.13: the file to save is a full backup – saving it notes "Letzte Sicherung" (`backup.last`).
     @State private var exportIsBackup = false
+    /// v18 (WP17): counts previews to scroll to – a pasted, dropped, loaded or handed-over text (not typing).
+    @State private var revealPreview = 0
+    /// v18 (WP17): counts taps on „Zur ersten Warnung“.
+    @State private var revealWarning = 0
+    /// v18 (WP17): text is dragged over the sheet (Mac, iPad).
+    @State private var dropTargeted = false
 
     init(showPrompt: Bool, week: WeekKey? = nil, repeatFrom: WeekKey? = nil, embedded: Bool = false) {
         self.showPrompt = showPrompt
@@ -79,7 +85,32 @@ struct ImportView: View {
         }
     }
 
+    /// v18 (WP17): the form scrolls to the preview once a pasted text is read, and to the first warning on request.
     private var form: some View {
+        ScrollViewReader { proxy in
+            formContent
+                .onChange(of: revealPreview) {
+                    scroll(proxy, to: Self.previewAnchor, after: 150)
+                }
+                .onChange(of: revealWarning) {
+                    scroll(proxy, to: ImportPreviewDetails.firstWarningAnchor, after: 350)
+                }
+        }
+    }
+
+    /// A moment later, so a section that just appeared (or a group that just opened) is laid out first.
+    private func scroll(_ proxy: ScrollViewProxy, to anchor: String, after milliseconds: Int) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(milliseconds))
+            withMotion(Motion.page) {
+                proxy.scrollTo(anchor, anchor: .top)
+            }
+        }
+    }
+
+    static let previewAnchor = "import-preview"
+
+    private var formContent: some View {
         Form {
             if showPrompt {
                 planningSection
@@ -98,7 +129,15 @@ struct ImportView: View {
         .overlay {
             if isApplying {
                 ImportApplyingHint(text: applyingText)
+            } else if dropTargeted {
+                ImportDropHint()
             }
+        }
+        // v18 (WP17): text dragged from ChatGPT or a browser onto the sheet (Mac, iPad) goes into the field.
+        .dropDestination(for: String.self) { texts, _ in
+            acceptDrop(texts)
+        } isTargeted: { targeted in
+            dropTargeted = targeted
         }
         .navigationTitle("Wochenplan & Daten")
         .inlineNavigationTitle()
@@ -135,6 +174,11 @@ struct ImportView: View {
         if let url = app.pendingImport {
             app.pendingImport = nil
             load(.success(url))
+        }
+        // v18 (WP17): the answer pasted in "Woche abschließen" – straight into the field and its preview.
+        if let handed = PlanHandoff.text {
+            PlanHandoff.text = nil
+            useText(handed)
         }
     }
 
@@ -220,7 +264,7 @@ struct ImportView: View {
             } else {
                 CSVInputRows(text: $text, placeholder: "Oder hier einfügen: ChatGPTs ganze Antwort oder nur die CSV") { pasted in
                     text = pasted
-                    runPreview(pasted)
+                    runPreview(pasted, reveal: true)
                 } onFile: {
                     showFilePicker = true
                 }
@@ -229,7 +273,7 @@ struct ImportView: View {
                 ImportReadingRow(text: readingText)
             }
             HStack {
-                Button("Vorschau", systemImage: "eye") { runPreview(source, file: file) }
+                Button("Vorschau", systemImage: "eye") { runPreview(source, file: file, reveal: true) }
                     .disabled(file == nil && Self.isBlank(text))
                 Spacer()
                 Menu {
@@ -272,6 +316,14 @@ struct ImportView: View {
         Section {
             Text(previewHead(preview))
                 .font(.headline)
+                .id(Self.previewAnchor)
+            if ImportPreviewDetails.hasFoldedWarnings(preview, warnings: preview.document.warnings) {
+                // v18 (WP17): the folded warnings open and come into view.
+                Button("Zur ersten Warnung", systemImage: "exclamationmark.triangle") {
+                    revealWarning += 1
+                }
+                .foregroundStyle(Color.statusOrange)
+            }
             ForEach(preview.replacements, id: \.week) { replacement in
                 Label(replacement.text, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
@@ -286,7 +338,7 @@ struct ImportView: View {
             ForEach(otherLines(preview), id: \.self) { line in
                 Text(line).font(.subheadline)
             }
-            ImportPreviewDetails(preview: preview, warnings: preview.document.warnings)
+            ImportPreviewDetails(preview: preview, warnings: preview.document.warnings, reveal: revealWarning)
             Button {
                 startImport(preview)
             } label: {
@@ -460,11 +512,25 @@ struct ImportView: View {
         return isBackup ? "Sicherung wird eingespielt – bitte warten" : "Wird importiert – bitte warten"
     }
 
-    /// A text from the templates replaces a loaded file.
+    /// A text from the templates replaces a loaded file. v18 (WP17): also a dropped or handed-over text – the form
+    /// scrolls to its preview.
     private func useText(_ value: String) {
         file = nil
         text = value
-        runPreview(value)
+        runPreview(value, reveal: true)
+    }
+
+    /// v18 (WP17): dropped text (several pieces joined by lines); nothing while an import runs. A file dragged from the
+    /// Finder can arrive as its address – it is read like a picked file.
+    private func acceptDrop(_ texts: [String]) -> Bool {
+        let joined: String = texts.joined(separator: "\n")
+        guard !isApplying, !Self.isBlank(joined) else { return false }
+        if let url = ImportFile.droppedFileURL(joined) {
+            load(.success(url))
+        } else {
+            useText(joined)
+        }
+        return true
     }
 
     private func removeFile() {
@@ -479,7 +545,7 @@ struct ImportView: View {
 
     /// v11 P3.10, P3.12: the preview is read and compared off the main thread (`backgroundPreview`); a newer request
     /// wins. `loaded`: the file it comes from (nil: the text).
-    private func runPreview(_ content: String, file loaded: LoadedFile? = nil) {
+    private func runPreview(_ content: String, file loaded: LoadedFile? = nil, reveal: Bool = false) {
         problem = nil
         let token = UUID()
         readToken = token
@@ -504,6 +570,8 @@ struct ImportView: View {
             preview = result
             if result.document.isEmpty && result.document.skipped.isEmpty {
                 problem = "Keine Zeilen gefunden. Die erste Zeile muss die Kopfzeile sein: \(PlanCSV.header)"
+            } else if reveal {
+                revealPreview += 1
             }
         }
     }
@@ -529,11 +597,11 @@ struct ImportView: View {
             file = loaded
             text = ""
             previewText = ""
-            runPreview(content, file: loaded)
+            runPreview(content, file: loaded, reveal: true)
         } else {
             file = nil
             text = content
-            runPreview(content)
+            runPreview(content, reveal: true)
         }
     }
 
@@ -695,28 +763,55 @@ struct CSVInputRows: View {
 }
 
 /// What to look at before importing: warnings, rows that couldn't be read, items a revised plan drops.
+/// v18 (WP17): each change of `reveal` („Zur ersten Warnung“) opens the first of the two groups; its first row carries
+/// `firstWarningAnchor` for the form to scroll to.
 struct ImportPreviewDetails: View {
     let preview: ImportPreview
     /// The warnings listed here (the past-week preview shows a week's own warnings under that week).
     let warnings: [String]
+    let reveal: Int
+    @State private var warningsOpen = false
+    @State private var skippedOpen = false
+
+    init(preview: ImportPreview, warnings: [String], reveal: Int = 0) {
+        self.preview = preview
+        self.warnings = warnings
+        self.reveal = reveal
+    }
+
+    /// The scroll id of the first folded warning (or of the first unread row without warnings).
+    static let firstWarningAnchor = "import-first-warning"
+
+    /// Whether there is something folded away to jump to.
+    static func hasFoldedWarnings(_ preview: ImportPreview, warnings: [String]) -> Bool {
+        !warnings.isEmpty || !preview.document.skipped.isEmpty
+    }
 
     var body: some View {
         if !warnings.isEmpty {
-            DisclosureGroup("Zum Prüfen (\(warnings.count))") {
-                ForEach(warnings, id: \.self) { warning in
-                    Label(warning, systemImage: "exclamationmark.triangle")
+            DisclosureGroup("Zum Prüfen (\(warnings.count))", isExpanded: $warningsOpen) {
+                ForEach(Array(warnings.enumerated()), id: \.offset) { pair in
+                    Label(pair.element, systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundStyle(Color.statusOrange)
+                        .id(pair.offset == 0 ? Self.firstWarningAnchor : "import-warning-\(pair.offset)")
                 }
+            }
+            .onChange(of: reveal) {
+                warningsOpen = true
             }
         }
         if !preview.document.skipped.isEmpty {
-            DisclosureGroup("Nicht gelesen (\(preview.document.skipped.count))") {
-                ForEach(preview.document.skipped, id: \.self) { reason in
-                    Label(reason, systemImage: "xmark.octagon")
+            DisclosureGroup("Nicht gelesen (\(preview.document.skipped.count))", isExpanded: $skippedOpen) {
+                ForEach(Array(preview.document.skipped.enumerated()), id: \.offset) { pair in
+                    Label(pair.element, systemImage: "xmark.octagon")
                         .font(.caption)
                         .foregroundStyle(Color.statusRed)
+                        .id(skippedID(pair.offset))
                 }
+            }
+            .onChange(of: reveal) {
+                if warnings.isEmpty { skippedOpen = true }
             }
         }
         if !preview.removedItems.isEmpty {
@@ -726,6 +821,12 @@ struct ImportPreviewDetails: View {
                 }
             }
         }
+    }
+
+    /// The first unread row is the jump target only without warnings.
+    private func skippedID(_ offset: Int) -> String {
+        if offset == 0 && warnings.isEmpty { return Self.firstWarningAnchor }
+        return "import-skipped-\(offset)"
     }
 
     /// "2026-W45|1.1-01" → "1.1-01".
@@ -773,6 +874,15 @@ extension ImportPreview {
 
 /// A picked file as text: security-scoped, UTF-8, UTF-16 or Windows-1252.
 enum ImportFile {
+    /// v18 (WP17): a dropped text that is only a file's address ("file:///…/Plan.csv") – the file to read instead.
+    static func droppedFileURL(_ text: String) -> URL? {
+        let trimmed: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("file://"), !trimmed.contains("\n"), let url = URL(string: trimmed), url.isFileURL else {
+            return nil
+        }
+        return url
+    }
+
     /// The file's text, or the problem to show.
     static func read(_ result: Result<URL, Error>) -> (text: String?, problem: String?) {
         switch result {
@@ -835,11 +945,67 @@ struct CSVFile: FileDocument {
 
 /// "ChatGPT öffnen" as a full-width row under the prompt button (plan and past-week import).
 struct ChatGPTLink: View {
+    /// v18 (WP17): also opened by "Prompt kopieren und ChatGPT öffnen" after closing the week.
+    static let url: URL = URL(string: "https://chatgpt.com")!
+
     var body: some View {
-        Link(destination: URL(string: "https://chatgpt.com")!) {
+        Link(destination: Self.url) {
             Label("ChatGPT öffnen", systemImage: "arrow.up.forward.app")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
+    }
+}
+
+// MARK: Hand-off from "Woche abschließen" (v18, WP17)
+
+/// The answer pasted in "Woche abschließen" on its way into the import: set right before the import sheet replaces the
+/// closing, taken (and cleared) when the import appears.
+enum PlanHandoff {
+    @MainActor static var text: String?
+}
+
+/// "Antwort schon kopiert?" with the system's paste button – the copied answer goes straight into the import's preview
+/// (on the iPhone without the question whether Thalia may paste).
+struct HandoffPasteRow: View {
+    let onPaste: @MainActor (String) -> Void
+
+    init(onPaste: @escaping @MainActor (String) -> Void) {
+        self.onPaste = onPaste
+    }
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Text("Antwort schon kopiert?")
+                .font(.rowDetail)
+                .foregroundStyle(Color.textSecondary)
+            Spacer(minLength: Space.s)
+            PasteButton(payloadType: String.self) { strings in
+                let pasted = strings.joined(separator: "\n")
+                Task { @MainActor in
+                    onPaste(pasted)
+                }
+            }
+            .labelStyle(.titleAndIcon)
+        }
+    }
+}
+
+/// v18 (WP17): the frame while text is dragged over an import sheet.
+struct ImportDropHint: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .strokeBorder(Brand.accent, lineWidth: 3)
+            .overlay {
+                Label("Text hier ablegen", systemImage: "arrow.down.doc")
+                    .font(.cardTitle)
+                    .foregroundStyle(Brand.accent)
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, Space.m)
+                    .background(Color.surfaceCard, in: .capsule)
+            }
+            .padding(Space.s)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
