@@ -915,6 +915,9 @@ Tor dort offen wäre.
 - [ ] ⌘, öffnet Einstellungen mit Tabs. Ein Klick auf die Sync-Zeile unten links öffnet „Daten“.
 - [ ] Woche: in die Tabelle klicken, Pfeiltasten, 1–4, N (Notiz), ⌫, Esc.
 - [ ] Menüleiste: einen offenen Punkt direkt abhaken.
+- [ ] ⌘K → „Wass“ tippen → Return: „Genug Wasser“ ist ausgewählt, 1 hakt ab.
+- [ ] Spotlight (⌘ Leertaste) → Name einer Kategorie → Thalia öffnet sie.
+- [ ] Fenster schmal ziehen: die Seitenleiste bleibt mindestens so breit, dass die Kategorienamen lesbar sind; die grauen Zeilen unten überdecken nichts.
 
 **iPhone**
 - [ ] Erinnerung „Tagesabschluss“ lange drücken → „Tag abschließen“ öffnet den Abschluss.
@@ -923,9 +926,13 @@ Tor dort offen wäre.
 - [ ] Sperrbildschirm: Widget „Woche“ (rechteckig und rund).
 - [ ] „Hey Siri, in Thalia abhaken“ fragt nach dem Punkt und hakt ihn ab.
 - [ ] Safari: `thalia://week/2026-W52` öffnet die Woche, `thalia://goal/3` Ziel 3.
+- [ ] Heute → ⋯ → „Suchen…“ findet Punkte, Kategorien und Seiten. iPhone-Suche (vom Home-Bildschirm nach unten wischen) → Name einer Kategorie → Thalia öffnet sie.
+- [ ] Großes Widget: „+“ am Zähler zählt einen Schritt; darunter „… · Rückgängig“ – antippen nimmt es zurück. Dasselbe nach ✓.
+- [ ] + → Notiz → „Zurück“ führt wieder zu „Erfassen“ (kein Fensterwechsel).
 
 **Watch**
+- [ ] Thalia öffnen und auf der ersten Seite bleiben: die App bleibt offen (1.17.0 Build 1 beendete sich hier).
 - [ ] „Als Nächstes“: Tipp hakt ab, Doppeltippen hakt den obersten ab, „Widerrufen“.
-- [ ] + → „Wiederholen“ bucht die letzten Power-Hours; ein Messwert lässt sich mit der Krone einstellen.
+- [ ] + (unten neben „Als Nächstes“) → „Wiederholen“ bucht die letzten Power-Hours; ein Messwert lässt sich mit der Krone einstellen.
 - [ ] Zifferblatt bearbeiten → Thalia: „Als Nächstes“, „Woche“, „Power-Hours“ – ein Tipp öffnet die passende Seite.
 

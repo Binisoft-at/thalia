@@ -80,15 +80,41 @@ kein neues CloudKit-Feld, kein neues Ziel und keine neue Berechtigung. CSV weite
 - **Feinschliff:** „und“ statt „&“ in allen Texten, echte Knöpfe statt Tippflächen, Diagramme mit Beschriftung für
   VoiceOver, kräftigere Farben bei „Kontrast erhöhen“, „Papier-Hintergrund“ unter Darstellung.
 
+## Welle 5 – Suchen, Spotlight, Tempo
+
+- **Punkt finden:** Mac ⌘K (Gehe zu → „Punkt finden…“), iPhone/iPad Heute → ⋯ → „Suchen…“. Teil des Namens tippen,
+  ↑ ↓ wählen, Return springt zum Punkt auf seiner Seite und wählt ihn aus (1–4 bewerten sofort); Kategorien und Seiten
+  auch.
+- **Spotlight:** Kategorien und Jahresziele erscheinen in der iPhone-Suche und in Spotlight am Mac; ein Tipp öffnet
+  sie. In Kurzbefehle: „Kategorie öffnen“, „Jahresziel öffnen“. Nie Beispiel- oder Übungsdaten.
+- **Tempo:** was Theo und Finn liefern, wird pro Woche einmal ausgewertet statt pro Zeile.
+
+## Welle 6 – Widgets zum Antippen, Erfassen ohne Fensterwechsel
+
+- **Widget „+“:** am ersten Zähler (groß; mittel, wenn Platz ist) zählt „+“ einen Schritt dazu, z. B. Wasser +0,25 l.
+- **Widget „Rückgängig“:** nach ✓ oder „+“ im Widget steht 10 Minuten lang „… · Rückgängig“; das nimmt nur zurück,
+  was das Widget getan hat.
+- **Erfassen:** Notiz, Power-Hours, Messwert, Lesen und Jahresziel öffnen sich im selben Fenster (iPhone mit
+  Zoom), „Zurück“ führt wieder zu „Erfassen“.
+
+## Nach dem ersten CI-Lauf von 1.17.0
+
+- **Watch:** die App beendete sich, sobald die Heute-Seite stehen blieb. Das „+“ oben rechts ist in die untere Leiste
+  neben „Als Nächstes“ gewandert; drei CI-Bildschirme (`diag-top`, `diag-notoolbar`, `diag-bare`) zeigen, welcher Teil
+  es war.
+- **Mac-Seitenleiste:** war nur 140 pt breit, die grauen Zeilen lagen über den Kategorien. Jetzt mindestens 220 pt,
+  die Zeilen stehen unter der Liste.
+
 ## Tour 17
 
-15 neue Schritte („Neu in Thalia“ nach 1.16): Erfasstes faltet sich, Notiz mit langem Druck, Wie zuletzt, Jetzt dran,
+16 neue Schritte („Neu in Thalia“ nach 1.16): Erfasstes faltet sich, Notiz mit langem Druck, Wie zuletzt, Jetzt dran,
 Erinnerungen mit Knöpfen, Vom Abschluss zum neuen Plan, Vom Ziel zur Kategorie, Rückblick mit Schnitt, Deine Bücher
-im Tag, Am Mac schneller, Als Nächstes auf der Watch, Komplikationen, Abhaken mit Siri, Widgets, Papier-Hintergrund.
+im Tag, Am Mac schneller, Punkt finden, Als Nächstes auf der Watch, Komplikationen, Abhaken mit Siri, Widgets (mit „+“
+und „Rückgängig“), Papier-Hintergrund.
 Tests: `Kv11Tests.swift` (`TourSeventeenTests`).
 
 ## Bildschirmfotos (CI)
 
 iPhone: `widgets`, `widgets-more`, `no-plan` neu. Mac: `today-glance`, `week-summary`, `week-cursor`, `menubar`,
-`settings-window`, `perf`. Watch: `today`, `next`, `category`, `today-aod`, `week`, `capture`, `power-hours`,
+`settings-window`, `perf`, `quick-find`. Watch: `today`, `next`, `category`, `today-aod`, `week`, `capture`, `power-hours`,
 `power-hours-amount`, `value-editor`, `close-day` und die Komplikationen.

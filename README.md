@@ -30,7 +30,9 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
   read under each reading item, Mac sidebar with today's categories and a tabbed Settings window, week table by
   keyboard (arrows, 1–4, N), reminders with buttons, background reading of Serena, Finn and Theo on iPhone, deep
   links (`thalia://day/…`, `week/…`, `goal/…`), Siri („In Thalia abhaken“), watch „Als Nächstes“ with Double Tap and
-  three new complications, a „Tag abschließen“ control, Increase Contrast colours and a paper background.
+  three new complications, a „Tag abschließen“ control, Increase Contrast colours and a paper background; ⌘K „Punkt
+  finden“ (iPhone: Heute → ⋯ → „Suchen…“), categories and annual goals in Spotlight, „+“ and „Rückgängig“ in the
+  widgets, and Erfassen opening its forms in place.
 - Tour, hints, in-app explainers (scoring, power-hours, marks), Settings with iCloud status,
   "Wo deine Daten liegen", app log. German throughout.
 
