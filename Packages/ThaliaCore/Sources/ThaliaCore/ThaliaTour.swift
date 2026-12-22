@@ -259,8 +259,8 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "widgets-gallery", since: 17, symbol: "square.grid.2x2", title: "Widgets",
-                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „Woche“ die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“.",
-                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „Woche“ die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“."
+                body: "Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „+“ am Zähler zählt einen Schritt dazu, und 10 Minuten lang steht „Rückgängig“ da. „Woche“ zeigt die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“.",
+                macBody: "Auf dem iPhone: Einstellungen → Widgets und Kontrollzentrum zeigt jedes Widget mit den eigenen Werten und wie es auf den Home-Bildschirm kommt. Das kleine zeigt den nächsten offenen Punkt mit ✓, „+“ am Zähler zählt einen Schritt dazu, und 10 Minuten lang steht „Rückgängig“ da. „Woche“ zeigt die Tage Mo–So – auch auf dem Sperrbildschirm. Neu im Kontrollzentrum: „Tag abschließen“."
             ),
             TourStep(
                 id: "paper", since: 17, symbol: "doc.plaintext", title: "Papier-Hintergrund",

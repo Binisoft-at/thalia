@@ -30,9 +30,10 @@ struct WidgetGalleryView: View {
     }
 
     /// v18 (WP21): the week's days – the stored file once the app has written a snapshot, else made-up days.
+    /// v18 (WP28): the made-up days come with a counter, so the measure chip shows its „+“.
     private var details: TodayDetails? {
         if stored != nil { return storedDetails }
-        return TodayDetails.sample(today: app.today)
+        return WidgetGallerySample.details(today: app.today)
     }
 
     private var homeFooter: String {
@@ -85,13 +86,13 @@ struct WidgetGalleryView: View {
         let shownDetails: TodayDetails? = details
         return Section {
             GalleryWidgetRow(caption: "Heute · klein", width: 170, height: 170, padding: 16) {
-                TodayWidgetContent(summary: shown, family: .systemSmall)
+                TodayWidgetContent(summary: shown, family: .systemSmall, details: shownDetails)
             }
             GalleryWidgetRow(caption: "Heute · mittel", width: 364, height: 170, padding: 16) {
-                TodayWidgetContent(summary: shown, family: .systemMedium)
+                TodayWidgetContent(summary: shown, family: .systemMedium, details: shownDetails)
             }
             GalleryWidgetRow(caption: "Heute · groß", width: 364, height: 382, padding: 16) {
-                TodayWidgetContent(summary: shown, family: .systemLarge)
+                TodayWidgetContent(summary: shown, family: .systemLarge, details: shownDetails)
             }
             GalleryWidgetRow(caption: "Woche · mittel", width: 364, height: 170, padding: 16) {
                 WeekWidgetContent(summary: shown, family: .systemMedium, details: shownDetails)
@@ -157,17 +158,30 @@ struct WidgetGalleryView: View {
         }
     }
 
-    /// The medium widget for an open day, a closed day and a new morning.
+    /// The medium widget for an open day, a closed day and a new morning. v18 (WP28): and – with made-up values – right
+    /// after ✓ in the widget („Rückgängig“) and with one point left and a counter („+“).
     private var statesSection: some View {
         let openShown: TodaySummary = openDay
         let closed: TodaySummary = WidgetGallerySample.closed(openShown)
         let morning: TodaySummary = openShown.newDay(app.today)
+        let sample: TodaySummary = WidgetGallerySample.summary(today: app.today)
+        let sampleDetails: TodayDetails = WidgetGallerySample.details(today: app.today)
+        let ticked: TodaySummary = WidgetGallerySample.ticked(sample)
+        let tickAction: WidgetLastAction = WidgetGallerySample.tickAction(sample)
+        let lastOne: TodaySummary = WidgetGallerySample.lastOpen(sample)
         return Section {
             GalleryWidgetRow(caption: "Offener Tag", width: 364, height: 170, padding: 16) {
                 TodayWidgetContent(summary: openShown, family: .systemMedium)
             }
             // The scroll target sits on the first row: a List scrolls to row ids.
             .id("states")
+            GalleryWidgetRow(caption: "Gleich nach ✓ im Widget: 10 Minuten „Rückgängig“", width: 364, height: 170, padding: 16) {
+                TodayWidgetContent(summary: ticked, family: .systemMedium, details: sampleDetails, lastAction: tickAction)
+            }
+            GalleryWidgetRow(caption: "Ein Punkt offen: „+“ zählt beim Zähler einen Schritt dazu", width: 364, height: 170,
+                             padding: 16) {
+                TodayWidgetContent(summary: lastOne, family: .systemMedium, details: sampleDetails)
+            }
             GalleryWidgetRow(caption: "Tag abgeschlossen", width: 364, height: 170, padding: 16) {
                 TodayWidgetContent(summary: closed, family: .systemMedium)
             }
@@ -176,6 +190,8 @@ struct WidgetGalleryView: View {
             }
         } header: {
             SectionHeader("Zustände")
+        } footer: {
+            Text("Nach ✓ oder „+“ im Widget steht dort 10 Minuten lang „Rückgängig“ – ein Tipp nimmt es zurück.")
         }
     }
 }
@@ -345,6 +361,42 @@ enum WidgetGallerySample {
             summary.dayType = "Arbeitstag"
             summary.hasPlan = true
             summary.weeklyOpenCount = 2
+        }
+    }
+
+    /// v18 (WP28): the sample days with a counter – „Wasser“, 1,5 l today, + 0,25 l a tap.
+    static func details(today: DayKey) -> TodayDetails {
+        var details: TodayDetails = TodayDetails.sample(today: today)
+        details.measures = [
+            TodayDetails.MeasureDetail(code: "beispiel-wasser", title: "Wasser", amount: 1.5, unit: "l", step: 0.25),
+        ]
+        return details
+    }
+
+    /// v18 (WP28): the sample day right after ✓ on its first open row.
+    static func ticked(_ day: TodaySummary) -> TodaySummary {
+        guard let key = day.openKeys?.first else { return day }
+        return day.markingDone(itemKey: key)
+    }
+
+    /// v18 (WP28): the widget's last action for `ticked` – „✓ 2.1 Zehn Minuten Ruhe · Rückgängig“.
+    static func tickAction(_ day: TodaySummary) -> WidgetLastAction {
+        let text: String = day.open.first ?? "2.1 Zehn Minuten Ruhe"
+        var action = WidgetLastAction(kind: WidgetLastAction.kindMark, label: "✓ \(text)", dayKey: day.dayKey ?? "", at: Date())
+        action.itemKey = day.openKeys?.first
+        action.openText = day.open.first
+        action.openIndex = 0
+        return action
+    }
+
+    /// v18 (WP28): the sample day with one point left – room for the counter chip with „+“ on the medium widget.
+    static func lastOpen(_ day: TodaySummary) -> TodaySummary {
+        day.with { summary in
+            summary.open = Array(day.open.prefix(1))
+            summary.openKeys = day.openKeys.map { Array($0.prefix(1)) }
+            summary.openCount = min(1, day.open.count)
+            summary.fill = 0.92
+            summary.weeklyOpenCount = 0
         }
     }
 

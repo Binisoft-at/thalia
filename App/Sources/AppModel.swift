@@ -1141,20 +1141,106 @@ final class AppModel {
         guard let item = store.items(week).first(where: { $0.code == action.itemCode }) else { return }
         let context = store.weekContext(for: week, today: today, goalYear: false)
         guard context.mark(item, on: day) == nil else { return }
+        // v18 (WP28): whether an own mark (also one without a value) was there – „Rückgängig“ puts exactly that back.
+        let existed: Bool = context.marks[WeekData.markKey(item.code, day)] != nil
         let saveDate = Date()
         store.setMark(.done, item: item, day: day)
+        WidgetBridge.noteMarkApplied(itemKey: action.itemKey, dayKey: action.dayKey, existed: existed)
         // v11 P4.14: the iPhone stays awake until the tick has gone to iCloud (at most 20 s).
         BackgroundGrace.holdForExport(after: saveDate)
         widgetPublisher?.publishNow()
         AppLog.info("Widget tick applied", category: "widget")
     }
 
-    /// Ticks the widget queued while the app wasn't reachable (R87).
+    /// Ticks the widget queued while the app wasn't reachable (R87). v18 (WP28): then „+“ and „Rückgängig“ from
+    /// `pending-actions.json`, oldest first.
     func drainWidgetActions() {
         #if os(iOS)
         guard !isSandbox, !launch.isDemo else { return }
         for action in WidgetBridge.drainPending() { applyWidgetAction(action) }
+        for action in WidgetBridge.drainActions() { applyWidgetQueuedAction(action) }
         #endif
+    }
+
+    // MARK: „+“ and „Rückgängig“ from the widget (v18, WP28)
+
+    /// One action from `pending-actions.json`.
+    private func applyWidgetQueuedAction(_ action: WidgetQueuedAction) {
+        if action.kind == WidgetQueuedAction.kindCounter {
+            applyWidgetCounter(action)
+        } else if action.kind == WidgetQueuedAction.kindUndo, let last = action.undo {
+            undoWidgetAction(last)
+        }
+    }
+
+    /// „+“ on a counter chip: one step more for the day – the store call `LogMeasureIntent` makes, only for a plain
+    /// daily counter of that week (the widget offers „+“ only there; never power-hours or spending).
+    func applyWidgetCounter(_ action: WidgetQueuedAction) {
+        guard !isSandbox, !launch.isDemo else { return }
+        guard let code = action.code, let step = action.step, step.isFinite, step > 0,
+              let day = DayKey(action.dayKey) else { return }
+        let store = self.store
+        let definitions: [MeasureDefinition] = store.measures(day.week).filter { $0.code == code }
+        guard let definition = definitions.max(by: { $0.modifiedAt < $1.modifiedAt }),
+              let record = definition.record, TrackerStore.isWidgetCounter(record) else {
+            // Not a plain counter (any more): the widget's optimistic amount and its „Rückgängig“ go again.
+            WidgetBridge.clearLastAction(id: action.id)
+            WidgetBridge.forgetWritten()
+            widgetPublisher?.publishNow()
+            return
+        }
+        let saveDate = Date()
+        let entry: MeasureEntry = store.addEntry(code: definition.code, day: day, value: step)
+        WidgetBridge.noteCounterEntry(actionID: action.id, entryID: entry.uuid.uuidString)
+        // v11 P4.14: the iPhone stays awake until the entry has gone to iCloud (at most 20 s).
+        BackgroundGrace.holdForExport(after: saveDate)
+        widgetPublisher?.publishNow()
+        AppLog.info("Widget counter applied", category: "widget")
+    }
+
+    /// „Rückgängig“ after a widget action: a ✓ goes only while it is still the widget's ✓ (an own mark that wasn't there
+    /// before goes again, so a connected app's ✓ isn't hidden); a „+“ trashes the entry it created. The widget's
+    /// optimistic state is replaced by the real one either way.
+    func undoWidgetAction(_ last: WidgetLastAction) {
+        guard !isSandbox, !launch.isDemo else { return }
+        guard let day = DayKey(last.dayKey) else { return }
+        let saveDate = Date()
+        var changed: Bool = false
+        if last.isMark {
+            changed = undoWidgetMark(last, day: day)
+        } else if last.isCounter {
+            changed = undoWidgetCounter(last, day: day)
+        }
+        if changed {
+            BackgroundGrace.holdForExport(after: saveDate)
+            AppLog.info("Widget action undone", category: "widget")
+        }
+        WidgetBridge.forgetWritten()
+        widgetPublisher?.publishNow()
+    }
+
+    private func undoWidgetMark(_ last: WidgetLastAction, day: DayKey) -> Bool {
+        // Only a ✓ the app wrote for the widget (it noted whether a mark was there before).
+        guard let itemKey = last.itemKey, let existed = last.markExisted else { return false }
+        let action = WidgetMarkAction(itemKey: itemKey, dayKey: last.dayKey)
+        guard let week = WeekKey(action.weekKey) else { return false }
+        let store = self.store
+        guard let item = store.items(week).first(where: { $0.code == action.itemCode }) else { return false }
+        let context = store.weekContext(for: week, today: today, goalYear: false)
+        // Still the ✓ the widget set – changed in the app since, it stays.
+        guard context.recordedMark(item, on: day) == .done else { return false }
+        store.restoreMarks([MarkSnapshot(item: item, day: day, mark: nil, existed: existed)])
+        return true
+    }
+
+    /// Only the entry the app created for the widget's „+“ (it noted its id) – never another one of that day.
+    private func undoWidgetCounter(_ last: WidgetLastAction, day: DayKey) -> Bool {
+        guard let code = last.code, let entryID = last.entryID else { return false }
+        let store = self.store
+        let entries: [MeasureEntry] = store.entries(code: code, day: day)
+        guard let target = entries.first(where: { $0.uuid.uuidString == entryID }) else { return false }
+        store.trash([target])
+        return true
     }
 
     /// v11 P4.10: only while Thalia is in the menu bar, without the goal year (the title needs only the day).

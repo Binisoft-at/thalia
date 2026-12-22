@@ -494,9 +494,30 @@ struct CurrentlyReadingCard: View {
 /// any day, also back in time). "bis Seite = Seitenzahl" suggests "fertig".
 /// v11 P7.4: without a chosen book the running one read last is chosen and the number gets the focus – Return (Mac)
 /// and "Eintragen" above the iPhone's number pad save; the choice stays changeable.
+/// v18 (WP29): the sheet around `ReadingProgressForm` – „Erfassen“ pushes the form itself inside its own sheet.
 struct ReadingProgressSheet: View {
-    @Environment(AppModel.self) private var app
+    let day: DayKey
+    let itemID: String?
     @Environment(\.dismiss) private var dismiss
+
+    init(day: DayKey, itemID: String? = nil) {
+        self.day = day
+        self.itemID = itemID
+    }
+
+    var body: some View {
+        NavigationStack {
+            ReadingProgressForm(day: day, itemID: itemID, onDone: { dismiss() })
+        }
+        .thaliaSheetFrame(width: 460, height: 600)
+    }
+}
+
+/// v18 (WP29): the „Lesen“ form – day, book, „bis Seite“ or „+ Seiten“, „Abbrechen“, „Eintragen“ (⌘S) and saving.
+/// `onDone` runs after saving or cancelling: the own sheet closes, pushed in „Erfassen“ the whole sheet closes.
+struct ReadingProgressForm: View {
+    let onDone: () -> Void
+    @Environment(AppModel.self) private var app
     @State private var day: DayKey
     @State private var chosenID: String
     @State private var mode: ReadingMode = .reached
@@ -508,21 +529,21 @@ struct ReadingProgressSheet: View {
     @State private var addsBook = false
     @FocusState private var numberFocused: Bool
 
-    init(day: DayKey, itemID: String? = nil) {
+    init(day: DayKey, itemID: String? = nil, onDone: @escaping () -> Void) {
+        self.onDone = onDone
         _day = State(initialValue: day)
         _chosenID = State(initialValue: itemID ?? "")
     }
 
+    /// v18 (WP29): no stack of its own – `ReadingProgressSheet` or „Erfassen“ holds it. The unsaved-input guard sits
+    /// here, so it holds in both.
     var body: some View {
-        NavigationStack {
-            WeekReader(week: app.today.week, today: app.today) { context in
-                form(context)
-            }
-            .navigationTitle(captureTitle("Lesen", day: day, today: app.today))
-            .inlineNavigationTitle()
+        WeekReader(week: app.today.week, today: app.today) { context in
+            form(context)
         }
+        .navigationTitle(captureTitle("Lesen", day: day, today: app.today))
+        .inlineNavigationTitle()
         .unsavedInput(!numberText.isEmpty, in: app)
-        .thaliaSheetFrame(width: 460, height: 600)
     }
 
     /// Running books first (the one read last on top), then the planned ones.
@@ -610,7 +631,7 @@ struct ReadingProgressSheet: View {
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                SheetCancelButton(isDirty: !numberText.isEmpty) { dismiss() }
+                SheetCancelButton(isDirty: !numberText.isEmpty) { onDone() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Eintragen") { save(context) }
@@ -666,7 +687,7 @@ struct ReadingProgressSheet: View {
         }
         RecordToast.show(app, ReadingTexts.toastText(item, reached: reached, finished: finishes, day: day, today: app.today),
                          symbol: "book.fill", change: change)
-        dismiss()
+        onDone()
     }
 }
 

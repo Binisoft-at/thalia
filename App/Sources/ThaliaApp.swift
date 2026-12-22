@@ -33,6 +33,9 @@ struct ThaliaApp: App {
         #if os(iOS)
         // ✓ from the widget runs in the app's process when it can (R87).
         WidgetActions.handler = { action in model.applyWidgetAction(action) }
+        // v18 (WP28): „+“ on a counter chip and „Rückgängig“ after a widget action, the same way.
+        WidgetActions.counterHandler = { action in model.applyWidgetCounter(action) }
+        WidgetActions.undoHandler = { last in model.undoWidgetAction(last) }
         #endif
         // v18: no reminder plan here any more – the first `.active` plans (RootView), or RootView's first task when no
         // scene change came. No permission prompt at launch: that comes after the tour or in Settings (R80).

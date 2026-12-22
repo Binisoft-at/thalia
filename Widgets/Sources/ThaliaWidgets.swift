@@ -17,11 +17,13 @@ struct ThaliaWidgets: WidgetBundle {
 }
 
 /// v18 (WP21): with the details file (the week's days) and the Smart Stack relevance of the moment.
+/// v18 (WP28): and the widget's last action while „Rückgängig“ is offered (nil once its 10 minutes are over).
 struct SummaryEntry: TimelineEntry {
     let date: Date
     let summary: TodaySummary
     let details: TodayDetails?
     let relevance: TimelineEntryRelevance?
+    var lastAction: WidgetLastAction? = nil
 }
 
 struct SummaryProvider: TimelineProvider {
@@ -37,7 +39,8 @@ struct SummaryProvider: TimelineProvider {
             return
         }
         let summary: TodaySummary = SummaryTimeline.stored().resolved(for: DayKey(date: now))
-        completion(SummaryEntry(date: now, summary: summary, details: WidgetBridge.readDetails(), relevance: nil))
+        completion(SummaryEntry(date: now, summary: summary, details: WidgetBridge.readDetails(), relevance: nil,
+                                lastAction: SummaryTimeline.shown(WidgetBridge.readLastAction(), at: now)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SummaryEntry>) -> Void) {
@@ -51,6 +54,8 @@ struct SummaryProvider: TimelineProvider {
 /// "Abgeschlossen".
 /// v18 (WP21): plus an entry wherever the Smart Stack relevance changes (06:00, 10:00, 14:00 and the evening – 90 minutes
 /// before the evening reminder, else 20:00), each with its score (`SmartStackRelevance`).
+/// v18 (WP28): after ✓ or „+“ in the widget, the entries carry „Rückgängig“ for 10 minutes; one more entry at its end
+/// draws the widget without the line.
 enum SummaryTimeline {
     static func stored() -> TodaySummary {
         WidgetBridge.read() ?? .placeholder
@@ -64,24 +69,42 @@ enum SummaryTimeline {
         let tomorrow = today.adding(days: 1)
         let midnight = tomorrow.startDate()
         let current: TodaySummary = summary.resolved(for: today)
-        var entries: [SummaryEntry] = [entry(date: now, summary: current, details: details, evening: evening)]
+        let last: WidgetLastAction? = WidgetBridge.readLastAction()
+        var entries: [SummaryEntry] = [entry(date: now, summary: current, details: details, evening: evening, last: last)]
         for minutes in SmartStackRelevance.changeMinutes(eveningMinutes: evening) {
             let date: Date = today.date(minutes: Double(minutes))
             guard date > now, date < midnight else { continue }
-            entries.append(entry(date: date, summary: current, details: details, evening: evening))
+            entries.append(entry(date: date, summary: current, details: details, evening: evening, last: last))
+        }
+        // v18 (WP28): „Rückgängig“ goes 10 minutes after the widget action.
+        if let last {
+            let end: Date = last.expiresAt
+            if end > now, end < midnight {
+                entries.append(entry(date: end, summary: current, details: details, evening: evening, last: last))
+            }
         }
         let next: TodaySummary = summary.resolved(for: tomorrow)
-        entries.append(entry(date: midnight, summary: next, details: details, evening: evening))
+        entries.append(entry(date: midnight, summary: next, details: details, evening: evening, last: last))
+        entries.sort { $0.date < $1.date }
         return (entries, midnight.addingTimeInterval(60))
     }
 
     /// One entry with its relevance: a closed, sick or holiday day or a week without a plan stays back.
-    static func entry(date: Date, summary: TodaySummary, details: TodayDetails?, evening: Int?) -> SummaryEntry {
+    /// v18 (WP28): with the last widget action while it is younger than 10 minutes at `date`.
+    static func entry(date: Date, summary: TodaySummary, details: TodayDetails?, evening: Int?,
+                      last: WidgetLastAction? = nil) -> SummaryEntry {
         let minutes: Int = Int(DayKey.minutes(of: date))
         let quiet: Bool = summary.isClosed || summary.isExcusedDay || summary.hasPlan == false
         let score: Double = SmartStackRelevance.score(minutesNow: minutes, isClosed: quiet, openCount: summary.openCount,
                                                       eveningMinutes: evening)
-        return SummaryEntry(date: date, summary: summary, details: details, relevance: TimelineEntryRelevance(score: Float(score)))
+        return SummaryEntry(date: date, summary: summary, details: details, relevance: TimelineEntryRelevance(score: Float(score)),
+                            lastAction: shown(last, at: date))
+    }
+
+    /// v18 (WP28): `last` while „Rückgängig“ is still offered at `date`, else nil.
+    static func shown(_ last: WidgetLastAction?, at date: Date) -> WidgetLastAction? {
+        guard let last, last.isShown(at: date) else { return nil }
+        return last
     }
 }
 
@@ -97,8 +120,8 @@ struct TodayWidget: Widget {
                 .widgetURL(URL(string: "thalia://glance"))
         }
         .configurationDisplayName("Heute")
-        // v18: the small size ticks the next open item (✓).
-        .description("Was heute läuft: der nächste Punkt zum Abhaken, wie viel erfasst ist, Power-Hours, Ausgaben – groß auch die Wochenziele.")
+        // v18: the small size ticks the next open item (✓). v18 (WP28): „+“ on a counter, „Rückgängig“ after a tap.
+        .description("Was heute läuft: der nächste Punkt zum Abhaken, wie viel erfasst ist, Power-Hours, Ausgaben – groß auch die Wochenziele und „+“ für Zähler.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -109,7 +132,9 @@ struct TodayWidgetView: View {
     let entry: SummaryEntry
 
     var body: some View {
-        TodayWidgetContent(summary: entry.summary, family: family, date: entry.date)
+        // v18 (WP28): the details for the „+“ on a counter chip, the last action for „Rückgängig“.
+        TodayWidgetContent(summary: entry.summary, family: family, date: entry.date, details: entry.details,
+                           lastAction: entry.lastAction)
     }
 }
 

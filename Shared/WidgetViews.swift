@@ -171,6 +171,50 @@ enum WidgetText {
         measureChips(summary).isEmpty ? 4 : 3
     }
 
+    /// v18 (WP28): the counter behind a measure chip – a plain daily counter of the shown day in the details file (the
+    /// rule the watch's − / + follows: adds up per day, no Apple Health, power-hours, spending, list, time or text, no
+    /// "Nebensache"), with a step. nil without details of that day.
+    static func counter(for line: TodaySummary.MeasureLine, summary: TodaySummary, details: TodayDetails?) -> WidgetCounter? {
+        guard let details, let day = summary.dayKey, details.dayKey == day, let measures = details.measures else { return nil }
+        guard let detail = measures.first(where: { ($0.title ?? "") == line.title }) else { return nil }
+        guard let step = detail.step, step.isFinite, step > 0, !detail.code.isEmpty else { return nil }
+        return WidgetCounter(code: detail.code, dayKey: day, step: step, title: line.title, unit: detail.unit ?? "")
+    }
+
+    /// v18 (WP28): the measure chips, the first counter among them with its „+“.
+    static func measureChips(_ summary: TodaySummary, details: TodayDetails?) -> [WidgetMeasureChip] {
+        var chips: [WidgetMeasureChip] = measureChips(summary)
+        for index in chips.indices {
+            if let found = counter(for: chips[index].line, summary: summary, details: details) {
+                chips[index].counter = found
+                break
+            }
+        }
+        return chips
+    }
+
+    /// v18 (WP28): the medium widget's counter chip with „+“ – only with room to spare: no note or „Rückgängig“ line and at
+    /// most one open row (two rows and a chip line don't fit the 116-point medium widget of the smallest iPhone).
+    static func mediumCounterChip(_ summary: TodaySummary, details: TodayDetails?, hasExtraLine: Bool) -> WidgetMeasureChip? {
+        guard !hasExtraLine, note(summary) == nil, summary.open.count < 2 else { return nil }
+        return measureChips(summary, details: details).first { $0.counter != nil }
+    }
+
+    /// v18 (WP28): the widget's last action while „Rückgängig“ is offered – about the shown day, not closed, younger than
+    /// 10 minutes at `date`; nil otherwise.
+    static func undoAction(_ last: WidgetLastAction?, summary: TodaySummary, date: Date) -> WidgetLastAction? {
+        guard let last, !isNewDay(summary), !summary.isClosed, summary.dayKey == last.dayKey, last.isShown(at: date) else {
+            return nil
+        }
+        return last
+    }
+
+    /// v18 (WP28): the medium widget's rows while „Rückgängig“ takes the note's line – one, as with a note.
+    static func mediumRowLimit(_ summary: TodaySummary, hasUndo: Bool) -> Int {
+        guard hasUndo else { return mediumRowLimit(summary) }
+        return summary.isClosed ? 0 : 1
+    }
+
     /// R83: "14/28 Woche" next to the power-hour bar.
     static func focusWeekText(_ summary: TodaySummary) -> String? {
         guard let target = summary.powerHoursTarget, target > 0 else { return nil }
@@ -314,6 +358,8 @@ struct WidgetWeeklyRow: Identifiable {
 struct WidgetMeasureChip: Identifiable {
     let index: Int
     let line: TodaySummary.MeasureLine
+    /// v18 (WP28): a plain counter – the chip gets a „+“.
+    var counter: WidgetCounter? = nil
     var id: String { "\(index)|\(line.title)" }
 
     /// "Wasser 1,5 l / ≥ 2"; without a target just "Wasser 1,5 l".
@@ -331,6 +377,21 @@ struct WidgetMeasureChip: Identifiable {
         if line.met == false && isLimit { return GoalPalette.statusRedText }
         return Color.secondary
     }
+}
+
+/// v18 (WP28): a counter the widget can add a step to – its code, the day, the step, title and unit.
+struct WidgetCounter: Equatable {
+    let code: String
+    let dayKey: String
+    let step: Double
+    let title: String
+    let unit: String
+
+    /// "0,25 l"
+    var stepText: String { Format.measure(step, unit: unit) }
+
+    /// What VoiceOver says for the „+“: "Wasser plus 0,25 l".
+    var spoken: String { "\(title) plus \(stepText)" }
 }
 
 /// v18 (DESIGN-v13 „Ring“): the widgets' ring – a soft track in the tint and the arc with round caps. In full colour
@@ -446,6 +507,15 @@ struct TodayWidgetContent: View {
     let family: WidgetFamily
     /// The timeline entry's date.
     var date: Date = .now
+    /// v18 (WP28): `today-details-v1.json` – the counters behind the „+“ on a measure chip; nil draws the chips without.
+    var details: TodayDetails? = nil
+    /// v18 (WP28): the widget's last action – „Rückgängig“ for 10 minutes; nil draws no such line.
+    var lastAction: WidgetLastAction? = nil
+
+    /// The last action while „Rückgängig“ is offered for the shown day.
+    private var shownUndo: WidgetLastAction? {
+        WidgetText.undoAction(lastAction, summary: summary, date: date)
+    }
 
     var body: some View {
         switch family {
@@ -515,13 +585,14 @@ struct TodayWidgetContent: View {
     /// v18: the ring with „Heute“ and the date on top, then the next open item with ✓ – or the day's state.
     private var small: some View {
         let row: WidgetOpenRow? = WidgetText.smallRow(summary)
+        let undo: WidgetLastAction? = shownUndo
         return VStack(alignment: .leading, spacing: 6) {
             WidgetSmallHead(summary: summary, showsCount: row != nil)
             Spacer(minLength: 0)
             if let row {
-                WidgetNextItem(row: row, summary: summary)
+                WidgetNextItem(row: row, summary: summary, undo: undo)
             } else {
-                WidgetSmallState(summary: summary)
+                WidgetSmallState(summary: summary, undo: undo)
             }
         }
     }
@@ -529,9 +600,14 @@ struct TodayWidgetContent: View {
     // MARK: Medium
 
     private var medium: some View {
-        let note: String? = WidgetText.note(summary)
-        let rows: [WidgetOpenRow] = WidgetText.openRows(summary, limit: WidgetText.mediumRowLimit(summary))
+        // v18 (WP28): „Rückgängig“ takes the note's line for 10 minutes; a counter chip with „+“ only with room to spare.
+        let undo: WidgetLastAction? = shownUndo
+        let note: String? = undo == nil ? WidgetText.note(summary) : nil
+        let chip: WidgetMeasureChip? = WidgetText.mediumCounterChip(summary, details: details, hasExtraLine: undo != nil)
+        let limit: Int = WidgetText.mediumRowLimit(summary, hasUndo: undo != nil)
+        let rows: [WidgetOpenRow] = WidgetText.openRows(summary, limit: limit)
         let showsHeading: Bool = rows.isEmpty || summary.isClosed
+        let headingLines: Int = chip == nil ? 2 : 1
         return HStack(alignment: .top, spacing: 12) {
             WidgetMediumSide(summary: summary)
             VStack(alignment: .leading, spacing: 4) {
@@ -541,14 +617,20 @@ struct TodayWidgetContent: View {
                     Text(WidgetText.openHeading(summary))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(headingLines)
                         .minimumScaleFactor(0.8)
+                }
+                if let undo {
+                    WidgetUndoLine(action: undo)
                 }
                 if let note {
                     NoteLine(text: note)
                 }
                 ForEach(rows) { row in
                     OpenRowButton(row: row, dayKey: summary.dayKey ?? "")
+                }
+                if let chip {
+                    MeasureChipView(chip: chip)
                 }
                 Spacer(minLength: 0)
                 WidgetMediumTiles(summary: summary)
@@ -559,13 +641,15 @@ struct TodayWidgetContent: View {
     // MARK: Large
 
     private var large: some View {
-        let chips: [WidgetMeasureChip] = WidgetText.measureChips(summary)
+        // v18 (WP28): the first counter chip with „+“; „Rückgängig“ in the head in place of the note.
+        let chips: [WidgetMeasureChip] = WidgetText.measureChips(summary, details: details)
         let rows: [WidgetOpenRow] = WidgetText.openRows(summary, limit: WidgetText.largeRowLimit(summary))
         // v18: with counters, two weekly targets – the worst case stays inside a 6.1" iPhone's large widget.
         let weekly: [WidgetWeeklyRow] = WidgetText.weeklyRows(summary, limit: chips.isEmpty ? 3 : 2)
+        let undo: WidgetLastAction? = shownUndo
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                WidgetLargeHead(summary: summary)
+                WidgetLargeHead(summary: summary, undo: undo)
                 if !rows.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(rows) { row in
@@ -648,6 +732,8 @@ private struct WidgetSmallHead: View {
 private struct WidgetNextItem: View {
     let row: WidgetOpenRow
     let summary: TodaySummary
+    /// v18 (WP28): „Rückgängig“ in place of the eyebrow for 10 minutes after a widget action.
+    var undo: WidgetLastAction? = nil
 
     @Environment(\.widgetRenderingMode) private var renderingMode
 
@@ -658,15 +744,10 @@ private struct WidgetNextItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                if let key = row.keyLabel {
-                    WidgetKeyPill(key: key)
-                }
-                Text(WidgetText.nextEyebrowTitle(summary, row: row))
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .privacySensitive()
+            if let undo {
+                WidgetUndoLine(action: undo)
+            } else {
+                eyebrow
             }
             HStack(alignment: .center, spacing: 6) {
                 // v12 F8: item titles are hidden while the device is locked.
@@ -691,12 +772,28 @@ private struct WidgetNextItem: View {
             .invalidatableContent()
         }
     }
+
+    /// The key pill and the category's title.
+    private var eyebrow: some View {
+        HStack(spacing: 4) {
+            if let key = row.keyLabel {
+                WidgetKeyPill(key: key)
+            }
+            Text(WidgetText.nextEyebrowTitle(summary, row: row))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .privacySensitive()
+        }
+    }
 }
 
 /// v18: the small widget without an item to tick – „Alles erfasst“ with a check, closed, a new day, no plan, sick or
 /// holiday – and today's power-hours.
 private struct WidgetSmallState: View {
     let summary: TodaySummary
+    /// v18 (WP28): „Rückgängig“ in place of the detail line for 10 minutes after a widget action.
+    var undo: WidgetLastAction? = nil
 
     @Environment(\.widgetRenderingMode) private var renderingMode
 
@@ -704,7 +801,9 @@ private struct WidgetSmallState: View {
         let state: WidgetDayState = WidgetText.dayState(summary)
         VStack(alignment: .leading, spacing: 3) {
             WidgetStateLine(state: state, tint: tint(for: state))
-            if let detail = state.detail {
+            if let undo {
+                WidgetUndoLine(action: undo)
+            } else if let detail = state.detail {
                 Text(detail)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -772,9 +871,11 @@ private struct WidgetMediumSide: View {
 /// v18: the large widget's head – the ring, „Heute“ and the date, the state, the day's note and the next category.
 private struct WidgetLargeHead: View {
     let summary: TodaySummary
+    /// v18 (WP28): „Rückgängig“ in place of the note for 10 minutes after a widget action.
+    var undo: WidgetLastAction? = nil
 
     var body: some View {
-        let note: String? = WidgetText.note(summary)
+        let note: String? = undo == nil ? WidgetText.note(summary) : nil
         let showsNext: Bool = !summary.isClosed && !WidgetText.isNewDay(summary)
         HStack(alignment: .center, spacing: 12) {
             WidgetRing(summary: summary, lineWidth: 7)
@@ -786,6 +887,9 @@ private struct WidgetLargeHead: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
+                if let undo {
+                    WidgetUndoLine(action: undo)
+                }
                 if let note {
                     NoteLine(text: note)
                 }
@@ -1020,6 +1124,35 @@ private struct WidgetKeyPill: View {
     }
 }
 
+/// v18 (WP28): „✓ 2.1 Atemübung · Rückgängig“ – one slim line for 10 minutes after ✓ or „+“ in the widget; a tap takes
+/// the action back (`UndoWidgetActionIntent`).
+private struct WidgetUndoLine: View {
+    let action: WidgetLastAction
+
+    var body: some View {
+        Button(intent: UndoWidgetActionIntent(id: action.id)) {
+            HStack(spacing: 4) {
+                // v12 F8: an item's or measure's title is hidden while the device is locked.
+                Text(action.label)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .privacySensitive()
+                Text("· Rückgängig")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(widgetAccent)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .widgetAccentable()
+            }
+            .font(.caption2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(action.spoken) – rückgängig machen")
+        .invalidatableContent()
+    }
+}
+
 /// R90: the plan's note for the day ("Besonderheit").
 private struct NoteLine: View {
     let text: String
@@ -1075,22 +1208,46 @@ private struct WeeklyLine: View {
 }
 
 /// v11 P8.12: one day measure on the large widget – green when met, red only for a missed limit, else neutral.
+/// v18 (WP28): a plain counter's chip carries a small „+“ in the measure's tint that adds one step.
 private struct MeasureChipView: View {
     let chip: WidgetMeasureChip
 
     var body: some View {
         let tint: Color = chip.tint
-        // v12 F8: a chip names its measure – hidden while the device is locked like the titles.
-        Text(chip.text)
-            .font(.caption2.weight(.semibold))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .privacySensitive()
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .foregroundStyle(tint)
-            .background(tint.opacity(0.12), in: Capsule())
+        HStack(spacing: 4) {
+            // v12 F8: a chip names its measure – hidden while the device is locked like the titles.
+            Text(chip.text)
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .privacySensitive()
+            if let counter = chip.counter {
+                MeasurePlusButton(counter: counter, tint: tint)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .foregroundStyle(tint)
+        .background(tint.opacity(0.12), in: Capsule())
+    }
+}
+
+/// v18 (WP28): „+“ on a counter chip – one step more for the day (`AddToCounterFromWidgetIntent`).
+private struct MeasurePlusButton: View {
+    let counter: WidgetCounter
+    let tint: Color
+
+    var body: some View {
+        Button(intent: AddToCounterFromWidgetIntent(code: counter.code, day: counter.dayKey, step: counter.step)) {
+            Image(systemName: "plus.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(tint)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(counter.spoken)
+        .invalidatableContent()
     }
 }
 

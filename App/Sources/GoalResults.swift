@@ -998,10 +998,36 @@ struct ResultDetailContent: View {
 /// day; any other day too, "Zählt für Di, 17. Nov.").
 /// v11 P7.4: with exactly one result to choose it is chosen; a count or a value gets the focus, Return (Mac) and
 /// "Eintragen" above the iPhone's number pad save.
+/// v18 (WP29): the sheet around `GoalEntryForm` – „Erfassen“ pushes the form itself inside its own sheet.
 struct GoalEntrySheet: View {
+    let day: DayKey
     let resultID: String?
-    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+
+    init(day: DayKey, resultID: String? = nil) {
+        self.day = day
+        self.resultID = resultID
+    }
+
+    var body: some View {
+        NavigationStack {
+            GoalEntryForm(day: day, resultID: resultID, onDone: { dismiss() })
+        }
+        .thaliaSheetFrame(width: 480, height: 620)
+    }
+
+    /// A count or a value is typed (a tick isn't).
+    static func takesNumber(_ result: GoalResult?) -> Bool {
+        GoalEntryForm.takesNumber(result)
+    }
+}
+
+/// v18 (WP29): the „Jahresziel eintragen“ form – day, result, the entry, „Abbrechen“, „Eintragen“ (⌘S) and saving.
+/// `onDone` runs after saving or cancelling: the own sheet closes, pushed in „Erfassen“ the whole sheet closes.
+struct GoalEntryForm: View {
+    let resultID: String?
+    let onDone: () -> Void
+    @Environment(AppModel.self) private var app
     @State private var day: DayKey
     @State private var chosenID: String
     @State private var amountText = "1"
@@ -1009,8 +1035,9 @@ struct GoalEntrySheet: View {
     @State private var note = ""
     @FocusState private var numberFocused: Bool
 
-    init(day: DayKey, resultID: String? = nil) {
+    init(day: DayKey, resultID: String? = nil, onDone: @escaping () -> Void) {
         self.resultID = resultID
+        self.onDone = onDone
         _day = State(initialValue: day)
         _chosenID = State(initialValue: resultID ?? "")
     }
@@ -1019,16 +1046,15 @@ struct GoalEntrySheet: View {
         !valueText.isEmpty || !note.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
+    /// v18 (WP29): no stack of its own – `GoalEntrySheet` or „Erfassen“ holds it. The unsaved-input guard sits here, so
+    /// it holds in both.
     var body: some View {
-        NavigationStack {
-            WeekReader(week: app.today.week, today: app.today) { context in
-                form(context)
-            }
-            .navigationTitle(captureTitle("Jahresziel eintragen", day: day, today: app.today))
-            .inlineNavigationTitle()
+        WeekReader(week: app.today.week, today: app.today) { context in
+            form(context)
         }
+        .navigationTitle(captureTitle("Jahresziel eintragen", day: day, today: app.today))
+        .inlineNavigationTitle()
         .unsavedInput(isDirty, in: app)
-        .thaliaSheetFrame(width: 480, height: 620)
     }
 
     private func chosen(_ context: WeekContext) -> GoalResult? {
@@ -1080,7 +1106,7 @@ struct GoalEntrySheet: View {
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                SheetCancelButton(isDirty: isDirty) { dismiss() }
+                SheetCancelButton(isDirty: isDirty) { onDone() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Eintragen") { save(context) }
@@ -1091,7 +1117,7 @@ struct GoalEntrySheet: View {
         .onAppear { preselect(context) }
         // A moment after appearing (and after each choice): a focus set while the sheet still slides in can get lost.
         .task(id: chosenID) {
-            guard GoalEntrySheet.takesNumber(chosen(context)) else { return }
+            guard GoalEntryForm.takesNumber(chosen(context)) else { return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             numberFocused = true
@@ -1166,7 +1192,7 @@ struct GoalEntrySheet: View {
         }
         let change: RecordChange = app.store.addGoalEntry(to: result, day: day, value: value, note: note)
         RecordToast.show(app, ResultTexts.entryToast(result, value: value, day: day, today: app.today), symbol: "trophy", change: change)
-        dismiss()
+        onDone()
     }
 }
 

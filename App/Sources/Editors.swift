@@ -9,10 +9,29 @@ import ThaliaCore
 /// Record or edit power-hours (U9): the day, area, how many PH (quick chips or free), what for –
 /// with the last combinations and earlier descriptions of the area as one-tap suggestions (R32,
 /// R33). Result and next step are optional.
+/// v18 (WP29): the sheet around `WorkForm` – „Erfassen“ pushes the form itself inside its own sheet.
 struct WorkEditor: View {
     let draft: WorkDraft
-    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+
+    init(draft: WorkDraft) {
+        self.draft = draft
+    }
+
+    var body: some View {
+        NavigationStack {
+            WorkForm(draft: draft, onDone: { dismiss() })
+        }
+        .thaliaSheetFrame(width: 480, height: 640)
+    }
+}
+
+/// v18 (WP29): the power-hours form – fields, „Abbrechen“, „Sichern“ (⌘S) and saving. `onDone` runs after saving,
+/// deleting or cancelling: the own sheet closes, pushed in „Erfassen“ the whole sheet closes.
+struct WorkForm: View {
+    let draft: WorkDraft
+    let onDone: () -> Void
+    @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<TrackCategory> { $0.deletedAt == nil }) private var categories: [TrackCategory]
 
     @State private var day: DayKey
@@ -34,8 +53,9 @@ struct WorkEditor: View {
     /// Description, result and next step as the sheet opened (R14).
     private let initialTexts: [String]
 
-    init(draft: WorkDraft) {
+    init(draft: WorkDraft, onDone: @escaping () -> Void) {
         self.draft = draft
+        self.onDone = onDone
         let block: WorkBlock? = draft.block
         let blockDay: DayKey? = block.flatMap { DayKey($0.dayKey) }
         let task: String = block?.task ?? ""
@@ -144,63 +164,62 @@ struct WorkEditor: View {
     }
 
     /// v18: the order of what has to be chosen – day, the last combinations, area, description, amount, result.
+    /// v18 (WP29): no stack of its own – `WorkEditor` or „Erfassen“ holds it. The unsaved-input guard sits here, so it
+    /// holds in both.
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                Form {
+        ScrollViewReader { proxy in
+            Form {
+                Section {
+                    CaptureDayRow(day: $day, today: app.today)
+                }
+                recentSection
+                areaSection
+                taskSection
+                amountSection
+                moreSection
+                bookSection(proxy)
+                if let block = draft.block {
                     Section {
-                        CaptureDayRow(day: $day, today: app.today)
-                    }
-                    recentSection
-                    areaSection
-                    taskSection
-                    amountSection
-                    moreSection
-                    bookSection(proxy)
-                    if let block = draft.block {
-                        Section {
-                            Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
-                                app.trash([block])
-                                dismiss()
-                            }
+                        Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
+                            app.trash([block])
+                            onDone()
                         }
                     }
                 }
-                .formStyle(.grouped)
-                .scrollDismissesKeyboard(.interactively)
-                .sensoryFeedback(.warning, trigger: missingTaps)
             }
-            .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
-            .inlineNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetCancelButton(isDirty: isDirty) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
-                        .keyboardShortcut("s", modifiers: .command)
-                        .disabled(!canSave)
-                }
+            .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
+            .sensoryFeedback(.warning, trigger: missingTaps)
+        }
+        .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
+        .inlineNavigationTitle()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCancelButton(isDirty: isDirty) { onDone() }
             }
-            .onAppear {
-                // K1: an unknown area is cleared – the area is always chosen on purpose.
-                if !categoryKey.isEmpty, !sortedCategories.contains(where: { $0.key == categoryKey }) { categoryKey = "" }
-                loadSuggestions()
-                if draft.block == nil {
-                    loadCombos()
-                    if !categoryKey.isEmpty { taskFocused = true }
-                }
-            }
-            .onChange(of: categoryKey) { _, newKey in
-                loadSuggestions()
-                if !newKey.isEmpty, highlighted == .area { highlighted = nil }
-            }
-            .onChange(of: task) { _, _ in
-                if !trimmedTask.isEmpty, highlighted == .task { highlighted = nil }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Sichern", action: save)
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(!canSave)
             }
         }
+        .onAppear {
+            // K1: an unknown area is cleared – the area is always chosen on purpose.
+            if !categoryKey.isEmpty, !sortedCategories.contains(where: { $0.key == categoryKey }) { categoryKey = "" }
+            loadSuggestions()
+            if draft.block == nil {
+                loadCombos()
+                if !categoryKey.isEmpty { taskFocused = true }
+            }
+        }
+        .onChange(of: categoryKey) { _, newKey in
+            loadSuggestions()
+            if !newKey.isEmpty, highlighted == .area { highlighted = nil }
+        }
+        .onChange(of: task) { _, _ in
+            if !trimmedTask.isEmpty, highlighted == .task { highlighted = nil }
+        }
         .unsavedInput(isDirty, in: app)
-        .thaliaSheetFrame(width: 480, height: 640)
     }
 
     /// R33: the last three combinations as chips – a tap fills area, description and amount; booking stays the button
@@ -375,7 +394,7 @@ struct WorkEditor: View {
             app.addPowerHours(powerHours, categoryKey: categoryKey, task: task, day: day,
                               result: result, nextStep: nextStep)
         }
-        dismiss()
+        onDone()
     }
 }
 
@@ -427,33 +446,54 @@ struct ChipButton: View {
 // MARK: Measurements
 
 /// A measurement on a day: its entries, a new value, Apple Health, the last two weeks.
+/// v18 (WP29): the sheet around `MeasureSheetContent` – „Erfassen“ pushes the content itself inside its own sheet.
 struct MeasureSheet: View {
     let code: String
     let day: DayKey
     /// v18: opened to type a value straight away (a chip in "Erfassen") – the value field takes the focus on appear.
     var autofocus = false
-    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            WeekReader(week: day.week, today: app.today) { context in
-                if code.isEmpty {
-                    MeasurePicker(context: context, day: day)
-                } else if let measure = context.measure(code: code) {
-                    MeasureForm(measure: measure, day: day, context: context, autofocus: autofocus)
-                } else {
-                    ContentUnavailableView("Messwert nicht gefunden", systemImage: "ruler",
-                                           description: Text("In dieser Woche gibt es keinen Messwert „\(code)“."))
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetCloseButton { dismiss() }
-                }
-            }
+            MeasureSheetContent(code: code, day: day, autofocus: autofocus, onDone: { dismiss() })
         }
         .thaliaSheetFrame(width: 480, height: 720)
+    }
+}
+
+/// v18 (WP29): what `MeasureSheet` shows – „Messwert eintragen“ (empty code) or one measurement – with × (`onDone`).
+/// No stack of its own: the picker pushes into the stack around it.
+struct MeasureSheetContent: View {
+    let code: String
+    let day: DayKey
+    let autofocus: Bool
+    let onDone: () -> Void
+    @Environment(AppModel.self) private var app
+
+    init(code: String, day: DayKey, autofocus: Bool = false, onDone: @escaping () -> Void) {
+        self.code = code
+        self.day = day
+        self.autofocus = autofocus
+        self.onDone = onDone
+    }
+
+    var body: some View {
+        WeekReader(week: day.week, today: app.today) { context in
+            if code.isEmpty {
+                MeasurePicker(context: context, day: day)
+            } else if let measure = context.measure(code: code) {
+                MeasureForm(measure: measure, day: day, context: context, autofocus: autofocus)
+            } else {
+                ContentUnavailableView("Messwert nicht gefunden", systemImage: "ruler",
+                                       description: Text("In dieser Woche gibt es keinen Messwert „\(code)“."))
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCloseButton { onDone() }
+            }
+        }
     }
 }
 
@@ -1028,10 +1068,31 @@ struct MeasurePoint: Identifiable {
 
 // MARK: Notes
 
+/// v18 (WP29): the sheet around `NoteForm` – „Erfassen“ pushes the form itself inside its own sheet.
 struct NoteEditor: View {
     let note: DayNote?
-    @Environment(AppModel.self) private var app
+    let day: DayKey
     @Environment(\.dismiss) private var dismiss
+
+    init(note: DayNote?, day: DayKey) {
+        self.note = note
+        self.day = day
+    }
+
+    var body: some View {
+        NavigationStack {
+            NoteForm(note: note, day: day, onDone: { dismiss() })
+        }
+        .thaliaSheetFrame(width: 440, height: 440)
+    }
+}
+
+/// v18 (WP29): the note form – day, kind, text, „Abbrechen“, „Sichern“ (⌘S) and saving. `onDone` runs after saving,
+/// deleting or cancelling: the own sheet closes, pushed in „Erfassen“ the whole sheet closes.
+struct NoteForm: View {
+    let note: DayNote?
+    let onDone: () -> Void
+    @Environment(AppModel.self) private var app
     /// The day the note counts for; editing can move it (R41).
     @State private var day: DayKey
     @State private var kind: NoteKind
@@ -1041,8 +1102,9 @@ struct NoteEditor: View {
     private let initialText: String
     private let initialDay: DayKey
 
-    init(note: DayNote?, day: DayKey) {
+    init(note: DayNote?, day: DayKey, onDone: @escaping () -> Void) {
         self.note = note
+        self.onDone = onDone
         let noteDay: DayKey? = note.flatMap { DayKey($0.dayKey) }
         let start: DayKey = noteDay ?? day
         let kind: NoteKind = note?.kind ?? .observation
@@ -1073,57 +1135,64 @@ struct NoteEditor: View {
         kind == .idea ? "Idee – geparkt, kein neues Projekt" : "Was ist passiert?"
     }
 
+    /// v18 (WP29): no stack of its own – `NoteEditor` or „Erfassen“ holds it. The unsaved-input guard sits here, so it
+    /// holds in both.
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    CaptureDayRow(day: $day, today: app.today)
-                }
-                Section {
-                    // R78: the kinds as chips with their symbol.
-                    WrapLayout(spacing: 8) {
-                        ForEach(NoteKind.allCases, id: \.self) { option in
-                            ChipButton(title: option.label, isSelected: kind == option, symbol: option.symbol) {
-                                kind = option
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
-                } header: {
-                    Text("Art")
-                }
-                Section {
-                    TextField(placeholder, text: $text, axis: .vertical)
-                        .lineLimit(3...10)
-                        .focused($focused)
-                }
-                if let note {
-                    Section {
-                        Button("Notiz löschen", systemImage: "trash", role: .destructive) {
-                            app.trash([note])
-                            dismiss()
+        Form {
+            Section {
+                CaptureDayRow(day: $day, today: app.today)
+            }
+            Section {
+                // R78: the kinds as chips with their symbol.
+                WrapLayout(spacing: 8) {
+                    ForEach(NoteKind.allCases, id: \.self) { option in
+                        ChipButton(title: option.label, isSelected: kind == option, symbol: option.symbol) {
+                            kind = option
                         }
                     }
                 }
+                .padding(.vertical, 2)
+            } header: {
+                Text("Art")
             }
-            .formStyle(.grouped)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
-            .inlineNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetCancelButton(isDirty: isDirty) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
-                        .keyboardShortcut("s", modifiers: .command)
-                        .disabled(trimmedText.isEmpty)
+            Section {
+                TextField(placeholder, text: $text, axis: .vertical)
+                    .lineLimit(3...10)
+                    .focused($focused)
+            }
+            if let note {
+                Section {
+                    Button("Notiz löschen", systemImage: "trash", role: .destructive) {
+                        app.trash([note])
+                        onDone()
+                    }
                 }
             }
-            .onAppear { if note == nil { focused = true } }
+        }
+        .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle(captureTitle(baseTitle, day: day, today: app.today))
+        .inlineNavigationTitle()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCancelButton(isDirty: isDirty) { onDone() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Sichern", action: save)
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(trimmedText.isEmpty)
+            }
+        }
+        .onAppear { if note == nil { focused = true } }
+        // v18 (WP29): pushed in „Erfassen“ a focus set while the page still slides in can get lost – once more a moment
+        // later, unless the field has it already.
+        .task {
+            guard note == nil else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, !focused else { return }
+            focused = true
         }
         .unsavedInput(isDirty, in: app)
-        .thaliaSheetFrame(width: 440, height: 440)
     }
 
     private func save() {
@@ -1141,7 +1210,7 @@ struct NoteEditor: View {
                 _ = store.trash([added])
             }
         }
-        dismiss()
+        onDone()
     }
 }
 
@@ -2142,11 +2211,15 @@ struct WeekInfoEditor: View {
 /// rest as rows with a single subtitle line. One way out: × (iPhone) or „Schließen“ (Mac).
 /// v18: it knows what is due now – in the evening „Tag abschließen“ on top, in the morning „Gestern nachtragen“, then
 /// at most five chips for the day's open points and empty values (`CaptureNow`).
+/// v18 (WP29): Notiz, Power-Hours, Messwert, Lesen and Jahresziel open their form inside the sheet (`CaptureRoute`) –
+/// one push instead of closing and opening a sheet. Back returns here; saving closes the whole sheet.
 struct ThaliaCreateSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     /// v18: a chip opens the value or the point right here – a value with its field focused.
     @State private var pushed: CapturePush?
+    /// v18 (WP29): iPhone and iPad – a pushed form zooms out of its tile or row.
+    @Namespace private var captureZoom
 
     /// R31/R75: every shortcut of the capture commands – Mac and iPad only.
     static let shortcutNote = "⌘N Power-Hours · ⇧⌘N Erfassen · ⌥⌘N Notiz · ⇧⌘E Messwert eintragen · ⌘↩ Tag abschließen · ⇧⌘↩ Woche abschließen · ⇧⌘I Wochenplan importieren"
@@ -2157,10 +2230,13 @@ struct ThaliaCreateSheet: View {
         NavigationStack {
             // v13 (TASKS-v13 §1.3): the week knows whether power-hours come from Theo and spending from Finn.
             WeekReader(week: day.week, today: app.today, goalYear: false) { context in
-                CaptureSheetPage(day: day, context: context, pushed: $pushed)
+                CaptureSheetPage(day: day, context: context, pushed: $pushed, zoom: captureZoom)
                     .navigationDestination(item: $pushed) { target in
                         CapturePushedView(target: target, day: day, context: context)
                     }
+            }
+            .navigationDestination(for: CaptureRoute.self) { route in
+                CaptureRouteView(route: route, day: day, zoom: captureZoom)
             }
             .navigationTitle(captureTitle("Erfassen", day: day, today: app.today))
             .inlineNavigationTitle()
@@ -2189,6 +2265,74 @@ enum CapturePush: Hashable {
     }
 }
 
+/// v18 (WP29): an option of the capture sheet that pushes its form inside the sheet instead of opening a sheet of its
+/// own. The big flows (Tag abschließen, Import, Fokus, Punkt anlegen, Ausgaben) still open their own sheet.
+enum CaptureRoute: Hashable {
+    case note
+    case work
+    /// nil: „Messwert eintragen“ – the list to choose from; a code: that value with its field focused.
+    case measure(code: String?)
+    case reading
+    case goalEntry
+}
+
+/// v18 (WP29): the form a `CaptureRoute` pushes – without a stack of its own. Saving (and „Abbrechen“) closes the whole
+/// sheet; Back returns to „Erfassen“.
+private struct CaptureRouteView: View {
+    let route: CaptureRoute
+    let day: DayKey
+    let zoom: Namespace.ID
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        page
+            .captureZoomDestination(route, in: zoom)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch route {
+        case .note:
+            NoteForm(note: nil, day: day, onDone: close)
+        case .work:
+            WorkForm(draft: WorkDraft(day: day), onDone: close)
+        case .measure(let code):
+            MeasureSheetContent(code: code ?? "", day: day, autofocus: code != nil, onDone: close)
+        case .reading:
+            ReadingProgressForm(day: day, itemID: nil, onDone: close)
+        case .goalEntry:
+            GoalEntryForm(day: day, resultID: nil, onDone: close)
+        }
+    }
+
+    /// The whole capture sheet closes – the toast of the save shows on the page behind.
+    private func close() {
+        app.sheet = nil
+    }
+}
+
+private extension View {
+    /// v18 (WP29): iPhone and iPad – the tile or row a pushed form zooms out of. The Mac: unchanged.
+    @ViewBuilder
+    func captureZoomSource(_ route: CaptureRoute, in zoom: Namespace.ID) -> some View {
+        #if os(iOS)
+        self.matchedTransitionSource(id: route, in: zoom)
+        #else
+        self
+        #endif
+    }
+
+    /// v18 (WP29): iPhone and iPad – the pushed form zooms out of its tile or row. The Mac: the usual push.
+    @ViewBuilder
+    func captureZoomDestination(_ route: CaptureRoute, in zoom: Namespace.ID) -> some View {
+        #if os(iOS)
+        self.navigationTransition(.zoom(sourceID: route, in: zoom))
+        #else
+        self
+        #endif
+    }
+}
+
 /// v18: one chip – what it opens, its title, its symbol.
 private struct CaptureChip: Identifiable {
     let target: CapturePush
@@ -2204,6 +2348,8 @@ private struct CaptureSheetPage: View {
     let day: DayKey
     let context: WeekContext
     @Binding var pushed: CapturePush?
+    /// v18 (WP29): the namespace the pushed forms zoom out of (iPhone, iPad).
+    let zoom: Namespace.ID
     @Environment(AppModel.self) private var app
 
     private var yesterday: DayKey { app.today.adding(days: -1) }
@@ -2258,14 +2404,15 @@ private struct CaptureSheetPage: View {
         let chips: [CaptureChip] = CaptureNow.chipOrder(focus: focus, items: points.map { itemChip($0) },
                                                                   values: values.map { valueChip($0) })
         let all: [CreateOption] = options(focus: focus)
+        let pushes: [String: CaptureRoute] = routes
         return ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 suggestion(focus, closing: closing, yesterdayOpen: yesterdayOpen)
                 if !chips.isEmpty {
                     CaptureChipRow(title: chipsTitle, chips: chips) { pushed = $0 }
                 }
-                CaptureTileGrid(options: all.filter(\.isFeatured))
-                CaptureRowList(options: all.filter { !$0.isFeatured })
+                CaptureTileGrid(options: all.filter(\.isFeatured), routes: pushes, zoom: zoom)
+                CaptureRowList(options: all.filter { !$0.isFeatured }, routes: pushes, zoom: zoom)
                 if let footnote {
                     // v13 (S1): the shortcuts fold into one line.
                     InfoNote("Tastaturkürzel fürs Erfassen", detail: footnote, symbol: "keyboard")
@@ -2367,6 +2514,22 @@ private struct CaptureSheetPage: View {
     private func options(focus: CaptureFocus) -> [CreateOption] {
         let hidden: Set<String> = hiddenOptions(focus: focus)
         return options(day: day).filter { !hidden.contains($0.id) }
+    }
+
+    /// v18 (WP29): the options that push their form inside the sheet, by option id. The others keep their action (a
+    /// sheet of their own). While Theo delivers the power-hours there is no power-hours form to push (the tile is
+    /// hidden, see `hiddenOptions`).
+    private var routes: [String: CaptureRoute] {
+        var routes: [String: CaptureRoute] = [
+            "measure": CaptureRoute.measure(code: nil),
+            "note": CaptureRoute.note,
+            "reading": CaptureRoute.reading,
+            "goal-entry": CaptureRoute.goalEntry,
+        ]
+        if !context.workFromApps {
+            routes["ph"] = CaptureRoute.work
+        }
+        return routes
     }
 
     /// The four tiles (Power-Hours, Ausgabe, Messwert eintragen, Notiz), then the list – v11 P5.10: what is entered
@@ -2519,6 +2682,9 @@ private struct CapturePushedView: View {
 /// reserved).
 private struct CaptureTileGrid: View {
     let options: [CreateOption]
+    /// v18 (WP29): the options that push their form, by id.
+    let routes: [String: CaptureRoute]
+    let zoom: Namespace.ID
 
     private var columns: [GridItem] {
         [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)]
@@ -2527,63 +2693,85 @@ private struct CaptureTileGrid: View {
     var body: some View {
         LazyVGrid(columns: columns, spacing: Space.m) {
             ForEach(options) { option in
-                CaptureTile(option: option)
+                CaptureTile(option: option, route: routes[option.id], zoom: zoom)
             }
         }
     }
 }
 
 /// v13 (S2): a capture tile – the accent symbol on the accent's soft square, the title as a card title, one meta
-/// line below.
+/// line below. v18 (WP29): with a route it pushes its form inside the sheet (the same look, the same press).
 private struct CaptureTile: View {
     let option: CreateOption
+    let route: CaptureRoute?
+    let zoom: Namespace.ID
     @ScaledMetric(relativeTo: .title3) private var symbolBox: CGFloat = 40
 
-    init(option: CreateOption) {
+    init(option: CreateOption, route: CaptureRoute?, zoom: Namespace.ID) {
         self.option = option
+        self.route = route
+        self.zoom = zoom
     }
 
+    @ViewBuilder
     var body: some View {
-        Button(action: option.action) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                Image(systemName: option.symbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Brand.accent)
-                    .frame(width: symbolBox, height: symbolBox)
-                    .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(option.title)
-                        .font(.cardTitle)
-                        .foregroundStyle(.primary)
-                        .thaliaLineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(option.subtitle)
-                        .font(.rowMeta)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2, reservesSpace: true)
-                }
+        if let route {
+            NavigationLink(value: route) {
+                tile
+                    .captureZoomSource(route, in: zoom)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .thaliaCard(padding: Space.m)
-            .contentShape(.rect)
+            // v17: the tile gives a little under the finger.
+            .buttonStyle(.thaliaPress(scale: 0.97))
+            .accessibilityHint(option.subtitle)
+        } else {
+            Button(action: option.action) {
+                tile
+            }
+            // v17: the tile gives a little under the finger.
+            .buttonStyle(.thaliaPress(scale: 0.97))
+            .accessibilityHint(option.subtitle)
         }
-        // v17: the tile gives a little under the finger.
-        .buttonStyle(.thaliaPress(scale: 0.97))
-        .accessibilityHint(option.subtitle)
+    }
+
+    private var tile: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Image(systemName: option.symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Brand.accent)
+                .frame(width: symbolBox, height: symbolBox)
+                .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.control, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(option.title)
+                    .font(.cardTitle)
+                    .foregroundStyle(.primary)
+                    .thaliaLineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(option.subtitle)
+                    .font(.rowMeta)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2, reservesSpace: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .thaliaCard(padding: Space.m)
+        .contentShape(.rect)
     }
 }
 
 /// v13 (S2): the other options as rows in one card – title and a single subtitle line, a chevron.
 private struct CaptureRowList: View {
     let options: [CreateOption]
+    /// v18 (WP29): the options that push their form, by id.
+    let routes: [String: CaptureRoute]
+    let zoom: Namespace.ID
 
     var body: some View {
         if !options.isEmpty {
             VStack(spacing: 0) {
                 ForEach(options) { option in
-                    CaptureRow(option: option)
+                    CaptureRow(option: option, route: routes[option.id], zoom: zoom)
                     if option.id != options.last?.id {
                         Divider()
                             .padding(.leading, 56)
@@ -2597,46 +2785,66 @@ private struct CaptureRowList: View {
     }
 }
 
+/// v18 (WP29): with a route the row pushes its form inside the sheet (the same look, the same press).
 private struct CaptureRow: View {
     let option: CreateOption
+    let route: CaptureRoute?
+    let zoom: Namespace.ID
     @ScaledMetric(relativeTo: .body) private var symbolBox: CGFloat = 32
 
-    init(option: CreateOption) {
+    init(option: CreateOption, route: CaptureRoute?, zoom: Namespace.ID) {
         self.option = option
+        self.route = route
+        self.zoom = zoom
     }
 
+    @ViewBuilder
     var body: some View {
-        Button(action: option.action) {
-            HStack(spacing: Space.m) {
-                Image(systemName: option.symbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Brand.accent)
-                    .frame(width: symbolBox, height: symbolBox)
-                    .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.cell + 2, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(option.title)
-                        .font(.rowTitle)
-                        .foregroundStyle(.primary)
-                        .thaliaLineLimit(1)
-                    Text(option.subtitle)
-                        .font(.rowMeta)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: Space.s)
-                Image(systemName: "chevron.right")
-                    .font(Font.thaliaCaption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+        if let route {
+            NavigationLink(value: route) {
+                row
+                    .captureZoomSource(route, in: zoom)
             }
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.m)
-            .contentShape(.rect)
+            // v17: the row lights up under the finger, like a list row.
+            .buttonStyle(.thaliaRowPress)
+            .accessibilityHint(option.subtitle)
+        } else {
+            Button(action: option.action) {
+                row
+            }
+            // v17: the row lights up under the finger, like a list row.
+            .buttonStyle(.thaliaRowPress)
+            .accessibilityHint(option.subtitle)
         }
-        // v17: the row lights up under the finger, like a list row.
-        .buttonStyle(.thaliaRowPress)
-        .accessibilityHint(option.subtitle)
+    }
+
+    private var row: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: option.symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Brand.accent)
+                .frame(width: symbolBox, height: symbolBox)
+                .background(Brand.accent.soft(), in: .rect(cornerRadius: Radius.cell + 2, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(option.title)
+                    .font(.rowTitle)
+                    .foregroundStyle(.primary)
+                    .thaliaLineLimit(1)
+                Text(option.subtitle)
+                    .font(.rowMeta)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: Space.s)
+            Image(systemName: "chevron.right")
+                .font(Font.thaliaCaption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.m)
+        .contentShape(.rect)
     }
 }
 
