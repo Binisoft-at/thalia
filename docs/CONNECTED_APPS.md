@@ -563,9 +563,9 @@ Reihenfolge einhalten – Schritte 1–3 zuerst.
    der Leseliste, „Vermögen“ als „Zielwert“ mit Quelle „Verbundene App“ → Finn → Vermögen, also
    `app:finn:net_worth`, ebenso die Sparquote; ab 1.10.0 ein Kontostand mit Finn → Kontostand → Konto, also
    `app:finn:account_balance=<Konto>` – hier gibt es kein „alle“; „Website online“ abhaken); Bücher unter Ziele →
-   Jahreskarte → ••• → „Leseliste“ → + („Buch hinzufügen“) – ab dem ersten Buch auch über die Karte „Gerade dabei“;
-   Stand über „Erfassen“ → „Lesen“ oder Ziele → Jahreskarte → ••• → „Lesen…“ (auch rückwirkend). Bei Bedarf Ziele →
-   Jahreskarte → ••• → „Neuen Abschnitt beginnen…“.
+   ⋯ oben (Mac: Jahreskarte → •••) → „Leseliste“ → + („Buch hinzufügen“) – ab dem ersten Buch auch über die Karte „Gerade dabei“;
+   Stand über „Erfassen“ → „Lesen“ oder Ziele → ⋯ oben → „Lesen…“ (auch rückwirkend). Bei Bedarf Ziele →
+   ⋯ oben → „Neuen Abschnitt beginnen…“.
    Gut zu wissen: Stand und Ziel eines Ergebnisses stehen im Block „Jahresziel-Ergebnisse“ des Planungs-Prompts und
    der Wochenberichte (die du in ChatGPT einfügst) und in der Sicherung („Sicherung erstellen…“) – bei „Vermögen“ oder
    einem Kontostand aus Finn also der Betrag. Werte aus Apple Health stehen dort nie. Wer das nicht will, gibt dem

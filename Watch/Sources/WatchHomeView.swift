@@ -105,7 +105,7 @@ struct WatchHomeView: View {
         }
     }
 
-    /// R48: back to page 1 with "+1 PH · stammloop – Widerrufen" for four seconds and a success tap (v11 P8.7).
+    /// R48: back to page 1 with "+1 PH · Website – Widerrufen" for four seconds and a success tap (v11 P8.7).
     private func powerHoursSaved(_ block: WorkBlock, powerHours: Double, area: String) {
         path = NavigationPath()
         page = WatchHomeView.firstPage

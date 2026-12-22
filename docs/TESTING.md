@@ -528,7 +528,7 @@ Ziel: alte Wochen aus Scans so übernehmen, wie die Unterlagen sie überliefern 
 - [ ] Einstellungen → Version zeigt 1.8.0.
 - [ ] Die Tour bietet „Neu in Thalia“ mit genau einer Karte an: „Archiv-Wochen“.
 - [ ] Wochen mit Punkten zeigen in Woche, Ziele und Rückblick dieselben Wertungen wie vor dem Update. Ausnahme (Entscheidung 5): eine Woche mit Plan **und** eingetragener „Nur Wertung“ zeigt im Rückblick, Ø 4 Wo., in den Zielen und im PDF jetzt die Wertung laut Unterlagen; die Woche nennt beide.
-- [ ] Hilfe → „Vergangene Wochen“ hat den Schritt „Archiv-Wochen“; „Nur Wertung“ nennt die Wertung laut Unterlagen. „Wie wird gerechnet?“ endet jetzt mit „Neu seit 1.7“.
+- [ ] Einstellungen → Hilfe → Erklärungen → „Vergangene Wochen“ hat den Schritt „Archiv-Wochen“; „Nur Wertung“ nennt die Wertung laut Unterlagen. „Wie wird gerechnet?“ endet jetzt mit „Neu seit 1.7“.
 
 **Prompt neu schicken (Entscheidung 8)**
 - [ ] Vergangene Woche nachtragen → „Mit ChatGPT“ → „Prompt kopieren“ → in Notizen einfügen: Regeln 1–10 („Nichts erfinden“, „echte 0“), die Kopfzeile mit `count` vor `mo`, ein Beispiel mit zwei Wochen, Jahresziele (id · Name), Kategorien (id · Name · Ziel n), Messwerte, die Vorlage für Einzelhaken; kein KI-Modellname.
@@ -661,7 +661,7 @@ Werte aus anderen Binisoft-Apps – ohne CloudKit-Schemaänderung.
 - [ ] Abschnitt löschen (Einstellungen → Jahresziele) → seine Wochen zählen wieder zum Abschnitt davor, gespeicherte Wertungen bleiben; „Zuletzt gelöscht“ holt ihn zurück.
 
 **Verbundene Apps (Entscheidung 1.5) – erst nach den Builds der anderen Apps**
-- [ ] Vorher: Einstellungen → Tracking → „Verbundene Apps“ (Mac: ⌘, → „Verbundene Apps“) zeigt „Noch keine verbundene App gesehen“, darüber den Hinweis „Werte aus anderen Apps erscheinen, sobald Thalia auf diesem Gerät geöffnet war.“, der Schalter „Thalia-Katalog bereitstellen“ ist an. Unter „Auf diesem Gerät“ steht nach ein paar Sekunden „Zuletzt nachgesehen: …“ und „Jetzt nachsehen“. Eine echte Quelle „Demo“ gibt es nie.
+- [ ] Vorher: Einstellungen → Erfassen → „Verbundene Apps“ (Mac: ⌘, → „Verbundene Apps“) zeigt „Noch keine verbundene App gesehen“, darüber den Hinweis „Werte aus anderen Apps erscheinen, sobald Thalia auf diesem Gerät geöffnet war.“, der Schalter „Thalia-Katalog bereitstellen“ ist an. Unter „Auf diesem Gerät“ steht nach ein paar Sekunden „Zuletzt nachgesehen: …“ und „Jetzt nachsehen“. Eine echte Quelle „Demo“ gibt es nie.
 - [ ] Mac: bleibt es bei „Noch nichts gelesen …“, fehlt der signierten App die App Group (CONNECTED_APPS.md, Aufgabe 3).
 - [ ] Nach CONNECTED_APPS.md Aufgaben 3–6: je App ein Abschnitt mit „Zuletzt gesehen: …“, „Format v1“ und „n Meldungen an m Tagen · letzte 30 Tage“; „Was kommt an · letzte 7 Tage“ zeigt jede Meldung mit Tag, App und Wirkung („Aufgabe · Arbeit/Kunden → 3.2“, „1,5 PH · ohne Zuordnung“, „Workout · Push“), nur zum Ansehen.
 - [ ] „Ohne Zuordnung · Theo“: je Gruppe „Kategorie wählen“ → Hinweis „Arbeit/Kunden → 3.2“ mit „Widerrufen“; die Gruppe steht danach im Abschnitt der App mit „Zuordnung in Thalia“ (Auswahl änderbar, nach links wischen bzw. Rechtsklick → „Zuordnung entfernen“). Eine in Theo gewählte Zuordnung steht dort als „Zuordnung aus Theo“ und ist hier nicht änderbar.

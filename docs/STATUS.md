@@ -461,7 +461,7 @@ Letzte Aktualisierung: 2026-12-17 · Arbeitsliste: [TASKS-v17.md](TASKS-v17.md) 
   PDF-Zeitraum „Aktueller Abschnitt“; Woche: „✓ über 8“ am Kategorie-Kopf und „Neu berechnen“ für eingefrorene
   Wochen.
 - **P3b App – fertig** (verbundene Apps, Heute, Editoren, Tour): neu `App/Sources/ConnectedApps.swift` –
-  Einstellungen → Tracking → „Verbundene Apps“ (je App „Zuletzt gesehen“, Format, Meldungen der letzten 30 Tage;
+  Einstellungen → Erfassen → „Verbundene Apps“ (je App „Zuletzt gesehen“, Format, Meldungen der letzten 30 Tage;
   „Ohne Zuordnung · …“ mit Kategorie-Auswahl → Zuordnung in Thalia; Zuordnungen mit Herkunft „aus Theo“ / „in
   Thalia“ und „Zuordnung prüfen“; „Was kommt an · letzte 7 Tage“; „Thalia-Katalog bereitstellen“; „Auf diesem Gerät“
   mit „Jetzt nachsehen“). `ExchangeMonitor` läuft für den echten Speicher (iPhone, iPad, Mac; nie `-Demo`, Übung,

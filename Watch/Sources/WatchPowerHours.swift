@@ -107,7 +107,7 @@ struct WatchPowerHourPicker: View {
     }
 }
 
-/// An area in the picker: "3.2 stammloop" and, with a weekly target, "6/8 PH · Woche" (green once met, v11 P8.10).
+/// An area in the picker: "3.2 Website" and, with a weekly target, "6/8 PH · Woche" (green once met, v11 P8.10).
 private struct WatchAreaLabel: View {
     let category: TrackCategory
     let week: WeeklyTarget?

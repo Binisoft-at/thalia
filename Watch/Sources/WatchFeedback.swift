@@ -1,7 +1,7 @@
 import SwiftUI
 import Observation
 
-/// v18: one short message at the bottom of the watch – "✓ Atemübung", "+1 PH · stammloop" – with "Widerrufen"
+/// v18: one short message at the bottom of the watch – "✓ Atemübung", "+1 PH · Website" – with "Widerrufen"
 /// while an undo is offered. It goes after four seconds; a newer message replaces it (and its undo).
 /// WatchHomeView owns it and hands it down with `.environment(feedback)`.
 @Observable
@@ -71,7 +71,7 @@ struct WatchFeedbackBanner: View {
     }
 }
 
-/// "✓ Atemübung" or "+1 PH · stammloop" with "Widerrufen" below (a button while `onUndo` is set). v18: black on
+/// "✓ Atemübung" or "+1 PH · Website" with "Widerrufen" below (a button while `onUndo` is set). v18: black on
 /// the full green (≈ 7.6:1 instead of white on 85 % green, 2.78:1), at least 44 pt high.
 struct WatchBanner: View {
     let text: String
