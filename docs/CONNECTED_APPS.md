@@ -6,7 +6,9 @@ Workouts, Nina Kalorien und Makros, Finn Ausgaben, Vermögen und Sparquote – a
 achtsame Minuten), Ninas Tages-Prüfungen, Georges Minuten und Finns „heute eingetragen“; ab Thalia 1.13.0 zeigt Thalia
 jeden Tag „Aus den Apps“ und Finns Ausgaben je Tag wieder mit Beträgen; ab Thalia 1.17.0 liefert Serena den Schlaf
 (Schlafdauer, Einschlaf- und Aufwachzeit, Schlafqualität, Schlaf-Gewohnheiten – Auftrag [3.7](#37-serena)) und Finn
-„Budget übrig“ sowie alle Ausgaben auch ohne Person oder Kategorie. Diese
+„Budget übrig“ sowie alle Ausgaben auch ohne Person oder Kategorie; ab Thalia 1.18.0 kommt von Serena mehr aus der
+Nacht (Einschlafdauer, Wachzeit in der Nacht, Energie am Morgen, Schlafschuld, Streuung der Einschlafzeit) und
+erledigte Programmtage. Diese
 Seite erklärt, wie das funktioniert, was du dafür tun musst, und enthält je App einen Auftrag zum Einfügen in deren
 Session. Plan: [TASKS-v10.md](TASKS-v10.md) §1.5–1.6; Finn ab 1.10.0: [TASKS-v11.md](TASKS-v11.md) §1.5.
 
@@ -502,7 +504,7 @@ Was wo in Thalia ankommt:
 | Finn | Vermögen (`net_worth`, an jedem Tag mit Änderung) | Ergebnis eines Jahresziels (Art „Zielwert“) mit Quelle `app:finn:net_worth` – der letzte Wert zählt |
 | Finn | Sparquote (`savings_rate`, je Monat) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:savings_rate` (letzter Wert) |
 | Finn | Kontostände (`account_balance`, je Konto oder Kontogruppe, ab Thalia 1.10.0) | Ergebnis (Art „Zielwert“) mit Quelle `app:finn:account_balance=<Konto>` („Finn · Kontostand · Girokonto“, letzter Wert) – immer ein bestimmtes Konto, kein „alle“ |
-| Serena | eine Nacht, gezählt für den Tag des Aufwachens (ab Thalia 1.17.0): `sleep_h` (Schlafdauer, h), `bedtime` und `wake_time` (Uhrzeit, Minuten nach Mitternacht), `sleep_quality` (1–5), Schlaf-Gewohnheiten (`habit.done`, z. B. `sleep_goal`) | Messwert `app:serena:sleep_h` („Schlaf“ in h), `app:serena:bedtime` (Einheit „Uhrzeit“); ein Punkt mit `app:serena:habit=sleep_goal` bekommt ✓ „⇄ Serena · Schlafziel erreicht“; „Aus den Apps“ zeigt die Nacht |
+| Serena | eine Nacht, gezählt für den Tag des Aufwachens (ab Thalia 1.17.0): `sleep_h` (Schlafdauer, h), `bedtime` und `wake_time` (Uhrzeit, Minuten nach Mitternacht), `sleep_quality` (1–5); ab Thalia 1.18.0 `sleep_latency_min` (Einschlafdauer, min), `awake_min` (Wach in der Nacht, min), `morning_energy` (1–5), `sleep_debt_h` (Schlafschuld, h), `bedtime_spread_min` (Streuung der Einschlafzeit, min) und erledigte Programmtage (`habit.done`, `ref` `program-<uuid>`, ohne `at`) – alle aus Serenas eigenem Tagebuch, nie aus Apple Health; Schlaf-Gewohnheiten (`habit.done`, z. B. `sleep_goal`) | Messwert `app:serena:sleep_h` („Schlaf“ in h), `app:serena:bedtime` (Einheit „Uhrzeit“); ein Punkt mit `app:serena:habit=sleep_goal` bekommt ✓ „⇄ Serena · Schlafziel erreicht“; „Aus den Apps“ zeigt die Nacht |
 
 **Workouts mit Teilen (George ab 1.3.0):** Ein Workout mit Kraft- und Cardio-Teil (Gym, dann Cardio, ein Termin)
 liefert je durchgeführtem Teil eine Tatsache – den Kraftteil als `workout.done` (`wo-<UUID>`, wie bisher), den

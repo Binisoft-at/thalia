@@ -62,6 +62,17 @@ Buddy-Sätze; alles andere bleibt). Am Mac: Einstellungen (⌘,) → Allgemein.
   verbietet, Lücken oder unvollständige Wochen als Versagen zu benennen.
 - Buddy-Sätze in Du-Form, kurz, ohne Lob um des Lobes willen; Erfolgssätze nur nach einem gespeicherten Ergebnis.
 
+## Serena: mehr aus der Nacht
+
+Auf Wunsch der Serena-Sitzung (Format v1 bleibt): fünf neue Kennzahlen in `ExchangeMetric.table`, alle `last`, für
+den Aufwachtag – `sleep_latency_min` „Einschlafdauer“ (min), `awake_min` „Wach in der Nacht“ (min), `morning_energy`
+„Energie am Morgen“ (1–5), `sleep_debt_h` „Schlafschuld“ (h), `bedtime_spread_min` „Streuung der Einschlafzeit“ (min).
+Messwerte `app:serena:<metric>`; erledigte Programmtage als `habit.done` mit `ref` `program-<uuid>` – ein Link
+`app:serena:habit=program` zählt jeden Programmtag (die ref-Familie gilt für alle Arten), `app:serena:habit` zählt
+sie mit. „Aus den Apps“ zeigt die Nacht ganz („Einschlafdauer 20 min · … · Schlafschuld 0,9 h“), der
+Planungs-Prompt nennt die Codes. Serenas Testdateien: `Fixtures/exchange/Serena-extras`
+(`SleepExtrasExchangeTests.swift`).
+
 ## Tour 18
 
 Ein neuer Schritt: **Thalia begleitet** (nach „Papier-Hintergrund“). Wer die Tour 17 kennt, bekommt nur ihn als

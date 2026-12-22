@@ -20,6 +20,9 @@ Test files for every app that writes or reads the exchange – laid out like the
 - `Serena` (v18, Thalia 1.17.0) – sleep: one night (21 → 22 Nov.) in the file of the wake-up day: `sleep_h`, `bedtime`
   and `wake_time` (clock times as minutes after midnight, unit `Uhrzeit`), `sleep_quality` (1–5) and three sleep
   habits (`habit.done`, the evening's wind-down included); `source.json` lists the habits (`SleepExchangeTests.swift`).
+- `Serena-extras` (v19, Thalia 1.18.0, Serena's own test files) – the night to 28 Nov.: the four figures above plus
+  `sleep_latency_min`, `awake_min`, `morning_energy`, `sleep_debt_h`, `bedtime_spread_min` and a finished program day
+  (`habit.done`, `ref` `program-<uuid>`, no `at`); `source.json` lists the program (`SleepExtrasExchangeTests.swift`).
 - `Demo` – the connected app of Thalia's `-Demo` and the tour's practice page (`Demo.exchangeInbox`,
   here for Sunday 22 Nov. 2026): a workout (`Push`), two `ph` (one with a category chosen in the app,
   one without), `kcal` and `protein_g`. The demo builds the same files for its own day; a test keeps
