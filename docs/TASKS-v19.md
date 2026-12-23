@@ -84,7 +84,8 @@ App Store Connect hat die iOS-Builds 67 und 68 nach dem Hochladen verworfen (die
 „ITMS-90626: Invalid Siri Support – App Intent description '… auf dem iPhone wie das mittlere Widget.' cannot contain
 'iphone'“. Die Beschreibung von „Wie läuft heute?“ sagt jetzt „als Karte wie das mittlere Widget“. Der neue Test
 `IntentWordingTests` liest alle Intent-Titel, -Beschreibungen, Siri-Sätze und Anzeigetexte und schlägt an, sobald
-einer iPhone, iPad, Apple, Siri, macOS oder watchOS nennt. Build 69 bringt dazu das weiße Symbol im Import-Knopf.
+einer iPhone, iPad, Apple, Siri, macOS oder watchOS nennt. Build 69 bringt dazu das weiße Symbol im Import-Knopf. 1.18.0 (69) ist seit 23. Dez. für iPhone, Watch und Mac in
+TestFlight (CI-Lauf 97, TestFlight-Lauf 27; App Store Connect: beide VALID).
 
 ## CI-Bildschirme
 
