@@ -96,6 +96,7 @@ Besuch endet: eine andere Kategorie (wischen, Chip, „Weiter“, Mac-Seitenleis
 Hintergrund – eine halbe Sekunde später, wenn die Seite schon weg ist. Wegscrollen und zurück ist derselbe Besuch.
 Ein anderer Tag faltet wie bisher sofort. Umsetzung: `TodayContent.visit` (Umgebung `todayVisit`),
 `ItemMarkRow.foldAfterAnswer` und `foldOnReturn`; der Tour-Text „Erfasstes faltet sich“ sagt es.
+Auf TestFlight als 1.18.0 (70), iPhone und Mac von Apple angenommen (CI-Lauf 98, TF-Lauf 30).
 
 ## CI-Bildschirme
 
