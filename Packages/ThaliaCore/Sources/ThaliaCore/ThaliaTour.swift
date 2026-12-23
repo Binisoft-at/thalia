@@ -104,7 +104,7 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "folded-rows", since: 17, symbol: "rectangle.compress.vertical", title: "Erfasstes faltet sich",
-                body: "Erfasste Punkte falten sich zu einer Zeile – ein Tipp auf die Bewertung öffnet die vier Knöpfe wieder. „Bewertete aufklappen“ im ⋯ einer Kategorie lässt alle offen."
+                body: "Erfasste Punkte falten sich zu einer Zeile, beim nächsten Besuch der Seite – beim Abhaken bleibt alles an seinem Platz. Ein Tipp auf die Bewertung öffnet die vier Knöpfe wieder. „Bewertete aufklappen“ im ⋯ einer Kategorie lässt alle offen."
             ),
             TourStep(
                 id: "quick-note", since: 17, symbol: "note.text", title: "Notiz mit langem Druck",

@@ -120,6 +120,10 @@ struct TodayContent: View {
     #endif
     /// v16 (TASKS-v16 §2): "Alle Kategorien" – the button sits in the iPhone's title bar, the sheet on the pager.
     @State private var showsCategoryPicker = false
+    /// v19 (owner, 23 Dec.): counts the ends of a page visit – another page, another tab, Thalia in the background.
+    /// Rows answered during a visit stay open until it ends (`ItemMarkRow.foldAfterAnswer`).
+    @State private var visit = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     private var day: DayKey { app.selectedDay }
 
@@ -179,6 +183,13 @@ struct TodayContent: View {
                 TodayPager(context: context, day: day, pages: pages, page: page(pages), showsPicker: $showsCategoryPicker)
             }
         }
+        // v19: rows answered on a page fold once the page is left, never under the finger.
+        .environment(\.todayVisit, visit)
+        .onChange(of: app.todayPage) { _, _ in visit += 1 }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { visit += 1 }
+        }
+        .onDisappear { visit += 1 }
         // v18: the paper canvas behind every Today layout, when "Papier" is on (off: nothing changes).
         .thaliaCanvas()
         .navigationTitle(title)
@@ -396,6 +407,19 @@ extension EnvironmentValues {
     var todayPageBottomInset: CGFloat {
         get { self[TodayPageBottomInsetKey.self] }
         set { self[TodayPageBottomInsetKey.self] = newValue }
+    }
+}
+
+/// v19: the Today page visit an item row belongs to (`TodayContent.visit`); 0 outside Today ("Tage nachtragen" folds
+/// its rows when the sheet opens again).
+private struct TodayVisitKey: EnvironmentKey {
+    static let defaultValue: Int = 0
+}
+
+extension EnvironmentValues {
+    var todayVisit: Int {
+        get { self[TodayVisitKey.self] }
+        set { self[TodayVisitKey.self] = newValue }
     }
 }
 
@@ -1981,10 +2005,14 @@ struct ItemMarkRow: View {
     /// v18: answered rows fold into one line – the device setting (the head's ⋯ "Bewertete aufklappen").
     @AppStorage(TodaySettings.foldAnsweredKey) private var foldAnswered = true
     /// v18: the row shows its answer as one line (title and pill). It starts folded when the item already has a mark;
-    /// a new mark folds it 350 ms later (`foldAfterAnswer`), so the thumb's glide is still seen; the pill opens it.
+    /// the pill opens it. v19 (owner, 23 Dec.): a mark set now leaves the row open – folding at once shrank the list
+    /// under the finger, the next item jumped up. It folds when the visit ends (`foldAfterAnswer`).
     @State private var folded: Bool
     /// v18: the day the fold last looked at – another day's marks fold at once, without the wait.
     @State private var foldDay: DayKey
+    /// v19: the page visit the fold last looked at (`TodayContent.visit`).
+    @Environment(\.todayVisit) private var visit
+    @State private var foldVisit: Int?
     #if os(macOS)
     /// v11 P4.1 (Mac): the width the row was given. A row that needs 640 pt (ViewThatFits with a minimum) made
     /// the Mac list – and with it the page and the split view – at least that wide, past a 1024 pt window
@@ -2036,8 +2064,9 @@ struct ItemMarkRow: View {
         .padding(.vertical, 2)
         .contextMenu { menu(mark: mark, options: options, reading: reading) }
         .weekItemDeleteDialog(item, isPresented: $confirmsDelete, app: app)
-        // v18: a new mark folds the row a moment later; another change in that moment starts the wait again.
-        .task(id: FoldTrigger(day: day, mark: mark)) { await foldAfterAnswer(mark) }
+        // v19: an answered row folds when the page visit ends or the day changes – not when the mark is set.
+        .onAppear { foldOnReturn(mark) }
+        .task(id: FoldTrigger(day: day, mark: mark, visit: visit)) { await foldAfterAnswer(mark) }
     }
 
     /// v18: the row for VoiceOver – the title, the mark and its details, every allowed mark as an action.
@@ -2093,11 +2122,24 @@ struct ItemMarkRow: View {
         withMotion(Motion.reveal) { folded = false }
     }
 
-    /// v18: 350 ms after a new mark the row folds (the thumb has arrived by then); a cleared mark leaves it open, so
-    /// the next mark folds it again. Runs again on appear: an answered row that was opened folds once it comes back.
+    /// v19: a row that comes back into sight after its visit ended (scrolled away, then the page was left) folds before
+    /// it shows, not half a second later in view.
+    private func foldOnReturn(_ mark: Mark?) {
+        guard let seen = foldVisit, seen != visit else { return }
+        foldVisit = visit
+        if mark != nil, !folded { folded = true }
+    }
+
+    /// v19: a new mark leaves the row open with its choices, so the next item stays where it was and can be marked at
+    /// once (owner, 23 Dec.). The row folds when the visit ends – another page, another tab, Thalia in the background –
+    /// half a second later, once the page has slid away; another day's answered rows fold at once. A cleared mark
+    /// opens the row. Scrolling the row out of sight and back is the same visit: nothing changes.
     private func foldAfterAnswer(_ mark: Mark?) async {
         let otherDay: Bool = foldDay != day
         if otherDay { foldDay = day }
+        // The first run (the row appearing) only notes the visit.
+        let visitEnded: Bool = foldVisit != nil && foldVisit != visit
+        if foldVisit != visit { foldVisit = visit }
         guard mark != nil else {
             if folded { folded = false }
             return
@@ -2108,9 +2150,12 @@ struct ItemMarkRow: View {
             folded = true
             return
         }
-        try? await Task.sleep(for: .milliseconds(350))
+        guard visitEnded else { return }
+        try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
-        withMotion(Motion.reveal) { folded = true }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { folded = true }
     }
 
     /// v18: what VoiceOver says after the mark – the null rule, how the item counts, the week's quota or progress, a
@@ -2394,10 +2439,12 @@ private struct OpenItemsRotor: ViewModifier {
     }
 }
 
-/// v18: what an item row's fold waits on (`ItemMarkRow.foldAfterAnswer`) – its mark, and the day it shows.
+/// v18: what an item row's fold waits on (`ItemMarkRow.foldAfterAnswer`) – its mark, the day it shows and (v19) the
+/// page visit.
 private struct FoldTrigger: Equatable {
     let day: DayKey
     let mark: Mark?
+    let visit: Int
 }
 
 /// v18: a chosen mark as one short capsule – the folded row's answer: the mark's deep colour (`thumbFill`, as the

@@ -87,6 +87,16 @@ App Store Connect hat die iOS-Builds 67 und 68 nach dem Hochladen verworfen (die
 einer iPhone, iPad, Apple, Siri, macOS oder watchOS nennt. Build 69 bringt dazu das weiße Symbol im Import-Knopf. 1.18.0 (69) ist seit 23. Dez. für iPhone, Watch und Mac in
 TestFlight (CI-Lauf 97, TestFlight-Lauf 27; App Store Connect: beide VALID).
 
+## Abhaken ohne Springen (Bini, 23. Dez.)
+
+„Wenn ich erledigt markiere, sollte es nicht sofort zur Erledigt-Pille werden, sondern erst beim nächsten Besuch der
+Seite – sonst wird die Liste kleiner und ich kann nicht schnell markieren.“ Ein frisch bewerteter Punkt bleibt jetzt
+offen mit seinen vier Knöpfen; der nächste Punkt bleibt, wo er war. Zur Zeile mit Pille faltet er sich, wenn der
+Besuch endet: eine andere Kategorie (wischen, Chip, „Weiter“, Mac-Seitenleiste), ein anderer Tab oder Thalia im
+Hintergrund – eine halbe Sekunde später, wenn die Seite schon weg ist. Wegscrollen und zurück ist derselbe Besuch.
+Ein anderer Tag faltet wie bisher sofort. Umsetzung: `TodayContent.visit` (Umgebung `todayVisit`),
+`ItemMarkRow.foldAfterAnswer` und `foldOnReturn`; der Tour-Text „Erfasstes faltet sich“ sagt es.
+
 ## CI-Bildschirme
 
 iPhone neu: `close-day-done` (Tagesabschluss direkt nach „Abschließen“), `tour` (erste Karte), `tour:finish`.
