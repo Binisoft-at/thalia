@@ -4353,6 +4353,8 @@ struct NoPlanView: View {
         } label: {
             Label("Plan einfügen", systemImage: "square.and.arrow.down")
                 .frame(maxWidth: full ? .infinity : nil)
+                // The symbol took the tint and vanished on the gold fill (run 96) – white like the words.
+                .foregroundStyle(Color.white)
         }
         .buttonStyle(.glassProminent)
         .tint(Color.accentFill)
