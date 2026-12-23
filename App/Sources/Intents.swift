@@ -368,10 +368,11 @@ struct TodayStatusIntent: AppIntent {
 
 /// v18: "Wie läuft Thalia heute?" – the sentence of „Stand des Tages“; on the iPhone with the medium Today widget as a
 /// view in Siri, Spotlight and Shortcuts (the widget's own view, `TodayWidgetContent`; its buttons do nothing there).
-/// The Mac answers with the sentence only.
+/// The Mac answers with the sentence only. The description names no device: App Store Connect refuses an intent
+/// text with "iPhone" in it (ITMS-90626, builds 67 and 68), `IntentWordingTests` guards it.
 struct TodaySnippetIntent: AppIntent {
     static let title: LocalizedStringResource = "Wie läuft heute?"
-    static let description: IntentDescription? = IntentDescription("Zeigt, wie viel heute erfasst ist, was noch offen ist und was als Nächstes kommt – auf dem iPhone wie das mittlere Widget.")
+    static let description: IntentDescription? = IntentDescription("Zeigt, wie viel heute erfasst ist, was noch offen ist und was als Nächstes kommt – als Karte wie das mittlere Widget.")
 
     #if os(iOS)
     @MainActor

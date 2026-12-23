@@ -78,6 +78,14 @@ Planungs-Prompt nennt die Codes. Serenas Testdateien: `Fixtures/exchange/Serena-
 Ein neuer Schritt: **Thalia begleitet** (nach „Papier-Hintergrund“). Wer die Tour 17 kennt, bekommt nur ihn als
 „Neu in Thalia“.
 
+## TestFlight: iPhone-Builds 67 und 68 abgelehnt
+
+App Store Connect hat die iOS-Builds 67 und 68 nach dem Hochladen verworfen (die Mac-Builds kamen durch):
+„ITMS-90626: Invalid Siri Support – App Intent description '… auf dem iPhone wie das mittlere Widget.' cannot contain
+'iphone'“. Die Beschreibung von „Wie läuft heute?“ sagt jetzt „als Karte wie das mittlere Widget“. Der neue Test
+`IntentWordingTests` liest alle Intent-Titel, -Beschreibungen, Siri-Sätze und Anzeigetexte und schlägt an, sobald
+einer iPhone, iPad, Apple, Siri, macOS oder watchOS nennt. Build 69 bringt dazu das weiße Symbol im Import-Knopf.
+
 ## CI-Bildschirme
 
 iPhone neu: `close-day-done` (Tagesabschluss direkt nach „Abschließen“), `tour` (erste Karte), `tour:finish`.
