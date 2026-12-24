@@ -217,7 +217,7 @@ enum AIRecommendationLogic {
 
     /// Asks Claude once which model and depth suit `task` (a small request with Thalia's pick for the advice task)
     /// and returns the usable advice, nil when there is none (an error, a refusal, an unusable answer, a stop). A
-    /// rejected key is passed to the service (Settings shows it).
+    /// rejected key or a refused model is passed to the service (Settings shows the key; the model leaves the list).
     @MainActor
     static func askAdvice(service: AIService, task: ThaliaAITask, models: [AIModelInfo], profile: AIPreflight.Profile,
                           fallback: Recommendation) async -> Recommendation? {
@@ -225,16 +225,17 @@ enum AIRecommendationLogic {
         let system: Int = ThaliaAITask.modelAdvice.system.reduce(0) { $0 + $1.count }
         let adviceProfile: AIPreflight.Profile = AIPreflight.analyze(task: .modelAdvice, inputCharacters: question.count + system)
         let asker: Recommendation? = AIModelAdvisor.localPick(models: models, profile: adviceProfile, preferred: service.selectedModelID)
+        let askerID: String = asker?.modelID ?? fallback.modelID
         let conversation: AIConversation
         do {
-            conversation = try service.makeConversation(task: .modelAdvice, model: asker?.modelID ?? fallback.modelID,
+            conversation = try service.makeConversation(task: .modelAdvice, model: askerID,
                                                         effort: asker?.effort ?? .low, demoAnswer: demoAdviceJSON(for: task))
         } catch {
             return nil
         }
         let reply: (text: String, result: AITurnResult) = await conversation.complete(question)
-        if case .failed(let error) = reply.result.ending, error == .invalidKey {
-            service.handle(error)
+        if case .failed(let error) = reply.result.ending, error == .invalidKey || error == .badModel {
+            service.handle(error, model: askerID, task: task)
         }
         guard let advice = advice(from: reply.text, ending: reply.result.ending, task: task, models: models, profile: profile) else {
             AppLog.notice("AI advice not used (\(reply.text.count) characters)", category: "ai")

@@ -12,7 +12,8 @@ import ThaliaCore
 ///         AISettingsSection(service: app.ai) { Toggle(…) }
 ///     }
 ///
-/// The app adds its own rows (Thalia: „Apple-Health-Werte mitsenden“) with `extraRows`.
+/// The app adds its own rows (Thalia: „Apple-Health-Werte mitsenden“) with `extraRows`: a section of their own, shown
+/// with or without a key.
 struct AISettingsSection<ExtraRows: View>: View {
     private let service: AIService
     private let appName: String
@@ -36,7 +37,23 @@ struct AISettingsSection<ExtraRows: View>: View {
         keySection
         if service.hasKey {
             choicesSection
+        }
+        extraSection
+        if service.hasKey {
             AIUsageSection(service: service)
+        }
+    }
+
+    /// The app's own rows (Thalia: „Apple-Health-Werte mitsenden“) – also before a key is saved, so the consent's
+    /// "außer du schaltest sie … ein" always has its switch.
+    @ViewBuilder
+    private var extraSection: some View {
+        if ExtraRows.self != EmptyView.self {
+            Section {
+                extraRows
+            } header: {
+                SectionHeader("Mitsenden")
+            }
         }
     }
 
@@ -159,7 +176,6 @@ struct AISettingsSection<ExtraRows: View>: View {
                         service.giveConsent()
                     }
                 }
-            extraRows
         } header: {
             SectionHeader("Assistent")
         } footer: {

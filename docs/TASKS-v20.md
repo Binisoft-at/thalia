@@ -75,7 +75,8 @@ Fünf Schritte, alles Getippte speichert sich selbst:
 3. **Rückmeldung** – Bezeichnung der Person, 1–10 mit Grund, Ja/Nein mit Grund, Text; „Fragen bearbeiten“.
 4. **Kommende Woche KWnn** – oben Besonderheiten, Prioritäten und Zusagen, dann eine Karte je Abschnitt (zu Beginn je
   Jahresziel einer). Jedes Feld zeigt, woher sein Wert kommt: „wie KW51“ (aus der Vorwoche übernommen), „geändert“,
-  „Offen“, „0“; Knöpfe „Offen“, „0“, „Zurücksetzen“; „Feld hinzufügen“, „Abschnitt bearbeiten“.
+  „Offen“, „0“; Knöpfe „Offen“, „0“ und „wie KW51“ (ohne früheren Wert „Leeren“); „Feld hinzufügen“, „Abschnitt
+  bearbeiten“; ein gelöschter Abschnitt kommt mit „Abschnitt zurückholen“ wieder.
 5. **Plan erstellen** – die Empfehlung, falls nötig die Einrichtung (Schlüssel, Zustimmung, Modell), dann schreibt
    Claude den Plan; „Stoppen“ bricht ab. Die Vorschau prüft die Antwort; findet sie übersprungene Zeilen oder Warnungen,
    bittet Thalia Claude einmal von selbst um eine Korrektur. Danach „In der Vorschau prüfen“ → der gewohnte Import.

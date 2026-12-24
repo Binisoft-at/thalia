@@ -75,7 +75,8 @@ Plan: [TASKS-v20.md](TASKS-v20.md). Einmal vorher: einen API-Schlüssel in der C
       erscheint → zustimmen. Ein Modell wählen.
 - [ ] Am Mac (oder iPhone) danach dieselbe Seite öffnen: Der Schlüssel ist schon da (iCloud-Schlüsselbund, für alle
       Binisoft-Apps). Zustimmung und Modell gibt es je Gerät.
-- [ ] „Apple-Health-Werte mitsenden“ ist aus. „Was gesendet wird“ nennt Health unter „Was nie gesendet wird“.
+- [ ] „Apple-Health-Werte mitsenden“ (Abschnitt „Mitsenden“, auch schon ohne Schlüssel) ist aus. „Was gesendet wird“
+      nennt Health unter „Was nie gesendet wird“, mit dem Weg zum Schalter.
 - [ ] Sonntag → Woche abschließen → unter „Nächste Woche“ ist „Mit Thalia planen“ der große Knopf, „Prompt kopieren
       und ChatGPT öffnen“ steht darunter und geht wie bisher.
 - [ ] „Mit Thalia planen“ → Schritt 1 „Rückblick“: Wertung und Zahlen der Woche stimmen. „Notiz einfügen“ mit einer
@@ -85,7 +86,11 @@ Plan: [TASKS-v20.md](TASKS-v20.md). Einmal vorher: einen API-Schlüssel in der C
 - [ ] Schritt 3 „Rückmeldung“: 1–10 mit Grund, Ja/Nein, Text; „Fragen bearbeiten“: eine Frage hinzufügen, umbenennen,
       verschieben, löschen – nächste Woche ist sie wieder da.
 - [ ] Schritt 4 „Kommende Woche“: ein Feld der Vorwoche zeigt „wie KW…“; ändern → „geändert“; „Offen“ und „0“
-      setzen; „Zurücksetzen“. Ein Feld hinzufügen. Sheet schließen und wieder öffnen → alles noch da.
+      setzen; „wie KW…“ (ohne früheren Wert: „Leeren“) nimmt es zurück. Ein Feld hinzufügen. Sheet schließen und
+      wieder öffnen → alles noch da.
+- [ ] Schritt 4: einen Abschnitt (auch den eines Jahresziels) unter „Abschnitt bearbeiten“ löschen → Hinweis mit
+      „Widerrufen“. Ist der Hinweis weg: „Abschnitt zurückholen“ unten im Schritt → der Abschnitt ist mit seinen
+      Feldern wieder da.
 - [ ] Schritt 5: Die Empfehlung („Empfohlen: … · Gründlich“) mit Grund; „Ändern“ → anderes Modell und andere Tiefe.
       „Plan erstellen“ → Fortschritt, „Stoppen“ bricht ab. Nochmals → fertig → „In der Vorschau prüfen“ → die gewohnte
       Import-Vorschau mit dem Plan; erst „Importieren“ ändert die Woche.
@@ -94,7 +99,9 @@ Plan: [TASKS-v20.md](TASKS-v20.md). Einmal vorher: einen API-Schlüssel in der C
 - [ ] Ziele → ⋯ → „Ziele prüfen lassen…“ (Mac: Ablage oder die Jahreskarte): ein PDF oder eine Textdatei mit Zielen
       wählen → „Prüfen“ → Fehler, Hinweise, „Passt“ und offene Fragen. Gibt es Korrekturen: „Änderungen in der Vorschau
       öffnen“ → die Import-Vorschau.
-- [ ] Ohne Internet „Plan erstellen“: eine ruhige Fehlerkarte mit „Noch einmal versuchen“, nichts geht verloren.
+- [ ] Ohne Internet „Plan erstellen“: eine ruhige Fehlerkarte, unten „Noch einmal erstellen“, nichts geht verloren.
+- [ ] Schritt 5 ohne Schlüssel: der Knopf der Einrichtung ist der einzige große; „Einstellungen → KI öffnen“ auf der
+      Fehlerkarte öffnet die Einstellungen über dem Assistenten, „Fertig“ führt zurück in Schritt 5.
 - [ ] Einstellungen → „KI (Claude)“ → „Daten an Anthropic senden“ aus → „Plan erstellen“ fragt wieder nach der
       Zustimmung.
 - [ ] Der alte Weg bleibt: Woche → ⋯ → „KW… planen“ → „Planungs-Prompt kopieren“ → ChatGPT → CSV einfügen.

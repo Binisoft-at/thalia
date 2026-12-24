@@ -140,6 +140,8 @@ final class WeekPlanningModel {
 
     // The form
     private(set) var sections: [PlanFormSection] = []
+    /// Deleted sections that can come back, the last deleted first.
+    private(set) var deletedSections: [PlanFormSection] = []
     /// Every week's values (the defaults come from earlier weeks); the planned week's as typed.
     private(set) var formAnswers: [PlanFormAnswers] = []
 
@@ -176,6 +178,8 @@ final class WeekPlanningModel {
     @ObservationIgnored private var runID = 0
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var conversation: AIConversation?
+    /// The model the current run sends to (the recommendation's, else the one chosen in Settings).
+    @ObservationIgnored private var runModel: String?
 
     init(target: WeekKey) {
         self.target = target
@@ -211,6 +215,7 @@ final class WeekPlanningModel {
 
     private func reloadForm(_ store: TrackerStore) {
         sections = store.planFormSections()
+        deletedSections = store.deletedPlanFormSections()
         formAnswers = store.planFormAnswers()
     }
 
@@ -310,12 +315,19 @@ final class WeekPlanningModel {
         reloadForm(store)
     }
 
-    /// Sends a section to "Zuletzt gelöscht"; the change for "Widerrufen".
+    /// Deletes a section (it can come back with "Abschnitt zurückholen"); the change for "Widerrufen".
     func trashSection(_ section: PlanFormSection, store: TrackerStore) -> RecordChange {
         flush(store)
         let change: RecordChange = store.trashPlanFormSection(section)
         reloadForm(store)
         return change
+    }
+
+    /// Brings a deleted section back ("Abschnitt zurückholen").
+    func restoreSection(_ section: PlanFormSection, store: TrackerStore) {
+        flush(store)
+        store.restorePlanFormSection(section)
+        reloadForm(store)
     }
 
     /// Takes a section's removal back.
@@ -421,6 +433,7 @@ final class WeekPlanningModel {
         guard let question else { return }
         let modelID: String? = choice?.modelID
         let effort: AIEffort? = choice?.effort
+        runModel = modelID ?? ai.selectedModelID
         let started: AIConversation
         do {
             started = try ai.makeConversation(task: .weekPlan, model: modelID, effort: effort,
@@ -570,7 +583,7 @@ final class WeekPlanningModel {
                 guard isCurrent(id) else { return }
                 problems = ThaliaAIPrompts.repairProblems(answer: answer, document: preview.document, target: target)
             } else {
-                if let failure = second.result.ending.error { ai.handle(failure) }
+                if let failure = second.result.ending.error { ai.handle(failure, model: runModel, task: .weekPlan) }
                 repairNote = "Die Korrektur hat nicht geklappt – die Vorschau zeigt, was noch offen ist."
             }
         }
@@ -588,7 +601,7 @@ final class WeekPlanningModel {
     }
 
     private func fail(_ failure: AIError, ai: AIService) {
-        ai.handle(failure)
+        ai.handle(failure, model: runModel, task: .weekPlan)
         error = failure
         phase = .failed
         AppLog.notice("Week plan failed: \(failure.logDescription)", category: "ai")
@@ -823,15 +836,27 @@ struct WeekPlanningView: View {
             .thaliaPrimaryAction()
             .keyboardShortcut(returnKey)
         case .idle, .noPlan, .failed, .stopped:
-            Button {
-                model.run(ai: app.ai, store: app.store, today: app.today)
-            } label: {
-                Label(runTitle, systemImage: "sparkles")
-                    .frame(maxWidth: .infinity)
+            if isAIReady {
+                runButton
+                    .thaliaPrimaryAction()
+                    .disabled(!canRun)
+                    .keyboardShortcut(returnKey)
+            } else {
+                // While the setup above shows, its button is the screen's one primary action.
+                runButton
+                    .thaliaSecondaryAction()
+                    .controlSize(.large)
+                    .disabled(true)
             }
-            .thaliaPrimaryAction()
-            .disabled(!canRun)
-            .keyboardShortcut(returnKey)
+        }
+    }
+
+    private var runButton: some View {
+        Button {
+            model.run(ai: app.ai, store: app.store, today: app.today)
+        } label: {
+            Label(runTitle, systemImage: "sparkles")
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -839,9 +864,13 @@ struct WeekPlanningView: View {
         model.phase == .idle ? "Plan erstellen" : "Noch einmal erstellen"
     }
 
+    /// Key, consent and a model are there (else step 5 shows the setup).
+    private var isAIReady: Bool {
+        app.ai.readiness(choosing: model.choice?.modelID) == .ready
+    }
+
     private var canRun: Bool {
-        let ready: Bool = app.ai.readiness(choosing: model.choice?.modelID) == .ready
-        return ready && model.profile != nil
+        isAIReady && model.profile != nil
     }
 
     // MARK: Moving
@@ -1173,6 +1202,8 @@ struct WeekPlanningFact: View {
 struct WeekPlanningCreateStep: View {
     @Bindable var model: WeekPlanningModel
     @Environment(AppModel.self) private var app
+    /// Einstellungen → KI (Claude) over the wizard (a route to Einstellungen would replace the wizard's sheet).
+    @State private var showsSettings = false
 
     private var isReady: Bool {
         app.ai.readiness(choosing: model.choice?.modelID) == .ready
@@ -1181,14 +1212,30 @@ struct WeekPlanningCreateStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             sendsCard
-            if let profile = model.profile {
-                AIRecommendationCard(task: .weekPlan, profile: profile, choice: $model.choice)
-            }
             if !isReady {
                 AISetupView(service: app.ai, model: model.choice?.modelID)
             }
+            if app.ai.hasKey, let profile = model.profile {
+                AIRecommendationCard(task: .weekPlan, profile: profile, choice: $model.choice)
+            }
             runContent
         }
+        .sheet(isPresented: $showsSettings) {
+            settingsSheet
+                .thaliaLocalSheet(app)
+        }
+    }
+
+    private var settingsSheet: some View {
+        NavigationStack {
+            ThaliaAISettingsPage()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { showsSettings = false }
+                    }
+                }
+        }
+        .thaliaSheetFrame(width: 540, height: 720)
     }
 
     // MARK: What goes along
@@ -1267,7 +1314,8 @@ struct WeekPlanningCreateStep: View {
                 .thaliaCard(accent: Color.statusOrange)
         case .failed:
             if let error = model.error {
-                AIErrorCard(error, openSettings: { app.openAISettings() })
+                // No „Noch einmal versuchen“ here: „Noch einmal erstellen“ below is the retry.
+                AIErrorCard(error, openSettings: { showsSettings = true })
             }
         case .stopped:
             Label("Gestoppt – nichts wurde geändert.", systemImage: "stop.circle")

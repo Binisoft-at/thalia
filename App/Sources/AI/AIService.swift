@@ -71,6 +71,9 @@ final class AIService {
     private let usageFile: SnapshotFile<AIUsage>?
     /// Models that reject server-side fallbacks (remembered on this device).
     let fallbackSupport: AIFallbackSupport
+    /// Models the API refused in this session ("Modell nicht verfügbar"): left out of `models` until the next launch,
+    /// so neither the advice nor Thalia's pick offers them again.
+    @ObservationIgnored private var refusedModelIDs: Set<String> = []
 
     private enum Keys {
         static let model = "binisoft.ai.model"
@@ -284,7 +287,8 @@ final class AIService {
         keyLocation = nil
     }
 
-    private func store(models list: [AIModelInfo]) {
+    private func store(models fetched: [AIModelInfo]) {
+        let list: [AIModelInfo] = fetched.filter { !refusedModelIDs.contains($0.id) }
         models = list
         guard !isDemo else { return }
         if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Keys.models) }
@@ -321,16 +325,29 @@ final class AIService {
         AppLog.notice("AI: consent withdrawn", category: "ai")
     }
 
-    /// Reacts to an error from a task: a rejected key is shown in Settings, a model that's gone is unselected and the
-    /// list reloaded.
-    func handle(_ error: AIError) {
+    /// Reacts to an error from a task: a rejected key is shown in Settings; a model the API refused (`model`, the one
+    /// the failed request used – nil: the one chosen in Settings) is left out of the list for this session, its
+    /// cached advice for `task` is dropped and the list reloaded. The choice in Settings is cleared only when it is
+    /// that model – a refused recommendation leaves it alone.
+    func handle(_ error: AIError, model: String? = nil, task: ThaliaAITask? = nil) {
         switch error {
         case .invalidKey:
             keyStatus = .failed(error)
         case .badModel:
-            if let id = selectedModelID { AppLog.notice("AI: model \(id) not available – choose another", category: "ai") }
-            selectModel(nil)
-            if !isDemo { sharedDefaults?.removeObject(forKey: Keys.sharedModel) }
+            let failed: String? = model ?? selectedModelID
+            let which: String = failed == selectedModelID ? "the chosen one" : "a recommended one"
+            AppLog.notice("AI: a model was not available (\(which)) – left out for this session", category: "ai")
+            if let failed {
+                refusedModelIDs.insert(failed)
+                models.removeAll { $0.id == failed }
+            }
+            if failed == nil || failed == selectedModelID {
+                selectModel(nil)
+                if !isDemo, let failed, sharedDefaults?.string(forKey: Keys.sharedModel) == failed {
+                    sharedDefaults?.removeObject(forKey: Keys.sharedModel)
+                }
+            }
+            if let task, !isDemo { defaults.removeObject(forKey: AIModelAdvisor.cacheKey(for: task)) }
             Task { await refreshModels() }
         default:
             break

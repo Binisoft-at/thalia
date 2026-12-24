@@ -7,7 +7,8 @@ import ThaliaCore
 // "Kommende Woche" form with its defaults, the text of prompt section F and the import of a pasted weekly note. The
 // records are JSON `AppSetting`s (`PlanSurvey`, `PlanSurveyAnswers`, `PlanFormSection`, `PlanFormAnswers`; Core's
 // Planning/WeekPlanning.swift) written through `write`/`commit` like every v10 record: one copy per key, unknown fields
-// kept, deleting sets `deletedAt` ("Zuletzt gelöscht"), and every change returns what it replaced. The recap's answers
+// kept, deleting sets `deletedAt` (a deleted form section comes back with "Abschnitt zurückholen" in the form, not
+// through "Zuletzt gelöscht"), and every change returns what it replaced. The recap's answers
 // are the week's `Reflection` rows (scope = the week, field = the question id), shared with "Woche abschließen".
 // Nothing here changes a plan or a score: the AI only proposes, the import preview decides (`SettingKeys.week(of:)` is nil
 // for these keys, so no week is scored again). Logs carry counts only – the answers are the person's own words.
@@ -114,7 +115,7 @@ extension TrackerStore {
     /// Saves the answer to one recap question as its `Reflection` row ("" clears it) – the same row the close-week sheet
     /// shows for the built-in questions.
     func saveRecapAnswer(week: WeekKey, question: PlanSurvey.Question, answer: PlanSurveyAnswers.Answer) {
-        let text: String = answer.isEmpty ? "" : answer.line
+        let text: String = answer.isEmpty ? "" : answer.line(for: question.kind)
         setReflection(scope: week.string, field: PlanSurvey.reflectionField(forQuestion: question.id), text: text)
     }
 
@@ -143,14 +144,27 @@ extension TrackerStore {
         return save(copy)
     }
 
-    /// Sends a form section to "Zuletzt gelöscht" (a built-in goal section stays hidden until restored; the header
-    /// can't go).
+    /// Deletes a form section (a built-in goal section stays hidden until it is brought back with
+    /// `restorePlanFormSection`; the header can't go). Its values stay with their weeks.
     @discardableResult
     func trashPlanFormSection(_ section: PlanFormSection) -> RecordChange {
         guard !section.isHeader else { return RecordChange() }
         var copy = section
         if copy.createdAt == Date(timeIntervalSince1970: 0) { copy.createdAt = Date() }
         return save(copy.trashed())
+    }
+
+    /// The deleted form sections, the last deleted first ("Abschnitt zurückholen" in "Kommende Woche").
+    func deletedPlanFormSections() -> [PlanFormSection] {
+        PlanForm.deletedSections(stored: records(PlanFormSection.self, includeDeleted: true))
+    }
+
+    /// Brings a deleted form section back, with its fields as they were.
+    @discardableResult
+    func restorePlanFormSection(_ section: PlanFormSection) -> RecordChange {
+        guard section.deletedAt != nil else { return RecordChange() }
+        AppLog.info("Planning: form section restored (\(section.formFields.count) fields)", category: "store")
+        return save(section.restored())
     }
 
     /// A new own section after the others (not saved): id "abschnitt-<slug>", one text field "Änderungen für diese Woche".

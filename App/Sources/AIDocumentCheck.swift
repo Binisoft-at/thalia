@@ -306,7 +306,8 @@ struct AIDocumentCheckView: View {
     @ViewBuilder
     private var runOutcome: some View {
         if let error = run.error {
-            AIErrorCard(error, retry: { check() }, openSettings: { showsSettings = true })
+            // No „Noch einmal versuchen“ here: „Noch einmal prüfen“ below is the retry.
+            AIErrorCard(error, openSettings: { showsSettings = true })
         } else if run.unreadable {
             AIDocumentCheckNote(text: AIDocumentCheckText.unreadable, symbol: "questionmark.bubble")
         } else if run.ending == .cutOff || run.ending == .toolLimit {
@@ -318,7 +319,8 @@ struct AIDocumentCheckView: View {
         }
     }
 
-    /// „Prüfen“ – the screen's primary action until a result offers its changes.
+    /// „Prüfen“ – the screen's primary action until a result offers its changes (or while the setup above shows: its
+    /// button is the one primary then).
     @ViewBuilder
     private var checkButton: some View {
         if run.result?.hasChanges == true {
@@ -328,6 +330,14 @@ struct AIDocumentCheckView: View {
             }
             .thaliaSecondaryAction()
             .disabled(!canCheck)
+        } else if app.ai.readiness(choosing: choice?.modelID) != .ready {
+            Button(action: check) {
+                Label(checkTitle, systemImage: "checklist")
+                    .frame(maxWidth: .infinity)
+            }
+            .thaliaSecondaryAction()
+            .controlSize(.large)
+            .disabled(true)
         } else {
             Button(action: check) {
                 Label(checkTitle, systemImage: "checklist")
@@ -394,7 +404,7 @@ struct AIDocumentCheckView: View {
             return
         }
         AppLog.info("AI check started (\(question.count) characters, \(pdfPages ?? 0) PDF pages)", category: "ai")
-        run.start(conversation, question: question, service: app.ai)
+        run.start(conversation, question: question, model: choice?.modelID ?? app.ai.selectedModelID, service: app.ai)
     }
 
     /// The correction rows into the import's preview, in place of this sheet (nothing is saved here).
@@ -511,11 +521,14 @@ final class AIDocumentCheckRun {
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var conversation: AIConversation?
+    /// The model the check sends to (for `AIService.handle`).
+    @ObservationIgnored private var model: String?
 
-    func start(_ conversation: AIConversation, question: String, service: AIService) {
+    func start(_ conversation: AIConversation, question: String, model: String?, service: AIService) {
         stop()
         reset()
         self.conversation = conversation
+        self.model = model
         isRunning = true
         let run: AIDocumentCheckRun = self
         task = Task { @MainActor in
@@ -597,7 +610,7 @@ final class AIDocumentCheckRun {
             }
         case .failed(let failure):
             error = failure
-            service.handle(failure)
+            service.handle(failure, model: model, task: .documentCheck)
             AppLog.warning("AI check failed: \(failure.logDescription)", category: "ai")
         default:
             error = turn.ending.error

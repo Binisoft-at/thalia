@@ -312,33 +312,76 @@ public struct PlanSurveyAnswers: SettingRecord, Equatable {
         /// Nothing given.
         public var isEmpty: Bool { score == nil && yes == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-        /// "8/10 – Grund", "8/10", "ja – Grund", "nein", or the text – as the prompt and the `Reflection` rows show it.
+        /// "8/10 – Grund", "8/10", "ja – Grund", "nein", or the text – as the prompt shows it.
         public var line: String {
-            let reason = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            var head: [String] = []
-            if let score { head.append("\(score)/10") }
-            if let yes { head.append(yes ? "ja" : "nein") }
-            guard !head.isEmpty else { return reason }
-            let start = head.joined(separator: ", ")
-            return reason.isEmpty ? start : "\(start) – \(reason)"
+            Answer.compose(head: head, reason: text.trimmingCharacters(in: .whitespacesAndNewlines))
         }
 
-        /// Reads `line` back for a question of `kind` ("8/10 – Grund" → 8 and "Grund"; "ja – Grund"); a text question
-        /// keeps the whole line as its text.
+        /// `line` as the `Reflection` row of a question of `kind` keeps it: an answer text that would read back as a
+        /// score or a yes/no (a text-only "3 Läufe geschafft" to a 1–10 question) gets `textMark` in front, so
+        /// `init(line:kind:)` gives exactly this answer again. A text question's row is `line`.
+        public func line(for kind: PlanSurvey.QuestionKind) -> String {
+            let reason = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard kind.hasScore || kind.hasYesNo, !reason.isEmpty, readsAsMore(reason, kind: kind) else { return line }
+            return Answer.compose(head: head, reason: Answer.textMark + reason)
+        }
+
+        /// Reads a `Reflection` row back for a question of `kind` ("8/10 – Grund" → 8 and "Grund"; "ja – Grund"): the
+        /// score only for a 1–10 question, ja/nein only for a yes/no question, one `textMark` in front of the text
+        /// dropped. A text question keeps the whole line as its text.
         public init(line: String, kind: PlanSurvey.QuestionKind) {
             var rest = line.trimmingCharacters(in: .whitespacesAndNewlines)
             var score: Int?
             var yes: Bool?
-            if kind.hasScore, let parts = WeekPlanningText.capture(#"^(\d{1,2})\s*(?:/\s*10)?(?:\s*[–—\-:,]\s*|\s+|$)"#, in: rest),
-               let number = Int(parts[1]), number <= 10 {
-                score = number
-                rest = String(rest.dropFirst(parts[0].count))
+            if kind.hasScore, let lead = Answer.scoreLead(in: rest) {
+                score = lead.score
+                rest = String(rest.dropFirst(lead.length))
             }
-            if kind.hasYesNo || score != nil, let parts = WeekPlanningText.capture(#"^(ja|nein)(?![\p{L}])\s*(?:[–—\-:,]\s*)?"#, in: rest) {
-                yes = parts[1].lowercased() == "ja"
-                rest = String(rest.dropFirst(parts[0].count))
+            if kind.hasYesNo, let lead = Answer.yesLead(in: rest) {
+                yes = lead.yes
+                rest = String(rest.dropFirst(lead.length))
+            }
+            if kind.hasScore || kind.hasYesNo, rest.hasPrefix(Answer.textMark) {
+                rest = String(rest.dropFirst(Answer.textMark.count))
             }
             self.init(score: score, yes: yes, text: rest.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+
+        /// Written in front of an answer text that would otherwise read as a score or a yes/no (`line(for:)`).
+        static let textMark = "– "
+
+        /// "8/10", "ja", "7/10, ja"; empty when neither is given.
+        private var head: String {
+            var parts: [String] = []
+            if let score { parts.append("\(score)/10") }
+            if let yes { parts.append(yes ? "ja" : "nein") }
+            return parts.joined(separator: ", ")
+        }
+
+        private static func compose(head: String, reason: String) -> String {
+            guard !head.isEmpty else { return reason }
+            return reason.isEmpty ? head : "\(head) – \(reason)"
+        }
+
+        /// Whether `init(line:kind:)` would read more than text from this answer text at its place in the line.
+        private func readsAsMore(_ reason: String, kind: PlanSurvey.QuestionKind) -> Bool {
+            if reason.hasPrefix(Answer.textMark) { return true }
+            if kind.hasScore, score == nil, yes == nil, Answer.scoreLead(in: reason) != nil { return true }
+            if kind.hasYesNo, yes == nil, Answer.yesLead(in: reason) != nil { return true }
+            return false
+        }
+
+        /// A score 0–10 at the start ("8/10 – ", "8 ", "8"): the score and the characters it takes.
+        private static func scoreLead(in text: String) -> (score: Int, length: Int)? {
+            guard let parts = WeekPlanningText.capture(#"^(\d{1,2})\s*(?:/\s*10)?(?:\s*[–—\-:,]\s*|\s+|$)"#, in: text),
+                  let number = Int(parts[1]), number <= 10 else { return nil }
+            return (number, parts[0].count)
+        }
+
+        /// "ja" or "nein" at the start ("ja – ", "Nein, "): the answer and the characters it takes.
+        private static func yesLead(in text: String) -> (yes: Bool, length: Int)? {
+            guard let parts = WeekPlanningText.capture(#"^(ja|nein)(?![\p{L}])\s*(?:[–—\-:,]\s*)?"#, in: text) else { return nil }
+            return (parts[1].lowercased() == "ja", parts[0].count)
         }
     }
 
@@ -475,7 +518,7 @@ public struct PlanSurveyAnswers: SettingRecord, Equatable {
     public func reflections(survey: PlanSurvey) -> [String: String] {
         var result: [String: String] = [:]
         for question in survey.questions {
-            result[PlanSurvey.reflectionField(forQuestion: question.id)] = answer(question.id)?.line ?? ""
+            result[PlanSurvey.reflectionField(forQuestion: question.id)] = answer(question.id)?.line(for: question.kind) ?? ""
         }
         return result
     }
@@ -879,6 +922,21 @@ public enum PlanForm {
             if x.isHeader != y.isHeader { return x.isHeader }
             return (x.order, x.title.lowercased(), a.offset) < (y.order, y.title.lowercased(), b.offset)
         }.map(\.element)
+    }
+
+    /// The sections that were deleted and can come back ("Abschnitt zurückholen" in "Kommende Woche"): the newest copy
+    /// of each id when it is in the trash, never the header; the last deleted first.
+    public static func deletedSections(stored: [PlanFormSection]) -> [PlanFormSection] {
+        var newest: [String: PlanFormSection] = [:]
+        for section in stored {
+            if let current = newest[section.id], current.modifiedAt >= section.modifiedAt { continue }
+            newest[section.id] = section
+        }
+        return newest.values.filter { $0.deletedAt != nil && !$0.isHeader && $0.id != headerID }.sorted { a, b in
+            let x: Date = a.deletedAt ?? .distantPast, y: Date = b.deletedAt ?? .distantPast
+            if x != y { return x > y }
+            return (a.title.lowercased(), a.id) < (b.title.lowercased(), b.id)
+        }
     }
 
     /// Where a field's value comes from.

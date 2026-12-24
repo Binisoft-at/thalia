@@ -505,6 +505,9 @@ struct WeekPlanningComingStep: View {
                 Label("Abschnitt hinzufügen", systemImage: "plus.rectangle.on.rectangle")
             }
             .thaliaSecondaryAction()
+            if !model.deletedSections.isEmpty {
+                restoreMenu
+            }
         }
         .sheet(item: $sheet) { shown in
             sheetContent(shown)
@@ -538,6 +541,23 @@ struct WeekPlanningComingStep: View {
                 expanded = section.id + "." + field.id
             }
         }
+    }
+
+    /// Deleted sections come back from here (a goal's section too – it has no other way back).
+    private var restoreMenu: some View {
+        Menu {
+            ForEach(model.deletedSections, id: \.id) { (section: PlanFormSection) in
+                Button(section.title) {
+                    model.restoreSection(section, store: app.store)
+                }
+            }
+        } label: {
+            Label("Abschnitt zurückholen", systemImage: "arrow.uturn.backward")
+        }
+        .menuStyle(.button)
+        .thaliaSecondaryAction()
+        .fixedSize()
+        .accessibilityHint("Holt einen gelöschten Abschnitt mit seinen Feldern zurück")
     }
 
     private func trash(_ section: PlanFormSection) {
@@ -683,6 +703,7 @@ struct WeekPlanningFieldRow: View {
                         .font(.rowMeta.weight(.semibold))
                         .foregroundStyle(Color.textSecondary)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
@@ -773,9 +794,11 @@ struct WeekPlanningFieldEditor: View {
                 ChipButton(title: "Offen", isSelected: field.origin == PlanForm.Origin.open, symbol: "questionmark") {
                     pick(.open)
                 }
+                .accessibilityLabel("Offen – noch nicht geplant")
                 ChipButton(title: "0", isSelected: field.origin == PlanForm.Origin.none, symbol: "circle.slash") {
                     pick(.nothing)
                 }
+                .accessibilityLabel("0 – bewusst nichts")
                 if canReset {
                     ChipButton(title: resetTitle, isSelected: false, symbol: "arrow.uturn.backward") {
                         reset()
@@ -991,7 +1014,7 @@ struct PlanFormSectionEditor: View {
                 }
                 Button("Abbrechen", role: .cancel) { }
             } message: {
-                Text("Der Abschnitt kommt in „Zuletzt gelöscht“; eingetragene Werte bleiben gespeichert.")
+                Text("Eingetragene Werte bleiben gespeichert. „Widerrufen“ im Hinweis oder „Abschnitt zurückholen“ unten im Formular holt ihn zurück.")
             }
         }
         .thaliaSheetFrame(width: 560, height: 680)
@@ -1283,6 +1306,7 @@ struct WeekNoteImportSheet: View {
                 .font(.rowDetail)
                 .scrollContentBackground(.hidden)
                 .focused($editing)
+                .accessibilityLabel("Wochennotiz")
                 .frame(minHeight: 180, maxHeight: 320)
                 .padding(Space.s)
                 .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))

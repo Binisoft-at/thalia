@@ -181,6 +181,27 @@ struct WeekPlanningRecordTests {
         #expect(shown.map(\.id) == ["kopf", "abschnitt-hobby", "ziel-10", "ziel-1"])
         #expect(shown[0].deletedAt == nil && shown[3].title == "Fitness")
     }
+
+    @Test func deletedSectionsCanComeBack() {
+        var goal = PlanForm.goalSection(WPRecordFixture.goals[1], order: 10)
+        goal.deletedAt = WPRecordFixture.stamp
+        goal.modifiedAt = WPRecordFixture.stamp
+        var hobby = PlanFormSection(id: "abschnitt-hobby", title: "Hobby", order: 15, createdAt: WPRecordFixture.stamp)
+        hobby.deletedAt = WPRecordFixture.later
+        hobby.modifiedAt = WPRecordFixture.later
+        // A section restored later (its newest copy is live) and the header never show up.
+        var garden = PlanFormSection(id: "abschnitt-garten", title: "Garten", order: 20, createdAt: WPRecordFixture.stamp)
+        garden.deletedAt = WPRecordFixture.stamp
+        let restoredGarden = garden.restored(now: WPRecordFixture.later)
+        var header = PlanForm.header
+        header.deletedAt = WPRecordFixture.stamp
+        let deleted = PlanForm.deletedSections(stored: [goal, hobby, garden, restoredGarden, header])
+        #expect(deleted.map(\.id) == ["abschnitt-hobby", goal.id])
+        // Back from the trash, the goal's section shows again.
+        let shown = PlanForm.sections(stored: [goal.restored(now: WPRecordFixture.later)], goals: WPRecordFixture.goals)
+        #expect(shown.map(\.id).contains(goal.id))
+        #expect(!PlanForm.sections(stored: [goal], goals: WPRecordFixture.goals).map(\.id).contains(goal.id))
+    }
 }
 
 @Suite("Kv12 week planning: a week's values")
@@ -265,5 +286,51 @@ struct WeekPlanningResolveTests {
         let back = answers.reflections(survey: recap)
         #expect(back["frage.q-schlaf"] == "6/10 – zu spät" && back["rueckblick.frei"] == "Ruhige Woche." && back["aendern"] == "")
         #expect(back["journal"] == nil && back.count == recap.questions.count)
+    }
+
+    @Test func answerLinesRoundTripForEveryKind() {
+        typealias Answer = PlanSurveyAnswers.Answer
+        // A text-only answer to a 1–10 question that starts with a number stays text.
+        let counted = Answer(text: "3 Läufe geschafft")
+        #expect(counted.line(for: .scale10Reason) == "– 3 Läufe geschafft")
+        #expect(Answer(line: counted.line(for: .scale10Reason), kind: .scale10Reason) == counted)
+        // "ja" after a score is text for a 1–10 question (no yes/no there).
+        let scored = Answer(score: 8, text: "ja, war gut")
+        #expect(scored.line(for: .scale10Reason) == "8/10 – ja, war gut")
+        #expect(Answer(line: scored.line(for: .scale10Reason), kind: .scale10Reason) == scored)
+        // A text-only answer to a yes/no question that starts with "Nein" stays text.
+        let declined = Answer(text: "Nein, eher nicht")
+        #expect(Answer(line: declined.line(for: .yesNoReason), kind: .yesNoReason) == declined)
+        // A text that starts with the mark itself keeps it.
+        let dashed = Answer(text: "– Lesen am Abend")
+        #expect(Answer(line: dashed.line(for: .scale10), kind: .scale10) == dashed)
+        let dashedScore = Answer(score: 4, text: "– Lesen am Abend")
+        #expect(Answer(line: dashedScore.line(for: .scale10Reason), kind: .scale10Reason) == dashedScore)
+        // Plain answers are written as before; a text question never gets the mark.
+        #expect(Answer(score: 6, text: "zu spät").line(for: .scale10Reason) == "6/10 – zu spät")
+        #expect(Answer(yes: true, text: "ja, gern").line(for: .yesNoReason) == "ja – ja, gern")
+        #expect(Answer(line: "ja – ja, gern", kind: .yesNoReason) == Answer(yes: true, text: "ja, gern"))
+        #expect(Answer(text: "3 Läufe").line(for: .text) == "3 Läufe")
+        #expect(Answer(text: "12 Läufe").line(for: .scale10) == "12 Läufe")
+        let cases: [(Answer, PlanSurvey.QuestionKind)] = [
+            (Answer(score: 0), .scale10), (Answer(score: 10, text: "10 von 10"), .scale10Reason),
+            (Answer(text: "10"), .scale10), (Answer(text: "ja"), .yesNo), (Answer(yes: false, text: "nein"), .yesNoReason),
+            (Answer(text: "– "), .yesNo), (Answer(text: "Ruhige Woche"), .scale10Reason),
+        ]
+        for (answer, kind) in cases {
+            let read = Answer(line: answer.line(for: kind), kind: kind)
+            #expect(read.score == answer.score && read.yes == answer.yes)
+            #expect(read.text == answer.text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+
+        // The stored recap rows read back the same.
+        var recap = PlanSurvey.recap
+        recap.questions.append(.init(id: "q-laeufe", text: "Wie liefen die Läufe? (1–10)", kind: .scale10Reason))
+        var answers = PlanSurveyAnswers(week: WPRecordFixture.week(2), surveyID: recap.id)
+        answers.set(counted, for: recap.questions[recap.questions.count - 1])
+        let rows = answers.reflections(survey: recap)
+        #expect(rows["frage.q-laeufe"] == "– 3 Läufe geschafft")
+        let again = PlanSurveyAnswers.fromReflections(week: WPRecordFixture.week(2), survey: recap, reflections: rows)
+        #expect(again.answer("q-laeufe") == counted)
     }
 }

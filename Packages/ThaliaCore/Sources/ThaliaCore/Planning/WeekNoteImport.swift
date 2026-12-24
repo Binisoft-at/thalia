@@ -1068,7 +1068,7 @@ extension WeekNoteImport.Result {
             if let match = WeekNoteImport.bestQuestion(question.text, in: candidates) {
                 used.insert(match.id)
                 let answer = WeekNoteImport.interpret(question.answerLines, kind: match.kind, scale: question.isScale).answer
-                if !answer.isEmpty { result[PlanSurvey.reflectionField(forQuestion: match.id)] = answer.line }
+                if !answer.isEmpty { result[PlanSurvey.reflectionField(forQuestion: match.id)] = answer.line(for: match.kind) }
             } else {
                 let answer = question.answerLines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 free.append(([question.text] + answer).joined(separator: "\n"))

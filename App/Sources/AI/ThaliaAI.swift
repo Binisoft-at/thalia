@@ -27,19 +27,22 @@ enum ThaliaAI {
     /// The SF Symbol of the page.
     static let settingsSymbol = "sparkles"
 
-    /// What is sent to Anthropic (the consent sheet, "Was gesendet wird").
+    /// What is sent to Anthropic (the consent sheet, "Was gesendet wird") – everything the planning prompt
+    /// (`PlanPrompt.text`, the week report) and the document check (`aiStructureText`) carry.
     static let sent: [String] = [
         "Deine Jahresziele mit Kategorien, Messwerten und Ergebnissen",
-        "Der Plan der Vorwoche mit Markierungen, Werten und Notizen",
+        "Der Plan der Vorwoche (beim Prüfen: dieser Woche) mit Markierungen, Werten, Power-Hours (woran du gearbeitet hast) und Notizen, dazu die Wertungen der letzten Wochen",
         "Deine Planbasis und Zeitraum-Regeln",
+        "Die Namen der verbundenen Apps und ihrer Quellen",
         "Dein Rückblick und die Rückmeldung einer nahestehenden Person (frag sie vorher)",
         "Deine Angaben für die kommende Woche",
         "Dokumente, die du zum Prüfen auswählst",
     ]
 
-    /// What is never sent.
+    /// What is never sent. The lists show in places without the Health switch (the consent sheet of an AI screen,
+    /// "Was gesendet wird"), so the line names where it is.
     static let notSent: [String] = [
-        "Apple-Health-Werte (außer du schaltest sie unten ein)",
+        "Apple-Health-Werte (außer du schaltest sie unter Einstellungen → \(settingsTitle) ein)",
         "Fotos",
         "Dein Schlüssel an irgendwen außer Anthropic",
     ]
