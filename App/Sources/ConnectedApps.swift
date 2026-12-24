@@ -1500,6 +1500,9 @@ enum TourShowcase {
         // v13: "Rückmeldung" and "Noch offen diese Woche" in the practice week's closing; "Werte aus den Apps".
         case "feedback": return .closeWeek(day.week)
         case "app-values": return .connectedApps
+        // Kv12 wave 3: „Teilen und Rechenschaft“ with the practice store's canned shares (in memory, never online; inviting
+        // and accepting say „In der Übung nicht verfügbar“).
+        case "sharing": return .sharing
         default: return nil
         }
     }

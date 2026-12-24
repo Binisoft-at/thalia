@@ -26,6 +26,21 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.21** ([docs/SHARING.md](docs/SHARING.md), wave 3) – „Teilen und Rechenschaft“: share the goals and the
+  week with people who come along. Einstellungen → „Teilen und Rechenschaft“ (Mac: Ablage → „Teilen und
+  Rechenschaft…“ or the settings tab „Ziele“) → „Person einladen“: per person what they see (all annual goals or a
+  selection, item names or just „Punkt 1, Punkt 2 …“, measures with target and actual, power-hours as a total, notes –
+  names and notes start off; reflections, answers and Apple Health values are never shared) and the way. **Live in
+  Thalia**: a link or QR code; the other person opens it in their own Thalia and sees the running week and the last 8
+  (per category the items with ✓ ½ ✗ – per day, the counts, the measures, the score), and can send back a
+  „Rückmeldung“ with the owner's own questions – it lands in step „Rückmeldung“ of „Woche mit Thalia planen“ (answers
+  given on the own device are never overwritten; „Von … erhalten – übernehmen?“ instead). **Wochenbericht per
+  Nachricht**: no Thalia needed on the other side – at the week's close a text or PDF of only the shared part goes out
+  through the share sheet. The live data are encrypted on the device (AES-GCM, a random key only in the link and the two people's private data)
+  and lie in the app's own iCloud container (public database, no schema change); „Teilen beenden“ deletes them.
+  „Geteilt mit mir“ is in Today's ⋯ and the Mac sidebar. **Before an App Store release** the privacy policy and the
+  App Privacy label must say that data can leave the private iCloud when sharing is used (not needed for TestFlight);
+  `ITSAppUsesNonExemptEncryption` stays `false`. Details: [docs/SHARING.md](docs/SHARING.md).
 - **New in 1.20** ([docs/TASKS-v20.md](docs/TASKS-v20.md), wave 2) – Thalia for other people: an empty Thalia offers
   „Thalia einrichten“, seven calm steps from a welcome (no account – the data stays in the person's own iCloud) to a
   summary: own goal year and motto, goals from eleven neutral starter templates or own ones (or described in own words

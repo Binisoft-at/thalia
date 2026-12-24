@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 20
+    public static let version = 21
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// Kv12 wave 3 (1.21): 53 cards in the full tour (welcome, 51 steps, finish) – 52 without `health-share`; the step with
+    /// `since: 21` (Teilen und Rechenschaft) makes up "Neu in Thalia" after 1.20.
     /// Kv12 wave 2 (1.20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
     /// `since: 20` (Eigene Ziele, eigenes Tracking) makes up "Neu in Thalia" after 1.19.
     /// Kv12 (1.19): 51 cards in the full tour (welcome, 49 steps, finish) – 50 without `health-share`; the step with
@@ -197,6 +199,13 @@ public enum ThaliaTour {
                 id: "tracking", since: 20, symbol: "slider.horizontal.3", title: "Eigene Ziele, eigenes Tracking",
                 body: "Ein leeres Thalia bietet „Thalia einrichten“ an (Heute, Ziele, Einstellungen → Jahresziele): Ziele aus Vorschlägen wählen oder selbst anlegen und je Kategorie festlegen, was zählt – abhaken, so oft pro Woche, eine Menge, eine Grenze, eine Uhrzeit, Werte aus Apple Health, eine Liste oder ein Ergebnis fürs Zieljahr. Angelegt wird erst mit „Thalia einrichten“ in der Zusammenfassung. Einstellungen → „Mein Tracking“: welche Kategorien als Arbeit zählen, Power-Hours an oder aus und wie lang eine dauert, das Ziel für die Ausgaben, der Weg zur Planung und die Chat-App für den Prompt.",
                 macBody: "Ein leeres Thalia bietet „Thalia einrichten“ an (Heute, Ziele, Einstellungen → Ziele): Ziele aus Vorschlägen wählen oder selbst anlegen und je Kategorie festlegen, was zählt – abhaken, so oft pro Woche, eine Menge, eine Grenze, eine Uhrzeit, Werte aus Apple Health, eine Liste oder ein Ergebnis fürs Zieljahr. Angelegt wird erst mit „Thalia einrichten“ in der Zusammenfassung. Einstellungen (⌘,) → Allgemein → „Mein Tracking“: welche Kategorien als Arbeit zählen, Power-Hours an oder aus und wie lang eine dauert, das Ziel für die Ausgaben, der Weg zur Planung und die Chat-App für den Prompt."
+            ),
+            // Kv12 wave 3: sharing goals and the week with other people („Teilen und Rechenschaft“); „Ansehen“ opens the
+            // page on the practice store's canned shares (`TourShowcase`, nothing goes online).
+            TourStep(
+                id: "sharing", since: 21, symbol: "person.2", title: "Teilen und Rechenschaft",
+                body: "Einstellungen → „Teilen und Rechenschaft“ → „Person einladen“: festlegen, was die andere Person sieht – alle Jahresziele oder einzelne, die Namen der Punkte, Messwerte, Power-Hours als Summe, Notizen. Reflexionen, Antworten und Werte aus Apple Health gehen nie mit. „Live in Thalia“ schickt einen Link oder zeigt einen QR-Code: Wer ihn in Thalia öffnet, sieht die laufende Woche und die letzten 8 und kann eine Rückmeldung geben – sie steht dann im Schritt „Rückmeldung“ von „Woche mit Thalia planen“. Ohne Thalia auf der anderen Seite: „Wochenbericht per Nachricht“, beim Wochenabschluss als Text oder PDF. Alles ist verschlüsselt, „Teilen beenden“ löscht es wieder. Wer selbst eingeladen wurde, findet die Woche unter Heute → ⋯ → „Geteilt mit mir“.",
+                macBody: "Ablage → „Teilen und Rechenschaft…“ (auch Einstellungen (⌘,) → Ziele) → „Person einladen“: festlegen, was die andere Person sieht – alle Jahresziele oder einzelne, die Namen der Punkte, Messwerte, Power-Hours als Summe, Notizen. Reflexionen, Antworten und Werte aus Apple Health gehen nie mit. „Live in Thalia“ schickt einen Link oder zeigt einen QR-Code: Wer ihn in Thalia öffnet, sieht die laufende Woche und die letzten 8 und kann eine Rückmeldung geben – sie steht dann im Schritt „Rückmeldung“ von „Woche mit Thalia planen“. Ohne Thalia auf der anderen Seite: „Wochenbericht per Nachricht“, beim Wochenabschluss als Text oder PDF. Alles ist verschlüsselt, „Teilen beenden“ löscht es wieder. Wer selbst eingeladen wurde, findet die Woche in der Seitenleiste unter „Geteilt mit mir“."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",

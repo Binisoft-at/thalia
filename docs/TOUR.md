@@ -91,11 +91,13 @@ The table above is the state of tour 12. Later steps, each in „Neu in Thalia�
 | 18 | buddy | Thalia begleitet | after paper |
 | 19 | ai-plan | Woche mit Thalia planen | after week-handoff (docs/TASKS-v20.md) |
 | 20 | tracking | Eigene Ziele, eigenes Tracking | after ai-plan (docs/TASKS-v20.md, wave 2) |
+| 21 | sharing | Teilen und Rechenschaft | after tracking (docs/SHARING.md, wave 3) |
 
 All of them tick off with „Weiter“. `V16Tests` checks tour 16 (`steps(newerThan: 15)`, texts, placement),
 `V19BuddyTests` tour 18, `Kv12IntegrationTests` tour 19 (the AI sheets are not on the practice page, so the card has
 no „Ansehen“), `OnbIntegrationTests` tour 20 (neither „Thalia einrichten“ nor Einstellungen is on the practice page, so
-no „Ansehen“ either). Since tour 18 the first card, „Neu in Thalia“ and the last card show Thalia, the buddy
+no „Ansehen“ either), `SharingIntegrationTests` tour 21 (its „Ansehen“ opens „Teilen und Rechenschaft“ on the practice
+store's canned shares – `TourShowcase`, in memory; inviting and accepting say „In der Übung nicht verfügbar“). Since tour 18 the first card, „Neu in Thalia“ and the last card show Thalia, the buddy
 (not with Einstellungen → Darstellung → Thalia → „Ruhig“).
 
 ## Adding a step for a new feature

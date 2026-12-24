@@ -1131,8 +1131,8 @@ struct V11TourTests {
         #expect(plain.problems().isEmpty && shared.problems().isEmpty && ThaliaTour.version >= 13)
         #expect(ThaliaTour.catalog.allSteps.map(\.id) == plain.allSteps.map(\.id))
         // Kv12: tour 19 adds "Woche mit Thalia planen" (Kv12IntegrationTests), tour 20 "Eigene Ziele, eigenes Tracking"
-        // (OnbIntegrationTests).
-        #expect(plain.allSteps.count == 51 && shared.allSteps.count == 52)
+        // (OnbIntegrationTests), tour 21 "Teilen und Rechenschaft" (SharingIntegrationTests).
+        #expect(plain.allSteps.count == 52 && shared.allSteps.count == 53)
         #expect(plain.steps(newerThan: 10).filter { $0.since <= 16 }.map(\.id) == ["whats-new", "day-hints", "today-head", "reminder-counts", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "backup", "rules-11", "finish"])
         #expect(shared.steps(newerThan: 10).filter { $0.since <= 16 }.map(\.id) == ["whats-new", "day-hints", "today-head", "reminder-counts", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "backup", "rules-11",
                                                           "health-share", "finish"])

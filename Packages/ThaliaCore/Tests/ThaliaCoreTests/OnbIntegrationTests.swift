@@ -6,11 +6,12 @@ import Testing
 @Suite("Kv12 wave 2 tour 20 – Eigene Ziele, eigenes Tracking")
 struct OnbIntegrationTourTests {
     @Test func trackingStep() throws {
-        #expect(ThaliaTour.version == 20)
+        // Kv12 wave 3: tour 21 adds "Teilen und Rechenschaft" (SharingIntegrationTests) – the 1.19 list below without it.
+        #expect(ThaliaTour.version >= 20)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
             // Someone who took the 1.19 tour gets just this card.
-            #expect(catalog.steps(newerThan: 19).map(\.id) == ["whats-new", "tracking", "finish"])
+            #expect(catalog.steps(newerThan: 19).filter { $0.since <= 20 }.map(\.id) == ["whats-new", "tracking", "finish"])
         }
         let step = try #require(ThaliaTour.catalog.allSteps.first { $0.id == "tracking" })
         #expect(step.since == 20 && step.symbol == "slider.horizontal.3" && step.title == "Eigene Ziele, eigenes Tracking")
@@ -36,7 +37,7 @@ struct OnbIntegrationTourTests {
     /// 1.18 → 1.20: both new cards, in tour order.
     @Test func twoVersionsBack() {
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
-            #expect(catalog.steps(newerThan: 18).map(\.id) == ["whats-new", "ai-plan", "tracking", "finish"])
+            #expect(catalog.steps(newerThan: 18).filter { $0.since <= 20 }.map(\.id) == ["whats-new", "ai-plan", "tracking", "finish"])
         }
     }
 }
