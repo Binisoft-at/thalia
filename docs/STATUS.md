@@ -1,6 +1,260 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-17 · Arbeitsliste: [TASKS-v17.md](TASKS-v17.md) (davor [TASKS-v16.md](TASKS-v16.md)), Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) (davor [TASKS-v19.md](TASKS-v19.md), [TASKS-v18.md](TASKS-v18.md), [TASKS-v17.md](TASKS-v17.md)) · Teilen: [SHARING.md](SHARING.md) · Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand Kv12 Wellen 2 + 3 (Version 1.20.0, Tour-Versionen 20 und 21)
+- Anlass (24. Dez. 2026): andere Menschen sollen Thalia mit eigenen Zielen, eigenem Zieljahr und eigenen Wochenregeln
+  einrichten und selbst wählen, wie sie ihre Ziele verfolgen (Welle 2); dazu den Fortschritt mit einer begleitenden
+  Person teilen und ihre Rückmeldung zurückbekommen (Welle 3, „Teilen und Rechenschaft“). Plan:
+  [TASKS-v20.md](TASKS-v20.md) (Abschnitt „Welle 2“), Aufbau des Teilens: [SHARING.md](SHARING.md). Beide Wellen
+  kommen zusammen als 1.20.0 (`f6777fa`, noch auf dem Zweig `claude/gifted-mendel-nn3d4f`; `main` steht auf 1.19.0).
+  Kein neues CloudKit-Feld, kein Schema-Deploy: Profil und Freigaben sind JSON-Einträge in den bestehenden
+  Einstellungen-Datensätzen, die geteilten Wochen `CD_AppSetting`-Einträge (seit 1.0 in Production).
+- **Kern, Welle 2** (`ThaliaCore/Onboarding/`): `ThaliaProfile` (`profile.main`, in der Sicherung) und `TrackingRules`
+  beantworten jede Stelle – Arbeit, Power-Hours und ihre Minuten, Ausgaben-Ziel, Planungsweg, Chat-App. Ohne Profil
+  (jede bestehende Datenbank) gilt „legacy“: Arbeit = Ziel 3 ohne 3.1, Power-Hours an mit 50 Minuten, Ausgaben bei
+  Ziel 8, Prompt, ChatGPT; der Prompt bleibt byte-gleich (`OnbPromptLegacyTests`, `OnbRulesLegacyTests`).
+  `StarterLibrary` (11 neutrale Vorlagen), Tracking-Arten (abhaken, pro Woche, Menge, Grenze, Uhrzeit, Apple Health,
+  Liste, Jahresergebnis, optional) auf bestehende Planzeilen abgebildet, `OnboardingDraft` (nur auf dem Gerät),
+  `OnboardingBuilder` (Plan-Datei für den bestehenden Import, dazu Profil, Planbasis-Regeln, Zieljahr). Prompt nach
+  Profil (`PlanPrompt.text(tracking:connectedApps:)`: Power-Hours, verbundene Apps und Ausgaben nur, wenn gewählt),
+  `PlanCSV` mit `goalCount`, KI-Entwurf `ThaliaAITask.onboarding` (strenges JSON-Schema, `parseOnboarding`, höchstens
+  12 Ziele). Ein Resolver je Modellkontext (`TrackerStore+Profile`) für Arbeitskategorien, PH-Chips, Siri,
+  Ausgaben-Messwert, Chat-App-Texte und die neutrale Übungswoche der Tour (`NeutralPractice`). Review `6a5ecf2`: der
+  erste Start wartet auf iCloud (höchstens 90 s, 6 s ohne Abgleich) und bietet nichts an, sobald ein anderes Gerät des
+  Accounts bekannt ist; die Länge einer Power-Hour gilt überall („PH × N min“, Bericht, Prompt-Teil D); der
+  Planungsweg wählt den Hauptknopf nach dem Wochenabschluss.
+- **Kern, Welle 3** (`ThaliaCore/Sharing/`): `ShareInvite` (Link `thalia://teilen?t=<token>&k=<key>&n=<name>`, auch
+  mitten in eingefügtem Text und als „thalia:teilen“), `ShareScope`, `OutgoingShare` (`share.out.<id>`) und
+  `IncomingShare` (`share.in.<token>`) – nicht in `SettingKeys.all`, also nicht in Sicherungen –, `SharedWeekSnapshot`
+  (aus denselben Zahlen wie der Wochenbericht, höchstens 200 KB), `ShareMeta`, `ShareFeedback`, `SharePublishPlan`,
+  `ShareReportText`. Review `38a0dc2`: Rückmeldungen nur aus dem eigenen `fb-<Woche>`-Slot und nur zu den eigenen
+  Fragen; eine gespeicherte Freigabe mit unbekanntem Modus, neuerer Version oder unlesbarem Umfang veröffentlicht
+  nichts; „Teilen beenden“ löscht einmal jede Woche seit Beginn der Freigabe. Tour 20 `tracking` („Eigene Ziele,
+  eigenes Tracking“) nach `ai-plan`, Tour 21 `sharing` („Teilen und Rechenschaft“) danach – 53 Karten, 52 ohne
+  `health-share`; „Ansehen“ zeigt die Teilen-Seite mit Beispiel-Freigaben, nur im Speicher.
+- **Teilen – Aufbau** ([SHARING.md](SHARING.md)): Was die andere Person live sieht, liegt in der öffentlichen
+  Datenbank von Thalias eigenem Container (`iCloud.at.binisoft.thalia`, Typ `CD_AppSetting`, nur `CD_key`, `CD_value`
+  = „a1:“ + verschlüsselt, `CD_modifiedAt`). `CloudKitShareCloud` holt, sichert und löscht nur über den Namen, nie
+  über eine Abfrage (höchstens 400 Namen je Aufruf); die Namen sind „t-“ + 40 Hex-Zeichen SHA-256 über Token und Slot
+  (`now`, `week-<JJJJ-Www>`, `fb-<JJJJ-Www>`, `meta`) und verraten weder Person noch Woche. Jeder Eintrag wird auf dem
+  Gerät mit AES-GCM-256 verschlüsselt (CryptoKit, `CryptoKitShareCipher`); der Schlüssel ist je Einladung zufällig und
+  steht nur im Link und in den privaten Daten beider Seiten – wer den Link hat, kann mitlesen. Die andere Person sieht
+  die laufende Woche und die 7 davor: Namen der geteilten Ziele und Kategorien, je Tag ✓ ½ ✗, Zähler, Wertung; je
+  Person wählbar sind die Namen der Punkte (Voreinstellung aus: „Punkt 1, Punkt 2 …“), Messwerte und PH-Summe (an) und
+  Notizen (aus). Nie geteilt: Reflexionen, Antworten, Prompt, Apple-Health-Werte („aus Apple Health – nicht geteilt“).
+  Die Watch teilt nichts; Demo, Screenshots und Tour laufen über `DemoShareCloud` nur im Speicher. Was von anderen
+  kommt, liegt nur als Datei auf den Geräten, die folgen (Application Support/Sharing/, nicht in iCloud, nicht in
+  Sicherungen); erhaltene Rückmeldungen speichert Thalia wie eigene Antworten. Zweiter Weg ohne Thalia beim Gegenüber:
+  „Wochenbericht per Nachricht“ (Text oder PDF, nichts wird hochgeladen).
+- **Oberfläche, Welle 2**: „Thalia einrichten“ (`App/Sources/Onboarding/`), sieben Schritte – Willkommen, Über dich,
+  Ziele (Vorschläge, eigene, „In eigenen Worten beschreiben (mit Claude)“), je Ziel Kategorien und Punkte („Eigener
+  Punkt“ → `TrackerBuilder`), Deine Woche, Planen, Zusammenfassung; iPhone ganz, iPad und Mac als Fenster. Vor „Thalia
+  einrichten“ in der Zusammenfassung wird nichts angelegt, dann geht alles durch den bestehenden Import; „Widerrufen“
+  nimmt auf einem leeren Thalia alles zurück. Von selbst nur beim ersten Start eines leeren Thalia
+  (`OnboardingGate.shouldOffer`), danach die Tour; kommen Ziele aus iCloud, schließt es mit „Deine Daten aus iCloud
+  sind da.“. Sonst: Heute/Woche ohne Ziele, leere Ziele (großer Knopf), Einstellungen → Jahresziele,
+  `thalia://onboarding`. „Mein Tracking“ (`TrackingSettingsView`): Einstellungen → Erfassen, Mac in Allgemein (kein
+  achter Tab, das Fenster bleibt 620 pt), `thalia://settings/tracking`. Power-Hours aus: keine PH-Kachel, keine
+  Menüpunkte und Befehle, kein Menüleisten-Teil.
+- **Oberfläche, Welle 3** (`App/Sources/Sharing/`): Einstellungen → „Mit anderen“ → „Teilen und Rechenschaft“ (Mac:
+  Ablage → „Teilen und Rechenschaft…“ und Einstellungen → Ziele), `thalia://settings/teilen`: „Ich teile mit“, „Person
+  einladen“ (wer, eigener Name, Umfang je Ziel, Weg, „Bevor du teilst“ mit „Was … sieht“ und „Bleibt bei dir“; erst
+  „Teilen starten“ legt an, dann QR-Code, „Link senden“, „Link kopieren“), „Geteilt mit mir“, „Einladung einfügen“.
+  Seite der Person: „Jetzt aktualisieren“, „Ändern“, Rückmeldungen je Woche, „So sieht es …“ (Vorschau ohne zweites
+  Gerät), „Wochenbericht senden“, „Teilen beenden“ (offline beim nächsten Öffnen oder mit „Jetzt löschen“ nachgeholt).
+  Die geteilte Woche nur lesend (`PartnerWeekView`): Wertungsring, Tagessymbole mit VoiceOver-Texten, Wochenwahl, alle
+  15 Minuten neu, „Rückmeldung geben“ (`ShareFeedbackForm`). Rückmeldungen landen im Schritt „Rückmeldung“ der
+  Wochenplanung („Von … erhalten – übernehmen?“ statt Überschreiben), „Rückmeldung anfragen“ schickt den Link. Heute ⋯
+  und die Mac-Seitenleiste zeigen „Geteilt mit mir“, Woche abschließen und die Wochenplanung die Freigaben. Eine
+  Einladung auf einem frisch installierten Thalia bleibt offen, „Thalia einrichten“ legt sich nicht darüber.
+- **Geprüft**: 829 Core-Tests in 168 Suiten grün, lokal und in CI-Lauf 106 (51646375973, Linux, `f6777fa` auf
+  `claude/gifted-mendel-nn3d4f`); neu u. a. `Onboarding*Tests`, `Onb*Tests`, `Sharing*Tests`. Der Mac-Teil von Lauf
+  106 wartet auf einen Runner (Lauf 105 für `5b753e4` bekam keinen und wurde abgebrochen); erst dort läuft die echte
+  Typprüfung der App-Teile. Neue Bildschirmfotos in `Config/ci.env`: iPhone `onboarding`, `onboarding-goals`,
+  `onboarding-trackers`, `onboarding-summary`, `settings-tracking`, `share-settings`, `share-invite`, `share-partner`,
+  `share-feedback`, `share-detail`, `ai-plan-feedback`, `tour:sharing`; Mac `onboarding`, `share-partner` – noch keins
+  gesehen, sie entstehen mit dem Mac-Teil von Lauf 106. Das Teilen live zu testen braucht zwei Apple-Accounts; mit nur
+  einem Account wird die eigene Einladung erkannt und zeigt nur die Vorschau (Schritte: [TESTING.md](TESTING.md),
+  „Kv12 Welle 3“).
+- **Zu tun vor einem App-Store-Release** (für TestFlight nichts): Datenschutzerklärung und App-Datenschutz-Angaben
+  (App Store Connect → App → App-Datenschutz) müssen sagen, dass beim Teilen verschlüsselte Daten den privaten
+  iCloud-Bereich verlassen; `ITSAppUsesNonExemptEncryption` bleibt `false`.
+
+## Stand Kv12 Welle 1 (Version 1.19.0, Tour-Version 19)
+- Anlass (24. Dez. 2026): die Sonntagsplanung lief über eine Notiz mit vier Teilen (Vorwoche und Prompt, eigener
+  Rückblick, Rückmeldung einer nahestehenden Person, „Muss-Punkte der kommenden Woche“), die in einen Chat kopiert
+  wurde. Wunsch: dieselbe Planung in Thalia, mit einem Aufruf an Claude über den eigenen API-Schlüssel, dazu ein
+  Abgleich eines Ziele-Dokuments und vor jeder KI-Aufgabe eine Empfehlung für Modell und Tiefe. Plan:
+  [TASKS-v20.md](TASKS-v20.md). Kein Schema-Deploy: neue Daten sind JSON-Einträge in den Einstellungen-Datensätzen
+  (`PlanSurvey`, `PlanSurveyAnswers`, `PlanFormSection`, `PlanFormAnswers`), der eigene Rückblick steht in den
+  Reflexions-Zeilen. Neu ist nur der Info.plist-Schlüssel `BinisoftSharedKeychainGroup` (iPhone/iPad, Mac); die Watch
+  hat keine KI. Die alten Wege (Kopier-Prompt, ChatGPT, CSV, Vorlagen) bleiben.
+- **Kern**: KI-Grundlage als Kopie des Handbuch-Kits v1.2 in `ThaliaCore/AI` (`ebc3279`; deutsche Texte, strukturierte
+  Antworten per JSON-Schema mit einer Wiederholung bei `schema_enforcement_failed`, `AIConversation.complete`) – fällt
+  weg, sobald `Vendor/BinisoftKit` auf v1.2 steht. Planungsdaten (`6f8cc5e`): Fragebögen (eigener Rückblick,
+  Rückmeldung) mit Antworten je Woche, Formular „Kommende Woche“ mit Abschnitten je Ziel und Werten (Wert, „Offen“,
+  „0“), übernommen aus der letzten Woche, die sie gesetzt hat; Prompt-Teil F (`WeekPlanningText.own`,
+  `PlanPrompt.text(own:)`); `WeekNoteImport` liest eine eingefügte Wochennotiz. `ThaliaAITask` (Wochenplan,
+  Dokumentprüfung, Modellrat) mit festen System-Prompts und Antwort-Schemata, `ThaliaAIPrompts` (Wochenfrage, eine
+  Reparaturfrage aus übersprungenen Zeilen und Warnungen, `DocumentCheckResult`), `AIPreflight` (Tokens, Komplexität,
+  Tiefe, Aufwand mit Gründen; eine Wochenplanung nie unter „Standard“), `AIModelAdvisor` (eigene Wahl nach Grenzen und
+  Erscheinungsdatum; Claudes Rat 14 Tage je Modell-Liste zwischengespeichert) – alles `5f3ac65`. Health-Filter
+  `WeekReportInput.withoutHealth` („aus Apple Health – nicht mitgesendet“, Wertung unverändert; im KI-Weg aus,
+  Kopier-Prompt unverändert). `ThaliaAIDemo` mit zwei erfundenen Modellen. Tour 19: `ai-plan` nach „Vom Abschluss zum
+  neuen Plan“ (51 Karten, 50 ohne `health-share`).
+- **Oberfläche**: KI-Schicht `App/Sources/AI` (`65d184c`): der Schlüssel nur im Schlüsselbund (`AIKeychain`, geteilt
+  mit den anderen Binisoft-Apps; nie in iCloud-Daten, Einstellungen, Protokoll oder Demo), die Modelle zur Laufzeit
+  vom Dienst (`GET /v1/models`, neuere oben), Zustimmung einmal je Gerät (`AIConsentSheet`: „Was gesendet wird“, „Was
+  nie gesendet wird“), Verbrauch je Gerät; die Demo (`-Demo`, Übungsseite) ohne Netz und Schlüsselbund
+  (`AIDemoTransport`, „Modell A“). Einstellungen → Assistent → „KI (Claude)“ (Mac-Tab „KI (Claude)“,
+  `thalia://settings/ki`): Schlüssel prüfen, Modell, Tiefe, Zustimmung, Verbrauch, „So bekommst du einen Schlüssel“,
+  „Apple-Health-Werte mitsenden“ (aus). „Woche mit Thalia planen“ (`8f8a711`): fünf Schritte in einem Blatt, je
+  Eingabe eine eigene Seite – Rückblick KWnn („Notiz einfügen“ mit Vorschau, ganzer Prompt für den Weg von Hand), Mein
+  Rückblick, Rückmeldung (Bezeichnung der Person, 1–10 mit Grund, Ja/Nein, Text, „Fragen bearbeiten“), Kommende Woche
+  (Besonderheiten, Prioritäten, Zusagen, eine Karte je Abschnitt; jedes Feld zeigt seine Herkunft – „wie KW51“,
+  „geändert“, „Offen“, „0“ –, Knöpfe „Offen“, „0“ und „wie KW51“), Plan erstellen (Empfehlung, gestreamte Antwort,
+  „Stoppen“, eine automatische Korrektur bei übersprungenen Zeilen oder Warnungen, dann „In der Vorschau prüfen“ → der
+  gewohnte Import). Alles Getippte speichert sich selbst. Empfehlungskarte `AIRecommendationCard` („Ändern“, „Für
+  diese Aufgabe merken“) und „Ziele prüfen lassen“ (`AIDocumentCheckView`: PDF, Text, Markdown, CSV oder eingefügter
+  Text → Fehler, Hinweise, „Passt“, offene Fragen, „Änderungen in der Vorschau öffnen“; `e0b0461`). Einstiege
+  (`f315146`): Woche abschließen → Nächste Woche („Mit Thalia planen“ groß, sobald Schlüssel und Zustimmung da sind),
+  Woche ⋯, Mac-Wochenübersicht, leere Woche, Import, Ablage, Ziele ⋯; `thalia://plan-ai[/2026-W52]`,
+  `thalia://ai-check`; nicht auf der Übungsseite.
+- **Geprüft**: Review-Runde `fdafebe`: ein abgelehntes Modell („Modell nicht verfügbar“) löscht die Wahl in den
+  Einstellungen nur, wenn sie es war, fällt für die Sitzung aus der Liste und verliert seinen gespeicherten Rat;
+  Antworten auf 1–10- und Ja/Nein-Fragen behalten als Reflexions-Zeilen ihren Text („3 Läufe geschafft“ liest sich
+  nicht mehr als Wertung, mit Round-Trip-Tests); „Abschnitt zurückholen“; Schritt 5 öffnet Einstellungen → KI über der
+  Wochenplanung, die Einrichtung ist der einzige Hauptknopf, kein zweiter Wiederholen-Knopf; die Zustimmungslisten
+  nennen alles Gesendete und den Health-Schalter (sichtbar auch ohne Schlüssel); VoiceOver-Texte für Wochennotiz,
+  „Offen“ und „0“. `c58d52c`: „In der Vorschau prüfen“ und „Abschnitt bearbeiten“ nehmen einen kurzen Titel, wo der
+  lange umbräche; der Mac-Tab „Verbundene Apps“ heißt „Apps“ (mit dem siebten Tab KI klappte die Leiste ins
+  Überlaufmenü); `MARKETING_VERSION` 1.19.0. CI-Lauf 104 (51611038687, `c58d52c`) grün: 659 Core-Tests in 141 Suiten,
+  Build. Bildschirmfotos `ai-plan`, `ai-plan-run`, `ai-check`, `settings-ai`, `tour:ai-plan` (iPhone hell/dunkel), Mac
+  `ai-plan`; `ai-plan-run` zeigt „Empfohlen: Modell A · Gründlich“ und „Vorschau prüfen“ in einer Zeile, Mac
+  `settings-window` alle sieben Tabs mit „Apps“ und „KI (Claude)“. TestFlight Build 71 (1.19.0) wartet auf einen
+  Mac-Runner (TestFlight-Lauf 31 bekam keinen und brach ab, ein neuer Lauf wartet; Stand 24. Dez. abends).
+- **Verbundene Apps:** **George 2.0** (`6b42a3d`): `fitness_score` („Fitnesswert“, Punkte, 0–100, letzter Wert des
+  Tages) gehört zu `ExchangeMetric.table` – ein Messwert oder Ziel kann `app:george:fitness_score` folgen, die
+  Tagesseite zeigt ihn; die übrigen Zahlen (`ExchangeMetric.extended`, z. B. `fitness_strength`, `hard_sets`,
+  `volume_kg`) werden weder gezählt noch als unbekannt gelistet; `workout.done` / `cardio.done` mit Minuten zählen
+  weiter je 1. Dokumentiert in CONNECTED_APPS.md und README (`c58d52c`).
+
+## Stand v19 (Version 1.18.0, Tour-Version 18)
+- Anlass (22. Dez. 2026): das Redesign *Unison Buddy Design System v1.0* (Paket „Thalia Buddy Handoff v1.0“, liegt
+  nicht im Repository) auf die bestehende App anwenden – „Ruhige Klarheit, persönliche Begleitung“: Daten und Abläufe
+  bleiben, Thalia kommt als Figur nur an Übergängen dazu. Am 23. Dez. dazu: Abhaken ohne Springen. Plan:
+  [TASKS-v19.md](TASKS-v19.md). `Shared/Models.swift` unverändert, kein neues CloudKit-Feld, keine neue Berechtigung.
+  1.18.0 und Tour 18 seit `138c077`.
+- **Kern**: Tour 18 mit einem Schritt `buddy` „Thalia begleitet“ nach „Papier-Hintergrund“ (`V19BuddyTests`); wer Tour
+  17 kennt, bekommt nur ihn als „Neu in Thalia“. `IntentWordingTests` (`0eae4c1`) liest alle Intent-Titel,
+  -Beschreibungen, Siri-Sätze und Anzeigetexte aus den Quellen und schlägt an, sobald einer iPhone, iPad, Apple, Siri,
+  macOS oder watchOS nennt. Serena-Kennzahlen und `SleepExtrasExchangeTests` unter „Verbundene Apps“.
+- **Oberfläche**: Thalia, der goldene fünfzackige Stern mit korallfarbener Flagge, in `App/Sources/Buddy.swift`:
+  `BuddyPresence` „Voll“ / „Kompakt“ (Standard) / „Ruhig“ unter Einstellungen → Darstellung → Thalia (Mac: ⌘, →
+  Allgemein), `BuddyFigure` (dekorativ, eine kurze Geste nur nach einem gespeicherten Ergebnis, keine bei „Bewegung
+  reduzieren“), `BuddyCard`, feste Sätze in Du-Form. Bilder `ThaliaBuddy`, `ThaliaBuddyCheer`, `ThaliaBuddyRest`
+  (gezeichnet von `scripts/design/thalia_buddy.py`) und `ThaliaAvatar`. Eine Figur pro Bildschirm, nur an Übergängen:
+  leere Woche (der Satz wartet auf die Suche nach der letzten geplanten Woche und misst eine Pause ab heute,
+  `613322a`), leere Zustände, direkt nach „Abschließen“ des Tages, über der Wochenreflexion, erste / „Neu in Thalia“ /
+  letzte Tour-Karte; für VoiceOver unsichtbar. App-Icon (iPhone, Mac, Watch): das freigegebene Original aus „Unison
+  App Icons, Original Look 1.0“ (`5f01119`, `scripts/design/thalia_app_icons.py`) – iPhone/iPad Byte für Byte, Mac im
+  Apple-Raster (824 px, weicher Schatten), Watch auf 80 % mit nach außen geglättetem Hintergrund, damit die runde
+  Maske Flaggenspitze und Stufe nicht abschneidet. Farben: Akzent Goldocker `#8A5A00` / `#F1CD79` statt Türkis,
+  Aktionsfläche `#8A5A00` in beiden Modi, `Color.brandGold` für Ringe (standardmäßig golden), „im Plan“ blau
+  (`Color.statusInfo`), Papier-Hintergrund `#F8F7F4` jetzt standardmäßig an; das letzte Türkis (PDF-Akzent, Teilen-
+  und Feier-Verlauf „Aurora“) in warmen Ockertönen, der Hero-Ring golden (`09d9ae0`). Watch und Komplikationen immer
+  im hellen Gold `#F1CD79`, Navy `#17213B` auf gefüllten goldenen Knöpfen (`83e482b`). „nicht erreicht“ statt
+  „verfehlt“. Bewusst nicht: kein KI-Chat, kein Navy-Dunkeldesign, auf Watch und Widgets nur Icon und Gold.
+- **Abhaken ohne Springen** (23. Dez., `880620f`): ein frisch bewerteter Punkt auf einer Heute-Seite bleibt mit seinen
+  vier Knöpfen offen und faltet sich erst zur Pille, wenn der Besuch der Seite endet (andere Kategorie, anderer Tab,
+  Hintergrund – eine halbe Sekunde später); Wegscrollen und zurück ist derselbe Besuch, ein anderer Tag faltet sofort.
+  `TodayContent.visit` (Umgebung `todayVisit`), `ItemMarkRow.foldAfterAnswer` und `foldOnReturn`; der Tour-Text
+  „Erfasstes faltet sich“ sagt es.
+- **Geprüft**: neue CI-Bildschirme `close-day-done`, `tour`, `tour:finish`. CI-Lauf 90: `#8A5A00` war auf der Watch
+  auf Schwarz zu matt (watchOS nimmt nur den Grundwert) → helles Gold; die Knöpfe der leeren Woche waren abgeschnitten
+  („Plan einfüg…“). Lauf 92: in gemessener Breite zeigten sie nur Symbole → am iPhone untereinander in voller Breite,
+  auf iPad und Mac nebeneinander, kein `ViewThatFits` (`3a7a929`). Lauf 96: das Symbol von „Plan einfügen“ nahm die
+  Tönung an und verschwand auf dem Gold → weiß (`10f31ad`). App Store Connect verwarf die iOS-Builds 67 und 68 nach
+  dem Hochladen (die Mac-Builds kamen durch): „ITMS-90626: Invalid Siri Support“ – die Beschreibung von „Wie läuft
+  heute?“ enthielt „auf dem iPhone“, jetzt „als Karte wie das mittlere Widget“ (`0eae4c1`). TestFlight **1.18.0 (69)**
+  seit 23. Dez. für iPhone, Watch und Mac (CI-Lauf 97, TestFlight-Lauf 27; App Store Connect: beide VALID; mit dem
+  weißen Import-Symbol). TestFlight **1.18.0 (70)** mit dem Abhaken ohne Springen, iPhone und Mac von Apple angenommen
+  (CI-Lauf 98, TF-Lauf 30: `testflight-diagnose.yml` auf `880620f`).
+- **Verbundene Apps (22. Dez.):** auf Wunsch der Serena-Sitzung (`088c7a0`, Format v1; Serena schickt nur ihr eigenes
+  Tagebuch, nie Apple Health) fünf neue Kennzahlen in `ExchangeMetric.table`, alle `last` für den Aufwachtag:
+  `sleep_latency_min` „Einschlafdauer“ (min), `awake_min` „Wach in der Nacht“ (min), `morning_energy` „Energie am
+  Morgen“ (1–5), `sleep_debt_h` „Schlafschuld“ (h), `bedtime_spread_min` „Streuung der Einschlafzeit“ (min); ältere
+  Leser behalten sie als unbekannt. Erledigte Programmtage als `habit.done` mit `ref` `program-<uuid>` ohne Uhrzeit –
+  `app:serena:habit=program` zählt jeden. Der Planungs-Prompt nennt die Codes; Testdateien in
+  `Fixtures/exchange/Serena-extras` (`SleepExtrasExchangeTests.swift`).
+
+## Stand v18 (Version 1.17.0, Tour-Version 17)
+- Anlass (21./22. Dez. 2026): die nächste große Verbesserungsrunde („Design, Performance, Apple-System, Apple Watch,
+  Widgets, Mac, Verbindungen – alles benutzerfreundlicher“) und „Thalia Kv11“ (Notiz per langem Druck, Finn-Daten,
+  Bücher bei den Dailies). Plan: [TASKS-v18.md](TASKS-v18.md) – acht Fach-Durchsichten, 24 Arbeitspakete in vier
+  Wellen, danach die Wellen 5–7. `Shared/Models.swift` unverändert, kein neues CloudKit-Feld, keine neue Berechtigung,
+  CSV weiter 15 Spalten. 1.17.0 seit `f33645c`, Tour 17 seit `01972c5`.
+- **Kern**: Kv11 (`01972c5`) – `ListMath.dayBooks` (laufende Bücher eines Tages mit Seite, Fortschritt, „+12“),
+  `SpendingFeed.isTotal` (bei mehreren Ausgaben-Messwerten bekommt der für den ganzen Tag, „Ausgaben“ / „Ausgaben
+  gesamt“, Finns Summe), neue Kennzahl `budget_left` („Budget übrig“). Dazu `EntryIndex`, `PastWeeks`, `CaptureNow`
+  („Jetzt dran“), `CaptureSummary` (Theo-/Finn-Entscheidungen einmal je Wochenbau statt je Zeile), `ThaliaRoute`
+  (`thalia://today`, `day/<Tag>`, `week/<KW>`, `goal/<n>`, `close-day`, `close-week`, `capture/<Art>`, `focus`,
+  `glance`, `settings/<Seite>`, später `category/<key>[/<Tag>]` und `review`; alte Namen gelten weiter),
+  `ComplicationWords` (`ComplicationText.swift`), `ComplicationRelevance`, `SmartStackRelevance`
+  (`WidgetRelevance.swift`), `TodayDetails` (bis 8 Punkte je Kategorie für „Bereich“, ältere Dateien bleiben lesbar),
+  `GoalColors` für „Kontrast erhöhen“. Tour 17: 17 neue Schritte von `folded-rows` bis `paper` (`TourSeventeenTests`
+  in `Kv11Tests.swift`). Neue Tests u. a. `BookDayTests`, `EntryIndexTests`, `PastWeeksTests`, `CaptureNowTests`,
+  `CaptureSummaryTests`, `ComplicationTextTests`, `ThaliaRouteTests`, `WidgetDetailsTests`, `CategoryWidgetTests`,
+  `HandoffTests`; `GoalColorsTests` erweitert.
+- **Oberfläche (Wellen 1–4)**: Welle 1 (`910b02a`) – Kopf- und Fußzeilen in echten Textfarben (`Color.textSecondary`,
+  vorher 1,7:1), Mac-Schrift mindestens 11 pt, `withMotion` für „Bewegung reduzieren“, Hover am Mac; Blätter verwerfen
+  nichts still („Abbrechen“ fragt, ⌘S sichert, Toasts werden vorgelesen, Mac-Abschlüsse „Später“); Woche mit einer
+  Kopfkarte, Zielbalken springen zu ihren Kategorien; Heute mit einer Zielzeile je Wochenziel, 44-pt-Infoknöpfen, „Wie
+  zuletzt“; Siri, ⌘N und Links respektieren Theo und Finn als Quellen; Einstellungen → Widgets und Kontrollzentrum
+  (`WidgetGallery.swift`, Widget-Ansichten in `Shared/WidgetViews.swift`). Welle 2 (`01972c5`) – „Notiz…“ per langem
+  Druck bzw. Rechtsklick auf Punkt, Messwert, Wochenziel, Kategorie, Ziel und Buch (`QuickNote.swift`,
+  `AppSheet.quickNote`; beim Punkt bleibt sie an diesem Tag, sonst Tagesnotiz „Titel: …“), Bücher unter Lese-Punkten
+  (`DayBookLines`, ein Tipp trägt Seiten ein, Menü „Seiten · <Buch>…“); erfasste Zeilen falten sich,
+  VoiceOver-Aktionen und Rotor, eine Woche ohne Plan erklärt sich; Ziele als Kacheln mit einem ⋯; Rückblick-Kopf mit
+  Schnitt; Widgets im v13-Look; Siri „In Thalia abhaken“, „Messwert in Thalia eintragen“, „Wie läuft Thalia heute?“;
+  Tour pausierbar; `WeekContextCache` (`perf.cacheOff`), `PerfProbe`; Watch-Startseite mit Ring, „Als Nächstes“
+  (Wischen, „Widerrufen“, Doppeltippen), Always-on. Wege in der Doku seitdem: Einstellungen → Erfassen (statt
+  Tracking), Einstellungen → Hilfe → Erklärungen, Ziele → ⋯ oben (`d32f358`). Welle 3 (`8a74cef`) – Mac-Seitenleiste
+  mit den Kategorien von heute (`MacSidebar.swift`), Einstellungen als Fenster mit Tabs (`MacSettings.swift`), Menüs
+  Drucken / Darstellung / Hilfe, Menüleiste hakt ab; Woche per Tastatur (Pfeile, 1–4, N, ⌫, Esc); Abschlüsse mit
+  Schrittleiste, „Prompt kopieren und ChatGPT öffnen“ und „Antwort einsetzen“; „Jetzt dran“ oben in Erfassen;
+  Watch-Erfassen (+, Power-Hours wiederholen, Werte mit der Krone, Wochenseite, abends „Tag abschließen“, Notiz per
+  Diktat). Welle 4 (`9433b44`) – Erinnerungen mit Knöpfen („Tag abschließen“, „Gestern nachtragen“, „Woche
+  abschließen“); das iPhone liest Serena, Finn und Theo im Hintergrund (`BackgroundRefresh.swift`, etwa stündlich, iOS
+  entscheidet; „Im Hintergrund nachgesehen“; [SYNC.md](SYNC.md) „Hintergrund-Aktualisierung“); langer Druck auf +;
+  Widgets mit Tagesleiste, Woche auf dem Sperrbildschirm, Smart-Stack-Relevanz, „Tag abschließen“ im Kontrollzentrum;
+  Watch-Komplikationen Als Nächstes, Woche, Power-Hours; „und“ statt „&“, „Kontrast erhöhen“-Farben,
+  „Papier-Hintergrund“ unter Darstellung.
+- **Oberfläche (Wellen 5–7)**: Welle 5 (`3d0eaa9`) – ⌘K „Punkt finden“ (`QuickFind.swift`; iPhone/iPad Heute → ⋯ →
+  „Suchen…“), Kategorien und Jahresziele in Spotlight und Kurzbefehle (`SpotlightEntities.swift`, nie Demo- oder
+  Übungsdaten). Welle 6 (`7938269`) – „+“ am ersten Widget-Zähler (z. B. Wasser +0,25 l), danach 10 Minuten „<Titel> ·
+  Rückgängig“ (`Shared/WidgetBridge.swift`); Erfassen öffnet Notiz, Power-Hours, Messwert, Lesen und Jahresziel im
+  selben Blatt. Welle 7 (`656bdb7`) – Handoff zwischen iPhone, iPad und Mac (`Handoff.swift`, `NSUserActivityTypes`;
+  nie Tour, Übung oder Demo); Widget „Bereich“ (`Widgets/Sources/CategoryWidget.swift`, eine Kategorie als Checkliste,
+  wählbar). iPhone: der Tagesabschluss heißt oben „Abschluss“ (`cf96e18`).
+- **Geprüft**: neue CI-Bildschirme iPhone `widgets`, `widgets-more`, `widgets-category`, `no-plan`; Mac
+  `today-glance`, `week-summary`, `week-cursor`, `menubar`, `settings-window`, `perf`, `quick-find`; Watch `today`,
+  `next`, `category`, `today-aod`, `week`, `capture`, `power-hours`, `power-hours-amount`, `value-editor`, `close-day`
+  und die Komplikationen. Nach dem ersten 1.17.0-Lauf zwei Fehler behoben: die Watch-App beendete sich, sobald die
+  Heute-Seite stehen blieb (`today`, `today-aod`, `close-day`, `value-editor`) – drei Prüfbildschirme (`23ea998`)
+  zeigten in CI-Lauf 81, dass nur das „+“ oben rechts abstürzte; es steht jetzt unten links, „Als Nächstes“ unten
+  rechts, die Prüfbildschirme sind wieder weg (`cb481b5`). Die Mac-Seitenleiste war in CI-Lauf 80 nur 140 pt breit
+  („Er…“, „Trai…“), die grauen Zeilen lagen über den Kategorien → wieder mindestens 220 pt, die Zeilen unter der Liste
+  (`f6b3255`). `value-editor` blieb in den Läufen 81 und 82 auf der Startanimation (eigene CI-Route) → öffnet jetzt
+  über Erfassen → Messwert wie im Gebrauch (`4a8b598`), in CI-Lauf 87 bestätigt; `value-editor-push` fiel weg
+  (`944fc93`). Die Siri-Beschreibung von „Wie läuft heute?“ aus Welle 2 nannte „iPhone“; deshalb verwarf App Store
+  Connect später die iOS-Builds 67 und 68 (beide schon 1.18.0) – Behebung in v19 (`0eae4c1`).
+- **Verbundene Apps:** [CONNECTED_APPS.md](CONNECTED_APPS.md) „Neu mit Thalia 1.17.0: Finn liefert alle Ausgaben“ –
+  Thalia liest alles, die Lücken entstehen in Finn (Importe ohne Person, Buchungen ohne Kategorie, Zusammenführen
+  verliert „eingetragen“, kein Schreiben im Hintergrund, leere Dateien, fehlende Kontostände); Auftrag mit `grp-none`,
+  `budget_left` und `account_balance`. „Neu mit Thalia 1.17.0: Lesen im Hintergrund“: dafür iPhone-Einstellungen →
+  Allgemein → Hintergrundaktualisierung an, auch für Thalia.
 
 ## Stand v17 (Version 1.16.0, Tour-Version 16)
 - Anlass (17. Dez. 2026): die Punkte der Design-Durchsicht bauen und „so viel verbessern wie möglich“. Plan:
