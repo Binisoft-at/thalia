@@ -23,12 +23,17 @@ public struct WeekReportInput: Sendable {
     public var results: [GoalResultLine]
     /// v12 (§1.4.5): one line per period rule touching the week (`PeriodRuleStatus.reportLine`); empty = none.
     public var ruleLines: [String]
+    /// Kv12: the report for the AI without Apple Health – a measure that reads Health (`health:…`) shows
+    /// `WeekReport.healthNotSent` instead of its values, and a progress item linked to one no share. The score
+    /// stays as on screen (the entries are still counted). false (default): the report as before (copy/paste).
+    public var withoutHealth: Bool
 
     public init(week: WeekRecord, goals: [GoalRecord], categories: [CategoryRecord], items: [ItemRecord], measures: [MeasureRecord],
                 marks: [MarkRecord], overrides: [ScoreRecord] = [], days: [DayRecord] = [], entries: [EntryRecord] = [],
                 work: [WorkRecord] = [], notes: [NoteRecord] = [], reviews: [ReviewRecord] = [], changes: [PlanChangeRecord] = [],
                 closedDays: Set<DayKey> = [], isClosed: Bool = false, today: DayKey, results: [GoalResultLine] = [],
-                ruleLines: [String] = []) {
+                ruleLines: [String] = [], withoutHealth: Bool = false) {
+        self.withoutHealth = withoutHealth
         self.results = results
         self.ruleLines = ruleLines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         self.week = week
@@ -83,6 +88,9 @@ public struct WeekReportInput: Sendable {
 }
 
 public enum WeekReport {
+    /// Kv12: what a measure from Apple Health says in a report without Health (`WeekReportInput.withoutHealth`).
+    public static let healthNotSent = "aus Apple Health – nicht mitgesendet"
+
     /// The week as text for the next planning conversation: the score and the reality behind it.
     public static func markdown(_ input: WeekReportInput) -> String {
         let week = input.week.week
@@ -161,6 +169,11 @@ public enum WeekReport {
         if !input.measures.isEmpty {
             out.append("## Messwerte")
             for measure in input.measures.sorted(by: { $0.position < $1.position }) {
+                // Kv12: the AI path leaves Health values out – the measure stays, so the plan keeps it.
+                if input.withoutHealth, measure.isHealth {
+                    out.append("- \(measure.title): \(healthNotSent)")
+                    continue
+                }
                 let value = Measures.weekValue(measure, days: week.days, entries: input.entries, work: input.work)
                 var line = "- \(measure.title): "
                 guard let value else {
@@ -290,6 +303,8 @@ public enum WeekReport {
     static func missedCommitments(_ input: WeekReportInput, data: WeekData) -> [String] {
         var result: [String] = []
         let items = input.items.sortedForSheet().filter(\.schedule.isScored)
+        // Kv12: without Health, a progress item fed by a Health measure names no share (it comes from Health values).
+        let healthCodes: Set<String> = input.withoutHealth ? Set(input.measures.filter(\.isHealth).map(\.code)) : []
         for category in input.categories.sortedByKey() {
             var parts: [String] = []
             for item in items where item.categoryKey == category.key {
@@ -297,7 +312,11 @@ public enum WeekReport {
                 if Scorer.isUntouchedSecondary(item, data: data) { continue }
                 if item.schedule == .progress {
                     if let ratio = data.progress[item.code], ratio < 1 - 1e-9, data.isComplete {
-                        parts.append("\(item.title): Wochenziel zu \(Int((min(max(ratio, 0), 1) * 100).rounded())) % erreicht")
+                        if healthCodes.contains(item.measure) {
+                            parts.append("\(item.title): Wochenziel nicht erreicht (Wert \(healthNotSent))")
+                        } else {
+                            parts.append("\(item.title): Wochenziel zu \(Int((min(max(ratio, 0), 1) * 100).rounded())) % erreicht")
+                        }
                     }
                     continue
                 }

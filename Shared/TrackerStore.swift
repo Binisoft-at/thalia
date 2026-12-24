@@ -466,8 +466,9 @@ struct TrackerStore {
     /// R56/R91: the one place that builds the planning prompt – structure, the source week's
     /// measurements (if the target has none yet), its report and plan changes, its plan as CSV and
     /// the trend of the last four weeks. Kv12: `own` – the statements gathered in the app (`WeekPlanningText.own`),
-    /// written under section F's last heading; nil for the copy/paste path.
-    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil) -> String {
+    /// written under section F's last heading; nil for the copy/paste path. `includeHealth` false (the AI path unless
+    /// its setting is on): the source week's Health measures read "aus Apple Health – nicht mitgesendet".
+    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil, includeHealth: Bool = true) -> String {
         let structure = weekContext(for: target, today: today)
         var measures = structure.measures.compactMap(\.record)
         var report: String?
@@ -479,7 +480,9 @@ struct TrackerStore {
             let previous = weekContext(for: source, today: today)
             if measures.isEmpty { measures = previous.measures.compactMap(\.record) }
             // HEALTHSHARE: without the Health values another device shares – a prompt keeps hiding them (§1.4.7).
-            report = WeekReport.markdown(previous.reportInput(sharedHealth: false))
+            var input: WeekReportInput = previous.reportInput(sharedHealth: false)
+            input.withoutHealth = !includeHealth
+            report = WeekReport.markdown(input)
             changes = previous.changes.compactMap(\.record)
             currentPlan = PlanCSV.export(exportDocument(weeks: [source]).planOnly(week: source))
             trend = (0..<4).reversed().map { offset in trendLine(source.adding(weeks: -offset), today: today) }
