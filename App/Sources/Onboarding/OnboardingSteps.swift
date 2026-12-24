@@ -339,7 +339,7 @@ struct OnboardingStarterCard: View {
             .accessibilityHidden(!isOn)
         }
         .padding(Space.m)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
         .background(fill, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)

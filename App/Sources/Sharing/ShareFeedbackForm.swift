@@ -206,8 +206,8 @@ struct ShareFeedbackForm: View {
 /// `-DemoScreen share-feedback`: made-up answers for each kind of question.
 enum ShareFeedbackSamples {
     static func answers(_ survey: SharedSurvey) -> [String: PlanSurveyAnswers.Answer] {
-        let texts: [String] = ["Die Woche hat ruhig gewirkt, du warst oft draußen.",
-                               "Gern wieder so viel Zeit für das gemeinsame Abendessen.",
+        let texts: [String] = ["Fast alles geschafft, nur der Freitag ging unter.",
+                               "Die Läufe am Morgen hast du durchgezogen.",
                                "Mehr Pausen am Nachmittag."]
         var result: [String: PlanSurveyAnswers.Answer] = [:]
         for (index, question) in survey.questions.enumerated() {

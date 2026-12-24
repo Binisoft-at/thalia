@@ -202,12 +202,13 @@ struct OnboardingView: View {
         }
     }
 
-    /// The touch target of the welcome step's text buttons: 44 pt on the iPhone and iPad, none on the Mac.
+    /// The touch target of the welcome step's text buttons: 44 pt on the iPhone and iPad; on the Mac 28 pt, so the link
+    /// keeps some air below „Los geht's“.
     private var textButtonMinHeight: CGFloat? {
         #if os(iOS)
         return 44
         #else
-        return nil
+        return 28
         #endif
     }
 

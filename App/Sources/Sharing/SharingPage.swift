@@ -127,7 +127,7 @@ struct SharingPage: View {
     private var pasteCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Einladung einsetzen",
-                            detail: "Kopier die Nachricht mit dem Thalia-Link und setz sie hier ein – der Text drumherum stört nicht.")
+                            detail: "Kopier die Nachricht mit dem Thalia-Link und setz sie hier ein – der Rest stört nicht.")
             PasteButton(payloadType: String.self) { (strings: [String]) in
                 let text: String = strings.joined(separator: "\n")
                 Task { @MainActor in
