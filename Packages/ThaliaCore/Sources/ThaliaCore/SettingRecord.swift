@@ -376,6 +376,20 @@ public enum SettingKeys {
     /// `plan.week.<week>.<sectionID>` – one week's values of a form section (`PlanFormAnswers`).
     public static let planFormAnswers = "plan.week."
 
+    // Kv12 wave 3 – sharing (Sharing/ShareRecords.swift): private records that hold an invite's key. Neither prefix is in
+    // `all` or `records`: never in a backup, `record` rows, the restore, the trash purge, an export or a prompt; `week(of:)`
+    // gives nil; older builds pass them over.
+
+    /// `share.out.<id>` – a share this person started (`OutgoingShare`).
+    public static let shareOut = "share.out."
+    /// `share.in.<token>` – someone else's share this person follows (`IncomingShare`).
+    public static let shareIn = "share.in."
+    /// Both sharing prefixes.
+    public static let sharing: [String] = [shareOut, shareIn]
+
+    /// A key of the sharing (`share.out.…`, `share.in.…`) – one that never leaves the private data.
+    public static func isSharing(_ key: String) -> Bool { sharing.contains { key.hasPrefix($0) } }
+
     /// Every v10 prefix (and the v12 and Kv12 ones), for prefix queries and the backup (`record` rows).
     public static let all: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, inbox, categoryScores,
                                        planBasis, periodRule, planSurvey, planSurveyAnswers, planFormSection, planFormAnswers]
