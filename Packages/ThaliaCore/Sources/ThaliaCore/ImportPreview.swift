@@ -407,10 +407,11 @@ public struct ImportPreview: @unchecked Sendable {
     }
 
     /// `replacing`: as for `init(document:existing:replacing:)` – e.g. restoring an archive snapshot of
-    /// an archive week, so the grades imported since don't stay merged in.
-    public init(text: String, existing: ExistingState, replacing: Set<WeekKey> = []) {
+    /// an archive week, so the grades imported since don't stay merged in. `goalCount` (Kv12 wave 2): as for
+    /// `PlanCSV.parse` – nil compares a file's goals with ten, as before.
+    public init(text: String, existing: ExistingState, replacing: Set<WeekKey> = [], goalCount: Int? = nil) {
         self.init(document: PlanCSV.parse(text, knownCategories: existing.categoryTitles, knownMeasures: existing.measureCodes,
-                                          knownItems: existing.itemKeys, knownGoals: Set(existing.goals.keys)),
+                                          knownItems: existing.itemKeys, knownGoals: Set(existing.goals.keys), goalCount: goalCount),
                   existing: existing, replacing: replacing)
     }
 

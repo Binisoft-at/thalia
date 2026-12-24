@@ -70,12 +70,12 @@ struct ExplainerView: View {
         }
     }
 
-    /// Kv12 wave 2: the legacy profile keeps its explainer word for word; a profile from „Thalia einrichten“ gets its own
-    /// minutes and neutral examples.
+    /// Kv12 wave 2: the legacy profile keeps its explainer word for word; a profile from „Thalia einrichten“ – or another
+    /// length set in „Mein Tracking“ – gets its own minutes and neutral examples.
     @ViewBuilder
     private var powerHours: some View {
         let rules: TrackingRules = app.store.trackingRules
-        if rules.isLegacy {
+        if rules.isLegacy && rules.powerHourMinutes == PowerHour.minutes {
             legacyPowerHours
         } else {
             neutralPowerHours(minutes: rules.powerHourMinutes)

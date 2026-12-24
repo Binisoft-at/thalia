@@ -64,7 +64,8 @@ struct RootView: View {
                 // v18: the launch's reminder plan, off the first frame – unless the first `.active` already planned.
                 app.scheduleRemindersAfterLaunch()
                 // Kv12 wave 2: an empty Thalia on a real launch gets „Thalia einrichten“ first – once iCloud had its chance
-                // (the first import, at most 6 s; goals that arrive meanwhile mean no onboarding, `OnboardingGate`). The
+                // (while iCloud is busy, at most 90 s; 6 s when no sync begins; data or another device of the account that
+                // shows up meanwhile mean no onboarding, `OnboardingGate`). The
                 // tour follows when it closes (`OnboardingFinish`). Every store with goals: the tour as before.
                 if await OnboardingGate.shouldOffer(app) {
                     app.openOnboarding(entry: .firstRun)

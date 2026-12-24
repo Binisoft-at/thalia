@@ -210,4 +210,19 @@ Wochenregeln ein und wählen selbst, wie sie ihre Ziele verfolgen. (Accountabili
 - ThaliaCore-Tests: Profil und Regeln (legacy unverändert), Vorlagen, Arten, Entwurf, Plan-Datei, Prompt, Zahl der Ziele,
   KI-Einrichtung, Tour 20 und die Links (`OnbIntegrationTests`).
 
+### Nach der Prüfung (Review-Runde)
+
+- Erster Start: wartet, solange iCloud lädt (höchstens 90 s, 6 s, wenn gar kein Abgleich beginnt), und bietet die
+  Einrichtung nicht an, sobald ein anderes Gerät desselben Accounts bekannt ist. Ziele, Kategorien oder Punkte aus iCloud
+  schließen sie; „Thalia einrichten“ prüft direkt vor dem Schreiben noch einmal und fragt, solange iCloud noch laden kann.
+  Ohne speicherbaren Speicher (nur vorübergehend) keine Einrichtung von selbst.
+- Die Länge einer Power-Hour gilt überall: „PH × 25 min = … netto“ (Tag abschließen, Fokus, Woche, PDF) und der
+  Wochenbericht im Prompt. Ohne Power-Hours hat der Bericht keinen Arbeitsteil und der Verlauf kein „· 0 PH“.
+- „Mein Tracking“ beim eigenen Profil (aus den bisherigen Werten): Power-Hours aus, eine andere Länge oder kein
+  Ausgaben-Ziel ändern den Prompt; alles andere bleibt wie bisher. Ohne Eintrag unverändert.
+- Der Planungsweg wirkt nach dem Wochenabschluss: „Mit Thalia“ führt, „Prompt“ führt mit dem Prompt, „Selbst eintragen“
+  hebt nichts hervor (ohne Profil wie bisher).
+- „Welche Kategorien sind Arbeit?“ steht bei den Arbeitstagen, auch ohne Power-Hours. Ohne Ziele ist „Thalia einrichten“
+  der einzige Hauptknopf auf Heute. Die Import-Vorschau vergleicht die Zahl der Ziele überall mit der App.
+
 Ein Schema-Deploy in der CloudKit Console ist auch für diese Welle nicht nötig.

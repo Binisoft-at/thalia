@@ -842,7 +842,7 @@ private struct WeekDetailsPage: View {
 
     var body: some View {
         let weekly: [WeeklyTarget] = Array(context.weeklyTargets.prefix(10))
-        let byCategory: [String: WorkTotals] = WorkTotals.byCategory(context.workRecords)
+        let byCategory: [String: WorkTotals] = WorkTotals.byCategory(context.workRecords, minutesPerPowerHour: context.tracking.powerHourMinutes)
         let workKeys: [String] = byCategory.keys.sorted()
         VStack(alignment: .leading, spacing: 0) {
             BandHeader(title: "Wochenziele & Fokus", subtitle: "\(context.week.label) · \(context.week.rangeLabel)")

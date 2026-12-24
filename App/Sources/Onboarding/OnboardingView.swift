@@ -18,15 +18,24 @@ struct OnboardingView: View {
     @State private var model: OnboardingModel
     /// The text field with the keyboard – "Weiter" takes ⏎ only while none has it.
     @FocusState private var focusedField: String?
-    /// Goals that arrive while the flow is open came from iCloud: the flow closes and writes nothing.
+    /// Goals, categories or items that arrive while the flow is open came from iCloud (CloudKit brings them in no fixed
+    /// order): the flow closes and writes nothing.
     @Query(filter: #Predicate<AnnualGoal> { $0.deletedAt == nil }) private var storedGoals: [AnnualGoal]
+    @Query(filter: #Predicate<TrackCategory> { $0.deletedAt == nil }) private var storedCategories: [TrackCategory]
+    /// One planned item at most – whether there is any.
+    @Query private var storedItems: [PlanItem]
     @State private var showsOtherDevice = false
+    /// "Thalia einrichten" while iCloud may still bring data from another device: asked first.
+    @State private var confirmsCreate = false
     @State private var closed = false
 
     init(entry: OnboardingEntry, onClose: @escaping (OnboardingOutcome) -> Void) {
         self.entry = entry
         self.onClose = onClose
         _model = State(initialValue: OnboardingModel(entry: entry))
+        var firstItem = FetchDescriptor<PlanItem>(predicate: #Predicate<PlanItem> { $0.deletedAt == nil })
+        firstItem.fetchLimit = 1
+        _storedItems = Query(firstItem)
     }
 
     var body: some View {
@@ -60,13 +69,25 @@ struct OnboardingView: View {
         .onAppear(perform: appear)
         .onDisappear { model.flush() }
         .onChange(of: storedGoals.count) { _, count in
-            dataArrived(count)
+            dataArrived(count, "goals")
+        }
+        .onChange(of: storedCategories.count) { _, count in
+            dataArrived(count, "categories")
+        }
+        .onChange(of: storedItems.count) { _, count in
+            dataArrived(count, "items")
         }
         .alert(OnboardingText.otherDeviceAlertTitle, isPresented: $showsOtherDevice) {
             Button("Verstanden") { close(.otherDevice) }
             Button("Doch einrichten", role: .cancel) {}
         } message: {
             Text(OnboardingText.otherDeviceMessage)
+        }
+        .confirmationDialog(OnboardingText.syncWaitTitle, isPresented: $confirmsCreate, titleVisibility: .visible) {
+            Button("Trotzdem einrichten") { startCreate() }
+            Button("Warten", role: .cancel) {}
+        } message: {
+            Text(OnboardingText.syncWaitMessage)
         }
         // While it is set up, the sheet doesn't go and menu commands wait.
         .unsavedInput(model.isApplying, in: app)
@@ -142,20 +163,28 @@ struct OnboardingView: View {
             }
             .thaliaPrimaryAction()
             .keyboardShortcut(returnKey)
-            Button(OnboardingText.otherDeviceTitle) {
+            // The two text buttons: the whole row can be tapped, at least 44 pt high.
+            Button {
                 showsOtherDevice = true
+            } label: {
+                Text(OnboardingText.otherDeviceTitle)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .font(.rowDetail)
             .buttonStyle(.borderless)
             .tint(Brand.accent)
-            .frame(minHeight: 36)
-            Button("Später") {
+            Button {
                 close(.postponed)
+            } label: {
+                Text("Später")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .font(.rowDetail)
             .buttonStyle(.borderless)
             .foregroundStyle(Color.textSecondary)
-            .frame(minHeight: 32)
             .keyboardShortcut(.cancelAction)
         }
     }
@@ -239,18 +268,28 @@ struct OnboardingView: View {
         withMotion(Motion.page) { model.back() }
     }
 
+    /// "Thalia einrichten" – asked first while iCloud may still bring data from another device (`OnboardingGate`).
     private func create() {
         focusedField = nil
+        if model.startedEmpty && !model.isDemo && OnboardingGate.iCloudMayStillLoad(app) {
+            confirmsCreate = true
+            return
+        }
+        startCreate()
+    }
+
+    private func startCreate() {
         model.create(app: app) { outcome in
             close(outcome)
         }
     }
 
-    /// Goals came from iCloud while the flow was open (not the ones it just made).
-    private func dataArrived(_ count: Int) {
+    /// Goals, categories or items came from iCloud while the flow was open (not the ones it just made). While it sets up,
+    /// `OnboardingModel.create` checks again right before it writes.
+    private func dataArrived(_ count: Int, _ kind: String) {
         guard count > 0, model.loaded, model.startedEmpty, !model.isDemo else { return }
         guard !model.isApplying, !model.didApply else { return }
-        AppLog.info("Onboarding closed: \(count) goals arrived from iCloud", category: "app")
+        AppLog.info("Onboarding closed: \(kind) arrived from iCloud (\(count))", category: "app")
         close(.dataArrived)
     }
 

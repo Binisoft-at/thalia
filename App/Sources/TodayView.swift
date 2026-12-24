@@ -4415,17 +4415,29 @@ struct NoPlanView: View {
         #endif
     }
 
+    /// Kv12 wave 2: with no goals at all „Thalia einrichten“ is the one primary action – „Plan einfügen“ then in plain glass.
+    @ViewBuilder
     private func importButton(full: Bool) -> some View {
-        Button {
-            app.sheet = .planWeek(week)
-        } label: {
-            Label("Plan einfügen", systemImage: "square.and.arrow.down")
-                .frame(maxWidth: full ? .infinity : nil)
-                // The symbol took the tint and vanished on the gold fill (run 96) – white like the words.
-                .foregroundStyle(Color.white)
+        if goals.isEmpty {
+            Button(action: openPlanImport) {
+                Label("Plan einfügen", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: full ? .infinity : nil)
+            }
+            .buttonStyle(.glass)
+        } else {
+            Button(action: openPlanImport) {
+                Label("Plan einfügen", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: full ? .infinity : nil)
+                    // The symbol took the tint and vanished on the gold fill (run 96) – white like the words.
+                    .foregroundStyle(Color.white)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color.accentFill)
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color.accentFill)
+    }
+
+    private func openPlanImport() {
+        app.sheet = .planWeek(week)
     }
 
     @ViewBuilder

@@ -453,9 +453,11 @@ struct WeekContext {
     func work(on day: DayKey) -> [WorkBlock] { dayLookup.workByDay[day.string] }
     func notes(on day: DayKey) -> [DayNote] { dayLookup.notesByDay[day.string] }
 
+    /// Kv12 wave 2: with the profile's minutes per power-hour (50 without a profile – as before).
     func workTotals(on day: DayKey? = nil) -> WorkTotals {
-        guard let day else { return WorkTotals(workRecords) }
-        return WorkTotals(dayLookup.workRecordsByDay[day])
+        let minutes: Int = tracking.powerHourMinutes
+        guard let day else { return WorkTotals(workRecords, minutesPerPowerHour: minutes) }
+        return WorkTotals(dayLookup.workRecordsByDay[day], minutesPerPowerHour: minutes)
     }
 
     func reflection(scope: String, field: String) -> String {
@@ -586,7 +588,7 @@ struct WeekContext {
             entries: entries, work: workRecords, notes: notes.compactMap(\.record),
             reviews: reflections.values.map(\.record), changes: changes.compactMap(\.record),
             closedDays: Set(week.days.filter { isClosed($0) }), isClosed: isClosed, today: today, results: results,
-            ruleLines: ruleLines
+            ruleLines: ruleLines, tracking: tracking
         )
     }
 

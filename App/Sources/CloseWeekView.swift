@@ -604,14 +604,18 @@ struct CloseWeekForm: View {
     private var planningSection: some View {
         Section {
             if closed {
-                if plansWithAI {
+                switch planningLead {
+                case .ai:
                     // Kv12: with the key and the consent there, the planning with Claude is the primary action – the
                     // prompt for ChatGPT stays right below it.
                     stepAnchor(planWithAIButton, id: CloseWeekForm.planningAnchor, step: 4)
                     handoffButton
                         .thaliaSecondaryAction()
-                } else {
+                case .prompt:
                     stepAnchor(handoffButton.thaliaPrimaryAction(), id: CloseWeekForm.planningAnchor, step: 4)
+                case .manual:
+                    // Kv12 wave 2: „Selbst eintragen“ – no way leads, the prompt stays at hand.
+                    stepAnchor(handoffButton.thaliaSecondaryAction(), id: CloseWeekForm.planningAnchor, step: 4)
                 }
                 Button {
                     openImport(with: nil)
@@ -623,7 +627,7 @@ struct CloseWeekForm: View {
                 HandoffPasteRow { pasted in
                     openImport(with: pasted)
                 }
-                if !plansWithAI && !app.isSandbox {
+                if planningLead != .ai && !app.isSandbox {
                     // Kv12: before the setup the planning with Claude waits as a plain row (the wizard sets it up).
                     Button(action: openPlanWithAI) {
                         Label(WeekPlanningEntry.shortTitle, systemImage: "wand.and.sparkles")
@@ -668,6 +672,19 @@ struct CloseWeekForm: View {
     /// Kv12: key and consent are there (never on the tour's practice page) – „Mit Thalia planen“ leads.
     private var plansWithAI: Bool {
         !app.isSandbox && WeekPlanningEntry.isReady(app.ai)
+    }
+
+    /// Kv12 wave 2: what leads after closing. The planning way of the tracking profile (Mein Tracking, the onboarding's
+    /// step „Planen“): „Mit Thalia“ leads also before the setup (it starts the setup), „Prompt kopieren“ leads with the
+    /// prompt, „Selbst eintragen“ lets no way lead. Without a profile record – or the owner's record still on „Prompt“ – as
+    /// before: the planning with Claude once it is set up, else the prompt.
+    private var planningLead: ThaliaProfile.PlanningMethod {
+        let rules: TrackingRules = app.store.trackingRules
+        let method: ThaliaProfile.PlanningMethod = rules.planningMethod
+        guard rules.hasProfile, !(rules.isLegacy && method == .prompt), !app.isSandbox else {
+            return plansWithAI ? .ai : .prompt
+        }
+        return method
     }
 
     /// Kv12: „Mit Thalia planen“ – the primary action of a closed week once the AI is set up.

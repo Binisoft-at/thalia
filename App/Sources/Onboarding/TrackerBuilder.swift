@@ -50,6 +50,8 @@ struct TrackerBuilder: View {
             }
         }
         .thaliaSheetFrame(width: 540, height: 720)
+        // A swipe down doesn't drop a configured point – „Abbrechen“ asks first.
+        .interactiveDismissDisabled(isDirty)
     }
 
     private var isDirty: Bool { tracker != original }

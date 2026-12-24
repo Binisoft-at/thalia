@@ -84,13 +84,14 @@ enum OnbPromptPin {
     static let empty = (bytes: 10_913, fingerprint: "92adc402989910f6")
 
     /// Every way to be the legacy profile: none given, no record, a record in the trash, the record Einstellungen saves
-    /// from the legacy values – also after changing values there (origin "settings" keeps the owner's prompt).
+    /// from the legacy values – also after changing values there that the prompt doesn't name (the chat app, the planning
+    /// way, the work choice; origin "settings" keeps the owner's prompt). Power-hours off, another length or no spending
+    /// goal do change it (`OnbFixPromptTests`).
     static var legacyRules: [TrackingRules] {
         var changed = ThaliaProfile.legacy
-        changed.usesPowerHours = false
-        changed.powerHourMinutes = 30
-        changed.spendingGoalKey = nil
         changed.chatTarget = .claude
+        changed.planningMethod = .manual
+        changed.workCategoryKeys = ["3.2"]
         let trashed = ThaliaProfile(name: "Sam", origin: .onboarding, usesPowerHours: false, deletedAt: Date(timeIntervalSince1970: 1_800_000_000))
         return [.legacy, TrackingRules(profile: nil), TrackingRules(profile: .legacy), TrackingRules(profile: changed),
                 TrackingRules(profile: trashed), TrackingRules(settings: [])]

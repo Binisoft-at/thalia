@@ -363,14 +363,18 @@ struct OnboardingWeekStep: View {
         }
     }
 
+    /// The work days and which categories are work – with or without power-hours (a work category's points count only on
+    /// work days).
     private var workDaysCard: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             SectionHeader("Arbeitstage")
             VStack(alignment: .leading, spacing: Space.s) {
                 OnboardingWeekdayPicker(mask: model.binding(\.workDays))
-                Text("Arbeitspunkte gibt es nur an diesen Tagen.")
+                Text("Punkte der Arbeitskategorien gibt es nur an diesen Tagen.")
                     .font(.hint)
                     .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                workCategories
             }
             .thaliaCard()
         }
@@ -391,7 +395,7 @@ struct OnboardingWeekStep: View {
                         Text("Eine Power-Hour: \(model.draft.powerHourMinutes) Minuten")
                             .monospacedDigit()
                     }
-                    workCategories
+                    weeklyPowerHours
                 }
             }
             .thaliaCard()
@@ -420,25 +424,43 @@ struct OnboardingWeekStep: View {
             get: { row.category.isWork },
             set: { model.setWork($0, goalID: row.goalID, categoryID: row.id) }
         )
+        return Toggle(isOn: isWork) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(row.category.title)
+                    .font(.rowTitle)
+                Text(row.goalTitle)
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+    }
+
+    /// With power-hours: a weekly budget per work category (optional).
+    @ViewBuilder
+    private var weeklyPowerHours: some View {
+        let rows: [OnboardingCategoryRow] = model.categoryRows.filter { $0.category.isWork }
+        if rows.isEmpty {
+            Text("Power-Hours werden in den Arbeitskategorien erfasst – wähl sie oben bei den Arbeitstagen.")
+                .font(.rowDetail)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Divider()
+            Text("Power-Hours pro Woche")
+                .font(.sectionTitle)
+            ForEach(rows) { row in
+                weeklyRow(row)
+            }
+        }
+    }
+
+    private func weeklyRow(_ row: OnboardingCategoryRow) -> some View {
         let hours: Binding<Double?> = Binding(
             get: { row.category.powerHoursPerWeek },
             set: { model.setPowerHoursPerWeek($0, goalID: row.goalID, categoryID: row.id) }
         )
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            Toggle(isOn: isWork) {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(row.category.title)
-                        .font(.rowTitle)
-                    Text(row.goalTitle)
-                        .font(.rowMeta)
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
-            if row.category.isWork {
-                OnboardingNumberField(title: "Power-Hours pro Woche", value: hours, unit: "PH")
-                    .font(.rowDetail)
-            }
-        }
+        return OnboardingNumberField(title: row.category.title, value: hours, unit: "PH")
+            .font(.rowDetail)
     }
 
     private var spendingCard: some View {
@@ -779,6 +801,11 @@ struct OnboardingSummaryStep: View {
         }
     }
 
+    /// iCloud may still bring the data of another device (a manual start on a new device): said here, asked on the tap.
+    private var showsSyncNote: Bool {
+        !model.isDemo && model.startedEmpty && !model.didApply && OnboardingGate.iCloudMayStillLoad(app)
+    }
+
     private func weekTitle(_ week: WeekKey) -> String {
         let current: WeekKey = model.today.week
         return week == current ? "Diese Woche" : "Nächste Woche"
@@ -812,6 +839,9 @@ struct OnboardingSummaryStep: View {
         if !model.isDemo && !model.existingGoalKeys.isEmpty {
             OnboardingNote(text: "Thalia hat schon Jahresziele. Ziele mit derselben Nummer werden überschrieben – „Widerrufen“ gibt es dann nicht.",
                            symbol: "exclamationmark.triangle")
+        }
+        if showsSyncNote {
+            OnboardingNote(text: OnboardingText.syncWaitNote, symbol: "icloud.and.arrow.down")
         }
     }
 }

@@ -27,13 +27,17 @@ public struct WeekReportInput: Sendable {
     /// `WeekReport.healthNotSent` instead of its values, and a progress item linked to one no share. The score
     /// stays as on screen (the entries are still counted). false (default): the report as before (copy/paste).
     public var withoutHealth: Bool
+    /// Kv12 wave 2: the tracking profile – the work section with its minutes per power-hour, and none when power-hours are
+    /// off and nothing was recorded. The legacy profile (default): exactly as before.
+    public var tracking: TrackingRules
 
     public init(week: WeekRecord, goals: [GoalRecord], categories: [CategoryRecord], items: [ItemRecord], measures: [MeasureRecord],
                 marks: [MarkRecord], overrides: [ScoreRecord] = [], days: [DayRecord] = [], entries: [EntryRecord] = [],
                 work: [WorkRecord] = [], notes: [NoteRecord] = [], reviews: [ReviewRecord] = [], changes: [PlanChangeRecord] = [],
                 closedDays: Set<DayKey> = [], isClosed: Bool = false, today: DayKey, results: [GoalResultLine] = [],
-                ruleLines: [String] = [], withoutHealth: Bool = false) {
+                ruleLines: [String] = [], withoutHealth: Bool = false, tracking: TrackingRules = .legacy) {
         self.withoutHealth = withoutHealth
+        self.tracking = tracking
         self.results = results
         self.ruleLines = ruleLines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         self.week = week
@@ -92,6 +96,30 @@ public enum WeekReport {
     public static let healthNotSent = "aus Apple Health – nicht mitgesendet"
 
     /// The week as text for the next planning conversation: the score and the reality behind it.
+    /// "## Arbeit (Power-Hours, 1 PH = 50 min)": the total, the areas with what was done, the results.
+    static func appendWork(_ input: WeekReportInput, categories: [CategoryRecord], to out: inout [String]) {
+        let minutes: Int = input.tracking.powerHourMinutes
+        out.append("## Arbeit (Power-Hours, 1 PH = \(minutes) min)")
+        let totals = WorkTotals(input.work, minutesPerPowerHour: minutes)
+        out.append(totals.explanation)
+        for (category, sub) in WorkTotals.byCategory(input.work, minutesPerPowerHour: minutes).sorted(by: { CategoryRecord.sortKey($0.key).lexicographicallyPrecedes(CategoryRecord.sortKey($1.key)) }) {
+            let title = categories.first { $0.key == category }?.title ?? category
+            let what = Set(input.work.filter { $0.categoryKey == category && !$0.task.isEmpty }.map(\.task)).sorted().prefix(6)
+            out.append("- \(category) \(title): \(sub.shortText)" + (what.isEmpty ? "" : " (\(what.joined(separator: ", ")))"))
+        }
+        let results = input.work.filter { !$0.result.isEmpty }.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
+        if !results.isEmpty {
+            out.append("")
+            out.append("Ergebnisse:")
+            for block in results {
+                var line = "- \(block.day.shortLabel) · \(block.categoryKey) \(block.task): \(block.result)"
+                if !block.nextStep.isEmpty { line += " → nächster Schritt: \(block.nextStep)" }
+                out.append(line)
+            }
+        }
+        out.append("")
+    }
+
     public static func markdown(_ input: WeekReportInput) -> String {
         let week = input.week.week
         let data = input.weekData
@@ -146,25 +174,10 @@ public enum WeekReport {
         }
         out.append("")
 
-        out.append("## Arbeit (Power-Hours, 1 PH = 50 min)")
-        let totals = WorkTotals(input.work)
-        out.append(totals.explanation)
-        for (category, sub) in WorkTotals.byCategory(input.work).sorted(by: { CategoryRecord.sortKey($0.key).lexicographicallyPrecedes(CategoryRecord.sortKey($1.key)) }) {
-            let title = categories.first { $0.key == category }?.title ?? category
-            let what = Set(input.work.filter { $0.categoryKey == category && !$0.task.isEmpty }.map(\.task)).sorted().prefix(6)
-            out.append("- \(category) \(title): \(sub.shortText)" + (what.isEmpty ? "" : " (\(what.joined(separator: ", ")))"))
+        // Kv12 wave 2: with the profile's minutes; without power-hours and without recorded work no section (legacy: always).
+        if input.tracking.usesPowerHours || !input.work.isEmpty {
+            appendWork(input, categories: categories, to: &out)
         }
-        let results = input.work.filter { !$0.result.isEmpty }.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
-        if !results.isEmpty {
-            out.append("")
-            out.append("Ergebnisse:")
-            for block in results {
-                var line = "- \(block.day.shortLabel) · \(block.categoryKey) \(block.task): \(block.result)"
-                if !block.nextStep.isEmpty { line += " → nächster Schritt: \(block.nextStep)" }
-                out.append(line)
-            }
-        }
-        out.append("")
 
         if !input.measures.isEmpty {
             out.append("## Messwerte")
@@ -582,7 +595,8 @@ public enum PlanPrompt {
     static let principles: [String] = principleLines(.legacy)
 
     /// Kv12 wave 2: what the prompt says about power-hours, the connected apps and spending. The legacy profile (no profile
-    /// record, or one saved in Einstellungen from the legacy values) says all of it exactly as before; any other profile only
+    /// record, or one saved in Einstellungen from the legacy values) says all of it exactly as before – a record saved there
+    /// leaves out only what was turned off there (power-hours, or their length; the spending goal); any other profile only
     /// what it uses: the power-hour lines when power-hours are on (with its minutes), the lines and examples of an app
     /// (Theo, Finn, George, Nina, Serena) only when that app is connected, the spending line only with a spending goal.
     struct Parts: Equatable, Sendable {
@@ -617,7 +631,12 @@ public enum PlanPrompt {
         /// store's known sources) together with the apps behind `appLinks`.
         init(tracking: TrackingRules, appLinks: [ExchangeLinkOffer] = [], connectedApps: Set<String> = []) {
             guard !tracking.isLegacy else {
-                self = .legacy
+                // The owner's text – a record saved in Einstellungen counts with what was changed there: power-hours off or
+                // another length, no spending goal. Unchanged (and without a record) exactly the legacy parts.
+                var parts: Parts = .legacy
+                parts.powerHourMinutes = tracking.usesPowerHours ? tracking.powerHourMinutes : nil
+                if tracking.spendingGoalKey == nil { parts.spending = .off }
+                self = parts
                 return
             }
             let known: Set<String> = Set(connectedApps.map { BinisoftExchange.sourceID($0) }.filter { !$0.isEmpty })
@@ -720,7 +739,8 @@ public enum PlanPrompt {
     ///   - own: Kv12, the owner's statements gathered in the app (`WeekPlanningText.own`) – written right under
     ///     "### Mein Rückblick und Plan für KWnn:"; nil or empty: the heading stays last (the copy/paste path).
     ///   - tracking: Kv12 wave 2, the person's tracking profile (`TrackingRules`). Legacy (the owner: no profile record, or
-    ///     one saved in Einstellungen from the legacy values): the text is exactly as before. Any other profile: the
+    ///     one saved in Einstellungen from the legacy values): the text is exactly as before – with what was changed there
+    ///     (power-hours off or another length, no spending goal). Any other profile: the
     ///     power-hour lines only with power-hours on (with its minutes), the lines and examples naming Theo, Finn, George,
     ///     Nina or Serena only for a connected app, the spending line only with a spending goal (`Parts`).
     ///   - connectedApps: the apps the store knows as sources (`ExchangeSourceList.ids`) – together with the apps behind

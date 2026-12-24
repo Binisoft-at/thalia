@@ -89,7 +89,7 @@ extension TrackerStore {
         }.value
         let existing: ExistingState = existingState(for: probe)
         return await Task.detached(priority: .userInitiated) {
-            TrackerStore.preview(text, probe: probe, existing: existing)
+            TrackerStore.preview(text, probe: probe, existing: existing, goalCount: 0)
         }.value
     }
 

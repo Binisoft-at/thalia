@@ -35,8 +35,9 @@ import ThaliaCore
 //             app.offerTourIfNeeded()
 //         }
 //     (`shouldOffer`: not demo, sandbox or screenshots; no goals, categories or items; not postponed with "Später";
-//     waits at most 6 s for iCloud – goals that arrive meanwhile mean no onboarding.) Goals that arrive while it is
-//     open close it with "Deine Daten aus iCloud sind da." and nothing is written (the view watches them itself).
+//     no other device of the account known; waits while iCloud is busy (at most 90 s, 6 s when no sync begins) – data that
+//     arrives meanwhile means no onboarding.) Goals, categories or items that arrive while it is open close it with "Deine
+//     Daten aus iCloud sind da." and nothing is written (the view watches them itself; "Thalia einrichten" checks again).
 //   - The tour's practice page: add the onboarding to what it doesn't offer (`isUnavailableInPractice`) – or simply
 //     never set `onboarding` on the sandbox model.
 //   - Empty Today (`NoPlanView`) and Ziele (`ThaliaEmptyState`): "Thalia einrichten" (`OnboardingText.entryTitle`,
@@ -151,6 +152,10 @@ enum OnboardingText {
 
     /// The toast when goals arrived from iCloud while the onboarding was open.
     static let dataArrived = "Deine Daten aus iCloud sind da."
+    /// The summary's note and the question before "Thalia einrichten" while iCloud may still bring data (`OnboardingGate`).
+    static let syncWaitTitle = "iCloud lädt vielleicht noch Daten"
+    static let syncWaitMessage = "Nutzt du Thalia schon auf einem anderen Gerät, warte, bis deine Ziele hier sind – sonst ersetzt die Einrichtung sie auf allen Geräten."
+    static let syncWaitNote = "iCloud lädt vielleicht noch Daten von einem anderen Gerät. Nutzt du Thalia dort schon, warte, bis deine Ziele hier sind."
     /// The toast after "Später".
     static let postponedToast = "Später einrichten: „Thalia einrichten“ in Heute oder Ziele"
     /// The toast in the demo.
@@ -206,29 +211,76 @@ enum OnboardingStorage {
 /// The first-run rule: an empty store on a real launch, after iCloud had its chance.
 @MainActor
 enum OnboardingGate {
-    /// At most this long the first launch waits for iCloud before it offers the onboarding.
+    /// When no iCloud sync begins at all (offline, no account yet), the first launch waits this long before it offers the
+    /// onboarding.
     static let iCloudWait: TimeInterval = 6
+    /// While iCloud is busy it waits at most this long (a new device's first sync can take a while).
+    static let syncWait: TimeInterval = 90
+    /// After a sync ended, this long without a new one before the store counts as empty (the next import often follows).
+    static let quietTime: TimeInterval = 4
 
-    /// An empty store (no goals, categories or items) outside the demo, the screenshots and the practice page.
+    /// An empty store (no goals, categories or items) outside the demo, the screenshots and the practice page – and only in
+    /// a store that keeps its data (not the temporary one when the store couldn't be opened: its banner stays in view).
     static func isFirstRun(_ app: AppModel) -> Bool {
         guard !app.isSandbox, !app.launch.isDemo else { return false }
-        return app.store.isEmptyForOnboarding
+        switch app.mode {
+        case .memory, .demo:
+            return false
+        case .iCloud, .local:
+            return app.store.isEmptyForOnboarding
+        }
     }
 
-    /// Whether to open the onboarding by itself now: a first run that wasn't postponed; with iCloud it waits until the
-    /// first import is done or at most `iCloudWait` seconds – goals that arrive meanwhile mean no onboarding.
+    /// Another device of this iCloud account has noted itself (`sync.seen.`): its data is on the way, or Thalia was set up
+    /// (or put off) there – no onboarding by itself.
+    static func hasOtherDevice(_ store: TrackerStore) -> Bool {
+        let own: String = TrackerStore.installID
+        return store.syncDevices().contains { $0.installID != own }
+    }
+
+    /// iCloud may still bring data from another device (the summary says so and asks before it sets up): iCloud is on, this
+    /// device's first sync isn't done, and iCloud is busy or another device of the account is known.
+    static func iCloudMayStillLoad(_ app: AppModel) -> Bool {
+        guard app.mode.isSynced, !app.isSandbox, !app.launch.isDemo, !SyncProgress.firstImportDone else { return false }
+        return app.sync.state.isSyncing || hasOtherDevice(app.store)
+    }
+
+    /// Whether to open the onboarding by itself now: a first run that wasn't postponed and knows no other device. With
+    /// iCloud it waits while iCloud is busy (at most `syncWait`), then `quietTime` after the last sync; when no sync begins at
+    /// all, `iCloudWait`. Goals, categories, items or another device that arrive meanwhile mean no onboarding.
     static func shouldOffer(_ app: AppModel) async -> Bool {
-        guard isFirstRun(app), !OnboardingStorage.isPostponed() else { return false }
+        guard isFirstRun(app), !OnboardingStorage.isPostponed(), !hasOtherDevice(app.store) else { return false }
         if app.mode.isSynced {
             let started = Date()
-            while Date().timeIntervalSince(started) < iCloudWait {
-                if SyncProgress.firstImportDone { break }
+            var sawSync = false
+            var quietSince: Date?
+            while true {
+                let now = Date()
+                let waited: TimeInterval = now.timeIntervalSince(started)
+                if waited >= syncWait { break }
+                let state = app.sync.state
+                if state.isSyncing {
+                    sawSync = true
+                    quietSince = nil
+                } else if state.account == .noAccount || state.account == .restricted {
+                    // Nothing will come from iCloud.
+                    break
+                } else if state.lastSync != nil || state.lastError != nil {
+                    // A sync ended (in this launch): a short quiet time – the next import may follow.
+                    sawSync = true
+                    let since: Date = quietSince ?? now
+                    quietSince = since
+                    if now.timeIntervalSince(since) >= quietTime { break }
+                } else if !sawSync && waited >= iCloudWait {
+                    // No sync began at all: offline, or no account yet.
+                    break
+                }
                 try? await Task.sleep(for: .milliseconds(500))
                 if Task.isCancelled { return false }
-                if !app.store.isEmptyForOnboarding { return false }
+                if !app.store.isEmptyForOnboarding || hasOtherDevice(app.store) { return false }
             }
         }
-        return isFirstRun(app)
+        return isFirstRun(app) && !hasOtherDevice(app.store)
     }
 }
 
@@ -246,7 +298,7 @@ final class OnboardingModel {
     private(set) var loaded = false
     /// The demo or the practice page: nothing is saved, nothing is created.
     private(set) var isDemo = false
-    /// The store had no goals when the flow opened – goals that arrive now came from iCloud.
+    /// The store had no goals, categories or items when the flow opened – what arrives now came from iCloud.
     private(set) var startedEmpty = true
     /// The goal keys the store holds already (the summary warns that the same numbers are written over).
     private(set) var existingGoalKeys: [String] = []
@@ -297,7 +349,7 @@ final class OnboardingModel {
         firstWeek = OnboardingModel.defaultFirstWeek(today: app.today)
         isDemo = app.launch.isDemo || app.isSandbox
         existingGoalKeys = store.onboardingGoalKeys()
-        startedEmpty = existingGoalKeys.isEmpty
+        startedEmpty = existingGoalKeys.isEmpty && store.isEmptyForOnboarding
         hasFinn = store.exchangeSources().ids.contains(CaptureDecision.finnSource)
         if isDemo {
             applyDemo(screen: app.launch.screen ?? "")
@@ -684,6 +736,14 @@ final class OnboardingModel {
             // The button's progress is drawn before the import's one save.
             try? await Task.sleep(for: .milliseconds(50))
             let fresh: ImportPreview = await store.onboardingPreview(text)
+            // Data from iCloud arrived meanwhile (the view only watches while nothing is being set up): nothing is written –
+            // the plan file's goals "1" … "n" would replace the arriving ones on every device.
+            if let self, self.startedEmpty, !store.isEmptyForOnboarding {
+                AppLog.info("Onboarding not applied: data arrived from iCloud", category: "store")
+                self.isApplying = false
+                done(.dataArrived)
+                return
+            }
             if !fresh.document.skipped.isEmpty || !fresh.document.warnings.isEmpty {
                 AppLog.notice("Onboarding: the plan file read with \(fresh.document.skipped.count) skipped rows and \(fresh.document.warnings.count) warnings", category: "store")
             }

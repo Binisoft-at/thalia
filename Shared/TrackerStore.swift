@@ -518,20 +518,22 @@ struct TrackerStore {
                                appLinks: appLinks, own: own, tracking: rules, connectedApps: connectedApps)
     }
 
-    /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–").
+    /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–"). Kv12 wave 2: without power-hours (the profile) and
+    /// without any in the week "KW44: Wertung 7,1".
     private func trendLine(_ week: WeekKey, today: DayKey) -> String {
         let context = weekContext(for: week, today: today, goalYear: false)
         let score = context.plan?.historyScore ?? context.score.overall
         let worked = context.workTotals().powerHours
-        let work: String
+        var work: String
         if let target = context.workTarget {
-            work = "\(Format.number(worked, decimals: 2)) von \(Format.number(target, decimals: 2)) PH"
+            work = " · \(Format.number(worked, decimals: 2)) von \(Format.number(target, decimals: 2)) PH"
         } else {
-            work = Format.powerHours(worked)
+            work = " · " + Format.powerHours(worked)
         }
+        if !context.tracking.usesPowerHours && worked <= 0 && context.workTarget == nil { work = "" }
         // v8: a week that was all sick or holiday days has no score on purpose.
-        if score == nil, context.score.isExcused { return "\(week.label): \(WeekScore.excusedText) · \(work)" }
-        return "\(week.label): Wertung \(Format.score(score)) · \(work)"
+        if score == nil, context.score.isExcused { return "\(week.label): \(WeekScore.excusedText)\(work)" }
+        return "\(week.label): Wertung \(Format.score(score))\(work)"
     }
 
     /// R92: the source week's plan as an import file for `target` (runs through the normal preview).
