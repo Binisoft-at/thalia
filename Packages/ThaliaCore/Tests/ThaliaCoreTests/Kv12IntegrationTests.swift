@@ -6,11 +6,12 @@ import Testing
 @Suite("Kv12 tour 19 – Woche mit Thalia planen")
 struct Kv12TourNineteenTests {
     @Test func aiPlanStep() throws {
-        #expect(ThaliaTour.version == 19)
+        // Kv12 wave 2: tour 20 adds "Eigene Ziele, eigenes Tracking" (OnbIntegrationTests) – the 1.18 list below without it.
+        #expect(ThaliaTour.version >= 19)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
             // Someone who took the 1.18 tour gets just this card.
-            #expect(catalog.steps(newerThan: 18).map(\.id) == ["whats-new", "ai-plan", "finish"])
+            #expect(catalog.steps(newerThan: 18).filter { $0.since <= 19 }.map(\.id) == ["whats-new", "ai-plan", "finish"])
         }
         let step = try #require(ThaliaTour.catalog.allSteps.first { $0.id == "ai-plan" })
         #expect(step.since == 19 && step.symbol == "sparkles" && step.title == "Woche mit Thalia planen")

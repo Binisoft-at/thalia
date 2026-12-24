@@ -6,6 +6,7 @@ import ThaliaCore
 /// means, and what Thalia calculates versus what stays your call.
 struct ExplainerView: View {
     let explainer: Explainer
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         ScrollView {
@@ -69,7 +70,42 @@ struct ExplainerView: View {
         }
     }
 
+    /// Kv12 wave 2: the legacy profile keeps its explainer word for word; a profile from „Thalia einrichten“ – or another
+    /// length set in „Mein Tracking“ – gets its own minutes and neutral examples.
+    @ViewBuilder
     private var powerHours: some View {
+        let rules: TrackingRules = app.store.trackingRules
+        if rules.isLegacy && rules.powerHourMinutes == PowerHour.minutes {
+            legacyPowerHours
+        } else {
+            neutralPowerHours(minutes: rules.powerHourMinutes)
+        }
+    }
+
+    private func neutralPowerHours(minutes: Int) -> some View {
+        let unit: String = Format.number(Double(minutes))
+        let total: Double = 12
+        let net: String = Format.duration(minutes: Int((total * Double(minutes)).rounded()))
+        return Group {
+            Step(number: 1, title: "Eine Power-Hour (PH) = \(unit) Minuten Fokus",
+                 text: "Nur konzentrierte Zeit zählt – Pausen nicht. Wie lang eine PH ist, steht in Einstellungen → „Mein Tracking“.",
+                 example: "8 PH Projekt A + 3 PH Projekt B + 1 PH Sonstiges = 12 PH")
+            Step(number: 2, title: "Auch kurze Blöcke zählen",
+                 text: "Abweichungen erfasst du in 0,25-Schritten: ein halber Block ist 0,5 PH.",
+                 example: "0,5 PH Thema A")
+            Step(number: 3, title: "Netto-Arbeitszeit",
+                 text: "Alle PH × \(unit) Minuten.",
+                 example: "12 PH × \(unit) min = \(net) netto")
+            Step(number: 4, title: "Schnell erfassen",
+                 text: powerHoursCaptureText,
+                 example: "Menge 2 PH · Wofür „Thema A“ · +")
+            Text("Jeder Eintrag braucht einen Bereich und ein „Wofür“ – ohne Beschreibung sichert Thalia keine Power-Hours. Vorschläge kommen aus deinen Einträgen der letzten Monate im selben Bereich.")
+                .font(.subheadline)
+                .thaliaCard()
+        }
+    }
+
+    private var legacyPowerHours: some View {
         let example = WorkTotals([
             WorkRecord(id: "s", day: .today(), categoryKey: "3.2", task: "Projekt A", powerHours: 8),
             WorkRecord(id: "t", day: .today(), categoryKey: "3.3", task: "Nachhilfe", powerHours: 16),
@@ -301,6 +337,7 @@ struct FeatureExplainerLinks: View {
 /// One v8 feature explained, in the same layout as `ExplainerView`.
 struct FeatureExplainerView: View {
     let feature: FeatureExplainer
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         ScrollView {
@@ -368,15 +405,17 @@ struct FeatureExplainerView: View {
     // MARK: Vergangene Wochen
 
     private var pastWeeks: some View {
-        Group {
+        // Kv12 wave 2: the chat app of the tracking profile (legacy ChatGPT – the texts as before).
+        let chat: ChatApp = app.store.chatApp
+        return Group {
             Step(number: 1, title: "Das Fenster",
                  text: pastWeeksOpenText,
-                 example: "Vom Plan · Mit ChatGPT · Nur Wertung")
+                 example: "Vom Plan · \(chat.withTitle) · Nur Wertung")
             Step(number: 2, title: "Vom Plan",
                  text: "Die Punkte der nächstgelegenen geplanten Woche kommen in die gewählte Woche, ohne Markierungen. Dann in der Woche abhaken, Krank- und Urlaubstage setzen und die Woche abschließen – erst dann zählt sie. Hat die Woche schon einen Plan, kommt er ins Archiv – „Widerrufen“ holt ihn zurück.",
                  example: "Plan von KW47 übernehmen → KW44")
-            Step(number: 3, title: "Mit ChatGPT – auch viele Wochen auf einmal",
-                 text: "„Prompt kopieren“, in ChatGPT Fotos, PDFs oder Tabellen dazulegen. Zurück kommt eine CSV mit einem Block je Woche: Tage (auch Krank/Urlaub), die Wertung laut Unterlagen, Kategorien- und Zielnoten 0–10 und nur belegte Einzelhaken. CSV einfügen oder „Datei…“ → Vorschau je Woche → Importieren. Zeitraum: „Wochen aus den Unterlagen“ oder ein fester Bereich von–bis.",
+            Step(number: 3, title: "\(chat.withTitle) – auch viele Wochen auf einmal",
+                 text: "„Prompt kopieren“, \(chat.inPhrase) Fotos, PDFs oder Tabellen dazulegen. Zurück kommt eine CSV mit einem Block je Woche: Tage (auch Krank/Urlaub), die Wertung laut Unterlagen, Kategorien- und Zielnoten 0–10 und nur belegte Einzelhaken. CSV einfügen oder „Datei…“ → Vorschau je Woche → Importieren. Zeitraum: „Wochen aus den Unterlagen“ oder ein fester Bereich von–bis.",
                  example: "KW43 2026 · neu · 12 Kategoriennoten · 10 Zielnoten · Wertung 9,28 laut Unterlagen")
             Step(number: 4, title: "Archiv-Wochen",
                  text: "Eine Woche nur mit Wertung und Noten bekommt keine Punkte – nichts ist offen oder verpasst. Die Woche zeigt die Karte „Archiv“: die Wertung laut Unterlagen, daneben „Nach heutigen Regeln“ aus den Kategoriennoten (ohne Krank- und Urlaubstage), die Noten Mo–So mit Ø (n) und „Ohne Zuordnung (Archiv)“ für alte Bezeichnungen. Für einen erneuten Import: „Archivdaten dieser Wochen ersetzen“.",

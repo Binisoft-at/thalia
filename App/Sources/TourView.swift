@@ -31,7 +31,10 @@ struct TourView: View {
         .onAppear {
             guard sandbox == nil else { return }
             startID = TourView.firstStepID(steps: steps, startAt: host.tour?.startAt ?? 0) ?? host.launch.tourStep
-            let model = AppModel(container: Persistence.practiceStore(), mode: .demo, isSandbox: true)
+            // Kv12 wave 2: a profile from „Thalia einrichten“ practises on a neutral starter week; the legacy profile
+            // (and `-Demo`) on the template week, as before.
+            let neutral: Bool = !host.store.trackingRules.isLegacy
+            let model = AppModel(container: Persistence.practiceStore(neutral: neutral), mode: .demo, isSandbox: true)
             sandbox = model
             host.tourModel = model
         }

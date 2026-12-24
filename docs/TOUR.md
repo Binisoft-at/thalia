@@ -90,10 +90,12 @@ The table above is the state of tour 12. Later steps, each in „Neu in Thalia�
 | 17 | (17 steps, see `Kv11Tests` „v18 tour 17“) | Neu in 1.17 | docs/TASKS-v18.md |
 | 18 | buddy | Thalia begleitet | after paper |
 | 19 | ai-plan | Woche mit Thalia planen | after week-handoff (docs/TASKS-v20.md) |
+| 20 | tracking | Eigene Ziele, eigenes Tracking | after ai-plan (docs/TASKS-v20.md, wave 2) |
 
 All of them tick off with „Weiter“. `V16Tests` checks tour 16 (`steps(newerThan: 15)`, texts, placement),
 `V19BuddyTests` tour 18, `Kv12IntegrationTests` tour 19 (the AI sheets are not on the practice page, so the card has
-no „Ansehen“). Since tour 18 the first card, „Neu in Thalia“ and the last card show Thalia, the buddy
+no „Ansehen“), `OnbIntegrationTests` tour 20 (neither „Thalia einrichten“ nor Einstellungen is on the practice page, so
+no „Ansehen“ either). Since tour 18 the first card, „Neu in Thalia“ and the last card show Thalia, the buddy
 (not with Einstellungen → Darstellung → Thalia → „Ruhig“).
 
 ## Adding a step for a new feature

@@ -680,10 +680,12 @@ public enum ExchangeDerivation {
     ///   - excusedDays, workFreeDays: no ticks on sick and holiday days, nor for work items on free days.
     ///   - sourceNames: source id → the app's name from its `source.json` (`ExchangeSourceList.names`);
     ///     without one the id with a capital letter ("theo" → "Theo").
+    ///   - tracking: Kv12 wave 2 – which categories count as work for the free-day rule (legacy: goal 3 except 3.1).
     public static func week(_ week: WeekKey, inbox: [ExchangeDayFile], items: [ItemRecord], measures: [MeasureRecord],
                             rules: [LinkRule] = [], categories: [CategoryRecord] = [], ownMarks: [MarkRecord] = [],
                             ownEntries: [EntryRecord] = [], ownWorkIDs: Set<String> = [], excusedDays: Set<DayKey> = [],
-                            workFreeDays: Set<DayKey> = [], sourceNames: [String: String] = [:]) -> ExchangeEffect {
+                            workFreeDays: Set<DayKey> = [], sourceNames: [String: String] = [:],
+                            tracking: TrackingRules = .legacy) -> ExchangeEffect {
         var effect = ExchangeEffect()
         let known = Set(categories.map(\.key))
         let titles = CategoryNameMatch.titles(categories)
@@ -761,7 +763,7 @@ public enum ExchangeDerivation {
         // Derived ticks: met (or ≥ 1 without a target) on a day the item applies, not excused, no own mark.
         let ownMarkKeys = Set(ownMarks.map { WeekData.markKey($0.itemCode, $0.day) })
         let data = WeekData(week: week, goals: [], categories: categories, items: weekItems, workFreeDays: workFreeDays,
-                            excusedDays: excusedDays)
+                            excusedDays: excusedDays, tracking: tracking)
         let values = Measures.merged(own: ownEntries, external: effect.entries, additive: effect.additiveCodes)
         for item in weekItems.sortedForSheet() where item.schedule != .progress && !item.measure.isEmpty {
             guard let measure = allMeasures.first(where: { $0.code == item.measure }), let source = measure.source.appSource else { continue }

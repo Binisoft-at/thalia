@@ -87,7 +87,8 @@ struct MenuBarContent: View {
                 Divider()
                 MenuBarOpenSection(context: context, day: app.today) { openToday() }
             }
-            if !context.workFromApps {
+            // Kv12 wave 2: not with power-hours off („Mein Tracking“).
+            if !context.workFromApps && context.tracking.usesPowerHours {
                 Divider()
                 workSection
             }

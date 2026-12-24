@@ -65,6 +65,50 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## Kv12 Welle 2 – Thalia einrichten, Mein Tracking (ab Version 1.20.0)
+
+Plan: [TASKS-v20.md](TASKS-v20.md), Abschnitt „Welle 2“. Für die Einrichtung ein leeres Thalia: ein Testgerät mit einem
+anderen Apple-Account (oder ohne iCloud) – nie das eigene Gerät mit den eigenen Daten.
+
+- [ ] Eigenes Gerät (mit Daten) nach dem Update: nichts ist anders – Heute, Woche, Ziele, Wertung, Power-Hours, Ausgaben,
+      Prompt und „ChatGPT öffnen“ wie vorher. „Neu in Thalia“: eine Karte „Eigene Ziele, eigenes Tracking“.
+- [ ] Einstellungen → Erfassen → „Mein Tracking“ (Mac: Einstellungen ⌘, → Allgemein → „Mein Tracking“): zeigt Power-Hours
+      an mit 50 Minuten, die Arbeit wie bisher, Ausgaben bei Ziel 8, „Prompt kopieren“ mit ChatGPT. Ohne Änderung wird
+      nichts gespeichert.
+- [ ] Leeres Thalia, erster Start: nach höchstens ein paar Sekunden öffnet „Willkommen bei Thalia“ (iPhone ganz, iPad und
+      Mac als Fenster) – nicht die Tour. „Kein Konto nötig – deine Daten bleiben in deinem iCloud.“ steht da.
+- [ ] „Später“ → Thalia bleibt leer, ein Hinweis sagt, wo es weitergeht. Heute zeigt „Thalia einrichten“ über „Plan
+      einfügen“, Ziele zeigt „Thalia einrichten“ als großen Knopf, Einstellungen → Jahresziele „Thalia einrichten …“.
+      Neu starten: die Einrichtung öffnet nicht wieder von selbst.
+- [ ] „Thalia einrichten“ → Über dich (Name, Zieljahr, Rückblick-Woche, Motto) → Ziele: zwei Vorschläge wählen, einen
+      umbenennen, ein eigenes Ziel → je Ziel Kategorien und Punkte: Vorschläge an/aus, „Eigener Punkt“ mit jeder Art
+      (abhaken, pro Woche, Menge, Grenze, Uhrzeit, Apple Health, Liste, Jahresergebnis, optional) → Deine Woche
+      (Arbeitstage, Power-Hours, Ausgaben, feste Regeln) → Planen → Zusammenfassung.
+- [ ] Einrichtung mitten drin schließen und wieder öffnen (Heute → „Thalia einrichten“): alles noch da, derselbe Schritt.
+- [ ] Zusammenfassung → „Thalia einrichten“: Heute zeigt die erste Woche mit den Punkten, Ziele die Ziele, Einstellungen →
+      Jahresziele Zieljahr und Motto, → Planbasis die Wochenregeln, „Mein Tracking“ die gewählten Werte. Danach bietet
+      Thalia die Tour an.
+- [ ] Gleich danach im Hinweis „Widerrufen“: alles wieder weg, Thalia ist leer; „Thalia einrichten“ öffnet die
+      Zusammenfassung mit denselben Angaben.
+- [ ] Power-Hours in der Einrichtung aus: kein „Power-Hours…“ in Erfassen, im langen Druck auf + und im Mac-Menü; der Prompt
+      nennt keine Power-Hours (auch nicht im Bericht der Vorwoche und im Verlauf). „Welche Kategorien sind Arbeit?“ steht
+      trotzdem unter den Arbeitstagen.
+- [ ] „Mein Tracking“ → 1 Power-Hour = 25 Minuten: Tag abschließen, Woche und Fokus rechnen „× 25 min“, der Prompt sagt
+      „1 PH = 25“. Power-Hours aus oder Ausgaben-Ziel „Keins“: der Prompt lässt das weg.
+- [ ] Planen → „Selbst eintragen“: nach dem Wochenabschluss ist kein Weg hervorgehoben; „Mit Thalia (Claude)“: „Mit Thalia
+      planen“ ist der Hauptknopf (ohne Schlüssel startet er die Einrichtung).
+- [ ] Planen → „Prompt kopieren und in einer Chat-App einfügen“ mit Claude oder „andere“ (Name und https-Link): Woche
+      abschließen nennt diese App statt ChatGPT und öffnet ihren Link.
+- [ ] „In eigenen Worten beschreiben (mit Claude)“ (mit Schlüssel): ein paar Sätze über Ziele und Routinen → der Entwurf
+      füllt Ziele, Kategorien und Punkte; nichts ist angelegt, bis die Zusammenfassung bestätigt ist.
+- [ ] Zweites Gerät mit demselben Apple-Account, das schon Daten hat: beim ersten Start keine Einrichtung (es wartet, solange
+      iCloud lädt). Kommen Ziele, Kategorien oder Punkte, während die Einrichtung offen ist (auch während „Wird eingerichtet …“):
+      sie schließt mit „Deine Daten aus iCloud sind da.“ und legt nichts an. Dort „Thalia einrichten“ von Hand, solange iCloud
+      noch lädt: die Zusammenfassung sagt „iCloud lädt vielleicht noch Daten …“ und fragt vor dem Einrichten.
+      „Ich nutze Thalia schon auf einem anderen Gerät“ erklärt das Warten und schließt.
+- [ ] Tour auf einem eingerichteten Gerät: die Übungsseite zeigt eine neutrale Beispielwoche, nicht die eigene Vorlage.
+- [ ] Link `thalia://onboarding` öffnet die Einrichtung, `thalia://settings/tracking` „Mein Tracking“.
+
 ## Kv12 – Woche mit Thalia planen, Ziele prüfen lassen (ab Version 1.19.0)
 
 Plan: [TASKS-v20.md](TASKS-v20.md). Einmal vorher: einen API-Schlüssel in der Claude Console erstellen (siehe dort,

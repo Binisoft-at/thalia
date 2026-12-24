@@ -62,9 +62,10 @@ struct WeekReader<Content: View>: View {
         _reflections = Query(filter: #Predicate<Reflection> { $0.scope == key || dayKeys.contains($0.scope) })
         _changes = Query(filter: #Predicate<PlanChange> { $0.weekKey == key })
         // HEALTHSHARE: the sharing's state and the week's shared days (counted only where the gate allows, `HealthShareWeek`).
-        // v13: the capture switches (`capture.work`, `capture.spending`).
+        // v13: the capture switches (`capture.work`, `capture.spending`). Kv12 wave 2: the tracking profile (`profile.main`) –
+        // live, so a profile changed on another device shows here by itself.
         let keys = [ArchiveWeek.settingKey(week), ExchangeInbox.sourcesKey, HealthShare.stateKey] + HealthShare.keys(week: week)
-            + CaptureSetting.keys
+            + CaptureSetting.keys + [ThaliaProfile.mainKey]
         _settings = Query(filter: #Predicate<AppSetting> { keys.contains($0.key) })
         let goalPrefix = "goal."
         let listPrefix = "list."

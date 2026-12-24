@@ -18,6 +18,8 @@ struct RootView: View {
         navigation
             .modifier(AppChrome(app: app, health: health))
             .modifier(TourPresenter(app: app, health: health))
+            // Kv12 wave 2: „Thalia einrichten“ – full screen on iPhone, a sheet on iPad and the Mac.
+            .modifier(OnboardingHost(app: app))
             // v18 (WP20, Mac): thalia://settings opens the settings window.
             .modifier(SettingsWindowOpener(app: app))
             .onOpenURL { url in app.open(url) }
@@ -61,7 +63,15 @@ struct RootView: View {
                 try? await Task.sleep(for: .milliseconds(800))
                 // v18: the launch's reminder plan, off the first frame – unless the first `.active` already planned.
                 app.scheduleRemindersAfterLaunch()
-                app.offerTourIfNeeded()
+                // Kv12 wave 2: an empty Thalia on a real launch gets „Thalia einrichten“ first – once iCloud had its chance
+                // (while iCloud is busy, at most 90 s; 6 s when no sync begins; data or another device of the account that
+                // shows up meanwhile mean no onboarding, `OnboardingGate`). The
+                // tour follows when it closes (`OnboardingFinish`). Every store with goals: the tour as before.
+                if await OnboardingGate.shouldOffer(app) {
+                    app.openOnboarding(entry: .firstRun)
+                } else {
+                    app.offerTourIfNeeded()
+                }
             }
     }
 
@@ -409,7 +419,8 @@ private struct CaptureShortcutMenu: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        if !workFromApps {
+        // Kv12 wave 2: no power-hours when the tracking profile switched them off (legacy: always on).
+        if !workFromApps && app.store.trackingRules.usesPowerHours {
             Button("Power-Hours…", systemImage: "bolt.fill") {
                 app.sheet = .work(WorkDraft(day: app.captureDay))
             }
@@ -800,6 +811,16 @@ private struct SheetContent: View {
             // Kv12: „Ziele prüfen lassen“.
             AIDocumentCheckView()
         }
+    }
+}
+
+/// Kv12 wave 2: „Thalia einrichten“ (`AppModel.onboarding`) – the presenter (`OnboardingPresenter`) needs a binding; the
+/// practice page never sets it (`AppModel.openOnboarding`), so it opens only over the main window.
+private struct OnboardingHost: ViewModifier {
+    @Bindable var app: AppModel
+
+    func body(content: Content) -> some View {
+        content.modifier(OnboardingPresenter(request: $app.onboarding, app: app))
     }
 }
 

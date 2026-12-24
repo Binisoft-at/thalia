@@ -26,20 +26,21 @@ struct PastWeekImportView: View {
 
         var id: String { rawValue }
 
-        var title: String {
+        /// Kv12 wave 2: `chat` – the chat app of the tracking profile ("Mit ChatGPT" for the legacy profile, as before).
+        func title(_ chat: ChatApp) -> String {
             switch self {
             case .plan: "Vom Plan"
-            case .chat: "Mit ChatGPT"
+            case .chat: chat.withTitle
             case .score: "Nur Wertung"
             }
         }
 
-        var hint: String {
+        func hint(_ chat: ChatApp) -> String {
             switch self {
             case .plan:
                 "Die Punkte einer geplanten Woche in die vergangene Woche kopieren – ohne Markierungen. Danach in der Woche abhaken, Tagestypen setzen und die Woche abschließen."
             case .chat:
-                "Fotos, PDFs oder Tabellen einer oder vieler Wochen in ChatGPT geben. Zurück kommt eine CSV mit einem Block je Woche – auch nur mit Wochenwert und Noten; vergangene Wochen werden beim Import abgeschlossen."
+                "Fotos, PDFs oder Tabellen einer oder vieler Wochen \(chat.inPhrase) geben. Zurück kommt eine CSV mit einem Block je Woche – auch nur mit Wochenwert und Noten; vergangene Wochen werden beim Import abgeschlossen."
             case .score:
                 "Nur die Wochenwertung vom Papier eintragen (0 bis 10). Sie erscheint im Rückblick."
             }
@@ -210,18 +211,21 @@ struct PastWeekImportView: View {
         }
     }
 
+    /// Kv12 wave 2: the chat app of the tracking profile (legacy ChatGPT – the texts as before).
+    private var chat: ChatApp { app.store.chatApp }
+
     private var waySection: some View {
         Section {
             Picker("Weg", selection: $way) {
                 ForEach(Way.allCases) { option in
-                    Text(option.title).tag(option)
+                    Text(option.title(chat)).tag(option)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
         } footer: {
             // v13 (S1): one line, the rest on "Mehr".
-            InfoNote(way.summary, detail: way.hint)
+            InfoNote(way.summary, detail: way.hint(chat))
         }
     }
 
@@ -288,7 +292,7 @@ struct PastWeekImportView: View {
                     Text("Der bisherige Plan von \(target.label) kommt mit Markierungen und Werten ins Archiv. Das lässt sich danach widerrufen.")
                 }
             } else {
-                Text("Noch keine Woche mit Plan. Erst einen Wochenplan importieren – oder den Weg „Mit ChatGPT“ nehmen.")
+                Text("Noch keine Woche mit Plan. Erst einen Wochenplan importieren – oder den Weg „\(chat.withTitle)“ nehmen.")
                     .foregroundStyle(Color.textSecondary)
             }
         } header: {
@@ -386,9 +390,9 @@ struct PastWeekImportView: View {
         if fixedRange {
             parts.append("Zeitraum: genau \(rangeText).")
         } else {
-            parts.append("ChatGPT liest KW und Datum jeder Woche aus den Unterlagen.")
+            parts.append("\(chat.subject) liest KW und Datum jeder Woche aus den Unterlagen.")
         }
-        parts.append("In ChatGPT einfügen, Fotos, PDFs oder Tabellen dazulegen – zurück kommt eine CSV mit einem Block je Woche.")
+        parts.append("\(ChatApp.sentence(chat.inPhrase)) einfügen, Fotos, PDFs oder Tabellen dazulegen – zurück kommt eine CSV mit einem Block je Woche.")
         if templateWeek == nil {
             parts.append("Ohne Woche mit Plan fehlt die Vorlage für Einzelhaken – Wochenwert und Noten gehen trotzdem.")
         }
@@ -405,7 +409,7 @@ struct PastWeekImportView: View {
 
     private var pasteSection: some View {
         Section {
-            CSVInputRows(text: $text, placeholder: "ChatGPTs ganze Antwort oder nur die CSV hier einfügen") { pasted in
+            CSVInputRows(text: $text, placeholder: "\(chat.wholeAnswer(capitalized: true)) oder nur die CSV hier einfügen") { pasted in
                 text = pasted
                 runPreview(pasted, reveal: true)
             } onFile: {

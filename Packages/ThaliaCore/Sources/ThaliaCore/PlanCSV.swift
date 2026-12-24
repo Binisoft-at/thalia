@@ -336,9 +336,11 @@ public enum PlanCSV {
     /// refer to them without repeating the structure. `knownItems`: the app's items (`ItemRecord.key`,
     /// "2026-W45|1.1-01", or bare codes) – marks on items that are neither there nor in the file get
     /// a warning (v8). `knownGoals`: the app's goal ids – grades of goals that are neither there nor
-    /// in the file stay without mapping (v9; empty: the goals of the known categories).
+    /// in the file stay without mapping (v9; empty: the goals of the known categories). `goalCount` (Kv12 wave 2): how
+    /// many goals the app has – a file with goal rows and another number gets a warning (`goalCountWarning`); nil (the
+    /// owner's paths, which pass none): ten, as always; 0: no check (a new structure, e.g. "Thalia einrichten").
     public static func parse(_ raw: String, knownCategories: [String: String] = [:], knownMeasures: Set<String> = [],
-                             knownItems: Set<String> = [], knownGoals: Set<String> = []) -> Document {
+                             knownItems: Set<String> = [], knownGoals: Set<String> = [], goalCount: Int? = nil) -> Document {
         var doc = Document()
         let text = extractCSV(from: raw)
         let table = CSV.parse(text)
@@ -948,7 +950,7 @@ public enum PlanCSV {
             }
         }
 
-        validate(&doc, knownCategories: knownCategories, knownMeasures: knownMeasures)
+        validate(&doc, knownCategories: knownCategories, knownMeasures: knownMeasures, goalCount: goalCount)
         validateGrades(&doc, knownCategories: knownCategories, knownGoals: knownGoals)
         warnUnknownMarks(&doc, knownItems: knownItems)
         return doc
@@ -1191,8 +1193,8 @@ public enum PlanCSV {
         }
     }
 
-    /// The checks behind the preview's warnings: exactly ten items per category, references that exist.
-    static func validate(_ doc: inout Document, knownCategories: [String: String], knownMeasures: Set<String>) {
+    /// The checks behind the preview's warnings: the number of goals (`goalCount`, see `parse`), references that exist.
+    static func validate(_ doc: inout Document, knownCategories: [String: String], knownMeasures: Set<String>, goalCount: Int? = nil) {
         var categoryTitles = knownCategories
         for category in doc.categories { categoryTitles[category.key] = category.title }
         // v13: a rule a `record` row of the same file brings (a backup) comes from there, with its stamps; a rule
@@ -1208,9 +1210,7 @@ public enum PlanCSV {
         }
         doc.skipped.append(contentsOf: unknownRules)
         let goalKeys = Set(doc.goals.map(\.key))
-        if !doc.goals.isEmpty, doc.goals.count != 10 {
-            doc.warnings.append("Die Datei hat \(Format.count(doc.goals.count, "Jahresziel", "Jahresziele")) (bisher immer 10).")
-        }
+        if let warning = goalCountWarning(fileGoals: doc.goals.count, goalCount: goalCount) { doc.warnings.append(warning) }
         for category in doc.categories where !goalKeys.isEmpty && !goalKeys.contains(category.goalKey) {
             doc.warnings.append("Kategorie \(category.key) gehört zu Jahresziel \(category.goalKey), das in der Datei fehlt.")
         }
@@ -1245,6 +1245,29 @@ public enum PlanCSV {
                 doc.warnings.append("\(week.label) \(item.code): Fortschritts-Punkt ohne Wochen-Messwert (link) – zählt wie ein fester Punkt")
             }
         }
+    }
+
+    /// The legacy number of goals: the owner's plan files always had ten (and still compare with ten).
+    public static let legacyGoalCount = 10
+
+    /// Kv12 wave 2: the warning about a file's number of goals. `goalCount` nil: compared with ten, word for word as before
+    /// ("Die Datei hat 9 Jahresziele (bisher immer 10)."); 0 or less: none (nothing to compare with); else with the app's
+    /// number ("Die Datei hat 3 Jahresziele (in der App bisher 4)."). A file without goal rows never gets one.
+    public static func goalCountWarning(fileGoals: Int, goalCount: Int?) -> String? {
+        guard fileGoals > 0 else { return nil }
+        let goals = Format.count(fileGoals, "Jahresziel", "Jahresziele")
+        guard let goalCount else {
+            return fileGoals == legacyGoalCount ? nil : "Die Datei hat \(goals) (bisher immer \(legacyGoalCount))."
+        }
+        guard goalCount > 0, fileGoals != goalCount else { return nil }
+        return "Die Datei hat \(goals) (in der App bisher \(goalCount))."
+    }
+
+    /// Kv12 wave 2: the `goalCount` a call site passes to `parse` for a store with `storeGoals` goals – the legacy profile
+    /// (the owner) with goals: nil, so the file is compared with ten as before; otherwise the store's number (0 for a new,
+    /// empty store: no check).
+    public static func goalCount(storeGoals: Int, tracking: TrackingRules) -> Int? {
+        tracking.isLegacy && storeGoals > 0 ? nil : max(0, storeGoals)
     }
 
     /// "app:george:workout=tpl-1", "list:buch" – a link that names its source itself (v10).

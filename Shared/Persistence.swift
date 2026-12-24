@@ -34,8 +34,10 @@ enum Persistence {
     )
 
     /// The tour's practice page: in memory, seeded with this week, never synced, gone when the tour closes.
+    /// Kv12 wave 2: `neutral` – a neutral starter week (a profile from „Thalia einrichten“) instead of the template.
     @MainActor
-    static func practiceStore() -> ModelContainer {
-        ModelStore.inMemory(name: "\(AppInfo.name)Tour", models: models + deviceOnlyModels, seed: DemoData.seedPractice)
+    static func practiceStore(neutral: Bool = false) -> ModelContainer {
+        let seed: @MainActor (ModelContext) -> Void = neutral ? DemoData.seedNeutralPractice : DemoData.seedPractice
+        return ModelStore.inMemory(name: "\(AppInfo.name)Tour", models: models + deviceOnlyModels, seed: seed)
     }
 }

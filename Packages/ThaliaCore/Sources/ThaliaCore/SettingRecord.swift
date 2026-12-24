@@ -390,14 +390,20 @@ public enum SettingKeys {
     /// A key of the sharing (`share.out.…`, `share.in.…`) – one that never leaves the private data.
     public static func isSharing(_ key: String) -> Bool { sharing.contains { key.hasPrefix($0) } }
 
+    // Kv12 wave 2 – the tracking profile (Onboarding/ThaliaProfile.swift): in `all` and `records` (backup, `record` rows,
+    // restore); `week(of:)` gives nil. Without it (the owner's data) everything behaves as before ("legacy").
+
+    /// `profile.main` – how this person tracks: work, power-hours, spending, planning (`ThaliaProfile`).
+    public static let profile = "profile."
+
     /// Every v10 prefix (and the v12 and Kv12 ones), for prefix queries and the backup (`record` rows).
     public static let all: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, inbox, categoryScores,
-                                       planBasis, periodRule, planSurvey, planSurveyAnswers, planFormSection, planFormAnswers]
+                                       planBasis, periodRule, planSurvey, planSurveyAnswers, planFormSection, planFormAnswers, profile]
 
     /// The prefixes of the JSON records (results, entries, segments, list items, progress, rules; v12: plan basis
-    /// sections, the plan basis log, period rules; Kv12: questionnaires, their answers, form sections, form values).
+    /// sections, the plan basis log, period rules; Kv12: questionnaires, their answers, form sections, form values, the profile).
     public static let records: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, planBasis, periodRule,
-                                           planSurvey, planSurveyAnswers, planFormSection, planFormAnswers]
+                                           planSurvey, planSurveyAnswers, planFormSection, planFormAnswers, profile]
 
     /// A key of v10 (one of `all`, v12 keys included) – a key a backup's `record` row may carry.
     public static func isV10(_ key: String) -> Bool { all.contains { key.hasPrefix($0) } }

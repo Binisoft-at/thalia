@@ -304,11 +304,15 @@ struct ThaliaCommands: Commands {
 
     var body: some Commands {
         let _ = diagBody("Commands")
+        // Kv12 wave 2: power-hours switched off in „Mein Tracking“ – no power-hours commands.
+        let tracksPowerHours: Bool = app.store.trackingRules.usesPowerHours
         CommandGroup(replacing: .newItem) {
             // v18: Fokus instead while the power-hours come from Theo (`AppModel.powerHoursSheet`).
-            Button("Power-Hours erfassen…") { present { $0.powerHoursSheet(day: $0.captureDay) } }
-                .keyboardShortcut("n")
-                .disabled(isBlocked)
+            if tracksPowerHours {
+                Button("Power-Hours erfassen…") { present { $0.powerHoursSheet(day: $0.captureDay) } }
+                    .keyboardShortcut("n")
+                    .disabled(isBlocked)
+            }
             Button("Erfassen…") { present { _ in .create } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(isBlocked)
@@ -404,9 +408,11 @@ struct ThaliaCommands: Commands {
                 .keyboardShortcut("0", modifiers: [.command, .option])
                 .disabled(isBlocked)
             #endif
-            Button("Fokus (Power-Hours)") { present { .focus($0.selectedDay) } }
-                .keyboardShortcut("5")
-                .disabled(isBlocked)
+            if tracksPowerHours {
+                Button("Fokus (Power-Hours)") { present { .focus($0.selectedDay) } }
+                    .keyboardShortcut("5")
+                    .disabled(isBlocked)
+            }
             // v11 P4.3: the day shown, like every other capture command.
             Button("Ausgaben") { present { .expenses($0.captureDay) } }
                 .keyboardShortcut("6")

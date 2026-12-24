@@ -41,10 +41,11 @@ public struct WeekData: Sendable {
     /// day don't count, a weekly quota's share of them counts half.
     public var excusedDays: Set<DayKey>
 
+    /// Kv12 wave 2: `tracking` says which categories count as work (`TrackingRules`; legacy = goal 3 except 3.1, as before).
     public init(week: WeekKey, goals: [GoalRecord], categories: [CategoryRecord], items: [ItemRecord],
                 marks: [String: Mark] = [:], overrides: [String: Double] = [:], isComplete: Bool = false,
                 progress: [String: Double] = [:], worked: [String: Set<DayKey>] = [:], workFreeDays: Set<DayKey> = [],
-                excusedDays: Set<DayKey> = []) {
+                excusedDays: Set<DayKey> = [], tracking: TrackingRules = .legacy) {
         self.week = week
         self.goals = goals
         self.categories = categories
@@ -56,15 +57,17 @@ public struct WeekData: Sendable {
         self.worked = worked
         self.workFreeDays = workFreeDays
         self.excusedDays = excusedDays
-        self.workCategories = WeekData.workCategories(items: self.items, categories: categories)
+        self.workCategories = WeekData.workCategories(items: self.items, categories: categories, tracking: tracking)
     }
 
     /// Categories whose items are work-day-only unless an item says otherwise: without any explicit
     /// day rules in the plan, Business (goal 3) except the morning routine. `items` are the week's.
     /// Also for `Measures.progressRatio`, which runs before the `WeekData` exists (v8).
-    public static func workCategories(items: [ItemRecord], categories: [CategoryRecord]) -> Set<String> {
-        let explicit = items.contains { $0.dayRule != .auto }
-        return explicit ? [] : Set(categories.filter { $0.goalKey == "3" && $0.key != "3.1" }.map(\.key))
+    /// Kv12 wave 2: the work categories come from `tracking` (`TrackingRules.workCategories`) – the legacy profile (no
+    /// record, the default) gives exactly the rule above.
+    public static func workCategories(items: [ItemRecord], categories: [CategoryRecord],
+                                      tracking: TrackingRules = .legacy) -> Set<String> {
+        tracking.workCategories(items: items, categories: categories)
     }
 
     /// Only on work days (explicitly, or by its category when the plan says nothing).

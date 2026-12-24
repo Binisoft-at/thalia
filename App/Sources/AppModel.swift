@@ -217,6 +217,9 @@ final class AppModel {
     var sidebar: AppTab? = .today
     var sheet: AppSheet?
     var tour: TourRequest?
+    /// Kv12 wave 2: „Thalia einrichten“ while it is open (`OnboardingPresenter` in RootView: full screen on iPhone, a sheet
+    /// on iPad and the Mac). Never on the tour's practice page (`openOnboarding`).
+    var onboarding: OnboardingRequest?
     /// The day the Today screen records (today unless you look back).
     var selectedDay: DayKey = .today()
     /// The page Today shows (nil: the first category with something open).
@@ -588,7 +591,8 @@ final class AppModel {
     /// Menu commands that open a sheet do nothing while a sheet holds unsaved input (R14). v11 P4.5: also a
     /// window opened locally (Ziele, a goal's page, the reading list) – `hasUnsavedInput` is set only by
     /// `unsavedInput(_:in:)` and goes back to false when that window closes.
-    var blocksSheetCommands: Bool { hasUnsavedInput }
+    /// Kv12 wave 2: also while „Thalia einrichten“ is open – no second sheet over it.
+    var blocksSheetCommands: Bool { hasUnsavedInput || onboarding != nil }
 
     /// Mac: "Heute im Blick" as the right column next to Today; the choice survives a restart (R59).
     var showsGlanceInspector: Bool {
@@ -1548,11 +1552,12 @@ final class AppModel {
 
     /// Opens the tour once after install, and the "Neu in Thalia" steps after an update that added some.
     func offerTourIfNeeded() {
-        guard !isSandbox, !launch.isDemo, tour == nil else { return }
+        // Kv12 wave 2: not while „Thalia einrichten“ is open – it offers the tour when it closes (`OnboardingFinish`).
+        guard !isSandbox, !launch.isDemo, tour == nil, onboarding == nil else { return }
         Task { @MainActor [weak self] in
             // HEALTHSHARE: at most 2 s for the gate – otherwise Tour 11 would be marked seen without "health-share".
             _ = await HealthShareGate.resolve(timeout: .seconds(2))
-            guard let self, self.tour == nil else { return }
+            guard let self, self.tour == nil, self.onboarding == nil else { return }
             let catalog = self.tourCatalog
             let steps = TourSchedule().stepsToOffer(catalog)
             guard !steps.isEmpty else { return }
@@ -1573,8 +1578,32 @@ final class AppModel {
         openTour(TourRequest(steps: steps, startAt: min(max(index, 0), max(steps.count - 1, 0))))
     }
 
-    /// A sheet has to close before the tour opens.
+    /// Kv12 wave 2: „Thalia einrichten“ – the empty Today and Ziele, Einstellungen → Jahresziele, thalia://onboarding and
+    /// (`.firstRun`, RootView) the first launch of an empty Thalia. Never on the tour's practice page or over the tour; an
+    /// open sheet closes first, as for the tour. Mac: the main window comes to the front (the button may sit in the
+    /// settings window).
+    func openOnboarding(entry: OnboardingEntry = .manual) {
+        guard !isSandbox, tour == nil, onboarding == nil else { return }
+        #if os(macOS)
+        // The first run waits in the main window as it is (the person may have switched to another app meanwhile).
+        if entry == .manual { MainWindow.showWithoutEnvironment() }
+        #endif
+        let request = OnboardingRequest(entry: entry)
+        guard sheet != nil else {
+            onboarding = request
+            return
+        }
+        sheet = nil
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard let self, self.tour == nil, self.onboarding == nil else { return }
+            self.onboarding = request
+        }
+    }
+
+    /// A sheet has to close before the tour opens. Kv12 wave 2: not over „Thalia einrichten“ (it offers the tour itself).
     private func openTour(_ request: TourRequest) {
+        guard onboarding == nil else { return }
         guard sheet != nil else {
             tour = request
             return
@@ -1903,6 +1932,9 @@ final class AppModel {
         case "ai-check":
             // Kv12: „Ziele prüfen lassen“.
             sheet = .aiCheck
+        case "onboarding":
+            // Kv12 wave 2: „Thalia einrichten“ (thalia://onboarding).
+            openOnboarding()
         case "reading":
             sheet = .reading(today, itemID: nil)
         case "goal-entry":
@@ -1992,8 +2024,9 @@ final class AppModel {
     }
 
     /// v18 (WP20): thalia://settings[/<page>]. iPhone and iPad: Einstellungen as the sheet – "widgets" (Widgets und
-    /// Kontrollzentrum), "backups" (Sicherungen), "health" (Apple Health) or (Kv12) "ki" / "ai" (KI (Claude)) on top. Mac: the
-    /// settings window (RootView opens it), on the tab the page names ("daten", "hilfe", "ki" …; "backups" → Daten).
+    /// Kontrollzentrum), "backups" (Sicherungen), "health" (Apple Health), (Kv12) "ki" / "ai" (KI (Claude)) or (Kv12 wave 2)
+    /// "tracking" (Mein Tracking) on top. Mac: the settings window (RootView opens it), on the tab the page names ("daten",
+    /// "hilfe", "ki" …; "backups" → Daten, "tracking" → Allgemein).
     private func openSettings(page: String?) {
         let name: String = page ?? ""
         #if os(macOS)
@@ -2004,6 +2037,9 @@ final class AppModel {
         } else if name == "ai" {
             // Kv12: "ki" is the tab's own name; "ai" works too.
             MacSettingsTab.select(.ai)
+        } else if name == SettingsPage.tracking.rawValue || name == "mein-tracking" {
+            // Kv12 wave 2: „Mein Tracking“ sits in Allgemein (its Erfassen section).
+            MacSettingsTab.select(.general)
         }
         settingsWindowRequested = true
         #else
@@ -2017,6 +2053,9 @@ final class AppModel {
         case ThaliaAI.settingsPage, "ai":
             // Kv12: Einstellungen → KI (Claude) (`openAISettings`, thalia://settings/ki).
             sheet = .settingsPage(.ai)
+        case SettingsPage.tracking.rawValue, "mein-tracking":
+            // Kv12 wave 2: Einstellungen → „Mein Tracking“ (thalia://settings/tracking).
+            sheet = .settingsPage(.tracking)
         default:
             sheet = .settings
         }
@@ -2292,6 +2331,14 @@ final class AppModel {
         case "settings-ai":
             // Kv12: Einstellungen → KI (Claude) with the demo's checked key, „Modell A“ and the consent given.
             sheet = .settingsPage(.ai)
+        case "onboarding", "onboarding-goals", "onboarding-trackers", "onboarding-summary", "onboarding-ai":
+            // Kv12 wave 2: „Thalia einrichten“ – the flow reads the screen itself and opens its step with a canned draft
+            // (`OnboardingModel.applyDemo`: Willkommen, Ziele, a goal's page, the summary, or "onboarding-ai" the description
+            // with the canned answer); in the demo nothing is saved or created.
+            onboarding = OnboardingRequest(entry: .manual)
+        case "settings-tracking":
+            // Kv12 wave 2: Einstellungen → „Mein Tracking“ with the demo's values (no profile record: today's values).
+            sheet = .settingsPage(.tracking)
         case "quick-find":
             // v18 (WP25): „Punkt finden…“ over Today with a word typed – the demo's „Genug Wasser“ and its category.
             tab = .today

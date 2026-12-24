@@ -188,17 +188,21 @@ public enum MeasureGroup: Int, CaseIterable, Comparable, Sendable {
     }
 }
 
-/// Work accounting in power-hours: 1 PH = 50 focused minutes, tutoring included.
+/// Work accounting in power-hours: 1 PH = 50 focused minutes, tutoring included. Kv12 wave 2: a tracking profile may set
+/// another length (`TrackingRules.powerHourMinutes`, 10…180) – `minutesPerPowerHour`, 50 without one.
 public struct WorkTotals: Equatable, Sendable {
     public var powerHours: Double = 0
+    /// Minutes of one power-hour (the net time and "× 50 min" in `explanation`).
+    public var minutesPerPowerHour: Int = PowerHour.minutes
 
     public init() {}
 
-    public init(_ blocks: [WorkRecord]) {
+    public init(_ blocks: [WorkRecord], minutesPerPowerHour: Int = PowerHour.minutes) {
         powerHours = blocks.reduce(0) { $0 + $1.powerHours }
+        self.minutesPerPowerHour = minutesPerPowerHour
     }
 
-    public var netMinutes: Double { PowerHour.minutes(powerHours) }
+    public var netMinutes: Double { powerHours * Double(minutesPerPowerHour) }
     public var netHours: Double { netMinutes / 60 }
     public var isEmpty: Bool { powerHours <= 0 }
 
@@ -211,13 +215,13 @@ public struct WorkTotals: Equatable, Sendable {
     /// "28 PH × 50 min = 23 h 20 min netto"
     public var explanation: String {
         guard !isEmpty else { return "Keine Arbeit erfasst." }
-        return "\(Format.number(powerHours, decimals: 2)) PH × 50 min = \(netText) netto"
+        return "\(Format.number(powerHours, decimals: 2)) PH × \(minutesPerPowerHour) min = \(netText) netto"
     }
 
     /// "3,5 PH"
     public var shortText: String { "\(Format.number(powerHours, decimals: 2)) PH" }
 
-    public static func byCategory(_ blocks: [WorkRecord]) -> [String: WorkTotals] {
-        Dictionary(grouping: blocks, by: \.categoryKey).mapValues { WorkTotals($0) }
+    public static func byCategory(_ blocks: [WorkRecord], minutesPerPowerHour: Int = PowerHour.minutes) -> [String: WorkTotals] {
+        Dictionary(grouping: blocks, by: \.categoryKey).mapValues { WorkTotals($0, minutesPerPowerHour: minutesPerPowerHour) }
     }
 }

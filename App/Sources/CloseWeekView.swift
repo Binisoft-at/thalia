@@ -604,14 +604,18 @@ struct CloseWeekForm: View {
     private var planningSection: some View {
         Section {
             if closed {
-                if plansWithAI {
+                switch planningLead {
+                case .ai:
                     // Kv12: with the key and the consent there, the planning with Claude is the primary action – the
                     // prompt for ChatGPT stays right below it.
                     stepAnchor(planWithAIButton, id: CloseWeekForm.planningAnchor, step: 4)
                     handoffButton
                         .thaliaSecondaryAction()
-                } else {
+                case .prompt:
                     stepAnchor(handoffButton.thaliaPrimaryAction(), id: CloseWeekForm.planningAnchor, step: 4)
+                case .manual:
+                    // Kv12 wave 2: „Selbst eintragen“ – no way leads, the prompt stays at hand.
+                    stepAnchor(handoffButton.thaliaSecondaryAction(), id: CloseWeekForm.planningAnchor, step: 4)
                 }
                 Button {
                     openImport(with: nil)
@@ -623,7 +627,7 @@ struct CloseWeekForm: View {
                 HandoffPasteRow { pasted in
                     openImport(with: pasted)
                 }
-                if !plansWithAI && !app.isSandbox {
+                if planningLead != .ai && !app.isSandbox {
                     // Kv12: before the setup the planning with Claude waits as a plain row (the wizard sets it up).
                     Button(action: openPlanWithAI) {
                         Label(WeekPlanningEntry.shortTitle, systemImage: "wand.and.sparkles")
@@ -651,8 +655,8 @@ struct CloseWeekForm: View {
         } header: {
             SectionHeader("Nächste Woche · \(next.label)")
         } footer: {
-            InfoNote("Prompt kopieren und ChatGPT öffnen, dann die Antwort einsetzen.",
-                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. „Prompt kopieren und ChatGPT öffnen“ kopiert ihn und öffnet ChatGPT: einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Antwort einsetzen“ wählen – die Vorschau zeigt, was importiert wird.")
+            InfoNote("\(chat.handoffTitle), dann die Antwort einsetzen.",
+                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. „\(chat.handoffTitle)“ kopiert ihn\(handoffOpens): einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Antwort einsetzen“ wählen – die Vorschau zeigt, was importiert wird.")
         }
     }
 
@@ -660,7 +664,7 @@ struct CloseWeekForm: View {
     /// with Claude is set up (`plansWithAI`) – the caller gives the style.
     private var handoffButton: some View {
         Button(action: copyPromptAndOpenChatGPT) {
-            Label("Prompt kopieren und ChatGPT öffnen", systemImage: copiedPrompt ? "checkmark" : "sparkles")
+            Label(chat.handoffTitle, systemImage: copiedPrompt ? "checkmark" : "sparkles")
                 .frame(maxWidth: .infinity)
         }
     }
@@ -668,6 +672,19 @@ struct CloseWeekForm: View {
     /// Kv12: key and consent are there (never on the tour's practice page) – „Mit Thalia planen“ leads.
     private var plansWithAI: Bool {
         !app.isSandbox && WeekPlanningEntry.isReady(app.ai)
+    }
+
+    /// Kv12 wave 2: what leads after closing. The planning way of the tracking profile (Mein Tracking, the onboarding's
+    /// step „Planen“): „Mit Thalia“ leads also before the setup (it starts the setup), „Prompt kopieren“ leads with the
+    /// prompt, „Selbst eintragen“ lets no way lead. Without a profile record – or the owner's record still on „Prompt“ – as
+    /// before: the planning with Claude once it is set up, else the prompt.
+    private var planningLead: ThaliaProfile.PlanningMethod {
+        let rules: TrackingRules = app.store.trackingRules
+        let method: ThaliaProfile.PlanningMethod = rules.planningMethod
+        guard rules.hasProfile, !(rules.isLegacy && method == .prompt), !app.isSandbox else {
+            return plansWithAI ? .ai : .prompt
+        }
+        return method
     }
 
     /// Kv12: „Mit Thalia planen“ – the primary action of a closed week once the AI is set up.
@@ -699,9 +716,23 @@ struct CloseWeekForm: View {
     }
 
     /// v18 (WP17): the prompt on the clipboard, ChatGPT in the browser or its app.
+    /// Kv12 wave 2: the chat app of the tracking profile (legacy: https://chatgpt.com); an own app without an https link
+    /// opens nothing.
     private func copyPromptAndOpenChatGPT() {
         copyPrompt()
-        openURL(ChatGPTLink.url)
+        if let url = chat.url {
+            openURL(url)
+        }
+    }
+
+    /// Kv12 wave 2: the chat app of the tracking profile (legacy ChatGPT – the texts as before).
+    private var chat: ChatApp { app.store.chatApp }
+
+    /// " und öffnet ChatGPT" – " für die Chat-App" when an own app has no link to open.
+    private var handoffOpens: String {
+        let target: ChatApp = chat
+        guard target.url != nil else { return " " + target.forPhrase }
+        return " und öffnet " + target.name
     }
 
     /// v18 (WP17): the import in place of this sheet (the answers are saved first) – with the pasted answer already in

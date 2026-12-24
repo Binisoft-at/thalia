@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 19
+    public static let version = 20
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// Kv12 wave 2 (1.20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
+    /// `since: 20` (Eigene Ziele, eigenes Tracking) makes up "Neu in Thalia" after 1.19.
     /// Kv12 (1.19): 51 cards in the full tour (welcome, 49 steps, finish) – 50 without `health-share`; the step with
     /// `since: 19` (Woche mit Thalia planen) makes up "Neu in Thalia" after 1.18.
     /// v18 (v19 Buddy round): 50 cards in the full tour (welcome, 48 steps, finish) – 49 without `health-share`; the
@@ -182,13 +184,19 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "week-handoff", since: 17, symbol: "arrow.up.forward.app", title: "Vom Abschluss zum neuen Plan",
-                body: "Nach dem Wochenabschluss kopiert „Prompt kopieren und ChatGPT öffnen“ den Planungs-Prompt und öffnet ChatGPT; „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein langer Druck auf einen Punkt „Notiz…“.",
-                macBody: "Nach dem Wochenabschluss kopiert „Prompt kopieren und ChatGPT öffnen“ den Planungs-Prompt und öffnet ChatGPT; „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein Rechtsklick auf einen Punkt „Notiz…“."
+                body: "Nach dem Wochenabschluss kopiert „Prompt kopieren und … öffnen“ den Planungs-Prompt und öffnet die gewählte Chat-App (Einstellungen → „Mein Tracking“); „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein langer Druck auf einen Punkt „Notiz…“.",
+                macBody: "Nach dem Wochenabschluss kopiert „Prompt kopieren und … öffnen“ den Planungs-Prompt und öffnet die gewählte Chat-App (Einstellungen → „Mein Tracking“); „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein Rechtsklick auf einen Punkt „Notiz…“."
             ),
             TourStep(
                 id: "ai-plan", since: 19, symbol: "sparkles", title: "Woche mit Thalia planen",
                 body: "„Woche abschließen“ → „Mit Thalia planen“ (auch Woche → ⋯): Rückblick, Rückmeldung und kommende Woche in fünf kurzen Schritten – eine fertige Wochennotiz lässt sich einfügen. Thalia empfiehlt Modell und Tiefe, Claude schreibt den Plan, und er landet in der gewohnten Vorschau: Nichts ändert sich vor „Importieren“. Einmal einrichten unter Einstellungen → „KI (Claude)“ mit einem Schlüssel aus der Claude Console; Apple-Health-Werte gehen nur mit, wenn das dort eingeschaltet ist. Ziele → ⋯ → „Ziele prüfen lassen…“ gleicht ein Dokument mit den Zielen ab.",
                 macBody: "„Woche abschließen“ (⇧⌘↩) → „Mit Thalia planen“ oder Ablage → „Woche mit Thalia planen…“: Rückblick, Rückmeldung und kommende Woche in fünf kurzen Schritten – eine fertige Wochennotiz lässt sich einfügen. Thalia empfiehlt Modell und Tiefe, Claude schreibt den Plan, und er landet in der gewohnten Vorschau: Nichts ändert sich vor „Importieren“. Einmal einrichten unter Einstellungen (⌘,) → „KI (Claude)“ mit einem Schlüssel aus der Claude Console. Ablage → „Ziele prüfen lassen…“ gleicht ein Dokument mit den Zielen ab."
+            ),
+            // Kv12 wave 2: the onboarding of an empty Thalia and the tracking profile (Einstellungen → „Mein Tracking“).
+            TourStep(
+                id: "tracking", since: 20, symbol: "slider.horizontal.3", title: "Eigene Ziele, eigenes Tracking",
+                body: "Ein leeres Thalia bietet „Thalia einrichten“ an (Heute, Ziele, Einstellungen → Jahresziele): Ziele aus Vorschlägen wählen oder selbst anlegen und je Kategorie festlegen, was zählt – abhaken, so oft pro Woche, eine Menge, eine Grenze, eine Uhrzeit, Werte aus Apple Health, eine Liste oder ein Ergebnis fürs Zieljahr. Angelegt wird erst mit „Thalia einrichten“ in der Zusammenfassung. Einstellungen → „Mein Tracking“: welche Kategorien als Arbeit zählen, Power-Hours an oder aus und wie lang eine dauert, das Ziel für die Ausgaben, der Weg zur Planung und die Chat-App für den Prompt.",
+                macBody: "Ein leeres Thalia bietet „Thalia einrichten“ an (Heute, Ziele, Einstellungen → Ziele): Ziele aus Vorschlägen wählen oder selbst anlegen und je Kategorie festlegen, was zählt – abhaken, so oft pro Woche, eine Menge, eine Grenze, eine Uhrzeit, Werte aus Apple Health, eine Liste oder ein Ergebnis fürs Zieljahr. Angelegt wird erst mit „Thalia einrichten“ in der Zusammenfassung. Einstellungen (⌘,) → Allgemein → „Mein Tracking“: welche Kategorien als Arbeit zählen, Power-Hours an oder aus und wie lang eine dauert, das Ziel für die Ausgaben, der Weg zur Planung und die Chat-App für den Prompt."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",
@@ -197,13 +205,13 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "past-weeks", since: 8, symbol: "clock.arrow.circlepath", title: "Vergangene Wochen",
-                body: "Woche → … → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen.",
-                macBody: "Ablage → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen."
+                body: "Woche → … → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ (oder der gewählten Chat-App) – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen.",
+                macBody: "Ablage → „Vergangene Woche nachtragen…“, drei Wege: „Vom Plan“ – Punkte einer geplanten Woche übernehmen, dann selbst abhaken und abschließen; „Mit ChatGPT“ (oder der gewählten Chat-App) – Prompt kopieren, Fotos, PDFs oder Tabellen auch vieler Wochen dazulegen, die CSV einfügen, Vorschau je Woche – die Wochen werden gleich abgeschlossen; oder „Nur Wertung“ für eine Zahl vom Papier. Abgeschlossene Wochen zählen im Rückblick und bei den Zielen."
             ),
             TourStep(
                 id: "archive", since: 9, symbol: "archivebox", title: "Archiv-Wochen",
-                body: "Woche → … → „Vergangene Woche nachtragen…“ → „Mit ChatGPT“: Eine alte Woche darf nur den Wochenwert und Noten 0–10 der Kategorien und Jahresziele haben – ohne Punkte ist nichts offen oder verpasst. Die Woche zeigt dann die Karte „Archiv“: Die Wertung laut Unterlagen bleibt, wie sie war; „Nach heutigen Regeln“ rechnet aus den Kategoriennoten, ohne Krank- und Urlaubstage. Alte Bezeichnungen stehen unter „Ohne Zuordnung (Archiv)“. Für einen erneuten Import: „Archivdaten dieser Wochen ersetzen“ – Widerrufen holt alles zurück.",
-                macBody: "Ablage → „Vergangene Woche nachtragen…“ → „Mit ChatGPT“: Eine alte Woche darf nur den Wochenwert und Noten 0–10 der Kategorien und Jahresziele haben – ohne Punkte ist nichts offen oder verpasst. Die Woche zeigt dann „Archiv“ (Noten Mo–So mit Ø (n), rechts beide Wertungen): Die Wertung laut Unterlagen bleibt, wie sie war; „Nach heutigen Regeln“ rechnet aus den Kategoriennoten, ohne Krank- und Urlaubstage. Alte Bezeichnungen stehen unter „Ohne Zuordnung (Archiv)“. Für einen erneuten Import: „Archivdaten dieser Wochen ersetzen“ – Widerrufen (⌘Z) holt alles zurück."
+                body: "Woche → … → „Vergangene Woche nachtragen…“ → der Weg mit der Chat-App („Mit ChatGPT“): Eine alte Woche darf nur den Wochenwert und Noten 0–10 der Kategorien und Jahresziele haben – ohne Punkte ist nichts offen oder verpasst. Die Woche zeigt dann die Karte „Archiv“: Die Wertung laut Unterlagen bleibt, wie sie war; „Nach heutigen Regeln“ rechnet aus den Kategoriennoten, ohne Krank- und Urlaubstage. Alte Bezeichnungen stehen unter „Ohne Zuordnung (Archiv)“. Für einen erneuten Import: „Archivdaten dieser Wochen ersetzen“ – Widerrufen holt alles zurück.",
+                macBody: "Ablage → „Vergangene Woche nachtragen…“ → der Weg mit der Chat-App („Mit ChatGPT“): Eine alte Woche darf nur den Wochenwert und Noten 0–10 der Kategorien und Jahresziele haben – ohne Punkte ist nichts offen oder verpasst. Die Woche zeigt dann „Archiv“ (Noten Mo–So mit Ø (n), rechts beide Wertungen): Die Wertung laut Unterlagen bleibt, wie sie war; „Nach heutigen Regeln“ rechnet aus den Kategoriennoten, ohne Krank- und Urlaubstage. Alte Bezeichnungen stehen unter „Ohne Zuordnung (Archiv)“. Für einen erneuten Import: „Archivdaten dieser Wochen ersetzen“ – Widerrufen (⌘Z) holt alles zurück."
             ),
             TourStep(
                 id: "review", since: 7, symbol: "flag", title: "Ziele über Monate",
@@ -293,8 +301,8 @@ public enum ThaliaTour {
             ),
             TourStep(
                 id: "app-values", since: 13, symbol: "arrow.triangle.2.circlepath", title: "Werte kommen aus deinen Apps",
-                body: "Power-Hours kommen aus Theo, Ausgaben aus Finn – Thalia zeigt Finns Beträge je Tag und zählt sie für „Ausgaben“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus.",
-                macBody: "Power-Hours kommen aus Theo, Ausgaben aus Finn – Thalia zeigt Finns Beträge je Tag und zählt sie für „Ausgaben“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt ChatGPT die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen (⌘,) → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus."
+                body: "Power-Hours kommen aus Theo, Ausgaben aus Finn – Thalia zeigt Finns Beträge je Tag und zählt sie für „Ausgaben“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt der Chat-App die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus.",
+                macBody: "Power-Hours kommen aus Theo, Ausgaben aus Finn – Thalia zeigt Finns Beträge je Tag und zählt sie für „Ausgaben“. Werte aus Nina, Maria und George landen von selbst am passenden Tag. Gruppen mit dem Namen einer Kategorie ordnet Thalia selbst zu („Zuordnung nach Namen“), und der Prompt nennt der Chat-App die Quellen – Messwerte werden verknüpft statt eingetippt. Einstellungen (⌘,) → „Verbundene Apps“: Power-Hours und Ausgaben je auf Automatisch, An oder Aus."
             ),
             TourStep(
                 id: "app-day", since: 14, symbol: "square.stack.3d.up", title: "Aus den Apps",

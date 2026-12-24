@@ -214,7 +214,7 @@ struct CloseDayForm: View {
             heroSection(overall)
 
             Section {
-                stepAnchor(LabeledContent("Power-Hours", value: workText), step: 0)
+                stepAnchor(LabeledContent(firstEvidenceTitle, value: firstEvidenceValue), step: 0)
                 // v18 (WP17): only what's open stays in sight – the PH results and the met targets fold away.
                 if !workResults.isEmpty {
                     DisclosureGroup("Ergebnisse (\(workResults.count))") {
@@ -642,6 +642,19 @@ struct CloseDayForm: View {
     }
 
     /// "28 PH × 50 min = 23 h 20 min netto" · "Arbeitsfrei – keine PH nötig" (v11 P5.9) · "keine".
+    /// Kv12 wave 2: with power-hours off („Mein Tracking“) and none entered, the step starts with the day's measurements.
+    private var showsPowerHours: Bool {
+        context.tracking.usesPowerHours || !context.workTotals(on: day).isEmpty
+    }
+
+    private var firstEvidenceTitle: String {
+        showsPowerHours ? "Power-Hours" : "Messwerte heute"
+    }
+
+    private var firstEvidenceValue: String {
+        showsPowerHours ? workText : "\(dayMeasures.count)"
+    }
+
     private var workText: String {
         let totals = context.workTotals(on: day)
         if !totals.isEmpty { return totals.explanation }

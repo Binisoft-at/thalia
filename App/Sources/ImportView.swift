@@ -252,12 +252,14 @@ struct ImportView: View {
         } footer: {
             // v13 (S1): one line, the rest on "Mehr".
             InfoNote("Prompt plus Sonntagsnachricht – zurück kommt eine CSV.",
-                     detail: "Der Prompt enthält das genaue CSV-Format, deine Planbasis für die Woche, deine Jahresziele mit Kategorien, die Messwerte mit ihren IDs, den Plan und den Bericht der letzten Woche und deine Änderungen in der App. In ChatGPT einfügen, deine Sonntagsnachricht darunter – zurück kommt eine CSV.")
+                     detail: "Der Prompt enthält das genaue CSV-Format, deine Planbasis für die Woche, deine Jahresziele mit Kategorien, die Messwerte mit ihren IDs, den Plan und den Bericht der letzten Woche und deine Änderungen in der App. \(ChatApp.sentence(chat.inPhrase)) einfügen, deine Sonntagsnachricht darunter – zurück kommt eine CSV.")
         }
     }
 
     private var copyTitle: String { promptCopied ? "Prompt kopiert" : "Planungs-Prompt kopieren" }
     private var copySymbol: String { promptCopied ? "checkmark" : "doc.on.doc" }
+    /// Kv12 wave 2: the chat app of the tracking profile (legacy ChatGPT – the texts as before).
+    private var chat: ChatApp { app.store.chatApp }
 
     /// Last week to three weeks ahead, plus the week asked for.
     private var weekChoices: [WeekKey] {
@@ -276,7 +278,7 @@ struct ImportView: View {
                     removeFile()
                 }
             } else {
-                CSVInputRows(text: $text, placeholder: "Oder hier einfügen: ChatGPTs ganze Antwort oder nur die CSV") { pasted in
+                CSVInputRows(text: $text, placeholder: "Oder hier einfügen: \(chat.wholeAnswer()) oder nur die CSV") { pasted in
                     text = pasted
                     runPreview(pasted, reveal: true)
                 } onFile: {
@@ -459,7 +461,7 @@ struct ImportView: View {
 
     private func confirmMessage(_ preview: ImportPreview) -> String {
         var parts: [String] = []
-        if let week = otherWeek(preview) { parts.append(otherWeekLine(week) + " ChatGPT bitten, die Woche zu korrigieren.") }
+        if let week = otherWeek(preview) { parts.append(otherWeekLine(week) + " \(chat.subject) bitten, die Woche zu korrigieren.") }
         if waitsForSync { parts.append(Self.syncWarning) }
         if !preview.replacements.isEmpty { parts.append(replaceMessage(preview)) }
         return parts.joined(separator: "\n\n")
@@ -960,16 +962,24 @@ struct CSVFile: FileDocument {
 }
 
 /// "ChatGPT öffnen" as a full-width row under the prompt button (plan and past-week import).
+/// Kv12 wave 2: the chat app of the tracking profile (legacy: "ChatGPT öffnen", https://chatgpt.com, as before); no row
+/// when an own app has no https link.
 struct ChatGPTLink: View {
-    /// v18 (WP17): also opened by "Prompt kopieren und ChatGPT öffnen" after closing the week.
-    static let url: URL = URL(string: "https://chatgpt.com")!
+    /// v18 (WP17): also opened by "Prompt kopieren und ChatGPT öffnen" after closing the week. Today's link (the legacy
+    /// profile's); the profile's own is `chat.url`.
+    static let url: URL = ChatApp.legacy.url ?? URL(string: "https://chatgpt.com")!
+
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        Link(destination: Self.url) {
-            Label("ChatGPT öffnen", systemImage: "arrow.up.forward.app")
-                .frame(maxWidth: .infinity)
+        let chat: ChatApp = app.store.chatApp
+        if let url = chat.url {
+            Link(destination: url) {
+                Label(chat.openTitle, systemImage: "arrow.up.forward.app")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
         }
-        .buttonStyle(.bordered)
     }
 }
 

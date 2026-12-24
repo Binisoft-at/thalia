@@ -26,6 +26,16 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.20** ([docs/TASKS-v20.md](docs/TASKS-v20.md), wave 2) – Thalia for other people: an empty Thalia offers
+  „Thalia einrichten“, seven calm steps from a welcome (no account – the data stays in the person's own iCloud) to a
+  summary: own goal year and motto, goals from eleven neutral starter templates or own ones (or described in own words
+  and drafted by Claude), per category what counts – tick on set days, n× per week, an amount, a limit, a time of day,
+  Apple Health, a list, a result for the whole goal year or optional – work days and power-hours, spending, fixed
+  weekly rules and how the next weeks get planned. Nothing is created before „Thalia einrichten“ in the summary, it
+  goes through the import's own apply path and can be taken back. On a new device it waits for iCloud first and closes
+  by itself when the data arrive. Einstellungen → „Mein Tracking“ edits the tracking profile (which categories count as
+  work, power-hours on or off and their minutes, the spending goal, the planning way and the chat app for the prompt).
+  Without a profile – every existing store – everything stays exactly as it was.
 - **New in 1.19** ([docs/TASKS-v20.md](docs/TASKS-v20.md)) – „Woche mit Thalia planen“: the Sunday planning in five
   calm steps instead of a note copied into a chat (the week looked back on, your recap, feedback from a close person,
   the coming week's must-haves per category with values carried from the week before, „Offen“ and „0“), then Claude
