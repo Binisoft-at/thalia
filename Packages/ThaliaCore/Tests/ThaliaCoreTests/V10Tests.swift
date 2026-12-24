@@ -531,8 +531,8 @@ struct V10ExchangeFormatTests {
                                                   "account_balance", "mindful_min", "training_min", "cardio_min",
                                                   "sleep_h", "bedtime", "wake_time", "sleep_quality", "sleep_latency_min",
                                                   "awake_min", "morning_energy", "sleep_debt_h", "bedtime_spread_min",
-                                                  "budget_left"],
-                "v11 §1.5: account_balance; v13: the minutes; v18: sleep; v19: more of a night")
+                                                  "budget_left", "fitness_score"],
+                "v11 §1.5: account_balance; v13: the minutes; v18: sleep; v19: more of a night; v20: George's fitness score")
     }
 }
 

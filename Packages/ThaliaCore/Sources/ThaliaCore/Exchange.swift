@@ -707,7 +707,7 @@ public enum ExchangeDerivation {
                     continue
                 }
                 guard fact.isKnown else {
-                    effect.unused.append(fact)
+                    if !fact.isForSisterApps { effect.unused.append(fact) }
                     continue
                 }
                 usable.append(fact)
@@ -938,7 +938,7 @@ public enum ExchangeOverview {
                         continue
                     }
                     guard fact.isKnown else {
-                        unused += 1
+                        if !fact.isForSisterApps { unused += 1 }
                         continue
                     }
                     count += 1
@@ -1053,6 +1053,7 @@ extension ExchangeOverview {
                     result.append(ExchangeArrival(day: day, source: name, title: title, detail: detail, isUsed: false))
                     continue
                 }
+                if fact.isForSisterApps { continue }
                 guard fact.isKnown, let kind = fact.knownKind else {
                     result.append(ExchangeArrival(day: day, source: name, title: title, detail: "nicht verwendet", isUsed: false))
                     continue

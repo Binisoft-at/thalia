@@ -38,6 +38,10 @@ import Foundation
 // Metrics (`ExchangeMetric.table`): kcal, protein_g, carbs_g, fat_g, water_ml, net_worth, savings_rate, body_weight_kg,
 // account_balance (Thalia 1.10); mindful_min, training_min, cardio_min (Thalia 1.12 – minutes of a day, summed).
 // Money (Thalia 1.17): budget_left (€, what is left of the month's everyday budget).
+// Fitness (Thalia 1.19): fitness_score (0–100, "Punkte", George's own score). `ExchangeMetric.extended` lists metrics only
+// sister apps use (fitness_strength, fitness_consistency, session_effort, energy_before, hard_sets, volume_kg,
+// muscle_load): neither used nor listed as unknown. From George 2.0 workout.done and cardio.done also carry `value`
+// (whole active minutes) with `unit` "min".
 // Sleep (Thalia 1.17): sleep_h, bedtime, wake_time (clock times: minutes after midnight, unit "Uhrzeit"), sleep_quality
 // (1–5) – a night counts for the day it ends (the wake-up day), like Thalia's own Apple Health reading.
 // More of a night (Thalia 1.18, all `last`): sleep_latency_min, awake_min (min), morning_energy (1–5), sleep_debt_h (h),
@@ -235,6 +239,16 @@ public struct ExchangeMetric: Equatable, Sendable {
         // Thalia 1.17 (Kv11): what is left of the month's everyday budget at the end of the day (Finn: the same number
         // as its own Today tab). Older readers keep it as unknown.
         ExchangeMetric(id: "budget_left", agg: .last, unit: "€", title: "Budget übrig"),
+        // Thalia 1.19 (George 2.0): George's own fitness score of the day (0–100, from George's own records – strength
+        // and consistency, never Apple Health), `ref` "george-fitness". Higher is better. Older readers keep it as unknown.
+        ExchangeMetric(id: "fitness_score", agg: .last, unit: "Punkte", title: "Fitnesswert"),
+    ]
+
+    /// Metrics only sister apps use with each other (George's parts of the fitness score, the per-workout figures George
+    /// gives Hera). A reader that knows them neither counts them nor lists them as unknown (Thalia 1.19).
+    public static let extended: Set<String> = [
+        "fitness_strength", "fitness_consistency",
+        "session_effort", "energy_before", "hard_sets", "volume_kg", "muscle_load",
     ]
 
     public static func named(_ id: String) -> ExchangeMetric? {
@@ -339,6 +353,13 @@ public struct ExchangeFact: Codable, Equatable, Sendable {
     public var isKnown: Bool {
         guard let kind = knownKind else { return false }
         return kind != .value || knownMetric != nil
+    }
+
+    /// A `value` fact with a metric of `ExchangeMetric.extended` – meant for another sister app: not used, and not
+    /// listed as unknown either.
+    public var isForSisterApps: Bool {
+        guard knownKind == .value, let metric else { return false }
+        return ExchangeMetric.extended.contains(metric.lowercased())
     }
 }
 
