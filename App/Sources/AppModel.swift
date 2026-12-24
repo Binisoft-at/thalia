@@ -101,6 +101,17 @@ enum AppSheet: Identifiable {
     case planWithAI(WeekKey)
     /// Kv12: „Ziele prüfen lassen“ – a document against the goals and the plan (`AIDocumentCheckView`).
     case aiCheck
+    /// Kv12 wave 3: „Teilen und Rechenschaft“ as a sheet (`SharingPageSheet`; the Mac's Ablage menu, `-DemoScreen
+    /// share-settings`).
+    case sharing
+    /// Kv12 wave 3: „Person einladen“ – nil a new invite (scope, way, consent), a share's id its invite (QR code, link).
+    case shareInvite(String?)
+    /// Kv12 wave 3: „Einladung annehmen“ – a thalia://teilen link (`open(_:)`, before every other rule) or pasted text.
+    case acceptInvite(ShareInvite)
+    /// Kv12 wave 3: the week a followed person shares (`IncomingShare.id`, the invite's token).
+    case sharePartner(String)
+    /// Kv12 wave 3: „Rückmeldung geben“ for a followed person's week.
+    case shareFeedback(String, WeekKey)
 
     var id: String {
         switch self {
@@ -146,6 +157,12 @@ enum AppSheet: Identifiable {
         case .quickFind: "quick-find"
         case .planWithAI(let week): "plan-ai-" + week.string
         case .aiCheck: "ai-check"
+        // Kv12 wave 3: never a whole token in an id.
+        case .sharing: "sharing"
+        case .shareInvite(let shareID): "share-invite-" + (shareID ?? "new")
+        case .acceptInvite(let invite): "accept-invite-" + String(invite.token.prefix(8))
+        case .sharePartner(let id): "share-partner-" + String(id.prefix(8))
+        case .shareFeedback(let id, let week): "share-feedback-\(id.prefix(8))-\(week.string)"
         }
     }
 }
@@ -420,6 +437,10 @@ final class AppModel {
     /// Kv12: the AI features (key, model, consent, usage) – `ThaliaAISettingsPage`, the AI sheets. The demo and the
     /// practice page get a demo service: no Keychain, no network.
     let ai: AIService
+    /// Kv12 wave 3: „Teilen und Rechenschaft“ – the shares this person started and follows, publishing, feedback
+    /// (`ShareService`). The demo and the practice page get canned shares in memory (`DemoShareCloud`): nothing is
+    /// published, nothing goes online.
+    let sharing: ShareService
 
     init(container: ModelContainer, mode: StorageMode, launch: LaunchOptions = .current, isSandbox: Bool = false) {
         self.container = container
@@ -440,6 +461,9 @@ final class AppModel {
         // HEALTHSHARE: the demo and the practice page show the switch but never write.
         self.healthShare = HealthShareController(isDemo: launch.isDemo, isSandbox: isSandbox)
         self.ai = AIService(appName: ThaliaAI.appName, consentVersion: ThaliaAI.consentVersion, isDemo: launch.isDemo || isSandbox)
+        // Kv12 wave 3: never published from the demo or the practice page (their own canned shares, in memory).
+        let sharingKind: ShareService.Kind = isSandbox ? .practice : (launch.isDemo ? .demo : .live)
+        self.sharing = ShareService(container: container, mode: mode, kind: sharingKind)
         guard !isSandbox else { return }
         // v8: no evening reminder on sick and holiday days, whoever plans the reminders.
         ReminderScheduler.skipsDay = { [weak self] day in self?.isDayExcused(day) ?? false }
@@ -462,6 +486,8 @@ final class AppModel {
             widgetPublisher = publisher
             startConnectedApps()
             startBackupWatch()
+            // Kv12 wave 3: publishing when Thalia goes away, feedback when it comes back.
+            startSharing()
             // v18 (WP26): categories and annual goals in Spotlight (skips demo and in-memory stores, 30 s debounce).
             SpotlightIndexer.requestUpdate(store: store)
         }
@@ -1099,6 +1125,8 @@ final class AppModel {
         if HealthShareGate.isConfirmedDenied { store.cleanUpHealthShare(gate: .denied, today: today) }
         // HEALTHSHARE: a sharing state from another device – the writer check and the privacy texts follow (§1.4.5, §1.4.10).
         healthShare.syncArrived(store: store)
+        // Kv12 wave 3: a share started, changed or ended on another device.
+        sharing.reload()
         syncTick += 1
         SpotlightIndexer.requestUpdate(store: store)
     }
@@ -1473,7 +1501,11 @@ final class AppModel {
     /// Closes the day; its evening reminder is no longer needed (R80).
     func closeDay(_ day: DayKey) {
         store.closeDay(day)
-        if !isSandbox, !launch.isDemo { ReminderScheduler.dayClosed(day) }
+        if !isSandbox, !launch.isDemo {
+            ReminderScheduler.dayClosed(day)
+            // Kv12 wave 3: the shares show the closed day at once (no 10-minute wait).
+            sharing.publishAllSoon(forced: true)
+        }
         widgetPublisher?.publishNow()
         updateMenuBarTitle()
     }
@@ -1500,6 +1532,8 @@ final class AppModel {
         ReminderScheduler.weekClosed(week)
         closedReminderWeeks.insert(week)
         weekStateChanged()
+        // Kv12 wave 3: the shares get the closed week (its record, too) and the running one.
+        sharing.publishAllSoon(forced: true, closedWeek: week)
     }
 
     /// v11 P6.8: opens a closed week again. What it stored is kept first, so "Widerrufen" brings back the closed
@@ -1700,6 +1734,28 @@ final class AppModel {
         })
     }
 
+    /// Kv12 wave 3: when Thalia goes to the background (iPhone, with a little background time) or another app comes to the
+    /// front (Mac), every live share publishes (at most every 10 minutes, `SharePublishPlan`); when it comes to the front
+    /// (also at launch), the other people's feedback is fetched (at most every 30 minutes). The real store only – never
+    /// `-Demo` or the practice page (`ShareService.canPublish`).
+    private func startSharing() {
+        guard sharing.kind == .live else { return }
+        #if os(iOS)
+        let wentAway: Notification.Name = UIApplication.didEnterBackgroundNotification
+        let cameBack: Notification.Name = UIApplication.didBecomeActiveNotification
+        #else
+        let wentAway: Notification.Name = NSApplication.didResignActiveNotification
+        let cameBack: Notification.Name = NSApplication.didBecomeActiveNotification
+        #endif
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: wentAway, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sharing.publishWhenLeaving() }
+        })
+        observers.append(center.addObserver(forName: cameBack, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sharing.fetchFeedbackSoon() }
+        })
+    }
+
     private func writeWeeklyBackupIfDue() {
         guard !isSandbox, !launch.isDemo, !isWritingBackup, !isClosingSheetOpen,
               BackupWriter.isDue(today: today, lastAuto: BackupWriter.lastAuto) else { return }
@@ -1798,6 +1854,11 @@ final class AppModel {
     /// (thalia://day/2026-12-21, thalia://week/2026-W52, thalia://goal/3, thalia://capture/note …) through `ThaliaRoute`;
     /// a link it can't read goes by its name as before.
     func open(_ url: URL) {
+        // Kv12 wave 3: an invite (thalia://teilen?t=…&k=…&n=…) before every other rule – never logged, it holds the key.
+        if ShareInvite.isInviteURL(url) {
+            openInvite(ShareInvite(url: url))
+            return
+        }
         if (url.scheme ?? "").lowercased() == AppInfo.urlScheme {
             let link: ThaliaRoute = ThaliaRoute(url: url) ?? .legacy(url.host() ?? url.lastPathComponent)
             route(link.destination)
@@ -1806,6 +1867,24 @@ final class AppModel {
         AppLog.info("Opened \(url.lastPathComponent)", category: "import")
         pendingImport = url
         sheet = .importPlan(prompt: false)
+    }
+
+    /// Kv12 wave 3: „Einladung annehmen“ for an invite – from a link (`open(_:)`) or from pasted text
+    /// (`ShareInvite.find(in:)`, „Einladung einfügen“). Nil: the link was broken, a note says so. An open sheet with typed
+    /// input stays (as for every route).
+    func openInvite(_ invite: ShareInvite?) {
+        #if os(macOS)
+        if !isSandbox && tour == nil { MainWindow.showWithoutEnvironment() }
+        #endif
+        guard let invite else {
+            toasts.show("\(ShareError.invalidInvite.message) – \(ShareError.invalidInvite.hint)", symbol: "link")
+            return
+        }
+        if blocksSheetCommands {
+            toasts.show("Erst sichern oder verwerfen – dann öffnet Thalia die Einladung.", symbol: "square.and.pencil")
+            return
+        }
+        sheet = .acceptInvite(invite)
     }
 
     /// Widget, notification and Shortcut destinations. "close-day:2026-11-16" and
@@ -2339,6 +2418,19 @@ final class AppModel {
         case "settings-tracking":
             // Kv12 wave 2: Einstellungen → „Mein Tracking“ with the demo's values (no profile record: today's values).
             sheet = .settingsPage(.tracking)
+        case "share-settings":
+            // Kv12 wave 3: „Teilen und Rechenschaft“ with the demo's canned shares (`ShareDemo`: with Sam, from Alex) – in
+            // memory, never online.
+            if launch.isDemo { sheet = .sharing }
+        case "share-invite":
+            // Kv12 wave 3: „Person einladen“ at its invite step (QR code, link) of the demo's share with Sam.
+            if launch.isDemo, let share = sharing.demoOutgoing { sheet = .shareInvite(share.id) }
+        case "share-partner":
+            // Kv12 wave 3: the week the demo's Alex shares (built from the demo store's week, `DemoShareCloud`).
+            if launch.isDemo, let share = sharing.demoIncoming { sheet = .sharePartner(share.id) }
+        case "share-feedback":
+            // Kv12 wave 3: „Rückmeldung geben“ for Alex's running week.
+            if launch.isDemo, let share = sharing.demoIncoming { sheet = .shareFeedback(share.id, today.week) }
         case "quick-find":
             // v18 (WP25): „Punkt finden…“ over Today with a word typed – the demo's „Genug Wasser“ and its category.
             tab = .today

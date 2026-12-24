@@ -700,6 +700,8 @@ private struct SheetContent: View {
         case .importPlan, .importPast, .planWeek, .rangePDF, .trash, .archive, .settings, .settingsPage: return true
         // Kv12: the practice page reaches neither Claude nor the import.
         case .planWithAI, .aiCheck: return true
+        // Kv12 wave 3: the practice page neither starts nor accepts a share (its canned ones can be looked at).
+        case .shareInvite, .acceptInvite: return true
         default: return false
         }
     }
@@ -810,6 +812,17 @@ private struct SheetContent: View {
         case .aiCheck:
             // Kv12: „Ziele prüfen lassen“.
             AIDocumentCheckView()
+        case .sharing:
+            // Kv12 wave 3: „Teilen und Rechenschaft“ (the practice page has its own canned shares, nothing goes online).
+            SharingPageSheet()
+        case .shareInvite(let shareID):
+            ShareInviteSheet(shareID: shareID)
+        case .acceptInvite(let invite):
+            AcceptInviteSheet(invite: invite)
+        case .sharePartner(let id):
+            PartnerWeekSheet(incomingID: id)
+        case .shareFeedback(let id, let week):
+            ShareFeedbackSheet(incomingID: id, week: week)
         }
     }
 }
