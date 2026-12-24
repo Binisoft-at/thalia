@@ -33,12 +33,14 @@ public struct WeekExtras: Equatable, Sendable {
         /// v14 §1.2: the week's one own expense measure reads Finn's spending (`SpendingFeed`) – the spending switch
         /// isn't "aus".
         public var feedsSpending: Bool
+        /// Kv12 wave 2: which categories count as work (no derived ✓ for a work item on a free day); legacy by default.
+        public var tracking: TrackingRules
 
         public init(week: WeekKey, items: [ItemRecord], measures: [MeasureRecord], categories: [CategoryRecord] = [],
                     ownMarks: [MarkRecord] = [], ownEntries: [EntryRecord] = [], health: [EntryRecord] = [], ownWork: [WorkRecord] = [],
                     ownWorkImportIDs: Set<String> = [], excusedDays: Set<DayKey> = [], workFreeDays: Set<DayKey> = [],
                     inbox: [ExchangeDayFile] = [], rules: [LinkRule] = [], listItems: [ListItem] = [], listProgress: [ListProgress] = [],
-                    sourceNames: [String: String] = [:], feedsSpending: Bool = false) {
+                    sourceNames: [String: String] = [:], feedsSpending: Bool = false, tracking: TrackingRules = .legacy) {
             self.week = week
             self.items = items
             self.measures = measures
@@ -56,6 +58,7 @@ public struct WeekExtras: Equatable, Sendable {
             self.listProgress = listProgress
             self.sourceNames = sourceNames
             self.feedsSpending = feedsSpending
+            self.tracking = tracking
         }
     }
 
@@ -99,7 +102,7 @@ public struct WeekExtras: Equatable, Sendable {
         let effect = ExchangeDerivation.week(input.week, inbox: input.inbox, items: weekItems, measures: measures, rules: input.rules,
                                              categories: input.categories, ownMarks: input.ownMarks, ownEntries: ownValues,
                                              ownWorkIDs: input.ownWorkImportIDs, excusedDays: input.excusedDays,
-                                             workFreeDays: input.workFreeDays, sourceNames: input.sourceNames)
+                                             workFreeDays: input.workFreeDays, sourceNames: input.sourceNames, tracking: input.tracking)
         let entries = Measures.merged(own: input.ownEntries, health: input.health, external: listEntries + effect.entries,
                                       additive: effect.additiveCodes)
         var marks = effect.markValues

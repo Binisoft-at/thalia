@@ -1518,7 +1518,8 @@ struct CategoryPage: View {
                     Label("Power-Hours kommen aus Theo", systemImage: "arrow.left.arrow.right")
                         .font(.rowDetail)
                         .foregroundStyle(.secondary)
-                } else {
+                } else if context.tracking.usesPowerHours {
+                    // Kv12 wave 2: with power-hours off („Mein Tracking“) only the blocks already there stay.
                     NewWorkRow(categoryKey: category.key, day: day)
                 }
             } header: {
@@ -1630,8 +1631,9 @@ struct CategoryPage: View {
                 Button("Messwert anlegen", systemImage: "ruler") {
                     app.sheet = .editMeasure(nil, day.week, categoryKey: category.key)
                 }
-                // v13 (TASKS-v13 §1.3.1): not while power-hours come from Theo.
-                if category.goalKey == "3" && !context.workFromApps {
+                // v13 (TASKS-v13 §1.3.1): not while power-hours come from Theo. Kv12 wave 2: under the profile's work
+                // categories (legacy: every category of goal 3, as before), never with power-hours off.
+                if context.tracking.offersPowerHours(categoryKey: category.key, goalKey: category.goalKey) && !context.workFromApps {
                     Button("Power-Hours mit Ergebnis und nächstem Schritt", systemImage: "bolt") {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: category.key))
                     }
@@ -2937,8 +2939,9 @@ struct MeasureInput: View {
                 Text(value.map { Format.powerHours($0) } ?? "0 PH")
                     .font(.system(.callout, design: .rounded).weight(.bold))
                     .monospacedDigit()
-                // v13 (TASKS-v13 §1.3.1): no "Erfassen" while power-hours come from Theo.
-                if offersWorkButton && !context.workFromApps {
+                // v13 (TASKS-v13 §1.3.1): no "Erfassen" while power-hours come from Theo. Kv12 wave 2: nor with power-hours
+                // off („Mein Tracking“).
+                if offersWorkButton && !context.workFromApps && context.tracking.usesPowerHours {
                     Button {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: workCategory))
                     } label: {
@@ -4338,7 +4341,7 @@ struct NoPlanView: View {
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("Plan aus ChatGPT einfügen – oder eine Woche wiederholen.")
+                Text(pasteLine)
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -4346,11 +4349,19 @@ struct NoPlanView: View {
         }
     }
 
+    /// Kv12 wave 2: the chat app of the profile (legacy ChatGPT, the same words as before).
+    private var chat: ChatApp { app.store.chatApp }
+
+    /// "Plan aus ChatGPT einfügen – oder eine Woche wiederholen."
+    private var pasteLine: String {
+        "Plan \(chat.fromPhrase) einfügen – oder eine Woche wiederholen."
+    }
+
     /// The way from ChatGPT to the plan in three numbered steps.
     private var steps: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             NoPlanStep(number: 1, text: "Prompt kopieren")
-            NoPlanStep(number: 2, text: "In ChatGPT einfügen")
+            NoPlanStep(number: 2, text: ChatApp.sentence(chat.inPhrase) + " einfügen")
             NoPlanStep(number: 3, text: "Antwort hier einsetzen")
         }
     }
@@ -4584,7 +4595,10 @@ struct TodayToolbar: ToolbarContent {
                 Button("Suchen…", systemImage: "magnifyingglass") { app.sheet = .quickFind }
                 Divider()
                 Button("Heute im Blick", systemImage: "info.circle") { app.sheet = .dayOverview(day) }
-                Button("Fokus (Power-Hours)", systemImage: "bolt") { app.sheet = .focus(day) }
+                // Kv12 wave 2: not with power-hours off („Mein Tracking“).
+                if app.store.trackingRules.usesPowerHours {
+                    Button("Fokus (Power-Hours)", systemImage: "bolt") { app.sheet = .focus(day) }
+                }
                 Button("Ausgaben", systemImage: "eurosign.circle") { app.sheet = .expenses(day) }
                 // v11 P4.19: import, catching up, PDFs, the trash and Settings work on real data – not in the practice.
                 if !app.isSandbox {
@@ -4746,7 +4760,8 @@ struct MacCaptureMenu: View {
 
     @ViewBuilder
     private var captureItems: some View {
-        if !workFromApps {
+        // Kv12 wave 2: not with power-hours off („Mein Tracking“).
+        if !workFromApps && app.store.trackingRules.usesPowerHours {
             Button("Power-Hours…", systemImage: "bolt") { app.sheet = .work(WorkDraft(day: app.captureDay)) }
         }
         if !spendingInFinn {

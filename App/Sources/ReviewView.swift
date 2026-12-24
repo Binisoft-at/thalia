@@ -823,7 +823,8 @@ struct ReportView: View {
         return Form {
             WeekSummarySections(context: context)
             Section {
-                DisclosureGroup("Text für ChatGPT") {
+                // Kv12 wave 2: the week's chat app (legacy "Text für ChatGPT", as before).
+                DisclosureGroup("Text \(context.tracking.chat.forPhrase)") {
                     Text(text)
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)

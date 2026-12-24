@@ -278,7 +278,9 @@ struct TrackerStore {
         // HEALTHSHARE: also the sharing's state and the week's shared days (`HealthShareWeek` counts them where the gate allows).
         let shareKeys: [String] = [HealthShare.stateKey] + HealthShare.keys(week: week)
         let inboxKeys: [String] = ExchangeInbox.keys(sources: sourceIDs, days: CaptureDecision.inboxDays(week: week, today: today))
-        var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + inboxKeys + shareKeys + CaptureSetting.keys)
+        // Kv12 wave 2: the tracking profile (`profile.main`) in the same query – the week is scored with it.
+        var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + inboxKeys + shareKeys + CaptureSetting.keys
+            + [ThaliaProfile.mainKey])
         result += settings(prefix: LinkRule.prefix)
         if goalYear {
             result += settings(prefix: "goal.") + settings(prefix: GoalTrack.settingPrefix)
@@ -1676,13 +1678,13 @@ struct TrackerStore {
 
     /// The week's spending measurement; with `create`, "Ausgaben" (€, area of goal 8, carried over)
     /// is created when the week has none – like the button in the spending sheet.
+    /// Kv12 wave 2: in the first category of the profile's spending goal (`TrackingRules.spendingCategoryKey`; legacy goal 8,
+    /// as before); without one, without a category.
     func expenseMeasure(week: WeekKey, create: Bool) -> MeasureDefinition? {
         let existing = measures(week).filter { $0.record?.isExpense ?? false }.sorted { ($0.position, $0.code) < ($1.position, $1.code) }
         if let first = existing.first { return first }
         guard create else { return nil }
-        let category = liveCategories().filter { $0.goalKey == "8" }
-            .sorted { CategoryRecord.sortKey($0.key).lexicographicallyPrecedes(CategoryRecord.sortKey($1.key)) }
-            .first?.key ?? ""
+        let category: String = trackingRules.spendingCategoryKey(liveCategories().map(\.record)) ?? ""
         return addMeasure(week: week, categoryKey: category, title: "Ausgaben", unit: "€", target: nil, period: .day, carryOver: true)
     }
 

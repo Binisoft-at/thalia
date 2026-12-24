@@ -20,6 +20,12 @@ enum DemoData {
         seed(Demo.content(today: .today(), history: false), into: context)
     }
 
+    /// Kv12 wave 2: the practice page for a profile from „Thalia einrichten“ – a neutral week from the starter library
+    /// (`Demo.neutralPractice`) with its own tracking profile, instead of the legacy template.
+    static func seedNeutralPractice(_ context: ModelContext) {
+        seed(Demo.neutralPractice(today: .today()), into: context)
+    }
+
     private static func seed(_ content: Demo.Content, into context: ModelContext) {
         let store = TrackerStore(context: context)
         // The demo's segments and results belong to its goal year (the foundation year while today is in it).

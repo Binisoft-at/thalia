@@ -651,8 +651,8 @@ struct CloseWeekForm: View {
         } header: {
             SectionHeader("Nächste Woche · \(next.label)")
         } footer: {
-            InfoNote("Prompt kopieren und ChatGPT öffnen, dann die Antwort einsetzen.",
-                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. „Prompt kopieren und ChatGPT öffnen“ kopiert ihn und öffnet ChatGPT: einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Antwort einsetzen“ wählen – die Vorschau zeigt, was importiert wird.")
+            InfoNote("\(chat.handoffTitle), dann die Antwort einsetzen.",
+                     detail: "Der Prompt enthält das CSV-Format, deine Planbasis für die Woche, deine Struktur, den Plan und den Bericht dieser Woche. „\(chat.handoffTitle)“ kopiert ihn\(handoffOpens): einfügen, deine Sonntagsnachricht anhängen, die Antwort kopieren. Zurück in Thalia „Antwort einsetzen“ wählen – die Vorschau zeigt, was importiert wird.")
         }
     }
 
@@ -660,7 +660,7 @@ struct CloseWeekForm: View {
     /// with Claude is set up (`plansWithAI`) – the caller gives the style.
     private var handoffButton: some View {
         Button(action: copyPromptAndOpenChatGPT) {
-            Label("Prompt kopieren und ChatGPT öffnen", systemImage: copiedPrompt ? "checkmark" : "sparkles")
+            Label(chat.handoffTitle, systemImage: copiedPrompt ? "checkmark" : "sparkles")
                 .frame(maxWidth: .infinity)
         }
     }
@@ -699,9 +699,23 @@ struct CloseWeekForm: View {
     }
 
     /// v18 (WP17): the prompt on the clipboard, ChatGPT in the browser or its app.
+    /// Kv12 wave 2: the chat app of the tracking profile (legacy: https://chatgpt.com); an own app without an https link
+    /// opens nothing.
     private func copyPromptAndOpenChatGPT() {
         copyPrompt()
-        openURL(ChatGPTLink.url)
+        if let url = chat.url {
+            openURL(url)
+        }
+    }
+
+    /// Kv12 wave 2: the chat app of the tracking profile (legacy ChatGPT – the texts as before).
+    private var chat: ChatApp { app.store.chatApp }
+
+    /// " und öffnet ChatGPT" – " für die Chat-App" when an own app has no link to open.
+    private var handoffOpens: String {
+        let target: ChatApp = chat
+        guard target.url != nil else { return " " + target.forPhrase }
+        return " und öffnet " + target.name
     }
 
     /// v18 (WP17): the import in place of this sheet (the answers are saved first) – with the pasted answer already in

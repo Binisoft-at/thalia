@@ -149,6 +149,9 @@ struct WeekContext {
     let inbox: [ExchangeDayFile]
     /// v13 §1.3: the capture switches (`capture.work`, `capture.spending`; "auto" without one).
     let captureModes: [CaptureSetting: CaptureMode]
+    /// Kv12 wave 2: the tracking profile (`profile.main` among the settings; the legacy profile without it) – which
+    /// categories count as work, power-hours on or off, the chat app. The week is scored with it.
+    let tracking: TrackingRules
     /// What the connected apps and the reading list add – computed, never stored (Grundregel 1): own
     /// records always win. `entryRecords`, `workRecords` and the marks the scoring sees come from here.
     let extras: WeekExtras
@@ -203,6 +206,9 @@ struct WeekContext {
 
         // v10: the goal year and its records, the mappings and the week's inbox – read from the settings.
         let storedSettings: [StoredSetting] = settings.map(\.stored)
+        // Kv12 wave 2: no `profile.main` among the settings → the legacy profile (exactly as before).
+        let rules: TrackingRules = TrackingRules(settings: storedSettings)
+        tracking = rules
         let period: GoalPeriod = TrackerStore.goalPeriod(from: settings)
         goalPeriod = period
         let yearRecords = WeekRecords(settings: storedSettings, period: period)
@@ -275,7 +281,7 @@ struct WeekContext {
             inbox: inbox, rules: linkRules, listItems: readsList ? yearRecords.listItems : [],
             listProgress: readsList ? yearRecords.listProgress : [], sourceNames: sourceList.names,
             // v14 §1.2: Finn's spending counts for the week's one own expense measure unless the switch says "aus".
-            feedsSpending: modes[.spending] != .off))
+            feedsSpending: modes[.spending] != .off, tracking: rules))
         self.extras = extras
         let records: [EntryRecord] = extras.entries
         entryRecords = records
@@ -292,7 +298,7 @@ struct WeekContext {
         yearRecords.measuresByCode = definitionsByCode
 
         // Work categories as in `WeekData`, so progress, pace and weekly targets scale the same way.
-        let workCategories: Set<String> = WeekData.workCategories(items: itemRecords, categories: categoryRecords)
+        let workCategories: Set<String> = WeekData.workCategories(items: itemRecords, categories: categoryRecords, tracking: rules)
         var progress: [String: Double] = [:]
         var worked: [String: Set<DayKey>] = [:]
         for item in itemRecords where item.schedule == .progress {
@@ -304,7 +310,7 @@ struct WeekContext {
         }
         data = WeekData(week: week, goals: goalRecords, categories: categoryRecords,
                         items: itemRecords, marks: extras.marks, overrides: overrideValues, isComplete: isComplete,
-                        progress: progress, worked: worked, workFreeDays: free, excusedDays: excused)
+                        progress: progress, worked: worked, workFreeDays: free, excusedDays: excused, tracking: rules)
         score = Scorer.score(data)
 
         let archiveKey = ArchiveWeek.settingKey(week)
@@ -569,9 +575,13 @@ struct WeekContext {
         let weekRecord = plan?.record ?? WeekRecord(week: week)
         // HEALTHSHARE: the shared values out (`sharedHealthKeys`).
         let entries: [EntryRecord] = sharedHealth ? entryRecords : entryRecords.filter { !sharedHealthKeys.contains($0.key) }
+        // Kv12 wave 2: the report scores without the rules – the profile's work rule written into the day rules (legacy:
+        // unchanged), so the report's scores are the screen's.
+        let resolved: (items: [ItemRecord], measures: [MeasureRecord]) = tracking.resolvingDayRules(
+            items: data.items, measures: measures.compactMap(\.record), categories: data.categories)
         return WeekReportInput(
-            week: weekRecord, goals: data.goals, categories: data.categories, items: data.items,
-            measures: measures.compactMap(\.record), marks: reportMarks,
+            week: weekRecord, goals: data.goals, categories: data.categories, items: resolved.items,
+            measures: resolved.measures, marks: reportMarks,
             overrides: overrides.values.compactMap(\.record), days: days.values.compactMap(\.record),
             entries: entries, work: workRecords, notes: notes.compactMap(\.record),
             reviews: reflections.values.map(\.record), changes: changes.compactMap(\.record),
