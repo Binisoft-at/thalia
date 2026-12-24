@@ -2,82 +2,126 @@ import SwiftUI
 import BinisoftKit
 import ThaliaCore
 
-// Kv12 wave 3 (A6): the sheets the routing and the launch screens open (`AppSheet.sharing`, `.shareInvite`,
-// `.acceptInvite`, `.sharePartner`, `.shareFeedback`). Placeholders on top of `ShareService` until the screens package
-// (A7) replaces them – only „Einladung annehmen“ already works (a link may arrive any time). German, "du" form.
+// Kv12 wave 3: the sheets the routing and the launch screens open (`AppSheet.sharing`, `.shareInvite`, `.acceptInvite`,
+// `.sharePartner`, `.shareFeedback`) – each a navigation stack around its screen (A7), closed with the sheet's own
+// dismiss, so the same views also work as local sheets inside Einstellungen. German, "du" form.
 
-/// „Teilen und Rechenschaft“ as a sheet (`AppSheet.sharing`; the Mac's Ablage menu, `-DemoScreen share-settings`).
+/// „Teilen und Rechenschaft“ as a sheet (`AppSheet.sharing`: the Mac's Ablage menu and its settings tab „Ziele“,
+/// `-DemoScreen share-settings` on the Mac).
 struct SharingPageSheet: View {
-    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SharingPlaceholder(title: "Teilen und Rechenschaft", lines: lines)
-    }
-
-    private var lines: [String] {
-        let sharing: ShareService = app.sharing
-        let mine: [String] = sharing.outgoing.map { (share: OutgoingShare) -> String in
-            "Ich teile mit \(ShareTexts.displayName(share.partnerLabel)) · \(share.mode.label)"
+        NavigationStack {
+            SharingPage()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton { dismiss() }
+                    }
+                }
         }
-        let theirs: [String] = sharing.incoming.map { (share: IncomingShare) -> String in
-            "Geteilt mit mir: \(sharing.ownerName(of: share))"
-        }
-        return mine + theirs
+        .thaliaSheetFrame(width: 640, height: 820)
     }
 }
 
-/// „Person einladen“ (`AppSheet.shareInvite`): nil starts a new invite; a share's id shows its invite (QR code, link).
-struct ShareInviteSheet: View {
-    let shareID: String?
-    @Environment(AppModel.self) private var app
+/// The week a followed person shares (`AppSheet.sharePartner`, by the share's id = its token: the Mac sidebar, Today's
+/// ⋯, `-DemoScreen share-partner`).
+struct PartnerWeekSheet: View {
+    let incomingID: String
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SharingPlaceholder(title: "Person einladen", lines: lines)
-    }
-
-    private var lines: [String] {
-        guard let shareID, let share = app.sharing.outgoingShare(id: shareID) else { return [] }
-        return ["Für \(ShareTexts.displayName(share.partnerLabel))"] + app.sharing.summaryLines(share.scope)
+        NavigationStack {
+            PartnerWeekView(incomingID: incomingID)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton { dismiss() }
+                    }
+                }
+        }
+        .thaliaSheetFrame(width: 640, height: 820)
     }
 }
 
-/// „Einladung annehmen“ (`AppSheet.acceptInvite`, from a thalia://teilen link or pasted text): whose invite it is, that
-/// the shared data stays on this device, the name feedback is signed with, „Annehmen“ / „Abbrechen“.
+/// „Rückmeldung geben“ for a followed person's week (`AppSheet.shareFeedback`, `-DemoScreen share-feedback`).
+struct ShareFeedbackSheet: View {
+    let incomingID: String
+    let week: WeekKey
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ShareFeedbackForm(incomingID: incomingID, week: week)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton { dismiss() }
+                    }
+                }
+        }
+        .thaliaSheetFrame(width: 600, height: 800)
+    }
+}
+
+/// „Einladung annehmen“ (`AppSheet.acceptInvite` from a thalia://teilen link, or a local sheet after „Einladung
+/// einfügen“): whose invite it is, that the shared data stays on this device, the name feedback is signed with,
+/// „Annehmen“ / „Abbrechen“. `opensWeek`: after „Annehmen“ the person's week opens (the app's sheet; a local sheet
+/// returns to its page, which lists the person).
 struct AcceptInviteSheet: View {
     let invite: ShareInvite
+    var opensWeek: Bool = false
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
     @State private var myName: String = ""
     @State private var preparedName = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    Text(ShareTexts.inviteTitle(invite.name))
-                        .font(.displayTitle)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(explanation)
-                        .font(.rowDetail)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    nameField
+        if app.isSandbox {
+            PracticeUnavailableView()
+        } else {
+            NavigationStack {
+                SharingScroll {
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        head
+                        if check != .own {
+                            nameCard
+                        }
+                    }
+                }
+                .safeAreaInset(edge: .bottom) {
                     actions
                 }
-                .padding(Space.l)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .navigationTitle("Einladung annehmen")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { app.sheet = nil }
+                .navigationTitle("Einladung annehmen")
+                .inlineNavigationTitle()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Abbrechen") { dismiss() }
+                    }
                 }
             }
+            .thaliaSheetFrame(width: 520, height: 580)
+            .onAppear { prepareName() }
         }
-        .thaliaSheetFrame(width: 480, height: 520)
-        .onAppear { prepareName() }
     }
 
     private var check: ShareInviteCheck { app.sharing.check(invite) }
+
+    private var head: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Image(systemName: check == .own ? "person.crop.circle.badge.exclamationmark" : "person.2.fill")
+                .font(.largeTitle)
+                .foregroundStyle(Brand.accent)
+                .accessibilityHidden(true)
+            Text(ShareTexts.inviteTitle(invite.name))
+                .font(.displayTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(explanation)
+                .font(.rowDetail)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     private var explanation: String {
         switch check {
@@ -91,26 +135,43 @@ struct AcceptInviteSheet: View {
         }
     }
 
-    private var nameField: some View {
+    private var nameCard: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text("Dein Name für Rückmeldungen")
-                .font(.sectionTitle)
-            TextField("Name (optional)", text: $myName)
-                .textFieldStyle(.roundedBorder)
+                .font(.eyebrow)
+                .foregroundStyle(Color.textSecondary)
+            TextField("Name (optional)", text: $myName, prompt: Text("z. B. Sam"))
+                .font(.rowTitle)
+                .textFieldStyle(.plain)
+                .frame(minHeight: 32)
                 .accessibilityLabel("Dein Name für Rückmeldungen")
+            Text("Steht bei deinen Rückmeldungen. Leer: „Jemand“.")
+                .font(.rowMeta)
+                .foregroundStyle(Color.textSecondary)
         }
-        .opacity(check == .own ? 0 : 1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .thaliaCard()
     }
 
-    @ViewBuilder
     private var actions: some View {
-        if check == .own {
-            Button("Schließen") { app.sheet = nil }
-                .thaliaSecondaryAction()
-        } else {
-            Button("Annehmen") { accept() }
+        Group {
+            if check == .own {
+                Button("Schließen") { dismiss() }
+                    .thaliaSecondaryAction()
+                    .controlSize(.large)
+            } else {
+                Button(action: accept) {
+                    Text("Annehmen")
+                        .frame(maxWidth: .infinity)
+                }
                 .thaliaPrimaryAction()
+                .keyboardShortcut(.defaultAction)
+            }
         }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     private func prepareName() {
@@ -125,81 +186,16 @@ struct AcceptInviteSheet: View {
 
     private func accept() {
         let added: IncomingShare? = app.sharing.addInvite(invite, myName: myName)
-        app.sheet = nil
-        if added != nil {
-            app.toasts.show("\(ShareTexts.displayName(invite.name)) hinzugefügt", symbol: "person.2")
+        guard let added else {
+            dismiss()
+            return
         }
-    }
-}
-
-/// The week a followed person shares (`AppSheet.sharePartner`, by the share's id = its token).
-struct PartnerWeekSheet: View {
-    let incomingID: String
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        SharingPlaceholder(title: title, lines: lines)
-            .task {
-                guard let share = app.sharing.incomingShare(id: incomingID) else { return }
-                await app.sharing.refresh(share)
-            }
-    }
-
-    private var title: String {
-        guard let share = app.sharing.incomingShare(id: incomingID) else { return "Geteilt mit mir" }
-        return app.sharing.ownerName(of: share)
-    }
-
-    private var lines: [String] {
-        guard let share = app.sharing.incomingShare(id: incomingID) else { return [] }
-        if app.sharing.isEnded(share) { return [ShareTexts.ended] }
-        guard let snapshot = app.sharing.followedShare(share)?.snapshot() else { return [] }
-        return [snapshot.title] + snapshot.categories.map { (category: SharedCategory) -> String in category.label }
-    }
-}
-
-/// „Rückmeldung geben“ for a followed person's week (`AppSheet.shareFeedback`).
-struct ShareFeedbackSheet: View {
-    let incomingID: String
-    let week: WeekKey
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        SharingPlaceholder(title: "Rückmeldung geben", lines: lines)
-    }
-
-    private var lines: [String] {
-        guard let share = app.sharing.incomingShare(id: incomingID), let survey = app.sharing.survey(of: share) else { return [] }
-        return [week.label] + survey.questions.map { (question: SharedSurvey.Question) -> String in question.text }
-    }
-}
-
-/// The placeholders' frame: a title, a few lines, „Schließen“.
-private struct SharingPlaceholder: View {
-    let title: String
-    let lines: [String]
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    ForEach(lines.indices, id: \.self) { (index: Int) in
-                        Text(lines[index])
-                            .font(.rowDetail)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(Space.l)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetCloseButton { app.sheet = nil }
-                }
-            }
+        app.toasts.show("\(ShareTexts.displayName(invite.name)) hinzugefügt", symbol: "person.2")
+        if opensWeek {
+            // Replaces this sheet: the person's week right away.
+            app.sheet = .sharePartner(added.id)
+        } else {
+            dismiss()
         }
-        .thaliaSheetFrame(width: 540, height: 640)
     }
 }

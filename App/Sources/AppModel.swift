@@ -2109,6 +2109,15 @@ final class AppModel {
     private func openSettings(page: String?) {
         let name: String = page ?? ""
         #if os(macOS)
+        if name == SettingsPage.sharing.rawValue || name == "teilen" {
+            // Kv12 wave 3: „Teilen und Rechenschaft“ has no tab – its sheet on the main window.
+            if blocksSheetCommands {
+                toasts.show("Erst sichern oder verwerfen – dann öffnet Thalia „Teilen und Rechenschaft“.", symbol: "square.and.pencil")
+            } else {
+                sheet = .sharing
+            }
+            return
+        }
         if let tab = MacSettingsTab(rawValue: name) {
             MacSettingsTab.select(tab)
         } else if name == "backups" {
@@ -2135,6 +2144,9 @@ final class AppModel {
         case SettingsPage.tracking.rawValue, "mein-tracking":
             // Kv12 wave 2: Einstellungen → „Mein Tracking“ (thalia://settings/tracking).
             sheet = .settingsPage(.tracking)
+        case SettingsPage.sharing.rawValue, "teilen":
+            // Kv12 wave 3: Einstellungen → „Teilen und Rechenschaft“ (thalia://settings/teilen).
+            sheet = .settingsPage(.sharing)
         default:
             sheet = .settings
         }
@@ -2421,7 +2433,12 @@ final class AppModel {
         case "share-settings":
             // Kv12 wave 3: „Teilen und Rechenschaft“ with the demo's canned shares (`ShareDemo`: with Sam, from Alex) – in
             // memory, never online.
+            // iPhone and iPad: Einstellungen with the page on top; the Mac: the page's own sheet.
+            #if os(iOS)
+            if launch.isDemo { sheet = .settingsPage(.sharing) }
+            #else
             if launch.isDemo { sheet = .sharing }
+            #endif
         case "share-invite":
             // Kv12 wave 3: „Person einladen“ at its invite step (QR code, link) of the demo's share with Sam.
             if launch.isDemo, let share = sharing.demoOutgoing { sheet = .shareInvite(share.id) }

@@ -358,6 +358,9 @@ struct CloseWeekForm: View {
                 SectionHeader("Abschluss")
             }
 
+            // Kv12 wave 3: who sees this week („wird beim Abschließen aktualisiert“) and „Wochenbericht senden“.
+            CloseWeekShareSection(week: week, closed: closed)
+
             if plansNextWeek {
                 planningSection
             }

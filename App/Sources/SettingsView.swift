@@ -16,6 +16,9 @@ enum SettingsPage: String, Hashable, Identifiable {
     /// Kv12 wave 2: „Mein Tracking“ – work, power-hours, the spending goal, the planning way and the chat app
     /// (`TrackingSettingsView`, `-DemoScreen settings-tracking`, thalia://settings/tracking).
     case tracking
+    /// Kv12 wave 3: „Teilen und Rechenschaft“ – who sees what, invites, the people followed (`SharingPage`,
+    /// `-DemoScreen share-settings`, thalia://settings/teilen; the Mac: its own sheet `AppSheet.sharing`).
+    case sharing
     #if os(iOS)
     case health
     case widgets
@@ -79,6 +82,17 @@ struct SettingsView: View {
                 }
             } header: {
                 SectionHeader("Assistent")
+            }
+
+            // Kv12 wave 3: sharing goals and weeks with people who come along, and what they share with this person.
+            Section {
+                NavigationLink {
+                    SharingPage()
+                } label: {
+                    Label(SharingPage.title, systemImage: SharingPage.symbol)
+                }
+            } header: {
+                SectionHeader("Mit anderen")
             }
 
             // v18: the tour and one link to every explanation (they were twelve rows here).
@@ -464,6 +478,8 @@ private struct SettingsPageView: View {
             ThaliaAISettingsPage()
         case .tracking:
             TrackingSettingsView()
+        case .sharing:
+            SharingPage()
         }
         #else
         switch page {
@@ -473,6 +489,8 @@ private struct SettingsPageView: View {
             ThaliaAISettingsPage()
         case .tracking:
             TrackingSettingsView()
+        case .sharing:
+            SharingPage()
         }
         #endif
     }
@@ -1016,9 +1034,12 @@ struct GoalYearSettingsView: View {
     @State private var structureSheet: GoalStructureSheet?
     /// v10: opened right after "Neuen Abschnitt beginnen…" – a short note on top, no second wizard.
     let afterSegmentStart: Bool
+    /// Kv12 wave 3: the Mac's settings tab „Ziele“ ends with a row to „Teilen und Rechenschaft“ (no tab of its own).
+    let showsSharingLink: Bool
 
-    init(afterSegmentStart: Bool = false) {
+    init(afterSegmentStart: Bool = false, showsSharingLink: Bool = false) {
         self.afterSegmentStart = afterSegmentStart
+        self.showsSharingLink = showsSharingLink
         let prefix = "goal."
         _goalRecords = Query(filter: #Predicate<AppSetting> { $0.key.starts(with: prefix) })
     }
@@ -1082,6 +1103,9 @@ struct GoalYearSettingsView: View {
             goalsSection
             resultsSection(resolved)
             categoriesSection
+            if showsSharingLink {
+                sharingSection
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Jahresziele")
@@ -1112,6 +1136,21 @@ struct GoalYearSettingsView: View {
     }
 
     /// v12 (§1.1.4): "Planbasis" – rules, appointments and notes for every planning prompt, and the period rules.
+    /// Kv12 wave 3: „Teilen und Rechenschaft“ (the Mac's settings tab „Ziele“).
+    private var sharingSection: some View {
+        Section {
+            NavigationLink {
+                SharingPage()
+            } label: {
+                Label(SharingPage.title, systemImage: SharingPage.symbol)
+            }
+        } header: {
+            SectionHeader("Mit anderen")
+        } footer: {
+            Text("Ziele und Wochen mit Menschen teilen, die dich begleiten – auch über Ablage → „Teilen und Rechenschaft…“.")
+        }
+    }
+
     private var planBasisSection: some View {
         Section {
             NavigationLink {

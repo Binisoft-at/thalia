@@ -352,6 +352,9 @@ struct ThaliaCommands: Commands {
             Button("Zeitraum als PDF…") { present { _ in .rangePDF } }
                 .keyboardShortcut("p", modifiers: [.command, .option])
                 .disabled(isBlocked || isTourOpen)
+            // Kv12 wave 3: „Teilen und Rechenschaft“ as a sheet on the main window (the Mac has no settings tab for it).
+            Button("Teilen und Rechenschaft…") { present { _ in .sharing } }
+                .disabled(isBlocked || isTourOpen)
             #if os(macOS)
             // v11 P4.9: the whole backup (the same as Einstellungen → Deine Daten), always of the real data.
             Divider()

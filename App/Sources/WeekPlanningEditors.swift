@@ -25,6 +25,8 @@ struct WeekPlanningSurveyStep: View {
             intro(survey)
             if isFeedback {
                 respondentCard(survey)
+                // Kv12 wave 3: „Von Sam erhalten“, offers to take over, „Rückmeldung anfragen“.
+                WeekPlanningSharedFeedback(model: model)
             }
             ForEach(survey.questions) { question in
                 WeekPlanningQuestionCard(question: question, answer: model.answer(question, in: surveyID),

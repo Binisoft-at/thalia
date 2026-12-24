@@ -102,6 +102,16 @@ private struct MacSidebarList: View {
                 Label("Rückblick", systemImage: "chart.bar.xaxis")
                     .tag(MacSidebarItem.tab(.review))
             }
+            // Kv12 wave 3: the people this person follows – each opens their week as a sheet (no selection of its own).
+            if app.sharing.followsAnyone {
+                Section {
+                    ForEach(app.sharing.incoming, id: \.id) { (share: IncomingShare) in
+                        MacSidebarSharedRow(share: share)
+                    }
+                } header: {
+                    Text("Geteilt mit mir")
+                }
+            }
         }
     }
 
@@ -154,6 +164,33 @@ private struct MacSidebarList: View {
                 model.todayPage = page
             }
         })
+    }
+}
+
+/// Kv12 wave 3: a person this person follows („Geteilt mit mir“) – a click opens their week (`AppSheet.sharePartner`).
+private struct MacSidebarSharedRow: View {
+    let share: IncomingShare
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let sharing: ShareService = app.sharing
+        let ended: Bool = sharing.isEnded(share)
+        Button {
+            guard !app.blocksSheetCommands else { return }
+            app.sheet = .sharePartner(share.id)
+        } label: {
+            Label {
+                Text(sharing.ownerName(of: share))
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: ended ? "person.crop.circle.badge.xmark" : "person.crop.circle")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(ended ? ShareTexts.ended : "Woche von \(sharing.ownerName(of: share)) ansehen")
+        .accessibilityHint(ended ? ShareTexts.ended : "Öffnet die geteilte Woche")
     }
 }
 

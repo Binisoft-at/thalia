@@ -51,7 +51,7 @@ struct MacSettingsView: View {
             }
             Tab("Ziele", systemImage: "target", value: MacSettingsTab.goals) {
                 NavigationStack {
-                    GoalYearSettingsView()
+                    GoalYearSettingsView(showsSharingLink: true)
                 }
             }
             // Kv12: „Apps“ – with seven tabs „Verbundene Apps“ pushed the bar into its overflow menu (the page inside

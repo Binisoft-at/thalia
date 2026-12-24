@@ -4633,6 +4633,10 @@ struct TodayToolbar: ToolbarContent {
                     Button("Fokus (Power-Hours)", systemImage: "bolt") { app.sheet = .focus(day) }
                 }
                 Button("Ausgaben", systemImage: "eurosign.circle") { app.sheet = .expenses(day) }
+                // Kv12 wave 3: the weeks shared with this person – one person directly, several as a submenu.
+                if app.sharing.followsAnyone {
+                    TodaySharedWithMeItems()
+                }
                 // v11 P4.19: import, catching up, PDFs, the trash and Settings work on real data – not in the practice.
                 if !app.isSandbox {
                     MoreMenuDataItems()
@@ -4642,6 +4646,31 @@ struct TodayToolbar: ToolbarContent {
             }
         }
         #endif
+    }
+}
+
+/// Kv12 wave 3: Today's ⋯ → „Geteilt mit mir“ – the week of the one person followed, or a submenu with each.
+struct TodaySharedWithMeItems: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let sharing: ShareService = app.sharing
+        let people: [IncomingShare] = sharing.incoming
+        if people.count == 1, let only = people.first {
+            Button("Geteilt mit mir: \(sharing.ownerName(of: only))", systemImage: "person.2") {
+                app.sheet = .sharePartner(only.id)
+            }
+        } else if !people.isEmpty {
+            Menu {
+                ForEach(people, id: \.id) { (share: IncomingShare) in
+                    Button(sharing.ownerName(of: share), systemImage: "person.crop.circle") {
+                        app.sheet = .sharePartner(share.id)
+                    }
+                }
+            } label: {
+                Label("Geteilt mit mir", systemImage: "person.2")
+            }
+        }
     }
 }
 

@@ -818,7 +818,7 @@ private struct SheetContent: View {
         case .shareInvite(let shareID):
             ShareInviteSheet(shareID: shareID)
         case .acceptInvite(let invite):
-            AcceptInviteSheet(invite: invite)
+            AcceptInviteSheet(invite: invite, opensWeek: true)
         case .sharePartner(let id):
             PartnerWeekSheet(incomingID: id)
         case .shareFeedback(let id, let week):
