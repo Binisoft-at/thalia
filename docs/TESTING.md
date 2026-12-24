@@ -65,7 +65,7 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
-## Kv12 Welle 3 – Teilen und Rechenschaft (ab Version 1.21.0)
+## Kv12 Welle 3 – Teilen und Rechenschaft (ab Version 1.20.0)
 
 Was wo liegt und was nie geteilt wird: [SHARING.md](SHARING.md). Für das Folgen braucht es zwei Geräte mit **zwei
 verschiedenen Apple-Accounts** (Gerät A: deins; Gerät B: zum Beispiel ein altes iPhone oder iPad mit einem Test-Account

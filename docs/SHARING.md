@@ -1,4 +1,4 @@
-# Teilen und Rechenschaft (ab Version 1.21.0)
+# Teilen und Rechenschaft (ab Version 1.20.0)
 
 Mit „Teilen und Rechenschaft“ zeigst du Menschen, die dich begleiten, deine Ziele und deine Woche: was du geschafft hast
 und was nicht. Sie können dir eine Rückmeldung schicken, die direkt in „Woche mit Thalia planen“ landet.

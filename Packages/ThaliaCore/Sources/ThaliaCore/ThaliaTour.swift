@@ -27,9 +27,9 @@ public enum ThaliaTour {
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
-    /// Kv12 wave 3 (1.21): 53 cards in the full tour (welcome, 51 steps, finish) – 52 without `health-share`; the step with
-    /// `since: 21` (Teilen und Rechenschaft) makes up "Neu in Thalia" after 1.20.
-    /// Kv12 wave 2 (1.20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
+    /// Kv12 wave 3 (1.20, tour 21): 53 cards in the full tour (welcome, 51 steps, finish) – 52 without `health-share`; the step with
+    /// `since: 21` (Teilen und Rechenschaft) makes up "Neu in Thalia" after tour 20.
+    /// Kv12 wave 2 (1.20, tour 20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
     /// `since: 20` (Eigene Ziele, eigenes Tracking) makes up "Neu in Thalia" after 1.19.
     /// Kv12 (1.19): 51 cards in the full tour (welcome, 49 steps, finish) – 50 without `health-share`; the step with
     /// `since: 19` (Woche mit Thalia planen) makes up "Neu in Thalia" after 1.18.

@@ -26,7 +26,7 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
-- **New in 1.21** ([docs/SHARING.md](docs/SHARING.md), wave 3) – „Teilen und Rechenschaft“: share the goals and the
+- **Also new in 1.20** ([docs/SHARING.md](docs/SHARING.md), wave 3) – „Teilen und Rechenschaft“: share the goals and the
   week with people who come along. Einstellungen → „Teilen und Rechenschaft“ (Mac: Ablage → „Teilen und
   Rechenschaft…“ or the settings tab „Ziele“) → „Person einladen“: per person what they see (all annual goals or a
   selection, item names or just „Punkt 1, Punkt 2 …“, measures with target and actual, power-hours as a total, notes –

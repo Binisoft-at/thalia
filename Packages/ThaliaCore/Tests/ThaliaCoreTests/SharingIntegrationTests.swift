@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ThaliaCore
 
-// Kv12 wave 3 (1.21): the integration – tour 21 („Teilen und Rechenschaft“, its place and wording) and the links
+// Kv12 wave 3 (1.20, tour 21): the integration – tour 21 („Teilen und Rechenschaft“, its place and wording) and the links
 // `AppModel.open(_:)` and `AppModel.route` read (the invite before every other route, thalia://settings/teilen). Neutral
 // sample names only (Alex, Sam, Kim).
 
@@ -13,9 +13,9 @@ struct SharingIntegrationTourTests {
         #expect(ThaliaTour.version == 21)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            // Someone who took the 1.20 tour gets just this card.
+            // Someone who took tour 20 gets just this card.
             #expect(catalog.steps(newerThan: 20).map(\.id) == ["whats-new", "sharing", "finish"])
-            // 1.19 → 1.21: both new cards, in tour order.
+            // 1.19 (tour 19) → 1.20: both new cards, in tour order.
             #expect(catalog.steps(newerThan: 19).map(\.id) == ["whats-new", "tracking", "sharing", "finish"])
         }
         let step = try #require(ThaliaTour.catalog.allSteps.first { $0.id == "sharing" })

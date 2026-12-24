@@ -366,7 +366,7 @@ struct ContentTests {
         // v13 (TASKS-v13 §2): tour version 13 – "Rückmeldung im Wochenabschluss" after "Planbasis", "Werte kommen aus deinen
         // Apps" after "Verbundene Apps".
         #expect(ThaliaTour.version == 21)
-        // Kv12 wave 3 (1.21) without the TestFlight step: welcome, 51 steps, finish (1.20: 51 cards, 1.19: 50, v18: 49, v17: 48,
+        // Kv12 wave 3 (tour 21) without the TestFlight step: welcome, 51 steps, finish (tour 20: 51 cards, 1.19: 50, v18: 49, v17: 48,
         // v16: 31).
         #expect(ThaliaTour.catalog.allSteps.count == 52)
         #expect(ThaliaTour.catalog.steps(newerThan: 0).first?.id == "welcome")
