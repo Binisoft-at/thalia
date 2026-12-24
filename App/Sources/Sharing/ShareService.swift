@@ -124,9 +124,19 @@ struct ShareProblem: Equatable, Sendable {
         self.canRetry = canRetry
     }
 
+    /// What was being done – an offline device is told what happens next on that path (nothing watches the connection).
+    enum Action: Equatable, Sendable {
+        /// The owner's device writing or deleting its records.
+        case publish
+        /// The other person sending feedback.
+        case send
+        /// Fetching (a followed week, the feedback received).
+        case read
+    }
+
     /// From a `ShareError` (Core: "Einladung ungültig", "Daten beschädigt", "Neuere Thalia-Version nötig", "Zu viele
     /// Daten zum Teilen") or a `ShareCloudError` (iCloud).
-    init(_ error: Error) {
+    init(_ error: Error, action: Action = .read) {
         if let share = error as? ShareError {
             title = share.message
             hint = share.hint
@@ -136,11 +146,31 @@ struct ShareProblem: Equatable, Sendable {
             title = cloud.title
             hint = cloud.hint
             canRetry = cloud.canRetry
+            if cloud == .offline {
+                switch action {
+                case .publish:
+                    hint = "Thalia versucht es beim nächsten Schließen der App wieder – oder tipp auf „Erneut versuchen“."
+                case .send:
+                    title = "Nicht gesendet – keine Verbindung"
+                    hint = "Tipp erneut auf „Senden“, sobald du online bist. Deine Antworten bleiben hier stehen."
+                case .read:
+                    hint = "Thalia versucht es beim nächsten Öffnen wieder – oder tipp auf „Erneut versuchen“."
+                }
+            } else if action == .send && cloud != .notSignedIn {
+                title = "Nicht gesendet – " + cloud.title
+            }
         }
     }
 
     /// The other side has no questionnaire to answer yet (no `meta` fetched).
     static let noQuestions = ShareProblem(title: "Noch keine Fragen da", hint: "Aktualisiere die geteilte Woche und versuch es erneut.")
+
+    /// The other side before the owner's first upload landed: no meta yet, and this device never saw one – not "Geteilt
+    /// beendet".
+    static func waiting(_ name: String) -> ShareProblem {
+        ShareProblem(title: "Noch nichts da",
+                     hint: "Die Woche von \(name) ist noch nicht hochgeladen. \(name) muss Thalia einmal öffnen und bei iCloud angemeldet sein – versuch es gleich noch mal.")
+    }
 }
 
 /// A share's state for its row and page: the last update on this device, a run in progress, the last problem.
@@ -180,6 +210,12 @@ struct ShareFeedbackOffer: Identifiable, Equatable, Sendable {
     var title: String { ShareTexts.feedbackOffer(fromName) }
 }
 
+/// A publish run asked for while one of the same share was going – it runs once more afterwards.
+struct ShareRerun: Equatable {
+    /// "Woche abschließen" asked for this closed week too.
+    var closedWeek: WeekKey?
+}
+
 /// What an invite is to this person ("Einladung annehmen").
 enum ShareInviteCheck: Equatable {
     /// Not followed yet.
@@ -210,7 +246,16 @@ final class ShareDeviceState {
         static let lastFeedbackFetch = "sharing.device.lastFeedbackFetch"
         /// [fingerprint] – offers dismissed on this device.
         static let dismissedOffers = "sharing.device.dismissedOffers"
+        /// [share id: seconds since 1970] – the share's `modifiedAt` when this device last wrote every kept week with its
+        /// scope (`SharePublishPlan.make(rescope:)` when it differs).
+        static let scopeStamps = "sharing.device.scopeStamps"
+        /// [record name] – `fb-<week>` records of a followed share that was removed whose deletion failed (retried at the
+        /// next start and refresh).
+        static let pendingFeedbackDeletes = "sharing.device.pendingFeedbackDeletes"
     }
+
+    /// Failed feedback deletions remembered at most.
+    static let pendingLimit = 1_000
 
     /// Offers remembered as dismissed at most.
     static let dismissedLimit = 200
@@ -265,6 +310,26 @@ final class ShareDeviceState {
         var all: [String: [String]] = lists(Keys.listed)
         all[id] = weeks.isEmpty ? nil : weeks.map(\.string)
         write(Keys.listed, all)
+    }
+
+    /// Whether this device wrote every kept week of `share` with its current scope (its `modifiedAt` then).
+    func wroteAllWeeks(of share: OutgoingShare) -> Bool {
+        guard let stamp = seconds(Keys.scopeStamps)[share.id] else { return false }
+        return abs(stamp - share.modifiedAt.timeIntervalSince1970) < 0.5
+    }
+
+    func setScopeStamp(_ date: Date?, for id: String) {
+        var all: [String: Double] = seconds(Keys.scopeStamps)
+        all[id] = date?.timeIntervalSince1970
+        write(Keys.scopeStamps, all)
+    }
+
+    var pendingFeedbackDeletes: [String] {
+        get { read(Keys.pendingFeedbackDeletes) as? [String] ?? [] }
+        set {
+            let kept: [String] = Array(newValue.suffix(ShareDeviceState.pendingLimit))
+            write(Keys.pendingFeedbackDeletes, kept.isEmpty ? nil : kept)
+        }
     }
 
     var lastFeedbackFetch: Date? {
@@ -365,6 +430,11 @@ final class ShareService {
     private let cache: ShareCache
     /// Status keys with a run in progress (one at a time per share).
     @ObservationIgnored private var inFlight: Set<String> = []
+    /// Publish runs asked for while one of that share was going (by share id): once more when it ends, with the newest
+    /// stored share – a „Teilen beenden“ meanwhile is never dropped.
+    @ObservationIgnored private var reruns: [String: ShareRerun] = [:]
+    /// Ended shares whose clean-up was started in this launch (the sync brought the end, or „Teilen beenden“ here).
+    @ObservationIgnored private var cleanUpsStarted: Set<String> = []
     @ObservationIgnored private var isFetchingFeedback = false
     /// Every share this person started, also those in the trash (their clean-up still runs).
     @ObservationIgnored private var allOutgoing: [OutgoingShare] = []
@@ -408,6 +478,7 @@ final class ShareService {
         followed = cache.read()
         if kind == .live {
             reload()
+            retryFeedbackDeletesSoon()
         } else {
             prepareDemo()
         }
@@ -469,15 +540,50 @@ final class ShareService {
             return a.createdAt > b.createdAt
         }
         if shown != outgoing { outgoing = shown }
-        let following: [IncomingShare] = store.records(IncomingShare.self).filter(\.isActive).sorted { $0.addedAt > $1.addedAt }
+        let allIncoming: [IncomingShare] = store.records(IncomingShare.self)
+        let following: [IncomingShare] = allIncoming.filter(\.isActive).sorted { $0.addedAt > $1.addedAt }
         if following != incoming { incoming = following }
-        // What this device fetched of a share removed (here or on another device) goes.
+        // An ended share this device wrote records for (another device ended it, the sync brought it): its clean-up starts
+        // now – once per launch; a failed one runs again at the next publishing.
+        if canPublish {
+            for share in all where !share.isActive && !cleanUpsStarted.contains(share.id) && needsCleanUp(share) {
+                cleanUpsStarted.insert(share.id)
+                publishSoon(share, forced: true)
+            }
+        }
+        // What this device fetched of a share removed (here or on another device) goes – and the feedback this person can
+        // have sent through it is deleted (only for a share removed, not one that is just missing here).
         let tokens = Set(following.map(\.id))
         let stale: [String] = followed.keys.filter { !tokens.contains($0) }
         if !stale.isEmpty {
+            let staleSet = Set(stale)
+            let removed: [IncomingShare] = allIncoming.filter { (share: IncomingShare) -> Bool in
+                staleSet.contains(share.id) && share.removedAt != nil
+            }
+            for share in removed {
+                let sent: [WeekKey] = followed[share.id]?.sent.map(\.week) ?? []
+                deleteSentFeedbackSoon(share, sent: sent)
+            }
             for token in stale { followed[token] = nil }
             cache.write(followed)
         }
+    }
+
+    /// An ended live share this device still has to clean up: it wrote week records, or it last published before the end.
+    private func needsCleanUp(_ share: OutgoingShare) -> Bool {
+        guard !share.isActive, share.modeText != OutgoingShare.Mode.report.rawValue else { return false }
+        if !device.published(share.id).isEmpty { return true }
+        guard let last = device.lastPublished(share.id) else { return false }
+        let end: Date = [share.endedAt, share.deletedAt].compactMap { $0 }.min() ?? Date()
+        return last < end
+    }
+
+    /// „Teilen beenden“ isn't done yet on this device: the clean-up failed (the status says why) or hasn't run – until
+    /// then the other person still sees the last state. False for an active share and a week report.
+    func cleanUpPending(_ share: OutgoingShare) -> Bool {
+        guard !share.isActive, share.modeText != OutgoingShare.Mode.report.rawValue else { return false }
+        if statuses[ShareService.statusKey(share)]?.problem != nil { return true }
+        return needsCleanUp(share)
     }
 
     /// This person's name for a new invite: the tracking profile's (`TrackingRules.name`), else empty.
@@ -490,9 +596,14 @@ final class ShareService {
         store.planningGoalRecords()
     }
 
-    /// What `scope` shares, one line each (consent sheet, the share's row).
+    /// What `scope` shares, one line each (the share's row).
     func summaryLines(_ scope: ShareScope) -> [String] {
         scope.summaryLines(goals: goals())
+    }
+
+    /// What the other person sees and what stays with this person (the consent sheet, a share's page).
+    func consentLines(_ scope: ShareScope, live: Bool) -> ShareScopeLines {
+        scope.consentLines(goals: goals(), live: live)
     }
 
     // MARK: Owner side – starting, changing, ending
@@ -527,6 +638,8 @@ final class ShareService {
         let store = self.store
         store.withoutUndo { _ = store.save(ended) }
         AppLog.info("Sharing: a share ended", category: "sharing")
+        // The clean-up runs right here (not a second time from `reload`).
+        cleanUpsStarted.insert(share.id)
         reload()
         let saved: OutgoingShare = allOutgoing.first { $0.id == share.id } ?? ended
         await publish(saved, forced: true, now: now)
@@ -581,19 +694,65 @@ final class ShareService {
     /// One share by its plan (`SharePublishPlan`): the running week (`now`, `week-<key>`), at "Woche abschließen" the
     /// closed week, then `meta`; week records beyond 8 deleted; an ended share deletes everything once. `forced`: "Jetzt
     /// aktualisieren", closing a day or a week – no 10-minute wait. Never in the demo, the practice page or on the watch.
+    /// The plan is made from the share as stored now (not the copy handed in). While a run of the same share is going, the
+    /// call waits for it and then runs once more with the newest stored share – so „Teilen beenden“ always gets its
+    /// clean-up, even right after „Jetzt aktualisieren“.
     func publish(_ share: OutgoingShare, forced: Bool, closedWeek: WeekKey? = nil, now: Date = Date()) async {
-        guard canPublish, let cloud else { return }
+        guard canPublish, cloud != nil else { return }
         let key: String = ShareService.statusKey(share)
-        guard !inFlight.contains(key) else { return }
-        let today: DayKey = DayKey.today()
-        let plan: SharePublishPlan = SharePublishPlan.make(
-            share: share, currentWeek: today.week, closedWeek: closedWeek, published: device.published(share.id),
-            listed: device.listed(share.id), now: now, lastPublished: device.lastPublished(share.id), forced: forced)
-        guard plan.publish else { return }
+        guard !inFlight.contains(key) else {
+            var rerun: ShareRerun = reruns[share.id] ?? ShareRerun()
+            if let closedWeek { rerun.closedWeek = closedWeek }
+            reruns[share.id] = rerun
+            return
+        }
         inFlight.insert(key)
-        defer { inFlight.remove(key) }
+        await run(share, forced: forced, closedWeek: closedWeek, now: now)
+        inFlight.remove(key)
+        guard let rerun = reruns.removeValue(forKey: share.id) else { return }
+        reload()
+        guard let latest = allOutgoing.first(where: { (stored: OutgoingShare) -> Bool in stored.id == share.id }) else { return }
+        // An ended share by its plan (its clean-up once – after the run above if it didn't clean up yet), an active one forced.
+        await publish(latest, forced: latest.isActive, closedWeek: rerun.closedWeek, now: Date())
+    }
+
+    /// One publish run of the stored `handed` share.
+    private func run(_ handed: OutgoingShare, forced: Bool, closedWeek: WeekKey?, now: Date) async {
+        guard let cloud else { return }
+        reload()
+        let share: OutgoingShare = allOutgoing.first { (stored: OutgoingShare) -> Bool in stored.id == handed.id } ?? handed
+        let key: String = ShareService.statusKey(share)
+        let today: DayKey = DayKey.today()
+        let published: [WeekKey] = device.published(share.id)
+        var listed: [WeekKey] = device.listed(share.id)
+        // Changed since this device last wrote all its weeks (or never did): every kept week again with the new scope.
+        let rescope: Bool = share.publishes && !device.wroteAllWeeks(of: share)
+        var plan: SharePublishPlan = SharePublishPlan.make(
+            share: share, currentWeek: today.week, closedWeek: closedWeek, published: published, listed: listed, now: now,
+            lastPublished: device.lastPublished(share.id), forced: forced, rescope: rescope)
+        guard plan.publish else { return }
         updateStatus(key) { (status: inout ShareStatus) in status.isWorking = true }
         do {
+            if share.isActive {
+                // The meta as it is online first: its weeks (another device of this person may have written some) – and a
+                // meta gone although this person's devices wrote one means the share was ended on another device (only
+                // ending deletes it): nothing is written then, the sync brings the end.
+                let metaName: String = codec.recordName(token: share.token, slot: .meta)
+                let online: [String: ShareCloudValue] = try await cloud.fetch([metaName])
+                if let text = online[metaName]?.text {
+                    if let meta = try? codec.payload(ShareMeta.self, from: text, key: share.key) {
+                        listed = meta.weeks
+                        device.setListed(listed, for: share.id)
+                        plan = SharePublishPlan.make(
+                            share: share, currentWeek: today.week, closedWeek: closedWeek, published: published, listed: listed, now: now,
+                            lastPublished: device.lastPublished(share.id), forced: forced, rescope: rescope)
+                    }
+                } else if !published.isEmpty || !listed.isEmpty {
+                    updateStatus(key) { (status: inout ShareStatus) in status.isWorking = false }
+                    AppLog.notice("Sharing: the meta is gone – the share was ended on another device, nothing written", category: "sharing")
+                    return
+                }
+            }
             let values: [String: String] = try self.values(for: plan, share: share, today: today, now: now)
             if !values.isEmpty { try await cloud.save(values) }
             let deletes: [String] = plan.deletes.map { codec.recordName(token: share.token, slot: $0) }
@@ -601,6 +760,7 @@ final class ShareService {
             device.setPublished(plan.weeks, for: share.id)
             device.setListed(plan.weeks, for: share.id)
             device.setLastPublished(now, for: share.id)
+            device.setScopeStamp(share.isActive && !values.isEmpty ? share.modifiedAt : nil, for: share.id)
             updateStatus(key) { (status: inout ShareStatus) in
                 status.isWorking = false
                 status.problem = nil
@@ -608,7 +768,7 @@ final class ShareService {
             }
             AppLog.info("Sharing: published \(values.count) record(s), deleted \(deletes.count)", category: "sharing")
         } catch {
-            let problem = ShareProblem(error)
+            let problem = ShareProblem(error, action: .publish)
             updateStatus(key) { (status: inout ShareStatus) in
                 status.isWorking = false
                 status.problem = problem
@@ -706,7 +866,9 @@ final class ShareService {
                         AppLog.notice("Sharing: a feedback couldn't be opened (\(problem.title))", category: "sharing")
                         continue
                     }
-                    if ShareInvite.cleanName(feedback.fromName).isEmpty { feedback.fromName = share.partnerLabel }
+                    // Signed with this person's own label of the share it came through, never the name its sender chose
+                    // (someone else invited could sign as "Sam" and replace Sam's answers).
+                    feedback = feedback.signed(as: share.partnerLabel)
                     guard let checked = feedback.validated(survey: survey, slotWeek: week) else { continue }
                     got.removeAll { $0.week == week }
                     got.append(checked)
@@ -822,22 +984,69 @@ final class ShareService {
         reload()
     }
 
-    /// "Entfernen": no longer followed – what this device fetched goes, and the feedback it sent is deleted.
+    /// "Entfernen": no longer followed – what this device fetched goes, and every feedback this person can have sent through
+    /// it is deleted (from any of their devices: every week since following it). A deletion that fails is retried at the
+    /// next start and refresh.
     func removeIncoming(_ share: IncomingShare, now: Date = Date()) async {
-        let sent: [ShareFeedback] = followed[share.id]?.sent ?? []
+        let sent: [WeekKey] = followed[share.id]?.sent.map(\.week) ?? []
         let store = self.store
-        store.withoutUndo { _ = store.save(share.removed(now: now)) }
+        let removed: IncomingShare = share.removed(now: now)
+        store.withoutUndo { _ = store.save(removed) }
         followed[share.id] = nil
         cache.write(followed)
         statuses[ShareService.statusKey(share)] = nil
         AppLog.info("Sharing: a followed share was removed", category: "sharing")
         reload()
-        guard let cloud, !sent.isEmpty else { return }
-        let names: [String] = sent.map { codec.recordName(token: share.token, slot: .feedback($0.week)) }
+        await deleteFeedback(feedbackNames(share, sent: sent))
+    }
+
+    /// The `fb-<week>` records this person can have written for `share`: every week from the one before following it up
+    /// to the week after this one (the owner's running week may be ahead), at most five years – missing ones count as
+    /// deleted, and only this person's own can be deleted.
+    private func feedbackNames(_ share: IncomingShare, sent: [WeekKey]) -> [String] {
+        let current: WeekKey = DayKey.today().week
+        let first: WeekKey = DayKey(date: share.addedAt, timeZone: TimeZone(identifier: "UTC") ?? .current).week.adding(weeks: -1)
+        let oldest: WeekKey = max(first, current.adding(weeks: -SharePublishPlan.cleanUpWeeks))
+        var weeks = Set<WeekKey>(sent)
+        var week: WeekKey = current.adding(weeks: 1)
+        while week >= oldest {
+            weeks.insert(week)
+            week = week.adding(weeks: -1)
+        }
+        return weeks.sorted().map { (shown: WeekKey) -> String in codec.recordName(token: share.token, slot: .feedback(shown)) }
+    }
+
+    /// `deleteFeedback` in a task of its own (a share removed on another device, seen in `reload`).
+    private func deleteSentFeedbackSoon(_ share: IncomingShare, sent: [WeekKey]) {
+        guard cloud != nil else { return }
+        let names: [String] = feedbackNames(share, sent: sent)
+        Task { @MainActor [weak self] in
+            await self?.deleteFeedback(names)
+        }
+    }
+
+    /// Deletes feedback records (and those whose deletion failed before); what fails again is kept for the next try –
+    /// unless trying again can't help.
+    private func deleteFeedback(_ names: [String]) async {
+        guard let cloud else { return }
+        let all: [String] = Array(Set(names + device.pendingFeedbackDeletes)).sorted()
+        guard !all.isEmpty else { return }
         do {
-            try await cloud.delete(names)
+            try await cloud.delete(all)
+            device.pendingFeedbackDeletes = []
         } catch {
-            AppLog.notice("Sharing: the feedback sent couldn't be deleted (\(ShareProblem(error).title))", category: "sharing")
+            let problem = ShareProblem(error)
+            device.pendingFeedbackDeletes = problem.canRetry ? all : []
+            AppLog.notice("Sharing: the feedback sent couldn't be deleted (\(problem.title)), \(problem.canRetry ? "kept for later" : "given up")",
+                          category: "sharing")
+        }
+    }
+
+    /// The feedback deletions that failed before, again (start, refresh).
+    func retryFeedbackDeletesSoon() {
+        guard cloud != nil, !device.pendingFeedbackDeletes.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            await self?.deleteFeedback([])
         }
     }
 
@@ -845,17 +1054,25 @@ final class ShareService {
 
     /// Every followed share, at most every 15 minutes each unless `force`.
     func refreshIncoming(force: Bool = false) async {
+        if !device.pendingFeedbackDeletes.isEmpty { await deleteFeedback([]) }
         for share in incoming {
             await refresh(share, force: force)
         }
     }
 
     /// Fetches one followed share: `meta` and `now`, then the weeks the meta lists that this device lacks (and last week
-    /// again – it may have been closed since). Ended (meta missing or ended): "Geteilt beendet", the weeks go. At most every
-    /// 15 minutes unless `force` (opening the view, pull to refresh).
+    /// again – it may have been closed since; every week again when the share changed: a narrower scope takes back what
+    /// the older weeks showed). Ended (the meta says so, or it is gone after this device saw it): "Geteilt beendet", the
+    /// weeks go. No meta that this device never saw: the owner's first upload hasn't landed – "Noch nichts da", never
+    /// ended. At most every 15 minutes unless `force` (opening the view, pull to refresh). Without iCloud in this build:
+    /// the status says so (no endless spinner).
     func refresh(_ share: IncomingShare, force: Bool = false, now: Date = Date()) async {
-        guard let cloud, share.isActive else { return }
+        guard share.isActive else { return }
         let key: String = ShareService.statusKey(share)
+        guard let cloud else {
+            updateStatus(key) { (status: inout ShareStatus) in status.problem = ShareProblem(ShareCloudError.unavailable) }
+            return
+        }
         guard share.invite != nil else {
             updateStatus(key) { (status: inout ShareStatus) in status.problem = ShareProblem(ShareError.invalidInvite) }
             return
@@ -872,16 +1089,30 @@ final class ShareService {
             let first: [String: ShareCloudValue] = try await cloud.fetch([metaName, nowName])
             var meta: ShareMeta? = nil
             if let text = first[metaName]?.text { meta = try codec.payload(ShareMeta.self, from: text, key: share.key) }
-            if ShareMeta.isEnded(meta) {
+            let seenBefore: Bool = entry.meta != nil || entry.current != nil || !entry.weeks.isEmpty
+            switch ShareMeta.followState(meta, seenBefore: seenBefore) {
+            case .waiting:
+                let problem: ShareProblem = ShareProblem.waiting(ownerName(of: share))
+                updateStatus(key) { (status: inout ShareStatus) in
+                    status.isWorking = false
+                    status.problem = problem
+                }
+                return
+            case .ended:
                 entry.meta = meta
                 entry.ended = true
                 entry.current = nil
                 entry.weeks = []
-            } else {
+            case .active:
                 var current: SharedWeekSnapshot? = nil
                 if let text = first[nowName]?.text { current = try codec.payload(SharedWeekSnapshot.self, from: text, key: share.key) }
-                let weeks: [SharedWeekSnapshot] = try await fetchWeeks(share, listed: meta?.weeks ?? [], current: current,
-                                                                       cached: entry.weeks, cloud: cloud)
+                let changed: Bool = meta.map { (fresh: ShareMeta) -> Bool in ShareMeta.scopeChanged(from: entry.meta, to: fresh) } ?? false
+                // Weeks made before the share last changed hold the old scope: they go and are fetched again.
+                let cached: [SharedWeekSnapshot] = entry.weeks.filter { (snapshot: SharedWeekSnapshot) -> Bool in
+                    !(meta?.isStale(snapshot) ?? false)
+                }
+                let weeks: [SharedWeekSnapshot] = try await fetchWeeks(share, meta: meta, current: current, cached: cached,
+                                                                       refetchAll: changed, cloud: cloud)
                 entry.meta = meta
                 entry.ended = false
                 entry.current = current
@@ -896,7 +1127,7 @@ final class ShareService {
                 status.lastUpdate = now
             }
         } catch {
-            let problem = ShareProblem(error)
+            let problem = ShareProblem(error, action: .read)
             updateStatus(key) { (status: inout ShareStatus) in
                 status.isWorking = false
                 status.problem = problem
@@ -905,9 +1136,11 @@ final class ShareService {
         }
     }
 
-    /// The weeks before the running one: those cached that the meta still lists, the missing ones and last week fetched.
-    private func fetchWeeks(_ share: IncomingShare, listed: [WeekKey], current: SharedWeekSnapshot?, cached: [SharedWeekSnapshot],
-                            cloud: any ShareCloud) async throws -> [SharedWeekSnapshot] {
+    /// The weeks before the running one: those cached that the meta still lists, the missing ones and last week fetched
+    /// (`refetchAll`: every listed week). A week still made before the share last changed isn't kept.
+    private func fetchWeeks(_ share: IncomingShare, meta: ShareMeta?, current: SharedWeekSnapshot?, cached: [SharedWeekSnapshot],
+                            refetchAll: Bool, cloud: any ShareCloud) async throws -> [SharedWeekSnapshot] {
+        let listed: [WeekKey] = meta?.weeks ?? []
         let shown: [WeekKey] = Array(listed.sorted(by: >).prefix(SharePublishPlan.keptWeeks))
         let currentWeek: WeekKey? = current?.week
         let previous: WeekKey = (currentWeek ?? DayKey.today().week).adding(weeks: -1)
@@ -915,18 +1148,23 @@ final class ShareService {
             shown.contains(snapshot.week) && snapshot.week != currentWeek
         }
         let wanted: [WeekKey] = shown.filter { (week: WeekKey) -> Bool in
-            week != currentWeek && (week == previous || !kept.contains(where: { $0.week == week }))
+            week != currentWeek && (refetchAll || week == previous || !kept.contains(where: { $0.week == week }))
         }
         guard !wanted.isEmpty else { return kept.sorted { $0.week > $1.week } }
         var names: [WeekKey: String] = [:]
         for week in wanted { names[week] = codec.recordName(token: share.token, slot: .week(week)) }
         let fetched: [String: ShareCloudValue] = try await cloud.fetch(Array(names.values))
         for week in wanted {
-            guard let name = names[week], let text = fetched[name]?.text else { continue }
+            guard let name = names[week], let text = fetched[name]?.text else {
+                // Gone online: not kept either when everything was fetched again.
+                if refetchAll { kept.removeAll { $0.week == week } }
+                continue
+            }
             do {
                 let snapshot: SharedWeekSnapshot = try codec.payload(SharedWeekSnapshot.self, from: text, key: share.key)
                 guard snapshot.week == week else { continue }
                 kept.removeAll { $0.week == week }
+                if meta?.isStale(snapshot) ?? false { continue }
                 kept.append(snapshot)
             } catch ShareError.newerVersion {
                 throw ShareError.newerVersion
@@ -951,6 +1189,11 @@ final class ShareService {
     /// One of this person's shares by id.
     func outgoingShare(id: String) -> OutgoingShare? {
         outgoing.first { $0.id == id }
+    }
+
+    /// The share of this person an invite belongs to (one Apple ID on iPhone and Mac: the own link).
+    func ownShare(token: String) -> OutgoingShare? {
+        outgoing.first { $0.token == token }
     }
 
     /// The followed person's name: as their meta says, else as the invite said ("Jemand" without one).
@@ -978,8 +1221,12 @@ final class ShareService {
     /// signed in; false when nothing was sent (the status says why).
     @discardableResult
     func sendFeedback(_ share: IncomingShare, week: WeekKey, answers: [String: PlanSurveyAnswers.Answer], now: Date = Date()) async -> Bool {
-        guard let cloud, share.isActive else { return false }
         let key: String = ShareService.statusKey(share)
+        guard let cloud else {
+            updateStatus(key) { (status: inout ShareStatus) in status.problem = ShareProblem(ShareCloudError.unavailable) }
+            return false
+        }
+        guard share.isActive else { return false }
         guard let survey = followed[share.id]?.meta?.survey else {
             updateStatus(key) { (status: inout ShareStatus) in status.problem = ShareProblem.noQuestions }
             return false
@@ -1002,7 +1249,7 @@ final class ShareService {
             AppLog.info("Sharing: feedback sent (\(feedback.answers.count) answer(s))", category: "sharing")
             return true
         } catch {
-            let problem = ShareProblem(error)
+            let problem = ShareProblem(error, action: .send)
             updateStatus(key) { (status: inout ShareStatus) in
                 status.isWorking = false
                 status.problem = problem

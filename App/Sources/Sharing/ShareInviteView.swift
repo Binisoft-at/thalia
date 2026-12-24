@@ -225,8 +225,11 @@ struct ShareInviteFlow: View {
 
     private var canContinue: Bool { blockedReason == nil }
 
-    /// Why „Weiter“ waits: no goal chosen, or live sharing without iCloud.
+    /// Why „Weiter“ waits: no name for the other person or for this person (both go into sentences – „Mit Sam teilen?“,
+    /// „Kim möchte Ziele mit dir teilen“), no goal chosen, or live sharing without iCloud.
     private var blockedReason: String? {
+        if ShareNames.clean(partner).isEmpty { return "Gib einen Namen für die Person ein." }
+        if ShareInvite.cleanName(ownerName).isEmpty { return "Gib deinen Namen ein – so sieht dich die andere Person." }
         if scope.sharesNothing { return "Wähl mindestens ein Ziel aus." }
         if mode == .live && !app.sharing.isAvailable { return ShareCloudError.unavailable.hint }
         return nil
@@ -441,7 +444,8 @@ private struct ShareConsentStep: View {
                     .font(.rowTitle)
                     .foregroundStyle(Color.textSecondary)
             }
-            AIConsentList(title: "Was \(name) sieht", symbol: "eye.fill", items: scope.summaryLines(goals: goals), tint: Brand.accent)
+            ShareScopeLineList(lines: scope.consentLines(goals: goals, live: mode == .live), shownTitle: "Was \(name) sieht")
+                .thaliaCard()
             VStack(alignment: .leading, spacing: Space.s) {
                 ForEach(promises, id: \.self) { (promise: String) in
                     Label(promise, systemImage: "checkmark.shield.fill")
@@ -501,9 +505,14 @@ private struct ShareInviteLinkCard: View {
 
     var body: some View {
         let status: ShareStatus = app.sharing.status(of: share)
+        // Until the first upload worked, the other person would see nothing: say so above the code.
+        let notUploaded: Bool = status.lastUpdate == nil || status.problem != nil
         VStack(alignment: .leading, spacing: Space.l) {
             SharingCardHead("Lad \(name) ein",
                             detail: "\(name) öffnet den Link auf einem Gerät mit Thalia – oder scannt den Code mit der Kamera.")
+            if notUploaded {
+                uploadState(status)
+            }
             VStack(spacing: Space.s) {
                 ShareQRCodeView(text: invite.link)
                 Text("Mit der Kamera scannen öffnet Thalia.")
@@ -525,11 +534,7 @@ private struct ShareInviteLinkCard: View {
                 Label(copied ? "Link kopiert" : "Link kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
             }
             .thaliaSecondaryAction()
-            if let problem = status.problem {
-                SharingProblemCard(problem) {
-                    Task { await app.sharing.publish(share, forced: true) }
-                }
-            } else {
+            if !notUploaded {
                 SharingStatusLine(status: status, working: "Thalia legt die verschlüsselten Daten in iCloud ab …")
             }
             InfoNote("Wer den Link hat, kann mitlesen – schick ihn nur an \(name).",
@@ -538,6 +543,24 @@ private struct ShareInviteLinkCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .thaliaCard()
+    }
+
+    /// The first upload is running or failed: its state, and that the other person sees something only after it.
+    @ViewBuilder
+    private func uploadState(_ status: ShareStatus) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if let problem = status.problem {
+                SharingProblemCard(problem) {
+                    Task { await app.sharing.publish(share, forced: true) }
+                }
+            } else {
+                SharingStatusLine(status: status, working: "Thalia legt die verschlüsselten Daten in iCloud ab …")
+            }
+            Label("\(name) sieht erst etwas, wenn das Hochladen geklappt hat.", systemImage: "icloud.and.arrow.up")
+                .font(.rowDetail)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -601,6 +624,7 @@ struct ShareScopeSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var partner = ""
+    @State private var ownerName = ""
     @State private var scope = ShareScope()
     @State private var goals: [GoalRecord] = []
     @State private var prepared = false
@@ -610,6 +634,7 @@ struct ShareScopeSheet: View {
             SharingScroll {
                 VStack(alignment: .leading, spacing: Space.l) {
                     labelCard
+                    ownerCard
                     VStack(alignment: .leading, spacing: Space.m) {
                         SharingCardHead("Was geteilt wird", detail: footer)
                         ShareScopeEditor(scope: $scope, goals: goals)
@@ -627,7 +652,7 @@ struct ShareScopeSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern", action: save)
-                        .disabled(scope.sharesNothing)
+                        .disabled(scope.sharesNothing || ShareNames.clean(partner).isEmpty || ShareInvite.cleanName(ownerName).isEmpty)
                 }
             }
         }
@@ -641,7 +666,8 @@ struct ShareScopeSheet: View {
     }
 
     private var isDirty: Bool {
-        prepared && (scope != share.scope || ShareNames.clean(partner) != share.partnerLabel)
+        prepared && (scope != share.scope || ShareNames.clean(partner) != share.partnerLabel
+            || ShareInvite.cleanName(ownerName) != ShareInvite.cleanName(share.ownerName))
     }
 
     private var labelCard: some View {
@@ -661,9 +687,29 @@ struct ShareScopeSheet: View {
         .thaliaCard()
     }
 
+    /// The name the other person sees – it goes out with the next update (a week report: in the next report).
+    private var ownerCard: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text("Dein Name")
+                .font(.eyebrow)
+                .foregroundStyle(Color.textSecondary)
+            TextField("Dein Name", text: $ownerName, prompt: Text("z. B. Kim"))
+                .font(.rowTitle)
+                .textFieldStyle(.plain)
+                .frame(minHeight: 32)
+            Text("So sieht dich \(ShareTexts.displayName(partner)) (höchstens \(ShareInvite.nameLimit) Zeichen).")
+                .font(.rowMeta)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .thaliaCard()
+    }
+
     private func prepare() {
         guard !prepared else { return }
         partner = share.partnerLabel
+        ownerName = share.ownerName
         scope = share.scope
         goals = app.sharing.goals().sortedByNumber()
         prepared = true
@@ -672,6 +718,7 @@ struct ShareScopeSheet: View {
     private func save() {
         var copy: OutgoingShare = share
         copy.partnerLabel = ShareNames.clean(partner)
+        copy.ownerName = ShareInvite.cleanName(ownerName)
         copy.scope = scope
         copy.modifiedAt = Date()
         app.sharing.update(copy)

@@ -67,7 +67,9 @@ struct CloseWeekShareSection: View {
     }
 }
 
-/// Step „Rückmeldung“ of the week planning: feedback received through a share for the week looked back on.
+/// Step „Rückmeldung“ of the week planning: feedback received through a share for the week looked back on. Inserted only
+/// when it shows something (`hasContent`) – an empty one would add a gap; the fetch runs on the step itself
+/// (`WeekPlanningSharedFeedback.fetch`).
 struct WeekPlanningSharedFeedback: View {
     let model: WeekPlanningModel
     @Environment(AppModel.self) private var app
@@ -75,20 +77,37 @@ struct WeekPlanningSharedFeedback: View {
     var body: some View {
         let sharing: ShareService = app.sharing
         let offers: [ShareFeedbackOffer] = sharing.pendingOffers(week: model.source)
-        let live: [OutgoingShare] = sharing.liveShares
+        let asked: [OutgoingShare] = WeekPlanningSharedFeedback.sharesToAsk(app: app, week: model.source)
         VStack(alignment: .leading, spacing: Space.l) {
-            if model.feedbackAnswers.source == .shared && model.feedbackAnswers.hasAnswers {
+            if WeekPlanningSharedFeedback.showsReceived(model) {
                 receivedNote
             }
             ForEach(offers) { (offer: ShareFeedbackOffer) in
                 ShareOfferCard(offer: offer, accept: { accept(offer) }, dismiss: { sharing.dismissOffer(offer) })
             }
-            if !live.isEmpty && !app.isSandbox {
-                requestCard(live)
+            if !asked.isEmpty {
+                requestCard(asked)
             }
         }
-        .task(id: model.source) {
-            await fetch()
+    }
+
+    /// Whether anything shows: a received note, an offer, a person to ask.
+    static func hasContent(app: AppModel, model: WeekPlanningModel) -> Bool {
+        showsReceived(model) || !app.sharing.pendingOffers(week: model.source).isEmpty
+            || !sharesToAsk(app: app, week: model.source).isEmpty
+    }
+
+    /// The answers in the step came through a share and are unchanged.
+    static func showsReceived(_ model: WeekPlanningModel) -> Bool {
+        model.feedbackAnswers.source == .shared && model.feedbackAnswers.hasAnswers
+    }
+
+    /// The live shares whose person hasn't answered for `week` yet (never on the practice page).
+    static func sharesToAsk(app: AppModel, week: WeekKey) -> [OutgoingShare] {
+        guard !app.isSandbox else { return [] }
+        let sharing: ShareService = app.sharing
+        return sharing.liveShares.filter { (share: OutgoingShare) -> Bool in
+            share.invite != nil && !sharing.receivedFeedback(share).contains { (feedback: ShareFeedback) -> Bool in feedback.week == week }
         }
     }
 
@@ -99,7 +118,7 @@ struct WeekPlanningSharedFeedback: View {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(ShareTexts.feedbackReceived(name))
                     .font(.rowTitle.weight(.semibold))
-                Text("Die Antworten unten hat \(name) in Thalia geschickt. Du kannst sie ändern.")
+                Text("Die Antworten unten hat \(name) in Thalia geschickt. Du kannst sie ändern – dann bleiben es deine, und eine neue Rückmeldung von \(name) bietet Thalia nur zum Übernehmen an.")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -113,7 +132,7 @@ struct WeekPlanningSharedFeedback: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// „Rückmeldung anfragen“: a short message with the invite link to each person shared with live.
+    /// „Rückmeldung anfragen“: a short message with the invite link to each person shared with live who hasn't answered.
     private func requestCard(_ shares: [OutgoingShare]) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Rückmeldung anfragen",
@@ -134,12 +153,16 @@ struct WeekPlanningSharedFeedback: View {
 
     // MARK: Actions
 
-    /// Feedback that arrived in the meantime; a stored one shows at once (typed input is saved first).
-    private func fetch() async {
+    /// Feedback that arrived in the meantime; a stored one shows at once (typed input is saved first). Runs on the step
+    /// (also while nothing of this view shows).
+    static func fetch(app: AppModel, model: WeekPlanningModel) async {
         let sharing: ShareService = app.sharing
         guard !sharing.liveShares.isEmpty else { return }
         let store: TrackerStore = app.store
         let week: WeekKey = model.source
+        // Typed answers are saved first (as this person's own, `takeAsOwn`): a feedback arriving now is offered, never
+        // stored over them, and the reload below loses nothing.
+        model.flush(store)
         let before: Date? = store.planSurveyAnswers(week: week, surveyID: PlanSurvey.feedbackID)?.modifiedAt
         await sharing.fetchFeedback(force: true)
         let after: Date? = store.planSurveyAnswers(week: week, surveyID: PlanSurvey.feedbackID)?.modifiedAt

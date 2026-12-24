@@ -62,6 +62,24 @@ struct ShareFeedbackSheet: View {
     }
 }
 
+/// One of this person's shares as a sheet (`AppSheet.shareDetail`, `-DemoScreen share-detail`).
+struct ShareDetailSheet: View {
+    let shareID: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ShareDetailView(shareID: shareID)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton { dismiss() }
+                    }
+                }
+        }
+        .thaliaSheetFrame(width: 640, height: 820)
+    }
+}
+
 /// „Einladung annehmen“ (`AppSheet.acceptInvite` from a thalia://teilen link, or a local sheet after „Einladung
 /// einfügen“): whose invite it is, that the shared data stays on this device, the name feedback is signed with,
 /// „Annehmen“ / „Abbrechen“. `opensWeek`: after „Annehmen“ the person's week opens (the app's sheet; a local sheet
@@ -82,7 +100,13 @@ struct AcceptInviteSheet: View {
                 SharingScroll {
                     VStack(alignment: .leading, spacing: Space.l) {
                         head
-                        if check != .own {
+                        if check == .own {
+                            ownPreview
+                        } else if !app.sharing.isAvailable {
+                            // A store without iCloud in this launch: following can't fetch anything (no endless spinner).
+                            SharingEmptyCard(symbol: "icloud.slash", title: ShareCloudError.unavailable.title,
+                                             text: "Folgen braucht iCloud. Prüf, ob dieses Gerät bei iCloud angemeldet ist, und öffne den Link dann noch einmal.")
+                        } else {
                             nameCard
                         }
                     }
@@ -111,7 +135,7 @@ struct AcceptInviteSheet: View {
                 .font(.largeTitle)
                 .foregroundStyle(Brand.accent)
                 .accessibilityHidden(true)
-            Text(ShareTexts.inviteTitle(invite.name))
+            Text(check == .own ? "Deine eigene Einladung" : ShareTexts.inviteTitle(invite.name))
                 .font(.displayTitle)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -132,6 +156,19 @@ struct AcceptInviteSheet: View {
         case .new:
             return "Du siehst dann die geteilten Ziele und die laufende Woche und kannst eine Rückmeldung schicken. "
                 + ShareTexts.keptOnDevice
+        }
+    }
+
+    /// One's own link (one Apple ID on iPhone and Mac): what the other person sees, as a preview.
+    @ViewBuilder
+    private var ownPreview: some View {
+        if let own = app.sharing.ownShare(token: invite.token), own.isActive, own.mode == .live {
+            NavigationLink {
+                SharePreviewView(shareID: own.id)
+            } label: {
+                Label("Vorschau ansehen", systemImage: "eye")
+            }
+            .thaliaSecondaryAction()
         }
     }
 
@@ -166,6 +203,7 @@ struct AcceptInviteSheet: View {
                 }
                 .thaliaPrimaryAction()
                 .keyboardShortcut(.defaultAction)
+                .disabled(!app.sharing.isAvailable)
             }
         }
         .padding(.horizontal, Space.l)

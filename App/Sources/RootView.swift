@@ -823,6 +823,8 @@ private struct SheetContent: View {
             PartnerWeekSheet(incomingID: id)
         case .shareFeedback(let id, let week):
             ShareFeedbackSheet(incomingID: id, week: week)
+        case .shareDetail(let id):
+            ShareDetailSheet(shareID: id)
         }
     }
 }

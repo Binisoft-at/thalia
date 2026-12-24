@@ -31,7 +31,7 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
   Rechenschaft…“ or the settings tab „Ziele“) → „Person einladen“: per person what they see (all annual goals or a
   selection, item names or just „Punkt 1, Punkt 2 …“, measures with target and actual, power-hours as a total, notes –
   names and notes start off; reflections, answers and Apple Health values are never shared) and the way. **Live in
-  Thalia**: a link or QR code; the other person opens it in their own Thalia and sees the running week and the last 8
+  Thalia**: a link or QR code; the other person opens it in their own Thalia and sees the running week and the 7 before
   (per category the items with ✓ ½ ✗ – per day, the counts, the measures, the score), and can send back a
   „Rückmeldung“ with the owner's own questions – it lands in step „Rückmeldung“ of „Woche mit Thalia planen“ (answers
   given on the own device are never overwritten; „Von … erhalten – übernehmen?“ instead). **Wochenbericht per

@@ -112,6 +112,8 @@ enum AppSheet: Identifiable {
     case sharePartner(String)
     /// Kv12 wave 3: „Rückmeldung geben“ for a followed person's week.
     case shareFeedback(String, WeekKey)
+    /// Kv12 wave 3: one of this person's shares (`OutgoingShare.id`) as a sheet – `-DemoScreen share-detail`.
+    case shareDetail(String)
 
     var id: String {
         switch self {
@@ -163,6 +165,7 @@ enum AppSheet: Identifiable {
         case .acceptInvite(let invite): "accept-invite-" + String(invite.token.prefix(8))
         case .sharePartner(let id): "share-partner-" + String(id.prefix(8))
         case .shareFeedback(let id, let week): "share-feedback-\(id.prefix(8))-\(week.string)"
+        case .shareDetail(let id): "share-detail-" + String(id.prefix(8))
         }
     }
 }
@@ -237,6 +240,8 @@ final class AppModel {
     /// Kv12 wave 2: „Thalia einrichten“ while it is open (`OnboardingPresenter` in RootView: full screen on iPhone, a sheet
     /// on iPad and the Mac). Never on the tour's practice page (`openOnboarding`).
     var onboarding: OnboardingRequest?
+    /// Kv12 wave 3: an invite opened while „Thalia einrichten“ was open – „Einladung annehmen“ follows when it closes.
+    @ObservationIgnored var pendingInvite: ShareInvite?
     /// The day the Today screen records (today unless you look back).
     var selectedDay: DayKey = .today()
     /// The page Today shows (nil: the first category with something open).
@@ -1618,6 +1623,9 @@ final class AppModel {
     /// settings window).
     func openOnboarding(entry: OnboardingEntry = .manual) {
         guard !isSandbox, tour == nil, onboarding == nil else { return }
+        // Kv12 wave 3: someone who installed Thalia to follow a person (an invite or their week open, or following anyone)
+        // doesn't get it by itself – it would close what they came for. The empty Today keeps „Thalia einrichten“.
+        if entry == .firstRun && (sharing.followsAnyone || sheet?.isFollowing == true) { return }
         #if os(macOS)
         // The first run waits in the main window as it is (the person may have switched to another app meanwhile).
         if entry == .manual { MainWindow.showWithoutEnvironment() }
@@ -1880,11 +1888,34 @@ final class AppModel {
             toasts.show("\(ShareError.invalidInvite.message) – \(ShareError.invalidInvite.hint)", symbol: "link")
             return
         }
+        if onboarding != nil {
+            // „Thalia einrichten“ is open: the invite follows when it closes (`openPendingInvite`).
+            pendingInvite = invite
+            toasts.show("Nach „Thalia einrichten“ öffnet Thalia die Einladung.", symbol: "person.2")
+            return
+        }
         if blocksSheetCommands {
             toasts.show("Erst sichern oder verwerfen – dann öffnet Thalia die Einladung.", symbol: "square.and.pencil")
             return
         }
+        // Someone followed already (the link in „Rückmeldung anfragen“): their week at once – the name and key the link
+        // carries are taken over quietly.
+        if case .following(let share) = sharing.check(invite) {
+            let updated: IncomingShare = sharing.addInvite(invite, myName: share.myName) ?? share
+            sheet = .sharePartner(updated.id)
+            return
+        }
         sheet = .acceptInvite(invite)
+    }
+
+    /// Kv12 wave 3: the invite opened during „Thalia einrichten“, now that it closed (`OnboardingFinish`). True when one
+    /// was waiting (the tour waits then).
+    @discardableResult
+    func openPendingInvite() -> Bool {
+        guard let invite = pendingInvite else { return false }
+        pendingInvite = nil
+        openInvite(invite)
+        return true
     }
 
     /// Widget, notification and Shortcut destinations. "close-day:2026-11-16" and
@@ -2448,6 +2479,13 @@ final class AppModel {
         case "share-feedback":
             // Kv12 wave 3: „Rückmeldung geben“ for Alex's running week.
             if launch.isDemo, let share = sharing.demoIncoming { sheet = .shareFeedback(share.id, today.week) }
+        case "share-detail":
+            // Kv12 wave 3 review: the demo's share with Sam – Sam's feedback, the scope in two lists, „So sieht es Sam“.
+            if launch.isDemo, let share = sharing.demoOutgoing { sheet = .shareDetail(share.id) }
+        case "ai-plan-feedback":
+            // Kv12 wave 3 review: this week's planning at step „Rückmeldung“ with Sam's feedback for last week („Von Sam
+            // erhalten“, `WeekPlanningModel.applyDemo`) – in memory only.
+            if launch.isDemo { sheet = .planWithAI(today.week) }
         case "quick-find":
             // v18 (WP25): „Punkt finden…“ over Today with a word typed – the demo's „Genug Wasser“ and its category.
             tab = .today
@@ -2526,4 +2564,15 @@ final class AppModel {
         AppLog.notice(line, category: "perf")
     }
     #endif
+}
+
+extension AppSheet {
+    /// Kv12 wave 3: a sheet of following someone (their invite, their week, the feedback to them) – the first run's
+    /// „Thalia einrichten“ doesn't close it (`AppModel.openOnboarding`).
+    var isFollowing: Bool {
+        switch self {
+        case .acceptInvite, .sharePartner, .shareFeedback: return true
+        default: return false
+        }
+    }
 }

@@ -438,11 +438,13 @@ enum OnboardingFinish {
         }
     }
 
-    /// The tour comes after the onboarding (it waits for its own rules: not in the demo, not twice).
+    /// The tour comes after the onboarding (it waits for its own rules: not in the demo, not twice). Kv12 wave 3: an
+    /// invite opened meanwhile comes first – the tour waits for the next launch then.
     private static func offerTour(_ app: AppModel) {
         let model: AppModel = app
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
+            if model.openPendingInvite() { return }
             model.offerTourIfNeeded()
         }
     }

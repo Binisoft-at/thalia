@@ -105,6 +105,46 @@ public struct ShareScope: Equatable, Sendable, Codable {
         lines.append(ShareTexts.neverShared)
         return lines
     }
+
+    /// What the consent sheet and a share's page list, in two lists: what the other person sees (also what every share
+    /// carries: the names of the goals and categories, the days' marks and the score, for a live share the questions of
+    /// "Rückmeldung"; with measures also expenses in €) and what stays with this person (what is switched off, other
+    /// goals, and what is never shared). `summaryLines` stays as it is (the meta and the share's row use it).
+    /// - Parameters:
+    ///   - goals: the annual goals (their titles name a selection).
+    ///   - live: a live share (its meta carries the "Rückmeldung" questions); false: a week report.
+    public func consentLines(goals: [GoalRecord], live: Bool) -> ShareScopeLines {
+        var shown: [String] = []
+        var kept: [String] = []
+        shown.append(summaryLines(goals: goals).first ?? "Alle Jahresziele")
+        shown.append("Die Namen der Ziele und Kategorien")
+        shown.append(itemNames ? "Punkte mit Namen" : "Punkte als „Punkt 1, Punkt 2 …“")
+        shown.append("Pro Tag erledigt oder nicht, die Wertung der Woche")
+        if measures { shown.append("Messwerte mit Ziel und Ist – auch Ausgaben in €") }
+        if workTotals { shown.append("Power-Hours als Summe") }
+        if notes { shown.append("Notizen: Motto, Notizen zum Tag und zu den Punkten") }
+        if live { shown.append("Deine Fragen aus „Rückmeldung“") }
+        if !allGoals { kept.append("Die anderen Ziele") }
+        if !itemNames { kept.append("Die Namen der Punkte") }
+        if !measures { kept.append("Messwerte") }
+        if !workTotals { kept.append("Power-Hours") }
+        if !notes { kept.append("Notizen") }
+        kept.append(ShareTexts.neverShared)
+        return ShareScopeLines(shown: shown, kept: kept)
+    }
+}
+
+/// The consent sheet's two lists ("Was <Name> sieht", "Bleibt bei dir").
+public struct ShareScopeLines: Equatable, Sendable {
+    /// What the other person sees.
+    public var shown: [String]
+    /// What stays with this person – the last line is `ShareTexts.neverShared`.
+    public var kept: [String]
+
+    public init(shown: [String], kept: [String]) {
+        self.shown = shown
+        self.kept = kept
+    }
 }
 
 // MARK: - A share this person started
@@ -424,8 +464,8 @@ public enum ShareTexts {
     ]
     /// The other side when the share was ended (or its data is gone).
     public static let ended = "Geteilt beendet"
-    /// Adding someone else's invite: where their data stays.
-    public static let keptOnDevice = "Die geteilten Daten bleiben nur auf diesem Gerät."
+    /// Adding someone else's invite: where their data stays (each of the person's devices fetches its own copy).
+    public static let keptOnDevice = "Was du davon siehst, bleibt nur auf deinen Geräten – nicht in deinem iCloud, nicht in Sicherungen."
     /// "<Name> möchte Ziele mit dir teilen" ("Jemand" without a name).
     public static func inviteTitle(_ name: String) -> String { "\(displayName(name)) möchte Ziele mit dir teilen" }
     /// "Von <Name> erhalten – übernehmen?"

@@ -69,18 +69,22 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 
 Was wo liegt und was nie geteilt wird: [SHARING.md](SHARING.md). Für das Folgen braucht es zwei Geräte mit **zwei
 verschiedenen Apple-Accounts** (Gerät A: deins; Gerät B: zum Beispiel ein altes iPhone oder iPad mit einem Test-Account
-und Thalia aus TestFlight). Mit nur einem Account (iPhone + Mac) zeigt der Mac „Das ist deine eigene Einladung“ – das ist
-richtig so. Nur ausgedachte Namen eintragen (zum Beispiel „Sam“).
+und Thalia aus TestFlight). Mit nur einem Account (iPhone + Mac) zeigt der Mac „Deine eigene Einladung“ – das ist
+richtig so; „Vorschau ansehen“ zeigt dort, was die Person sieht. Nur ausgedachte Namen eintragen (zum Beispiel „Sam“).
 
 - [ ] Nach dem Update: alles wie vorher, nichts wird geteilt. „Neu in Thalia“: eine Karte „Teilen und Rechenschaft“; dort
       zeigt „Ansehen“ die Seite mit Beispiel-Freigaben (Sam, Alex) – nur Übung, nichts geht ins Netz.
 - [ ] Gerät A: Einstellungen → „Mit anderen“ → „Teilen und Rechenschaft“ (Mac: Ablage → „Teilen und Rechenschaft…“ und
       Einstellungen ⌘, → Ziele → ganz unten): „Ich teile mit“ und „Geteilt mit mir“ sind leer und sagen, was zu tun ist.
 - [ ] „Person einladen“: Name „Sam“, „Alle Jahresziele“ aus → zwei Ziele wählen, „Namen der Punkte“ aus lassen, „Live in
-      Thalia“ → „Weiter“ → „Bevor du teilst“ zeigt genau das Gewählte und „Verschlüsselt – lesen kann nur, wer den Link
-      hat.“ → „Zurück“ behält alles. Schließen mit eingetipptem Namen fragt erst nach. Noch ist nichts angelegt.
-- [ ] „Teilen starten“ → QR-Code, „Link senden“, „Link kopieren“; nach ein paar Sekunden „Zuletzt aktualisiert gerade
-      eben“. Im Flugmodus: eine Karte „Keine Verbindung – später erneut“ mit „Erneut versuchen“.
+      Thalia“ → „Weiter“ → „Bevor du teilst“ zeigt in zwei Listen „Was Sam sieht“ (mit den Namen der Ziele und
+      Kategorien und deinen Fragen aus „Rückmeldung“) und „Bleibt bei dir“, dazu „Verschlüsselt – lesen kann nur, wer den
+      Link hat.“ → „Zurück“ behält alles. Ohne Namen (für Sam oder dich) bleibt „Weiter“ aus und sagt warum. Schließen
+      mit eingetipptem Namen fragt erst nach. Noch ist nichts angelegt.
+- [ ] „Teilen starten“ → QR-Code, „Link senden“, „Link kopieren“; bis zum ersten Hochladen steht darüber „Sam sieht erst
+      etwas, wenn das Hochladen geklappt hat.“, nach ein paar Sekunden „Zuletzt aktualisiert gerade eben“. Im Flugmodus:
+      eine Karte „Keine Verbindung“ mit „Erneut versuchen“.
+- [ ] Sams Seite → „So sieht es Sam“: diese und letzte Woche so, wie Sam sie sieht – ohne zweites Gerät.
 - [ ] Gerät B: den Link in Nachrichten antippen → „Einladung annehmen“: „<Name> möchte Ziele mit dir teilen“, „Die
       geteilten Daten bleiben nur auf diesem Gerät.“, „Dein Name für Rückmeldungen“ → „Annehmen“ → die Woche öffnet sich.
 - [ ] Gerät B: den QR-Code von Gerät A mit der Kamera scannen → Thalia öffnet „Einladung annehmen“.
@@ -88,23 +92,33 @@ richtig so. Nur ausgedachte Namen eintragen (zum Beispiel „Sam“).
       Ein Text ohne Link → „Kein gültiger Thalia-Link gefunden“.
 - [ ] Gerät B zeigt nur die zwei gewählten Ziele, Punkte als „Punkt 1, Punkt 2 …“, je Tag ✓ ½ ✗ – oder ○, die Zähler, die
       Wertung („Wertung der geteilten Ziele“). Ein Messwert aus Apple Health steht als „aus Apple Health – nicht geteilt“.
-      Keine Reflexionen, keine Antworten, keine Notizen.
+      Keine Reflexionen, keine Antworten, keine Notizen. Oben „Stand von <Name>: …“ (wann Gerät A hochgeladen hat). Am
+      iPhone steht jeder Punkt zweizeilig (Name, darunter die Tage), auch bei großer Schrift lesbar.
 - [ ] Gerät A: einen Punkt abhaken, „Jetzt aktualisieren“ (oder Thalia in den Hintergrund, dann bis zu 10 Minuten) → Gerät
       B: herunterziehen → der Haken ist da. „Tag abschließen“ und „Woche abschließen“ aktualisieren sofort; „Woche
       abschließen“ zeigt „Geteilt mit Sam: wird beim Abschließen aktualisiert“.
-- [ ] Gerät B: Woche wählen (die letzten Wochen), „Rückmeldung geben“ → die Fragen deiner „Rückmeldung“ → „Senden“ →
-      „Gesendet ✓ – ändern“. Ohne iCloud-Anmeldung auf Gerät B: Lesen geht, Senden sagt „In iCloud anmelden, um zu teilen“.
+- [ ] Gerät B: „Rückmeldung zu KWxx geben“ (nach „Woche abschließen“ auf Gerät A: die gerade abgeschlossene Woche) →
+      die Fragen deiner „Rückmeldung“ → „Senden“ → „KWxx: Gesendet ✓ – ändern“. Im Flugmodus steht der Fehler direkt über
+      „Senden“. Ohne iCloud-Anmeldung auf Gerät B: Lesen geht, Senden sagt „In iCloud anmelden, um zu teilen“.
+- [ ] Mac (Gerät B oder A): auf den Teilen-Seiten „Aktualisieren“ in der Leiste bzw. ⌘R lädt neu.
 - [ ] Gerät A: „Teilen und Rechenschaft“ öffnen → bei Sam „1 Rückmeldung“, auf seiner Seite die Antworten. „Woche mit
       Thalia planen“ → Schritt „Rückmeldung“: „Von Sam erhalten“ mit den Antworten. Hattest du für die Woche dort schon
       selbst etwas eingetragen: „Von Sam erhalten – übernehmen?“ – „Übernehmen“ ersetzt, „Nicht übernehmen“ lässt es.
+      Eine erhaltene Antwort ändern, dann schickt Sam neu: deine Änderung bleibt, Thalia fragt „übernehmen?“.
 - [ ] „Rückmeldung anfragen“ im Schritt „Rückmeldung“ öffnet das Teilen-Menü mit einer kurzen Nachricht und dem Link.
-- [ ] Gerät A: Sams Seite → „Ändern“ → „Namen der Punkte“ an → „Sichern“ → Gerät B nach dem Aktualisieren: echte Namen.
-- [ ] Gerät A: „Teilen beenden“ (fragt nach) → Gerät B: „Geteilt beendet“, die Wochen sind weg → „Entfernen“. Gerät A:
-      „Aus der Liste entfernen“.
+- [ ] Gerät A: Sams Seite → „Ändern“ → „Namen der Punkte“ an → „Sichern“ → Gerät B nach dem Aktualisieren: echte Namen –
+      auch in älteren Wochen. Danach wieder aus → auch die älteren Wochen zeigen nur „Punkt 1, Punkt 2 …“.
+- [ ] Gerät A: „Teilen beenden“ (fragt nach) → Gerät B: „Geteilt beendet“, die Wochen sind weg → „Entfernen“ (fragt
+      nach). Gerät A: „Aus der Liste entfernen“. „Teilen beenden“ im Flugmodus: die Seite sagt, dass das Löschen beim
+      nächsten Öffnen nachgeholt wird; „Jetzt löschen“ holt es nach.
 - [ ] „Wochenbericht per Nachricht“ (neue Einladung, anderer Weg): kein QR-Code, sondern „Wochenbericht senden“ – Text und
       „Als PDF senden“ zeigen nur das Geteilte. „Woche abschließen“ hat dafür eine Zeile „Wochenbericht an … senden“.
 - [ ] Gerät B folgt jemandem: Heute → ⋯ → „Geteilt mit mir: <Name>“ öffnet die Woche; am Mac steht „Geteilt mit mir“ in
-      der Seitenleiste.
+      der Seitenleiste. Ein leeres Thalia zeigt auf Heute die Karte „Geteilt mit mir: <Name>“ mit „Woche ansehen“.
+- [ ] Frisch installiertes Thalia, den Einladungslink öffnen: „Einladung annehmen“ bleibt offen („Thalia einrichten“
+      öffnet nicht von selbst darüber). Ist „Thalia einrichten“ schon offen: der Hinweis „Nach „Thalia einrichten“ öffnet
+      Thalia die Einladung.“, danach öffnet sie sich.
+- [ ] Gerät B folgt schon und öffnet den Link aus „Rückmeldung anfragen“: die Woche von Gerät A öffnet sich direkt.
 - [ ] Eine Freigabe auf dem iPhone starten → der Mac (gleicher Account) zeigt sie nach kurzer Zeit auch.
 - [ ] Watch: nichts Neues. Link `thalia://settings/teilen` öffnet „Teilen und Rechenschaft“.
 

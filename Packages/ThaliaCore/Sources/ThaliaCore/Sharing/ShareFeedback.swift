@@ -128,6 +128,17 @@ public struct ShareFeedback: SharePayload, Equatable {
     /// At least one answer.
     public var hasAnswers: Bool { answers.values.contains { !$0.isEmpty } }
 
+    /// The feedback signed with the owner's own label of the share it came through (`OutgoingShare.partnerLabel`) instead
+    /// of the name its sender chose – so a second invitee who signs as "Sam" can't replace Sam's answers. An empty label
+    /// keeps the sender's name ("Jemand" when that is empty too).
+    public func signed(as label: String) -> ShareFeedback {
+        let name = ShareInvite.cleanName(label)
+        guard !name.isEmpty else { return self }
+        var copy = self
+        copy.fromName = name
+        return copy
+    }
+
     /// Who sent it and when – for "Von <Name> erhalten – übernehmen?" dismissed once (the App remembers it).
     public var fingerprint: String { "\(week.string)|\(surveyID)|\(fromName)|\(JSONText.timestamp(sentAt))" }
 
@@ -233,5 +244,30 @@ public struct ShareFeedback: SharePayload, Equatable {
 
     static func samePerson(_ a: String, _ b: String) -> Bool {
         WeekPlanningText.clean(a).lowercased() == WeekPlanningText.clean(b).lowercased()
+    }
+}
+
+// MARK: - The weeks the other person answers for
+
+/// "Rückmeldung geben" on the other side: the owner's running week (the newest shared one) and the week before – the
+/// owner's device fetches feedback for exactly these (`SharePublishPlan.feedbackSlots`).
+public enum ShareFeedbackWeeks {
+    /// The running week and the week before, newest first.
+    public static func slots(newest: WeekKey) -> [WeekKey] {
+        SharePublishPlan.feedbackSlots(currentWeek: newest).compactMap { $0.week }
+    }
+
+    /// The week offered first: the week before while it is closed, has no feedback from this device yet and the running
+    /// week has no closed day (the owner closes and plans at the weekend; the answer comes on Monday) – else the running week.
+    /// - Parameters:
+    ///   - newest: the owner's running week.
+    ///   - previous: the week before as shared (nil: not fetched).
+    ///   - current: the running week as shared.
+    ///   - sent: the weeks this device sent feedback for.
+    public static func suggested(newest: WeekKey, previous: SharedWeekSnapshot?, current: SharedWeekSnapshot?, sent: [WeekKey]) -> WeekKey {
+        let before = newest.adding(weeks: -1)
+        guard let previous, previous.week == before, previous.isClosed, !sent.contains(before) else { return newest }
+        let currentStarted = current.map { (week: SharedWeekSnapshot) -> Bool in week.days.contains { $0.closed } } ?? false
+        return currentStarted ? newest : before
     }
 }

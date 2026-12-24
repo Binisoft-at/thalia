@@ -4294,6 +4294,10 @@ struct NoPlanView: View {
                 syncLabel(syncLine)
             }
             if !app.isSandbox {
+                if goals.isEmpty && app.sharing.followsAnyone {
+                    // Kv12 wave 3: someone who uses Thalia to follow a person finds their week right here.
+                    TodaySharedWithMeCard()
+                }
                 if goals.isEmpty {
                     // Kv12 wave 2: an empty Thalia – the onboarding again (after „Später“), next to the usual buttons.
                     setupButton
@@ -4646,6 +4650,36 @@ struct TodayToolbar: ToolbarContent {
             }
         }
         #endif
+    }
+}
+
+/// Kv12 wave 3: an empty Today of someone who follows people – „Geteilt mit mir: Kim“ with „Woche ansehen“ for each
+/// (else only behind ⋯ or in Einstellungen).
+struct TodaySharedWithMeCard: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let sharing: ShareService = app.sharing
+        VStack(alignment: .leading, spacing: Space.s) {
+            ForEach(sharing.incoming, id: \.id) { (share: IncomingShare) in
+                HStack(alignment: .center, spacing: Space.m) {
+                    Image(systemName: "person.2.fill")
+                        .foregroundStyle(Brand.accent)
+                        .accessibilityHidden(true)
+                    Text("Geteilt mit mir: \(sharing.ownerName(of: share))")
+                        .font(.rowTitle.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Space.s)
+                    Button("Woche ansehen") {
+                        app.sheet = .sharePartner(share.id)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel("Woche von \(sharing.ownerName(of: share)) ansehen")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .thaliaCard()
     }
 }
 

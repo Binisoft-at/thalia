@@ -155,6 +155,71 @@ struct SharingStatusLine: View {
     }
 }
 
+/// What a share shows and what stays, as two lists (`ShareScope.consentLines`): what the other person sees (an eye) and
+/// „Bleibt bei dir“ (a lock, quieter) – so nothing that stays private reads as if it were visible.
+struct ShareScopeLineList: View {
+    let lines: ShareScopeLines
+    /// "Was Sam sieht"; nil: no heading over the first list (a share's page has its own card head).
+    var shownTitle: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            section(shownTitle, items: lines.shown, symbol: "eye", tint: Brand.accent, text: Color.primary)
+            section("Bleibt bei dir", items: lines.kept, symbol: "lock.fill", tint: Color.textSecondary, text: Color.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func section(_ title: String?, items: [String], symbol: String, tint: Color, text: Color) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let title {
+                    Text(title)
+                        .font(.rowTitle.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(items, id: \.self) { (item: String) in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Image(systemName: symbol)
+                            .foregroundStyle(tint)
+                            .accessibilityHidden(true)
+                        Text(item)
+                            .font(.rowDetail)
+                            .foregroundStyle(text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}
+
+#if os(macOS)
+/// The Mac has no pull to refresh: „Aktualisieren“ (⌘R) in the toolbar of the sharing screens.
+struct SharingRefreshButton: View {
+    let action: () async -> Void
+    @State private var running = false
+
+    var body: some View {
+        Button {
+            guard !running else { return }
+            running = true
+            Task { @MainActor in
+                await action()
+                running = false
+            }
+        } label: {
+            Label("Aktualisieren", systemImage: "arrow.clockwise")
+        }
+        .keyboardShortcut("r", modifiers: .command)
+        .disabled(running)
+        .help("Aktualisieren (⌘R)")
+    }
+}
+#endif
+
 // MARK: - Texts
 
 /// Names in a sentence: "Sam", "Sam und Kim", "Sam, Kim und Alex" ("Jemand" for a name left empty).

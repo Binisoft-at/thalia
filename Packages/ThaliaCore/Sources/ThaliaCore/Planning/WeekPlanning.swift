@@ -502,6 +502,13 @@ public struct PlanSurveyAnswers: SettingRecord, Equatable {
         }
     }
 
+    /// Kv12 wave 3: the person changed answers that came through a share (`.shared`) on this device – from now on they are
+    /// their own (`.here`): a newer feedback of the same person is only offered ("übernehmen?"), never stored over them.
+    /// The respondent stays.
+    public mutating func takeAsOwn() {
+        if source == .shared { source = .here }
+    }
+
     /// The recap's answers read from the `Reflection` rows of `week` (field → text, `PlanSurvey.reflectionField`).
     public static func fromReflections(week: WeekKey, survey: PlanSurvey, reflections: [String: String]) -> PlanSurveyAnswers {
         var result = PlanSurveyAnswers(week: week, surveyID: survey.id, createdAt: Date(timeIntervalSince1970: 0))

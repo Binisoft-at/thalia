@@ -72,7 +72,7 @@ enum ShareCloudError: Error, Equatable, Sendable, LocalizedError {
         case .notSignedIn:
             return "Zum Teilen und für Rückmeldungen muss dieses Gerät bei iCloud angemeldet sein (Einstellungen → dein Name)."
         case .accountUnavailable: return "Prüf in den Einstellungen, ob du bei iCloud angemeldet bist, und versuch es dann erneut."
-        case .offline: return "Thalia versucht es wieder, sobald das Gerät online ist."
+        case .offline: return "Prüf die Verbindung und versuch es dann erneut."
         case .quotaFull: return "Der Speicher für geteilte Daten ist gerade voll. Versuch es später erneut."
         case .rejected: return "Bitte Thalia aktualisieren oder später erneut versuchen."
         case .busy: return "Versuch es in ein paar Minuten erneut."
@@ -272,9 +272,14 @@ final class CloudKitShareCloud: ShareCloud {
                 throw CloudKitShareCloud.failure(error, action: "delete", count: ids.count)
             }
             for (_, result) in results {
-                if case .failure(let error) = result, !CloudKitShareCloud.isMissing(error) {
-                    throw CloudKitShareCloud.failure(error, action: "delete", count: ids.count)
+                guard case .failure(let error) = result, !CloudKitShareCloud.isMissing(error) else { continue }
+                // Another iCloud account's record under that name (someone else with the link wrote it): it can't be
+                // deleted from here, and trying again won't change that.
+                if (error as? CKError)?.code == .permissionFailure {
+                    AppLog.notice("Sharing: a record of another account was left (CKError permissionFailure)", category: "sharing")
+                    continue
                 }
+                throw CloudKitShareCloud.failure(error, action: "delete", count: ids.count)
             }
         }
     }

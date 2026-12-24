@@ -1,8 +1,9 @@
 import Foundation
 
 // Kv12 wave 3: the `meta` record of a share – the owner's name, what is shared (lines), the feedback questionnaire the
-// other person answers ("Rückmeldung"), the weeks published and when the share ended. The other side shows "Geteilt
-// beendet" when it is missing or ended.
+// other person answers ("Rückmeldung"), the weeks published, when the share last changed (`scopedAt`: weeks made before
+// are fetched again) and when it ended. The other side shows "Geteilt beendet" when it says so or is gone after the
+// device saw it once – a meta never seen is "Noch nichts da" (the owner's first upload hasn't landed yet).
 
 /// A questionnaire as the other person gets it: ids, texts and kinds of the questions only.
 public struct SharedSurvey: Codable, Equatable, Sendable {
@@ -97,17 +98,21 @@ public struct ShareMeta: SharePayload, Equatable {
     /// The week records published, newest first.
     public var weeks: [WeekKey]
     public var generatedAt: Date
+    /// When the share last changed (`OutgoingShare.modifiedAt`: the scope, the owner's name) – a week made before it was
+    /// made under the old scope and is fetched again (`isStale`). Nil from a build before it.
+    public var scopedAt: Date?
     /// The share ended ("Teilen beenden").
     public var endedAt: Date?
 
     public init(v: Int = ShareMeta.version, ownerName: String, scopeSummary: [String] = [], survey: SharedSurvey? = nil, weeks: [WeekKey] = [],
-                generatedAt: Date, endedAt: Date? = nil) {
+                generatedAt: Date, scopedAt: Date? = nil, endedAt: Date? = nil) {
         self.v = v
         self.ownerName = ownerName
         self.scopeSummary = scopeSummary
         self.survey = survey
         self.weeks = weeks
         self.generatedAt = generatedAt
+        self.scopedAt = scopedAt
         self.endedAt = endedAt
     }
 
@@ -117,10 +122,11 @@ public struct ShareMeta: SharePayload, Equatable {
     ///   - goals: the annual goals (a selection is named by their titles).
     public static func make(share: OutgoingShare, survey: PlanSurvey?, goals: [GoalRecord], weeks: [WeekKey], now: Date) -> ShareMeta {
         ShareMeta(ownerName: ShareInvite.cleanName(share.ownerName), scopeSummary: share.scope.summaryLines(goals: goals),
-                  survey: survey.map(SharedSurvey.init), weeks: Array(Set(weeks)).sorted(by: >), generatedAt: now, endedAt: share.endedAt)
+                  survey: survey.map(SharedSurvey.init), weeks: Array(Set(weeks)).sorted(by: >), generatedAt: now, scopedAt: share.modifiedAt,
+                  endedAt: share.endedAt)
     }
 
-    enum CodingKeys: String, CodingKey { case v, ownerName, scopeSummary, survey, weeks, generatedAt, endedAt }
+    enum CodingKeys: String, CodingKey { case v, ownerName, scopeSummary, survey, weeks, generatedAt, scopedAt, endedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -130,6 +136,7 @@ public struct ShareMeta: SharePayload, Equatable {
         survey = c.shareObject(SharedSurvey.self, .survey)
         weeks = Array(Set(c.shareTexts(.weeks).compactMap { WeekKey($0) })).sorted(by: >)
         generatedAt = c.shareDate(.generatedAt) ?? Date(timeIntervalSince1970: 0)
+        scopedAt = c.shareDate(.scopedAt)
         endedAt = c.shareDate(.endedAt)
     }
 
@@ -141,12 +148,49 @@ public struct ShareMeta: SharePayload, Equatable {
         try c.encodeIfPresent(survey, forKey: .survey)
         try c.encode(weeks.map(\.string), forKey: .weeks)
         try c.encode(generatedAt, forKey: .generatedAt)
+        try c.encodeIfPresent(scopedAt, forKey: .scopedAt)
         try c.encodeIfPresent(endedAt, forKey: .endedAt)
     }
 
     /// The share ended.
     public var isEnded: Bool { endedAt != nil }
 
-    /// "Geteilt beendet" on the other side: the meta is missing (deleted) or says the share ended.
+    /// "Geteilt beendet" on the other side: the meta is missing (deleted) or says the share ended. A device that never saw
+    /// a meta asks `followState(_:seenBefore:)` instead: missing then means "nothing uploaded yet".
     public static func isEnded(_ meta: ShareMeta?) -> Bool { meta?.isEnded ?? true }
+
+    /// What the other side shows after fetching the meta.
+    public enum FollowState: Equatable, Sendable {
+        /// The share is there.
+        case active
+        /// No meta, and this device never saw one: the owner's first upload hasn't landed yet (still running, offline, not
+        /// signed in to iCloud) – "Noch nichts da", never "Geteilt beendet".
+        case waiting
+        /// "Geteilt beendet": the meta says so, or it is gone after this device saw it (only ending deletes it).
+        case ended
+    }
+
+    /// The state of a followed share after a fetch: `meta` as fetched (nil: missing), `seenBefore` whether this device has
+    /// fetched a meta or a week of it before.
+    public static func followState(_ meta: ShareMeta?, seenBefore: Bool) -> FollowState {
+        guard let meta else { return seenBefore ? .ended : .waiting }
+        return meta.isEnded ? .ended : .active
+    }
+
+    /// A week fetched before the share last changed: made under the old scope – it is dropped and fetched again.
+    public func isStale(_ snapshot: SharedWeekSnapshot) -> Bool {
+        guard let scopedAt else { return false }
+        return snapshot.generatedAt < scopedAt
+    }
+
+    /// The share changed between two metas (its stamp or its scope lines): every week is fetched again.
+    public static func scopeChanged(from old: ShareMeta?, to new: ShareMeta) -> Bool {
+        guard let old else { return false }
+        if old.scopeSummary != new.scopeSummary { return true }
+        switch (old.scopedAt, new.scopedAt) {
+        case (nil, nil): return false
+        case (let a?, let b?): return abs(a.timeIntervalSince(b)) >= 0.5
+        default: return true
+        }
+    }
 }

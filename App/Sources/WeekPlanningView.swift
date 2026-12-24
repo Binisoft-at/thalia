@@ -26,7 +26,8 @@ import ThaliaCore
 //   - Screenshots: `applyLaunchOptions()` `case "ai-plan", "ai-plan-run": sheet = .planWithAI(today.week.adding(weeks: 1))`;
 //     the sheet itself opens step 4 with sample values ("ai-plan") or step 5 with a canned recommendation and a finished
 //     plan ("ai-plan-run") – in memory only, never online (`WeekPlanningModel.applyDemo`). Config/ci.env: ai-plan and
-//     ai-plan-run on the iPhone, ai-plan on the Mac.
+//     ai-plan-run on the iPhone, ai-plan on the Mac. Kv12 wave 3: "ai-plan-feedback" opens this week's planning at step
+//     „Rückmeldung“ with the demo's feedback of Sam for last week („Von Sam erhalten“).
 
 // MARK: - Entry points
 
@@ -242,6 +243,9 @@ final class WeekPlanningModel {
     func setAnswer(_ answer: PlanSurveyAnswers.Answer, for question: PlanSurvey.Question, in surveyID: String, store: TrackerStore) {
         if surveyID == PlanSurvey.feedbackID {
             feedbackAnswers.set(answer, for: question)
+            // Kv12 wave 3: answers from a share changed here are this person's own from now on – a newer feedback of the
+            // same person is only offered („übernehmen?“), never stored over them.
+            feedbackAnswers.takeAsOwn()
             dirtyFeedback = true
         } else {
             recapAnswers.set(answer, for: question)
@@ -255,6 +259,7 @@ final class WeekPlanningModel {
 
     func setRespondent(_ text: String, store: TrackerStore) {
         feedbackAnswers.respondent = text
+        feedbackAnswers.takeAsOwn()
         dirtyFeedback = true
         scheduleSave(store)
     }
@@ -611,12 +616,21 @@ final class WeekPlanningModel {
 
     /// The screenshots: step 4 with sample values, or step 5 with a canned recommendation and a finished plan – in memory
     /// only (nothing is saved, nothing goes online).
-    func applyDemo(screen: String, store: TrackerStore) {
+    func applyDemo(screen: String, store: TrackerStore, received: [ShareFeedback] = []) {
         let name: String = screen.hasSuffix("-ax") ? String(screen.dropLast(3)) : screen
         switch name {
         case "ai-plan":
             fillDemoForm()
             step = .coming
+        case "ai-plan-feedback":
+            // Kv12 wave 3: step „Rückmeldung“ with the demo's feedback of Sam for the week looked back on, as stored from
+            // the share (`.shared`, „Von Sam erhalten“) – in memory only.
+            fillDemoForm()
+            if let feedback = received.first(where: { (shown: ShareFeedback) -> Bool in shown.week == source }),
+               let record = feedback.planSurveyAnswers(survey: feedbackSurvey, slotWeek: source, now: Date()) {
+                feedbackAnswers = record
+            }
+            step = .feedback
         case "ai-plan-run":
             fillDemoForm()
             showDemoResult(store: store)
@@ -885,7 +899,7 @@ struct WeekPlanningView: View {
         let store: TrackerStore = app.store
         model.load(store)
         if app.launch.isDemo, !app.isSandbox {
-            model.applyDemo(screen: app.launch.screen ?? "", store: store)
+            model.applyDemo(screen: app.launch.screen ?? "", store: store, received: app.sharing.receivedFeedback(week: model.source))
         }
     }
 

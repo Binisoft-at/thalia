@@ -38,6 +38,16 @@ struct SharingPage: View {
         .inlineNavigationTitle()
         .task { await load(force: false) }
         .refreshable { await load(force: true) }
+        #if os(macOS)
+        // The Mac has no pull to refresh: „Aktualisieren“ (⌘R).
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SharingRefreshButton {
+                    await load(force: true)
+                }
+            }
+        }
+        #endif
         .sheet(isPresented: $invites) {
             ShareInviteSheet(shareID: nil)
                 .thaliaLocalSheet(app)
@@ -50,7 +60,7 @@ struct SharingPage: View {
 
     private var intro: some View {
         InfoNote("Teil deine Ziele mit Menschen, die dich begleiten.",
-                 detail: "Teil deine Ziele mit Menschen, die dich begleiten: Sie sehen live in Thalia, was du in der Woche geschafft hast und was nicht – oder bekommen einen Wochenbericht per Nachricht. Was geteilt wird, wählst du für jede Person. Reflexionen, Antworten und Werte aus Apple Health bleiben immer bei dir.",
+                 detail: "Teil deine Ziele mit Menschen, die dich begleiten. Sie sehen live in Thalia, was du in der Woche geschafft hast und was nicht – oder bekommen einen Wochenbericht per Nachricht. Was geteilt wird, wählst du für jede Person. Reflexionen, Antworten und Werte aus Apple Health bleiben immer bei dir.",
                  symbol: SharingPage.symbol)
     }
 
@@ -257,6 +267,9 @@ struct ShareIncomingRow: View {
                         .font(.rowMeta)
                         .foregroundStyle(Color.statusOrange)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if !ended, let snapshot {
+                    // When the owner uploaded it, not when this device fetched it.
+                    PartnerUpdateLine(snapshot: snapshot, status: status)
                 } else {
                     SharingStatusLine(status: status)
                 }

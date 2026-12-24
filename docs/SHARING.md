@@ -12,7 +12,7 @@ So kommst du hin:
 ## Zwei Wege
 
 1. **Live in Thalia** – der Hauptweg. Du lädst eine Person mit einem Link oder einem QR-Code ein. Sie öffnet ihn in
-   ihrem eigenen Thalia (mit ihrem eigenen iCloud-Konto) und sieht dann die laufende Woche und die letzten 8 Wochen: je
+   ihrem eigenen Thalia (mit ihrem eigenen iCloud-Konto) und sieht dann die laufende Woche und die 7 davor (8 Wochen): je
    Kategorie die Punkte mit ✓ ½ ✗ – pro Tag, die Zähler („4 von 5“), die Messwerte mit Ziel und Ist, die Wertung der
    Woche und, wenn du willst, deine Notizen. Sie kann dir zu deiner laufenden und zur letzten Woche eine **Rückmeldung**
    schicken – mit deinen eigenen Fragen aus „Rückmeldung“.
@@ -22,23 +22,30 @@ So kommst du hin:
 
 ## Was geteilt wird
 
-Für jede Person wählst du beim Einladen selbst (später unter „Ändern“):
+Immer dabei sind die Namen der geteilten Ziele und ihrer Kategorien, pro Tag erledigt oder nicht und die Wertung der
+Woche – beim Live-Teilen auch deine Fragen aus „Rückmeldung“, damit die Person sie beantworten kann.
+
+Für jede Person wählst du beim Einladen selbst (später unter „Ändern“, dort auch den Namen, unter dem sie dich sieht):
 
 - alle Jahresziele oder nur einzelne,
 - die Namen der Punkte – oder nur „Punkt 1, Punkt 2 …“ (Voreinstellung: ohne Namen),
-- Messwerte mit Ziel und Ist (Voreinstellung: an),
+- Messwerte mit Ziel und Ist – auch Ausgaben in €, nur als Wochensumme (Voreinstellung: an),
 - Power-Hours als Summe der Woche, nie einzelne Blöcke (Voreinstellung: an),
 - Notizen: Motto, Notizen zum Tag und zu den Punkten (Voreinstellung: aus).
 
-Was du in eigenen Worten schreibst (Namen der Punkte, Notizen), ist am Anfang aus. Vor „Teilen starten“ zeigt Thalia noch einmal, was die Person sieht – erst dieser
-Knopf legt etwas an.
+Was du in eigenen Worten schreibst (Namen der Punkte, Notizen), ist am Anfang aus. Vor „Teilen starten“ zeigt Thalia noch
+einmal in zwei Listen, was die Person sieht und was bei dir bleibt – erst dieser Knopf legt etwas an. Änderst du den Umfang
+später, schreibt Thalia alle 8 Wochen neu; die Person sieht keine Woche mehr mit dem alten Umfang.
 
-## Was nie dein Gerät verlässt
+Wie es bei der Person aussieht, zeigt die Seite der Person unter „So sieht es …“ – eine Vorschau mit dieser oder der
+letzten Woche, auch ohne zweites Gerät.
+
+## Was nie geteilt wird
 
 - Reflexionen, deine Antworten auf „Mein Rückblick“ und „Rückmeldung“, der Planungs-Prompt.
 - Werte aus Apple Health: Ein Messwert aus Apple Health zeigt bei der anderen Person nur „aus Apple Health – nicht
   geteilt“, ohne Zahlen.
-- Alles, was nicht im gewählten Umfang ist (andere Ziele, Ausgaben, Leseliste, einzelne Power-Hours …).
+- Alles, was nicht im gewählten Umfang ist (andere Ziele, einzelne Ausgaben, Leseliste, einzelne Power-Hours …).
 - Die Apple Watch teilt nie etwas, und die Demo und die Übungsseite der Tour gehen nie ins Netz.
 
 ## Wo die Daten liegen
@@ -50,11 +57,15 @@ Knopf legt etwas an.
   kann ihn abholen – auch ohne iCloud-Anmeldung. Ohne den Schlüssel ist er aber unlesbar. Die Namen der Einträge sind
   zufällig aussehende Prüfsummen, sie verraten weder dich noch die Woche. Ändern kann einen Eintrag nur das iCloud-Konto,
   das ihn angelegt hat: deine Woche nur du, eine Rückmeldung nur die Person, die sie geschickt hat.
-- **Was du von anderen siehst**, bleibt nur auf diesem einen Gerät (eine Datei unter Application Support/Sharing/, nicht in
-  der Geräte-Sicherung, nie in iCloud, nie in einem Export oder Prompt).
+- **Was du von anderen siehst**, bleibt nur auf deinen Geräten – nicht in deinem iCloud, nicht in Sicherungen (eine
+  Datei unter Application Support/Sharing/ auf jedem Gerät, das der Person folgt; nie in einem Export oder Prompt).
 - **Rückmeldungen, die du bekommst**, speichert Thalia wie selbst eingetragene Antworten in deinem privaten iCloud – sie
-  stehen dann im Schritt „Rückmeldung“ von „Woche mit Thalia planen“. Hast du für die Woche schon selbst etwas
-  eingetragen, überschreibt Thalia das nie, sondern fragt: „Von … erhalten – übernehmen?“
+  stehen dann im Schritt „Rückmeldung“ von „Woche mit Thalia planen“, unter dem Namen, den du der Person gegeben hast.
+  Hast du für die Woche schon selbst etwas eingetragen oder die erhaltenen Antworten geändert, überschreibt Thalia das
+  nie, sondern fragt: „Von … erhalten – übernehmen?“
+- Rückmeldungen gehen wie deine eigenen Antworten in den Planungs-Prompt – planst du mit einer KI, also auch an den
+  KI-Dienst. Darum sagt das Formular der anderen Person: „Deine Antworten gehen an … und landen in der Wochenplanung –
+  auch wenn … dafür eine KI nutzt.“
 
 ## Verschlüsselung
 
@@ -69,20 +80,24 @@ Knopf legt etwas an.
 ## Wann aktualisiert wird
 
 - Deine Seite: wenn Thalia in den Hintergrund geht (höchstens alle 10 Minuten), gleich nach „Tag abschließen“ und
-  „Woche abschließen“ und mit „Jetzt aktualisieren“. Thalia hält höchstens 8 Wochen bereit und löscht ältere.
+  „Woche abschließen“ und mit „Jetzt aktualisieren“. Thalia hält höchstens 8 Wochen bereit (die laufende und die 7
+  davor) und löscht ältere. Bis das erste Hochladen geklappt hat, sieht die Person nichts – die Einladung sagt das.
 - Rückmeldungen holt Thalia, wenn du „Teilen und Rechenschaft“ öffnest, beim Öffnen der App (höchstens alle 30
   Minuten) und im Schritt „Rückmeldung“ der Wochenplanung.
-- Die andere Seite: beim Öffnen der Woche, beim Herunterziehen und höchstens alle 15 Minuten, solange die Woche offen ist.
+- Die andere Seite: beim Öffnen der Woche, beim Herunterziehen (Mac: „Aktualisieren“, ⌘R) und höchstens alle 15
+  Minuten, solange die Woche offen ist. „Stand von Kim: …“ sagt, wann Kims Thalia die Woche zuletzt hochgeladen hat.
 
 ## Beenden und Löschen
 
 - **„Teilen beenden“** löscht sofort alles, was Thalia für diese Person in die öffentliche Datenbank gelegt hat (Wochen,
-  laufende Woche, Beschreibung). Ist gerade keine Verbindung da, holt Thalia das beim nächsten Mal nach – die Seite der
-  Person sagt es. Danach schreibt Thalia nichts mehr. Die andere Person sieht beim nächsten Aktualisieren „Geteilt
+  laufende Woche, Beschreibung, Rückmeldungs-Postfach). Ist gerade keine Verbindung da, holt Thalia das beim nächsten
+  Öffnen der App nach (oder mit „Jetzt löschen“) – die Seite der Person sagt es. Danach schreibt Thalia nichts mehr,
+  auch nicht von einem anderen deiner Geräte. Die andere Person sieht beim nächsten Aktualisieren „Geteilt
   beendet“, und die Wochen verschwinden auch von ihrem Gerät.
-- **„Entfernen“ / „Nicht mehr folgen“** auf der anderen Seite löscht, was ihr Gerät gespeichert hat, und die
-  Rückmeldungen, die sie von diesem Gerät geschickt hat. Rückmeldungen kann nur die Person löschen, die sie geschickt
-  hat; bis dahin liegen sie verschlüsselt in der öffentlichen Datenbank.
+- **„Entfernen“ / „Nicht mehr folgen“** auf der anderen Seite (mit einer Rückfrage) löscht, was ihr Gerät gespeichert
+  hat, und die Rückmeldungen, die sie geschickt hat. Klappt das Löschen gerade nicht, versucht Thalia es beim nächsten
+  Öffnen wieder. Rückmeldungen kann nur die Person löschen, die sie geschickt hat; bis dahin liegen sie verschlüsselt in
+  der öffentlichen Datenbank.
 - Eine beendete Freigabe bleibt in deiner Liste, bis du „Aus der Liste entfernen“ tippst.
 
 ## Was es braucht
@@ -107,8 +122,9 @@ Abschnitt „Kv12 Welle 3“.
    Schritt „Rückmeldung“.
 
 Mit **nur einem Apple-Account** (iPhone und Mac): Der Mac kennt deine Freigaben über iCloud und zeigt beim Öffnen des
-Links „Das ist deine eigene Einladung“ – folgen geht so nicht. Damit lässt sich prüfen, dass der Link Thalia öffnet und
-der eigene Link erkannt wird; für alles andere braucht es einen zweiten Account.
+Links „Deine eigene Einladung“ – folgen geht so nicht, aber „Vorschau ansehen“ zeigt, was die Person sieht (dasselbe
+wie „So sieht es …“ auf der Seite der Person). Damit lässt sich prüfen, dass der Link Thalia öffnet, der eigene Link
+erkannt wird und die Ansicht stimmt; für Rückmeldungen braucht es einen zweiten Account.
 
 ## Vor einer Veröffentlichung im App Store
 

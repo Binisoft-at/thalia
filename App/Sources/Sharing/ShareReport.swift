@@ -94,7 +94,7 @@ struct ShareReportActions: View {
         let snapshot: SharedWeekSnapshot = app.sharing.snapshot(for: share, week: week)
         text = ShareReportText.text(snapshot)
         subject = ShareReportText.subject(snapshot)
-        pdf = ShareReportPDF.make(snapshot)
+        pdf = ShareReportPDF.make(snapshot, shareID: share.id)
     }
 }
 
@@ -118,10 +118,14 @@ enum ShareReportPDF {
     /// Characters a line holds before it wraps.
     static let lineLength = 88
 
-    /// The PDF in the temporary folder ("Wochenbericht-2026-W52.pdf"); nil when it can't be written.
-    static func make(_ snapshot: SharedWeekSnapshot) -> URL? {
+    /// The PDF in a fresh folder of its own share in the temporary folder
+    /// (`Wochenbericht/<share>/<new id>/Wochenbericht-2026-W52.pdf`): two shares never write the same file – a „Als PDF
+    /// senden“ never sends another person's report. Folders of that share older than a day are cleared. Nil when it can't
+    /// be written.
+    static func make(_ snapshot: SharedWeekSnapshot, shareID: String) -> URL? {
         let pages: [[ShareReportPDFBlock]] = paginate(ShareReportText.sections(snapshot))
-        let url: URL = FileManager.default.temporaryDirectory.appendingPathComponent("Wochenbericht-\(snapshot.week.string).pdf")
+        guard let folder: URL = freshFolder(shareID: shareID) else { return nil }
+        let url: URL = folder.appendingPathComponent("Wochenbericht-\(snapshot.week.string).pdf")
         var box = CGRect(origin: .zero, size: pageSize)
         guard let pdf = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
         for (index, blocks) in pages.enumerated() {
@@ -137,6 +141,28 @@ enum ShareReportPDF {
         }
         pdf.closePDF()
         return url
+    }
+
+    /// A new, empty folder for one PDF of `shareID`; older ones of that share (a day and more) go.
+    static func freshFolder(shareID: String, now: Date = Date()) -> URL? {
+        let manager = FileManager.default
+        let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
+        let safeID: String = String(shareID.filter { (character: Character) -> Bool in allowed.contains(character) }.prefix(64))
+        let shareFolder: URL = manager.temporaryDirectory.appendingPathComponent("Wochenbericht", isDirectory: true)
+            .appendingPathComponent(safeID.isEmpty ? "share" : safeID, isDirectory: true)
+        if let old = try? manager.contentsOfDirectory(at: shareFolder, includingPropertiesForKeys: [.creationDateKey]) {
+            for item in old {
+                let created: Date? = (try? item.resourceValues(forKeys: [.creationDateKey]))?.creationDate
+                if let created, now.timeIntervalSince(created) > 86_400 { try? manager.removeItem(at: item) }
+            }
+        }
+        let folder: URL = shareFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            return nil
+        }
+        return folder
     }
 
     /// How many lines a line of text takes.

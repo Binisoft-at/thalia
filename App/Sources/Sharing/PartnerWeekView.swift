@@ -30,6 +30,16 @@ struct PartnerWeekView: View {
         .refreshable {
             if let share { await sharing.refresh(share, force: true) }
         }
+        #if os(macOS)
+        // The Mac has no pull to refresh: „Aktualisieren“ (⌘R).
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SharingRefreshButton {
+                    if let current = sharing.incomingShare(id: incomingID) { await sharing.refresh(current, force: true) }
+                }
+            }
+        }
+        #endif
         .task(id: incomingID) {
             await keepFresh()
         }
@@ -72,7 +82,7 @@ private struct PartnerWeekContent: View {
                     SharingProblemCard(problem) { retry() }
                 }
                 weekPicker(followed, selected: snapshot.week)
-                feedbackCard(snapshot: snapshot, name: name)
+                feedbackCard(followed, name: name)
                 PartnerWeekBody(snapshot: snapshot)
                 removeCard(name)
             } else if let problem = status.problem {
@@ -82,11 +92,12 @@ private struct PartnerWeekContent: View {
                 loadingCard(name, status: status)
             }
         }
-        .confirmationDialog("\(name) nicht mehr folgen?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-            Button("Nicht mehr folgen", role: .destructive, action: remove)
+        .confirmationDialog(sharing.isEnded(share) ? "Eintrag von \(name) entfernen?" : "\(name) nicht mehr folgen?",
+                            isPresented: $confirmsRemove, titleVisibility: .visible) {
+            Button(sharing.isEnded(share) ? "Entfernen" : "Nicht mehr folgen", role: .destructive, action: remove)
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("Thalia löscht, was auf diesem Gerät von \(name) gespeichert ist. Mit dem Link kannst du jederzeit wieder folgen.")
+            Text("Thalia löscht, was auf diesem Gerät von \(name) gespeichert ist, und deine Rückmeldungen an \(name). Mit dem Link kannst du jederzeit wieder folgen.")
         }
     }
 
@@ -112,36 +123,55 @@ private struct PartnerWeekContent: View {
         .thaliaCard(padding: Space.m)
     }
 
-    /// „Rückmeldung geben“ (the screen's one primary action) for the owner's running and last week.
+    /// „Rückmeldung geben“ (the screen's one primary action) for the owner's running week and the one before – both
+    /// listed with their state, the week that needs it first (after the owner closed last week: that one).
     @ViewBuilder
-    private func feedbackCard(snapshot: SharedWeekSnapshot, name: String) -> some View {
+    private func feedbackCard(_ followed: FollowedShare, name: String) -> some View {
         let sharing: ShareService = app.sharing
-        let slots: [WeekKey] = PartnerFeedbackWeeks.weeks(snapshot: snapshot, followed: sharing.followedShare(share))
-        if slots.contains(snapshot.week) {
-            let sent: ShareFeedback? = sharing.sentFeedback(share, week: snapshot.week)
-            let hasSurvey: Bool = sharing.survey(of: share) != nil
-            VStack(alignment: .leading, spacing: Space.m) {
-                SharingCardHead(sent == nil ? "Rückmeldung an \(name)" : "Rückmeldung gesendet",
-                                detail: sent.map { (feedback: ShareFeedback) -> String in "Gesendet \(SyncDevice.seenText(feedback.sentAt)) – du kannst sie ändern, solange die Woche offen ist." }
-                                    ?? "\(name) hat ein paar Fragen zu \(snapshot.week.label) vorbereitet. Deine Antworten sieht nur \(name).")
-                if hasSurvey {
-                    NavigationLink {
-                        ShareFeedbackForm(incomingID: share.id, week: snapshot.week)
-                    } label: {
-                        Label(sent == nil ? "Rückmeldung geben" : "Gesendet ✓ – ändern",
-                              systemImage: sent == nil ? "text.bubble" : "checkmark.circle.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .thaliaPrimaryAction()
-                } else {
-                    Text("\(name) hat noch keine Fragen für Rückmeldungen – sobald es welche gibt, kannst du hier antworten.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Color.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        let newest: WeekKey = followed.allWeeks.first?.week ?? DayKey.today().week
+        let slots: [WeekKey] = ShareFeedbackWeeks.slots(newest: newest)
+        let sentWeeks: [WeekKey] = slots.filter { (week: WeekKey) -> Bool in sharing.sentFeedback(share, week: week) != nil }
+        let first: WeekKey = ShareFeedbackWeeks.suggested(newest: newest, previous: followed.snapshot(newest.adding(weeks: -1)),
+                                                          current: followed.snapshot(newest), sent: sentWeeks)
+        let others: [WeekKey] = slots.filter { (week: WeekKey) -> Bool in week != first }
+        VStack(alignment: .leading, spacing: Space.m) {
+            SharingCardHead("Rückmeldung an \(name)",
+                            detail: "\(name) hat ein paar Fragen zur Woche vorbereitet. Deine Antworten gehen an \(name) und landen in der Wochenplanung – auch wenn \(name) dafür eine KI nutzt.")
+            if sharing.survey(of: share) != nil {
+                feedbackLink(first, primary: true)
+                ForEach(others, id: \.self) { (week: WeekKey) in
+                    feedbackLink(week, primary: false)
                 }
+                Text("Gesendete Antworten kannst du noch ändern, bis die Woche danach vorbei ist.")
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("\(name) hat noch keine Fragen für Rückmeldungen – sobald es welche gibt, kannst du hier antworten.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .thaliaCard(accent: sent == nil ? Brand.accent : nil)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .thaliaCard(accent: sentWeeks.contains(first) ? nil : Brand.accent)
+    }
+
+    /// „Rückmeldung zu KW51 geben“ – or, sent: „KW51: Gesendet ✓ – ändern“.
+    @ViewBuilder
+    private func feedbackLink(_ week: WeekKey, primary: Bool) -> some View {
+        let sent: Bool = app.sharing.sentFeedback(share, week: week) != nil
+        let title: String = sent ? "\(week.label): Gesendet ✓ – ändern" : "Rückmeldung zu \(week.label) geben"
+        let link = NavigationLink {
+            ShareFeedbackForm(incomingID: share.id, week: week)
+        } label: {
+            Label(title, systemImage: sent ? "checkmark.circle.fill" : "text.bubble")
+                .frame(maxWidth: primary ? CGFloat.infinity : nil)
+        }
+        if primary {
+            link.thaliaPrimaryAction()
+        } else {
+            link.thaliaSecondaryAction()
         }
     }
 
@@ -170,7 +200,9 @@ private struct PartnerWeekContent: View {
             Text("\(name) teilt nichts mehr mit dir. Du kannst den Eintrag entfernen.")
                 .font(.rowDetail)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(action: remove) {
+            Button {
+                confirmsRemove = true
+            } label: {
                 Label("Entfernen", systemImage: "trash")
                     .frame(maxWidth: .infinity)
             }
@@ -212,21 +244,14 @@ private struct PartnerWeekContent: View {
     }
 }
 
-/// The weeks feedback can go to: the owner's running week and the one before (`SharePublishPlan.feedbackSlots`) – the
-/// owner's running week is the newest shared one.
-enum PartnerFeedbackWeeks {
-    static func weeks(snapshot: SharedWeekSnapshot, followed: FollowedShare?) -> [WeekKey] {
-        let newest: WeekKey = followed?.allWeeks.first?.week ?? snapshot.week
-        return SharePublishPlan.feedbackSlots(currentWeek: newest).compactMap { (slot: ShareSlot) -> WeekKey? in slot.week }
-    }
-}
-
 // MARK: - Header
 
-/// Name, week, state and the score ring – as the app's week page.
-private struct PartnerWeekHeader: View {
+/// Name, week, state and the score ring – as the app's week page. The update line says when the owner's Thalia last
+/// uploaded the week (`generatedAt`), not when this device fetched it.
+struct PartnerWeekHeader: View {
     let snapshot: SharedWeekSnapshot
-    let status: ShareStatus
+    /// The fetch on this device (its spinner); nil: the owner's own preview („So sieht es Sam“).
+    let status: ShareStatus?
 
     private var stateText: String {
         if snapshot.isExcused { return "Woche entschuldigt" }
@@ -252,8 +277,10 @@ private struct PartnerWeekHeader: View {
                         .font(.rowMeta)
                         .foregroundStyle(Color.textSecondary)
                 }
-                SharingStatusLine(status: status)
-                    .padding(.top, Space.xxs)
+                if let status {
+                    PartnerUpdateLine(snapshot: snapshot, status: status)
+                        .padding(.top, Space.xxs)
+                }
             }
             Spacer(minLength: Space.s)
             ScoreRing(score: snapshot.score, size: 84, lineWidth: 9, caption: snapshot.isClosed ? "Woche" : "bisher")
@@ -263,10 +290,35 @@ private struct PartnerWeekHeader: View {
     }
 }
 
+/// „Stand von Kim: vor 2 Std.“ – when the owner uploaded the week; a spinner while this device fetches.
+struct PartnerUpdateLine: View {
+    let snapshot: SharedWeekSnapshot
+    let status: ShareStatus
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            if status.isWorking {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Text(status.isWorking ? "Wird aktualisiert …" : PartnerUpdateLine.text(snapshot))
+                .font(.rowMeta)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// „Stand von Kim: gestern, 21:14“
+    static func text(_ snapshot: SharedWeekSnapshot, now: Date = Date()) -> String {
+        "Stand von \(ShareTexts.displayName(snapshot.ownerName)): \(SyncDevice.seenText(snapshot.generatedAt, now: now))"
+    }
+}
+
 // MARK: - Body
 
 /// Per goal its categories, then the week's measures, notes, the PH total.
-private struct PartnerWeekBody: View {
+struct PartnerWeekBody: View {
     let snapshot: SharedWeekSnapshot
 
     /// The goals in the snapshot's order, then categories that belong to none.
@@ -311,7 +363,7 @@ private struct PartnerWeekBody: View {
             }
             if snapshot.truncated {
                 InfoNote("Nicht alles passt in die geteilte Woche.",
-                         detail: "Nicht alles passt in die geteilte Woche – ein paar Notizen oder Punkte fehlen hier.",
+                         detail: "Nicht alles passt in die geteilte Woche. Ein paar Notizen oder Punkte fehlen hier.",
                          symbol: "scissors")
             }
             legend
@@ -385,10 +437,28 @@ private struct PartnerWeekBody: View {
     }
 }
 
-/// One category: its head (colour, name, score), each item's week and count, its measures and note.
+/// One category: its head (colour, name, score), each item's week and count, its measures and note. On the iPhone and
+/// at large text sizes each item takes two lines (its title, then the seven days and the count) – side by side the
+/// title would be squeezed to a few letters.
 private struct PartnerCategoryCard: View {
     let category: SharedCategory
     let snapshot: SharedWeekSnapshot
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+    /// A day's cell, growing with the text size.
+    @ScaledMetric(relativeTo: .body) private var cell: CGFloat = 24
+
+    private var twoLines: Bool {
+        if typeSize >= .xLarge { return true }
+        #if os(iOS)
+        return sizeClass != .regular
+        #else
+        return false
+        #endif
+    }
 
     var body: some View {
         let tint: Color = SharingColor.color(name: category.colorName, goalKey: category.goalKey)
@@ -410,9 +480,12 @@ private struct PartnerCategoryCard: View {
             }
             .accessibilityElement(children: .combine)
             if !category.items.isEmpty {
-                PartnerDayLetters(days: snapshot.week.days)
+                if !twoLines {
+                    PartnerDayLetters(days: snapshot.week.days, cell: cell, leading: false)
+                }
                 ForEach(category.items.indices, id: \.self) { (index: Int) in
-                    PartnerItemRow(item: category.items[index], days: snapshot.week.days, asOf: snapshot.asOf, isClosed: snapshot.isClosed)
+                    PartnerItemRow(item: category.items[index], days: snapshot.week.days, asOf: snapshot.asOf, isClosed: snapshot.isClosed,
+                                   cell: cell, twoLines: twoLines)
                 }
             }
             if !category.measures.isEmpty {
@@ -431,20 +504,29 @@ private struct PartnerCategoryCard: View {
     }
 }
 
-/// "M D M D F S S" above the day symbols.
+/// "M D M D F S S" above the day symbols – trailing over the side-by-side rows, leading (under each title) in the
+/// two-line layout.
 private struct PartnerDayLetters: View {
     let days: [DayKey]
+    let cell: CGFloat
+    let leading: Bool
 
     var body: some View {
         HStack(spacing: Space.xxs) {
-            Spacer(minLength: 0)
+            if !leading {
+                Spacer(minLength: 0)
+            }
             ForEach(days, id: \.self) { (day: DayKey) in
                 Text(day.weekday.letter)
                     .font(.rowMeta.weight(.semibold))
                     .foregroundStyle(Color.textTertiary)
-                    .frame(width: PartnerItemRow.cell)
+                    .frame(width: cell)
             }
-            Color.clear.frame(width: PartnerItemRow.countWidth)
+            if leading {
+                Spacer(minLength: 0)
+            } else {
+                Color.clear.frame(width: PartnerItemRow.countWidth)
+            }
         }
         .accessibilityHidden(true)
     }
@@ -452,28 +534,30 @@ private struct PartnerDayLetters: View {
 
 /// An item: its title, a symbol for each day ("Montag erledigt" for VoiceOver), "4 von 5".
 private struct PartnerItemRow: View {
-    static let cell: CGFloat = 24
     static let countWidth: CGFloat = 64
 
     let item: SharedItem
     let days: [DayKey]
     let asOf: DayKey
     let isClosed: Bool
-
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let cell: CGFloat
+    /// The title on its own line, the days and the count under it (with the day letters above them).
+    let twoLines: Bool
 
     var body: some View {
         let states: [SharedMarkState] = item.states
         Group {
-            if typeSize.isAccessibilitySize {
+            if twoLines {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     title
+                    PartnerDayLetters(days: days, cell: cell, leading: true)
                     HStack(spacing: Space.xxs) {
                         cells(states)
                         Spacer(minLength: Space.s)
                         count
                     }
                 }
+                .padding(.vertical, Space.xxs)
             } else {
                 HStack(spacing: Space.xxs) {
                     title
@@ -515,7 +599,8 @@ private struct PartnerItemRow: View {
 
     private func cells(_ states: [SharedMarkState]) -> some View {
         ForEach(0..<7, id: \.self) { (index: Int) in
-            PartnerDayCell(state: states[index], isFuture: !isClosed && index < days.count && days[index] > asOf)
+            PartnerDayCell(state: index < states.count ? states[index] : SharedMarkState.notPlanned,
+                           isFuture: !isClosed && index < days.count && days[index] > asOf, size: cell)
         }
     }
 
@@ -536,6 +621,7 @@ private struct PartnerItemRow: View {
 private struct PartnerDayCell: View {
     let state: SharedMarkState
     let isFuture: Bool
+    let size: CGFloat
 
     var body: some View {
         ZStack {
@@ -545,7 +631,7 @@ private struct PartnerDayCell: View {
                 .font(.rowTitle.weight(.semibold))
                 .foregroundStyle(color)
         }
-        .frame(width: PartnerItemRow.cell, height: PartnerItemRow.cell)
+        .frame(width: size, height: size)
     }
 
     private var color: Color {
@@ -610,6 +696,63 @@ private struct PartnerMeasureLines: View {
         case true?: return Color.statusGreen
         case false?: return Color.statusOrange
         case nil: return Color.textSecondary
+        }
+    }
+}
+
+// MARK: - The owner's preview
+
+/// „So sieht es Sam“: one of this person's shares as the other person sees it – built here from this or last week with
+/// the share's scope (`ShareService.snapshot(for:week:)`, the same path the upload takes), read only, without the
+/// feedback card. Works with one Apple ID too.
+struct SharePreviewView: View {
+    let shareID: String
+    @Environment(AppModel.self) private var app
+    @State private var week: WeekKey?
+    /// The week as built for the share (built again when the week or the share changes).
+    @State private var built: SharedWeekSnapshot?
+
+    var body: some View {
+        let share: OutgoingShare? = app.sharing.outgoingShare(id: shareID)
+        SharingScroll {
+            if let share {
+                content(share)
+            } else {
+                SharingEmptyCard(symbol: "questionmark.circle", title: "Nicht mehr da", text: "Diese Freigabe gibt es nicht mehr.")
+            }
+        }
+        .navigationTitle(share.map { (shown: OutgoingShare) -> String in "So sieht es \(ShareTexts.displayName(shown.partnerLabel))" } ?? "Vorschau")
+        .inlineNavigationTitle()
+        .task(id: buildKey(share)) {
+            guard let share else { return }
+            built = app.sharing.snapshot(for: share, week: shownWeek)
+        }
+    }
+
+    private var shownWeek: WeekKey { week ?? app.today.week }
+
+    private func buildKey(_ share: OutgoingShare?) -> String {
+        "\(shareID)|\(shownWeek.string)|\(share?.modifiedAt.timeIntervalSince1970 ?? 0)"
+    }
+
+    private func content(_ share: OutgoingShare) -> some View {
+        let thisWeek: WeekKey = app.today.week
+        let lastWeek: WeekKey = thisWeek.adding(weeks: -1)
+        let selection = Binding<WeekKey>(get: { shownWeek }, set: { (value: WeekKey) in week = value })
+        return VStack(alignment: .leading, spacing: Space.l) {
+            InfoNote("Eine Vorschau – so sieht \(ShareTexts.displayName(share.partnerLabel)) die Woche in Thalia.", symbol: "eye")
+            Picker("Woche", selection: selection) {
+                Text("Diese Woche (\(thisWeek.label))").tag(thisWeek)
+                Text("Letzte Woche (\(lastWeek.label))").tag(lastWeek)
+            }
+            .pickerStyle(.segmented)
+            if let built, built.week == shownWeek {
+                PartnerWeekHeader(snapshot: built, status: nil)
+                PartnerWeekBody(snapshot: built)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 }

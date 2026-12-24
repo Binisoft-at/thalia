@@ -10,6 +10,8 @@ import Foundation
 //   - writes `now` (the running week), `week-<current>`, at week close also `week-<closed>`, then `meta`
 //   - keeps at most 8 week records: older ones are deleted – the ones this device wrote, the ones the last fetched `meta`
 //     lists (another device of the owner wrote them), and in a new week the 8 weeks before the window (whoever wrote them)
+//   - after the share changed (`rescope`: a narrower scope, another name) every kept week is written again, not only the
+//     running one – what was shared before under the wider scope doesn't stay readable in the older weeks
 //   - an ended share writes nothing and deletes everything it can have written (now, meta, every week since it started),
 //     once: after that clean-up ran on the device it plans nothing more
 
@@ -51,8 +53,10 @@ public struct SharePublishPlan: Equatable, Sendable {
     ///     are kept or deleted like the device's own.
     ///   - lastPublished: when this device last ran a plan of the share (also an ended share's clean-up); nil: never.
     ///   - forced: "Jetzt aktualisieren", "Tag/Woche abschließen" – no debounce.
+    ///   - rescope: the share changed since this device last wrote all its weeks (scope, the owner's name): every kept week
+    ///     is written again with the new scope, at once (no debounce).
     public static func make(share: OutgoingShare, currentWeek: WeekKey, closedWeek: WeekKey? = nil, published: [WeekKey],
-                            listed: [WeekKey] = [], now: Date, lastPublished: Date?, forced: Bool) -> SharePublishPlan {
+                            listed: [WeekKey] = [], now: Date, lastPublished: Date?, forced: Bool, rescope: Bool = false) -> SharePublishPlan {
         let known = Array(Set(published + listed)).sorted(by: >)
         // The week the share started (a week earlier, so no time zone loses one).
         let firstWeek = DayKey(date: share.createdAt, timeZone: TimeZone(identifier: "UTC") ?? .current).week.adding(weeks: -1)
@@ -75,7 +79,7 @@ public struct SharePublishPlan: Equatable, Sendable {
         }
         // A report share, a mode or version of a newer build, an unreadable scope: nothing is written.
         guard share.publishes else { return SharePublishPlan(publish: false, weeks: known) }
-        if !forced, let lastPublished {
+        if !forced, !rescope, let lastPublished {
             let elapsed = now.timeIntervalSince(lastPublished)
             if elapsed >= 0, elapsed < debounce {
                 return SharePublishPlan(publish: false, weeks: known, notBefore: lastPublished.addingTimeInterval(debounce))
@@ -96,6 +100,10 @@ public struct SharePublishPlan: Equatable, Sendable {
                 let week = currentWeek.adding(weeks: -back)
                 if week >= firstWeek, !keptSet.contains(week) { dropped.insert(week) }
             }
+        }
+        // A changed share: every week kept is written again (newest first), so no older week keeps the old scope.
+        if rescope {
+            for week in kept where !writtenSet.contains(week) { written.append(week) }
         }
         let writes: [ShareSlot] = [.now] + written.map { ShareSlot.week($0) } + [.meta]
         return SharePublishPlan(publish: true, writes: writes, deletes: dropped.sorted().map { ShareSlot.week($0) }, weeks: kept)

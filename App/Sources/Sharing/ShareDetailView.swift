@@ -27,6 +27,16 @@ struct ShareDetailView: View {
         .refreshable {
             await app.sharing.fetchFeedback(force: true)
         }
+        #if os(macOS)
+        // The Mac has no pull to refresh: „Aktualisieren“ (⌘R) fetches the feedback.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SharingRefreshButton {
+                    await app.sharing.fetchFeedback(force: true)
+                }
+            }
+        }
+        #endif
     }
 }
 
@@ -54,7 +64,8 @@ private struct ShareDetailContent: View {
                 inviteCard
             }
             scopeCard
-            if isLive {
+            // An ended share keeps the feedback it got – without the line that more can come.
+            if isLive && (share.isActive || !app.sharing.receivedFeedback(share).isEmpty) {
                 feedbackCard
             }
             if share.isActive {
@@ -149,24 +160,28 @@ private struct ShareDetailContent: View {
     // MARK: Scope
 
     private var scopeCard: some View {
-        let lines: [String] = app.sharing.summaryLines(share.scope)
+        let lines: ShareScopeLines = app.sharing.consentLines(share.scope, live: isLive)
         return VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Was geteilt wird")
-            VStack(alignment: .leading, spacing: Space.xs) {
-                ForEach(lines, id: \.self) { (line: String) in
-                    Label(line, systemImage: line == ShareTexts.neverShared ? "lock.fill" : "checkmark")
-                        .font(.rowDetail)
-                        .foregroundStyle(line == ShareTexts.neverShared ? Color.textSecondary : Color.primary)
-                        .fixedSize(horizontal: false, vertical: true)
+            ShareScopeLineList(lines: lines)
+            HStack(spacing: Space.m) {
+                if share.isActive && share.isReadable {
+                    Button {
+                        editsScope = true
+                    } label: {
+                        Label("Ändern", systemImage: "slider.horizontal.3")
+                    }
+                    .thaliaSecondaryAction()
                 }
-            }
-            if share.isActive && share.isReadable {
-                Button {
-                    editsScope = true
-                } label: {
-                    Label("Ändern", systemImage: "slider.horizontal.3")
+                if share.isActive {
+                    // What the other person sees, built here from this week – also with one Apple ID.
+                    NavigationLink {
+                        SharePreviewView(shareID: share.id)
+                    } label: {
+                        Label("So sieht es \(name)", systemImage: "eye")
+                    }
+                    .thaliaSecondaryAction()
                 }
-                .thaliaSecondaryAction()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,7 +195,7 @@ private struct ShareDetailContent: View {
         let offers: [ShareFeedbackOffer] = app.sharing.offers.filter { (offer: ShareFeedbackOffer) -> Bool in offer.shareID == share.id }
         return VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Rückmeldungen", detail: "Was \(name) dir zu deiner Woche schreibt – es steht auch bei „Woche mit Thalia planen“ im Schritt „Rückmeldung“.")
-            if received.isEmpty && offers.isEmpty {
+            if received.isEmpty && offers.isEmpty && share.isActive {
                 Text("Noch keine Rückmeldung. \(name) kann sie in Thalia unter „Geteilt mit mir“ geben – für diese und die letzte Woche.")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
@@ -245,8 +260,15 @@ private struct ShareDetailContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .thaliaCard()
         } else {
+            let status: ShareStatus = app.sharing.status(of: share)
+            let pending: Bool = app.sharing.cleanUpPending(share)
             VStack(alignment: .leading, spacing: Space.m) {
-                SharingCardHead("Beendet", detail: "\(name) sieht nichts mehr von dir. Du kannst die Freigabe aus der Liste nehmen.")
+                SharingCardHead("Beendet", detail: endedText(status: status, pending: pending))
+                if pending && !status.isWorking && status.problem == nil {
+                    // The clean-up hasn't run on this device yet (no problem card above to retry with).
+                    Button("Jetzt löschen", action: publishNow)
+                        .thaliaSecondaryAction()
+                }
                 Button {
                     app.sharing.removeEnded(share)
                     dismiss()
@@ -258,6 +280,18 @@ private struct ShareDetailContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .thaliaCard()
         }
+    }
+
+    /// What an ended share's card says – only after a clean-up without a problem that the person sees nothing any more.
+    private func endedText(status: ShareStatus, pending: Bool) -> String {
+        guard isLive else { return "Thalia erinnert nicht mehr an den Bericht für \(name). Du kannst die Freigabe aus der Liste nehmen." }
+        if status.isWorking {
+            return "Thalia löscht gerade, was \(name) von dir gesehen hat."
+        }
+        if pending {
+            return "Thalia löscht die Daten, sobald iCloud wieder erreichbar ist – bis dahin sieht \(name) noch den letzten Stand."
+        }
+        return "\(name) sieht nichts mehr von dir. Du kannst die Freigabe aus der Liste nehmen."
     }
 
     private var endMessage: String {
@@ -273,15 +307,19 @@ private struct ShareDetailContent: View {
     private func publishNow() {
         let sharing: ShareService = app.sharing
         guard sharing.canPublish else {
-            let text: String = sharing.isDemo ? "In der Demo wird nichts geteilt – alles bleibt auf diesem Gerät." : ShareCloudError.unavailable.title
+            let demo: String = sharing.kind == .practice ? "In der Übung wird nichts geteilt." : "In der Demo wird nichts geteilt – alles bleibt auf diesem Gerät."
+            let text: String = sharing.isDemo ? demo : ShareCloudError.unavailable.title
             app.toasts.show(text, symbol: "info.circle")
             return
         }
         let shown: OutgoingShare = share
         Task { @MainActor in
             await sharing.publish(shown, forced: true)
-            if sharing.status(of: shown).problem == nil {
+            guard sharing.status(of: shown).problem == nil else { return }
+            if shown.isActive {
                 app.toasts.show("Aktualisiert", symbol: "checkmark.icloud")
+            } else if !sharing.cleanUpPending(shown) {
+                app.toasts.show("Gelöscht – \(ShareTexts.displayName(shown.partnerLabel)) sieht nichts mehr", symbol: "checkmark.icloud")
             }
         }
     }
@@ -292,7 +330,13 @@ private struct ShareDetailContent: View {
         let label: String = name
         Task { @MainActor in
             await sharing.endShare(shown)
-            app.toasts.show("Teilen mit \(label) beendet", symbol: "person.crop.circle.badge.xmark")
+            // Only a clean-up without a problem means the other person sees nothing any more.
+            let stored: OutgoingShare = sharing.outgoingShare(id: shown.id) ?? shown.ended(now: Date())
+            if sharing.cleanUpPending(stored) {
+                app.toasts.show("Beendet – Thalia löscht die Daten, sobald iCloud erreichbar ist", symbol: "icloud.slash")
+            } else {
+                app.toasts.show("Teilen mit \(label) beendet", symbol: "person.crop.circle.badge.xmark")
+            }
         }
     }
 }
@@ -366,7 +410,7 @@ struct ShareReceivedFeedbackView: View {
                     answerCard(id)
                 }
                 InfoNote("Steht auch bei „Woche mit Thalia planen“ im Schritt „Rückmeldung“.",
-                         detail: "Steht auch bei „Woche mit Thalia planen“ im Schritt „Rückmeldung“ – hattest du für \(feedback.week.label) dort schon selbst etwas eingetragen, fragt Thalia, ob sie es übernehmen soll.",
+                         detail: "Steht auch bei „Woche mit Thalia planen“ im Schritt „Rückmeldung“. Hattest du für \(feedback.week.label) dort schon selbst etwas eingetragen, fragt Thalia, ob sie es übernehmen soll.",
                          symbol: "sparkles")
             }
         }

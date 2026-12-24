@@ -25,8 +25,15 @@ struct WeekPlanningSurveyStep: View {
             intro(survey)
             if isFeedback {
                 respondentCard(survey)
-                // Kv12 wave 3: „Von Sam erhalten“, offers to take over, „Rückmeldung anfragen“.
-                WeekPlanningSharedFeedback(model: model)
+                    // Kv12 wave 3: feedback that arrived through a share meanwhile (on the step, whatever shows below).
+                    .task(id: model.source) {
+                        await WeekPlanningSharedFeedback.fetch(app: app, model: model)
+                    }
+                // Kv12 wave 3: „Von Sam erhalten“, offers to take over, „Rückmeldung anfragen“ – only when there is any (an
+                // empty view would add a gap for everyone who shares nothing).
+                if WeekPlanningSharedFeedback.hasContent(app: app, model: model) {
+                    WeekPlanningSharedFeedback(model: model)
+                }
             }
             ForEach(survey.questions) { question in
                 WeekPlanningQuestionCard(question: question, answer: model.answer(question, in: surveyID),

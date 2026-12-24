@@ -18,6 +18,8 @@ struct ShareFeedbackForm: View {
     @State private var prepared = false
     @State private var sending = false
     @State private var edited = false
+    /// Why the last „Senden“ didn't go out (shown above the button).
+    @State private var sendProblem: ShareProblem?
     @FocusState private var focus: String?
 
     var body: some View {
@@ -56,7 +58,7 @@ struct ShareFeedbackForm: View {
                     .font(.displayTitle)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("\(name) hat diese Fragen zu \(week.label) vorbereitet. Deine Antworten sieht nur \(name) – in der Wochenplanung.")
+                Text("\(name) hat diese Fragen zu \(week.label) vorbereitet. Deine Antworten gehen an \(name) und landen in der Wochenplanung – auch wenn \(name) dafür eine KI nutzt.")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -117,6 +119,22 @@ struct ShareFeedbackForm: View {
 
     private func sendBar(_ share: IncomingShare) -> some View {
         VStack(spacing: Space.s) {
+            // A failed „Senden“ shows right above the button – the card at the end may be out of sight.
+            if let problem = sendProblem, !sending {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Label(problem.title, systemImage: "exclamationmark.icloud.fill")
+                        .font(.rowDetail.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(problem.hint)
+                        .font(.rowMeta)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Color.statusOrange)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
             if !hasAnswers {
                 Text("Beantworte mindestens eine Frage.")
                     .font(.rowMeta)
@@ -168,9 +186,14 @@ struct ShareFeedbackForm: View {
         let shownWeek: WeekKey = week
         let owner: String = sharing.ownerName(of: share)
         sending = true
+        sendProblem = nil
         Task { @MainActor in
             let sent: Bool = await sharing.sendFeedback(signed, week: shownWeek, answers: given)
             sending = false
+            if !sent {
+                sendProblem = sharing.status(of: signed).problem
+                    ?? ShareProblem(title: "Nicht gesendet", hint: "Versuch es gleich noch einmal.")
+            }
             if sent {
                 edited = false
                 app.toasts.show("Rückmeldung an \(owner) gesendet", symbol: "paperplane.fill")
