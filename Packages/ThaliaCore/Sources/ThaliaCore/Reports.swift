@@ -596,11 +596,13 @@ public enum PlanPrompt {
     ///     with the ids); empty: no section E.
     ///   - appLinks: v13, section C – the sources the connected apps delivered lately (`ExchangeOverview.linkOffers`);
     ///     empty: no block "Verbundene Apps – Quellen für link".
+    ///   - own: Kv12, the owner's statements gathered in the app (`WeekPlanningText.own`) – written right under
+    ///     "### Mein Rückblick und Plan für KWnn:"; nil or empty: the heading stays last (the copy/paste path).
     public static func text(for week: WeekKey, goals: [GoalRecord], categories: [CategoryRecord], measures: [MeasureRecord],
                             lastWeekReport: String?, changes: [PlanChangeRecord] = [], currentPlan: String? = nil,
                             currentPlanWeek: WeekKey? = nil, trend: [String] = [], results: [GoalResultLine] = [],
                             setDays: [DayRecord] = [], basis: String? = nil, ruleLines: [String] = [],
-                            appLinks: [ExchangeLinkOffer] = []) -> String {
+                            appLinks: [ExchangeLinkOffer] = [], own: String? = nil) -> String {
         let headings = headings(for: week)
         var out: [String] = []
         out.append("Du hilfst mir, meinen Wochenplan für \(week.longLabel) (\(week.rangeLabel)) in meine Tracking-App „Thalia“ zu übertragen. Der Prompt hat die Abschnitte A–F; meine Angaben für diese Woche stehen ganz unten unter F.")
@@ -750,6 +752,7 @@ public enum PlanPrompt {
         out.append("Darunter folgen meine Angaben für \(week.label) (Termine, Budgets, Ausnahmen). Was ich nicht nenne, läuft nach Planbasis und Ausgangsplan weiter.")
         out.append("")
         out.append("### Mein Rückblick und Plan für \(week.label):")
+        if let own = own?.trimmingCharacters(in: .whitespacesAndNewlines), !own.isEmpty { out.append(own) }
         out.append("")
         return out.joined(separator: "\n")
     }

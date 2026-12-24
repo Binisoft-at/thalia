@@ -363,13 +363,27 @@ public enum SettingKeys {
     /// `plan.rule.<id>` – a period rule (`PeriodRule`).
     public static let periodRule = "plan.rule."
 
-    /// Every v10 prefix (and the v12 ones), for prefix queries and the backup (`record` rows).
+    // Kv12 – the week planning inputs (Planning/WeekPlanning.swift): in `all` and `records` like the plan basis (backup,
+    // `record` rows, restore, "Zuletzt gelöscht"); `week(of:)` gives nil – saving one never scores a week anew, even
+    // though the answer keys carry a week.
+
+    /// `plan.survey.<id>` – a questionnaire: the own recap or the feedback of a close person (`PlanSurvey`).
+    public static let planSurvey = "plan.survey."
+    /// `plan.answer.<week>.<surveyID>` – the answers to a questionnaire for one week (`PlanSurveyAnswers`).
+    public static let planSurveyAnswers = "plan.answer."
+    /// `plan.form.<id>` – a section of the "Kommende Woche" form with its fields (`PlanFormSection`).
+    public static let planFormSection = "plan.form."
+    /// `plan.week.<week>.<sectionID>` – one week's values of a form section (`PlanFormAnswers`).
+    public static let planFormAnswers = "plan.week."
+
+    /// Every v10 prefix (and the v12 and Kv12 ones), for prefix queries and the backup (`record` rows).
     public static let all: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, inbox, categoryScores,
-                                       planBasis, periodRule]
+                                       planBasis, periodRule, planSurvey, planSurveyAnswers, planFormSection, planFormAnswers]
 
     /// The prefixes of the JSON records (results, entries, segments, list items, progress, rules; v12: plan basis
-    /// sections, the plan basis log, period rules).
-    public static let records: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, planBasis, periodRule]
+    /// sections, the plan basis log, period rules; Kv12: questionnaires, their answers, form sections, form values).
+    public static let records: [String] = [goalResult, goalEntry, goalSegment, listItem, listProgress, linkRule, planBasis, periodRule,
+                                           planSurvey, planSurveyAnswers, planFormSection, planFormAnswers]
 
     /// A key of v10 (one of `all`, v12 keys included) – a key a backup's `record` row may carry.
     public static func isV10(_ key: String) -> Bool { all.contains { key.hasPrefix($0) } }

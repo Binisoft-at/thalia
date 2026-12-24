@@ -465,8 +465,9 @@ struct TrackerStore {
 
     /// R56/R91: the one place that builds the planning prompt – structure, the source week's
     /// measurements (if the target has none yet), its report and plan changes, its plan as CSV and
-    /// the trend of the last four weeks.
-    func planningPrompt(for target: WeekKey, today: DayKey) -> String {
+    /// the trend of the last four weeks. Kv12: `own` – the statements gathered in the app (`WeekPlanningText.own`),
+    /// written under section F's last heading; nil for the copy/paste path.
+    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil) -> String {
         let structure = weekContext(for: target, today: today)
         var measures = structure.measures.compactMap(\.record)
         var report: String?
@@ -501,7 +502,7 @@ struct TrackerStore {
         return PlanPrompt.text(for: target, goals: goals, categories: categories, measures: measures, lastWeekReport: report,
                                changes: changes, currentPlan: currentPlan, currentPlanWeek: source, trend: trend,
                                results: resultLines(today: today), setDays: setDays, basis: basis, ruleLines: ruleLines,
-                               appLinks: appLinks)
+                               appLinks: appLinks, own: own)
     }
 
     /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–").
