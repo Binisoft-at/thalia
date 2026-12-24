@@ -24,7 +24,9 @@ Inhalt: [Neu mit 1.17.0: Finn liefert alle Ausgaben](#neu-mit-thalia-1170-finn-l
 Bini merkte: in Thalia fehlen Finn-Daten. Thalia hat beide Seiten geprüft – Thalia liest alles, was ankommt; die Lücken
 entstehen in Finn (Importe ohne Person, Buchungen ohne Kategorie, Zusammenführen, kein Schreiben im Hintergrund).
 Thalia 1.17.0 kennt dafür die Kennzahl `budget_left` („Budget übrig“) und füttert bei mehreren Ausgaben-Messwerten den
-für den ganzen Tag („Ausgaben“, „Ausgaben gesamt“). **Was du tust:** den Block unten in Finns Session einfügen.
+für den ganzen Tag („Ausgaben“, „Ausgaben gesamt“). **Stand 24. Dez.:** Finn 1.8.0 (113) hatte den Auftrag noch
+nicht umgesetzt (Austausch-Code seit 1.5.0 unverändert); Thalia hat den Block mit Binis Freigabe direkt an die
+Finn-Session geschickt. Nichts mehr einzufügen.
 
 ````markdown
 # Nachtrag: Finn und Thalia 1.17.0 – alle Ausgaben kommen an (Binisoft-Austausch, Format v1)
