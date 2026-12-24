@@ -7,7 +7,7 @@ Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   einrichten und selbst wählen, wie sie ihre Ziele verfolgen (Welle 2); dazu den Fortschritt mit einer begleitenden
   Person teilen und ihre Rückmeldung zurückbekommen (Welle 3, „Teilen und Rechenschaft“). Plan:
   [TASKS-v20.md](TASKS-v20.md) (Abschnitt „Welle 2“), Aufbau des Teilens: [SHARING.md](SHARING.md). Beide Wellen
-  kommen zusammen als 1.20.0 (`f6777fa`, noch auf dem Zweig `claude/gifted-mendel-nn3d4f`; `main` steht auf 1.19.0).
+  kommen zusammen als 1.20.0 (`f6777fa`, mit den Korrekturen nach der Bildschirmfoto-Durchsicht `b784a24`).
   Kein neues CloudKit-Feld, kein Schema-Deploy: Profil und Freigaben sind JSON-Einträge in den bestehenden
   Einstellungen-Datensätzen, die geteilten Wochen `CD_AppSetting`-Einträge (seit 1.0 in Production).
 - **Kern, Welle 2** (`ThaliaCore/Onboarding/`): `ThaliaProfile` (`profile.main`, in der Sicherung) und `TrackingRules`
@@ -68,15 +68,27 @@ Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   Wochenplanung („Von … erhalten – übernehmen?“ statt Überschreiben), „Rückmeldung anfragen“ schickt den Link. Heute ⋯
   und die Mac-Seitenleiste zeigen „Geteilt mit mir“, Woche abschließen und die Wochenplanung die Freigaben. Eine
   Einladung auf einem frisch installierten Thalia bleibt offen, „Thalia einrichten“ legt sich nicht darüber.
-- **Geprüft**: 829 Core-Tests in 168 Suiten grün, lokal und in CI-Lauf 106 (51646375973, Linux, `f6777fa` auf
-  `claude/gifted-mendel-nn3d4f`); neu u. a. `Onboarding*Tests`, `Onb*Tests`, `Sharing*Tests`. Der Mac-Teil von Lauf
-  106 wartet auf einen Runner (Lauf 105 für `5b753e4` bekam keinen und wurde abgebrochen); erst dort läuft die echte
-  Typprüfung der App-Teile. Neue Bildschirmfotos in `Config/ci.env`: iPhone `onboarding`, `onboarding-goals`,
-  `onboarding-trackers`, `onboarding-summary`, `settings-tracking`, `share-settings`, `share-invite`, `share-partner`,
-  `share-feedback`, `share-detail`, `ai-plan-feedback`, `tour:sharing`; Mac `onboarding`, `share-partner` – noch keins
-  gesehen, sie entstehen mit dem Mac-Teil von Lauf 106. Das Teilen live zu testen braucht zwei Apple-Accounts; mit nur
-  einem Account wird die eigene Einladung erkannt und zeigt nur die Vorschau (Schritte: [TESTING.md](TESTING.md),
-  „Kv12 Welle 3“).
+- **Geprüft**: CI-Lauf 106 (`f6777fa`, auf dem Zweig) beim ersten Mac-Lauf grün – Core-Tests und Build für iOS,
+  watchOS und macOS (Lauf 105 für `5b753e4` bekam keinen Runner). Neue Bildschirmfotos in `Config/ci.env`: iPhone
+  `onboarding`, `onboarding-goals`, `onboarding-trackers`, `onboarding-summary`, `settings-tracking`,
+  `share-settings`, `share-invite`, `share-partner`, `share-feedback`, `share-detail`, `ai-plan-feedback`,
+  `tour:sharing`; Mac `onboarding`, `share-partner`. Die Durchsicht der Bildschirmfotos (fünf Prüfer, jeder Befund ein
+  zweites Mal geprüft) fand 23 Punkte; behoben in `b784a24`: die Art eines Punkts stand doppelt („Apple Health · Apple
+  Health · …“, jetzt `TrackerDraft.rowLine`), die Zusammenfassung zählt „Punkte“ statt „Tracker“, der erste Schritt
+  heißt oben „Thalia einrichten“, das Mac-Willkommensfenster hat „Später“ in der Knopfleiste statt zweier leerer
+  Streifen, ausgerichtete Zielkarten und ein weißer Haken im Dunkelmodus; die geteilte Woche mit dem Wochenwähler auf
+  einer Zeile und ohne hängendes „·“, ein klarer Hinweis, dass Antworten auch an einen KI-Dienst gehen, wenn die
+  andere Person mit KI plant, „Einladung einsetzen“ wie der System-Knopf, kein „Gib das Gerät weiter“ bei Antworten,
+  die über das Teilen kamen; der Akzentstreifen der Karten folgt den runden Ecken, der Wochenabschluss heißt am iPhone
+  „Abschluss“ (vorher „Woche abschl…“), seine Schrittleiste kennt „Nachtragen“, der Wochenring der Watch zeigt „Woche“
+  ganz. Dazu die eingebauten Fragen der „Rückmeldung“ neu und neutral formuliert, für jede nahestehende Person
+  (Freund:in, Coach, Familie, Partner:in): `zufrieden`, `zusagen`, `kontakt`, `positiv`, `mehr`, `achten`, `sonst`.
+  CI-Lauf 107 (`b784a24`, `main`) grün, 830 Core-Tests in 168 Suiten; drei Prüfer bestätigten jede Korrektur in den
+  neuen Bildschirmfotos. TestFlight **1.20.0 (72)** für iPhone, Watch und Mac (TestFlight-Lauf 35; App Store Connect:
+  beide VALID). Vier kleine Nachbesserungen danach (`30faeec`: gleich hohe Zielkarten, Luft unter „Los geht's“ am Mac,
+  passende Beispielantworten, Einsetz-Hinweis auf zwei Zeilen) kommen mit dem nächsten Build. Das Teilen live zu
+  testen braucht zwei Apple-Accounts; mit nur einem Account wird die eigene Einladung erkannt und zeigt nur die
+  Vorschau (Schritte: [TESTING.md](TESTING.md), „Kv12 Welle 3“).
 - **Zu tun vor einem App-Store-Release** (für TestFlight nichts): Datenschutzerklärung und App-Datenschutz-Angaben
   (App Store Connect → App → App-Datenschutz) müssen sagen, dass beim Teilen verschlüsselte Daten den privaten
   iCloud-Bereich verlassen; `ITSAppUsesNonExemptEncryption` bleibt `false`.
@@ -132,8 +144,8 @@ Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   Überlaufmenü); `MARKETING_VERSION` 1.19.0. CI-Lauf 104 (51611038687, `c58d52c`) grün: 659 Core-Tests in 141 Suiten,
   Build. Bildschirmfotos `ai-plan`, `ai-plan-run`, `ai-check`, `settings-ai`, `tour:ai-plan` (iPhone hell/dunkel), Mac
   `ai-plan`; `ai-plan-run` zeigt „Empfohlen: Modell A · Gründlich“ und „Vorschau prüfen“ in einer Zeile, Mac
-  `settings-window` alle sieben Tabs mit „Apps“ und „KI (Claude)“. TestFlight Build 71 (1.19.0) wartet auf einen
-  Mac-Runner (TestFlight-Lauf 31 bekam keinen und brach ab, ein neuer Lauf wartet; Stand 24. Dez. abends).
+  `settings-window` alle sieben Tabs mit „Apps“ und „KI (Claude)“. TestFlight **1.19.0 (71)** für iPhone,
+  Watch und Mac (TestFlight-Lauf 34; die Läufe 31–33 bekamen keinen Mac-Runner; App Store Connect: beide VALID).
 - **Verbundene Apps:** **George 2.0** (`6b42a3d`): `fitness_score` („Fitnesswert“, Punkte, 0–100, letzter Wert des
   Tages) gehört zu `ExchangeMetric.table` – ein Messwert oder Ziel kann `app:george:fitness_score` folgen, die
   Tagesseite zeigt ihn; die übrigen Zahlen (`ExchangeMetric.extended`, z. B. `fitness_strength`, `hard_sets`,
