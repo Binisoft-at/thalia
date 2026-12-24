@@ -4281,6 +4281,8 @@ struct NoPlanView: View {
     @State private var sourceWeek: WeekKey?
     /// v19: the week `sourceWeek` belongs to – Thalia's sentence waits for the lookup (no wrong sentence for a frame).
     @State private var lookedUp: WeekKey?
+    /// Kv12 wave 2: the annual goals – none at all: „Thalia einrichten“ is offered first (the owner's store always has some).
+    @Query(filter: #Predicate<AnnualGoal> { $0.deletedAt == nil }) private var goals: [AnnualGoal]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -4292,6 +4294,10 @@ struct NoPlanView: View {
                 syncLabel(syncLine)
             }
             if !app.isSandbox {
+                if goals.isEmpty {
+                    // Kv12 wave 2: an empty Thalia – the onboarding again (after „Später“), next to the usual buttons.
+                    setupButton
+                }
                 actions
                 if week >= app.today.week {
                     // Kv12: the planning steps with Claude – the answer goes through the same import preview.
@@ -4435,6 +4441,21 @@ struct NoPlanView: View {
             .help("Den Plan von \(sourceWeek.label) übernehmen")
             .accessibilityHint("Übernimmt den Plan von \(sourceWeek.label)")
         }
+    }
+
+    /// Kv12 wave 2: „Thalia einrichten“ – own goals, categories and tracking in a few steps (`OnboardingView`).
+    private var setupButton: some View {
+        Button {
+            app.openOnboarding()
+        } label: {
+            Label(OnboardingText.entryTitle, systemImage: OnboardingText.entrySymbol)
+                .frame(maxWidth: stacksActions ? .infinity : nil)
+                // White like „Plan einfügen“ on the gold fill.
+                .foregroundStyle(Color.white)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.accentFill)
+        .accessibilityHint("Eigene Ziele, Kategorien und Tracking in wenigen Schritten")
     }
 
     /// Kv12: „Mit Thalia planen“ – its own row under the two buttons (three side by side would cut their labels).

@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 19
+    public static let version = 20
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// Kv12 wave 2 (1.20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
+    /// `since: 20` (Eigene Ziele, eigenes Tracking) makes up "Neu in Thalia" after 1.19.
     /// Kv12 (1.19): 51 cards in the full tour (welcome, 49 steps, finish) – 50 without `health-share`; the step with
     /// `since: 19` (Woche mit Thalia planen) makes up "Neu in Thalia" after 1.18.
     /// v18 (v19 Buddy round): 50 cards in the full tour (welcome, 48 steps, finish) – 49 without `health-share`; the
@@ -189,6 +191,12 @@ public enum ThaliaTour {
                 id: "ai-plan", since: 19, symbol: "sparkles", title: "Woche mit Thalia planen",
                 body: "„Woche abschließen“ → „Mit Thalia planen“ (auch Woche → ⋯): Rückblick, Rückmeldung und kommende Woche in fünf kurzen Schritten – eine fertige Wochennotiz lässt sich einfügen. Thalia empfiehlt Modell und Tiefe, Claude schreibt den Plan, und er landet in der gewohnten Vorschau: Nichts ändert sich vor „Importieren“. Einmal einrichten unter Einstellungen → „KI (Claude)“ mit einem Schlüssel aus der Claude Console; Apple-Health-Werte gehen nur mit, wenn das dort eingeschaltet ist. Ziele → ⋯ → „Ziele prüfen lassen…“ gleicht ein Dokument mit den Zielen ab.",
                 macBody: "„Woche abschließen“ (⇧⌘↩) → „Mit Thalia planen“ oder Ablage → „Woche mit Thalia planen…“: Rückblick, Rückmeldung und kommende Woche in fünf kurzen Schritten – eine fertige Wochennotiz lässt sich einfügen. Thalia empfiehlt Modell und Tiefe, Claude schreibt den Plan, und er landet in der gewohnten Vorschau: Nichts ändert sich vor „Importieren“. Einmal einrichten unter Einstellungen (⌘,) → „KI (Claude)“ mit einem Schlüssel aus der Claude Console. Ablage → „Ziele prüfen lassen…“ gleicht ein Dokument mit den Zielen ab."
+            ),
+            // Kv12 wave 2: the onboarding of an empty Thalia and the tracking profile (Einstellungen → „Mein Tracking“).
+            TourStep(
+                id: "tracking", since: 20, symbol: "slider.horizontal.3", title: "Eigene Ziele, eigenes Tracking",
+                body: "Ein leeres Thalia bietet „Thalia einrichten“ an (Heute, Ziele, Einstellungen → Jahresziele): Ziele aus Vorschlägen wählen oder selbst anlegen und je Kategorie festlegen, was zählt – abhaken, so oft pro Woche, eine Menge, eine Grenze, eine Uhrzeit, Werte aus Apple Health, eine Liste oder ein Ergebnis fürs Zieljahr. Angelegt wird erst mit „Thalia einrichten“ in der Zusammenfassung. Einstellungen → „Mein Tracking“: welche Kategorien als Arbeit zählen, Power-Hours an oder aus und wie lang eine dauert, das Ziel für die Ausgaben, der Weg zur Planung und die Chat-App für den Prompt.",
+                macBody: "Ein leeres Thalia bietet „Thalia einrichten“ an (Heute, Ziele, Einstellungen → Ziele): Ziele aus Vorschlägen wählen oder selbst anlegen und je Kategorie festlegen, was zählt – abhaken, so oft pro Woche, eine Menge, eine Grenze, eine Uhrzeit, Werte aus Apple Health, eine Liste oder ein Ergebnis fürs Zieljahr. Angelegt wird erst mit „Thalia einrichten“ in der Zusammenfassung. Einstellungen (⌘,) → Allgemein → „Mein Tracking“: welche Kategorien als Arbeit zählen, Power-Hours an oder aus und wie lang eine dauert, das Ziel für die Ausgaben, der Weg zur Planung und die Chat-App für den Prompt."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",
