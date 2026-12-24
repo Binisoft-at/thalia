@@ -2,8 +2,10 @@ import Foundation
 
 // Kv12 wave 3: the other person's "Rückmeldung" for a week (`fb-<week>`). It answers the owner's questionnaire from
 // `meta` and lands in the owner's Thalia as `PlanSurveyAnswers(week, surveyID: "rueckmeldung", respondent: <name>,
-// source: .shared)` – step 3 of "Woche mit Thalia planen" reads it like answers given on the device. Merging never
-// overwrites answers the owner already has for that week from their own device (`.here`) or from someone else: those
+// source: .shared)` – step 3 of "Woche mit Thalia planen" reads it like answers given on the device. What comes from the
+// other person's device is bound to the owner's side first (`validated(survey:slotWeek:)`): only the "Rückmeldung" of the
+// fetched `fb-<week>` slot, only the owner's questions with the owner's question texts. Merging never overwrites answers
+// the owner already has for that week from their own device (`.here`, also in the trash) or from someone else: those
 // come back as `.offer` ("Von <Name> erhalten – übernehmen?").
 
 /// One week's feedback of the other person, payload `v: 1`.
@@ -129,10 +131,40 @@ public struct ShareFeedback: SharePayload, Equatable {
     /// Who sent it and when – for "Von <Name> erhalten – übernehmen?" dismissed once (the App remembers it).
     public var fingerprint: String { "\(week.string)|\(surveyID)|\(fromName)|\(JSONText.timestamp(sentAt))" }
 
-    /// As the owner's record: `PlanSurveyAnswers(week, surveyID, respondent: fromName, source: .shared)`, created when it
-    /// was sent, changed `now`.
-    public func planSurveyAnswers(now: Date) -> PlanSurveyAnswers {
-        var record = PlanSurveyAnswers(week: week, surveyID: surveyID, respondent: fromName, source: .shared, createdAt: sentAt,
+    /// The feedback as the owner's side takes it – nil unless it answers the owner's "Rückmeldung"
+    /// (`PlanSurvey.feedbackID`) for the week of the `fb-<week>` slot it was fetched from. What the other person's device
+    /// wrote is never trusted beyond that: only answers to questions of the owner's questionnaire are kept, each only as
+    /// far as its question takes it (a score for a 1–10 question, ja/nein for a yes/no question, the text), with the
+    /// question texts of the owner's questionnaire – never the sender's. Nil, too, when no answer is left.
+    /// - Parameters:
+    ///   - survey: the owner's "Rückmeldung" (`PlanSurvey.survey(PlanSurvey.feedbackID, stored:) ?? PlanSurvey.feedback`).
+    ///   - slotWeek: the week of the `fb-<week>` slot that was fetched.
+    public func validated(survey: PlanSurvey, slotWeek: WeekKey) -> ShareFeedback? {
+        guard week == slotWeek, surveyID == PlanSurvey.feedbackID, survey.id == PlanSurvey.feedbackID else { return nil }
+        var kept: [String: Answer] = [:]
+        var texts: [String: String] = [:]
+        for question in SharedSurvey(survey).questions {
+            guard let answer = answers[question.id] else { continue }
+            let fitted = Answer(score: question.kind.hasScore ? answer.score : nil, yes: question.kind.hasYesNo ? answer.yes : nil,
+                                text: answer.text)
+            guard !fitted.isEmpty else { continue }
+            kept[question.id] = fitted
+            texts[question.id] = question.text
+        }
+        guard !kept.isEmpty else { return nil }
+        return ShareFeedback(week: week, surveyID: PlanSurvey.feedbackID, fromName: fromName, answers: kept, questionTexts: texts,
+                             sentAt: sentAt)
+    }
+
+    /// As the owner's record: `PlanSurveyAnswers(week, "rueckmeldung", respondent: fromName, source: .shared)`, created
+    /// when it was sent, changed `now` – of what `validated(survey:slotWeek:)` keeps; nil when it keeps nothing.
+    public func planSurveyAnswers(survey: PlanSurvey, slotWeek: WeekKey, now: Date) -> PlanSurveyAnswers? {
+        validated(survey: survey, slotWeek: slotWeek)?.record(now: now)
+    }
+
+    /// The record of the feedback as it is, unchecked – only for feedback that went through `validated(survey:slotWeek:)`.
+    func record(now: Date) -> PlanSurveyAnswers {
+        var record = PlanSurveyAnswers(week: week, surveyID: PlanSurvey.feedbackID, respondent: fromName, source: .shared, createdAt: sentAt,
                                        modifiedAt: now)
         for (id, answer) in answers where !answer.isEmpty {
             record.answers[id] = answer.planAnswer
@@ -147,23 +179,32 @@ public struct ShareFeedback: SharePayload, Equatable {
     public enum Merge: Equatable, Sendable {
         /// Save it (`PlanSurveyAnswers`, `source: .shared`) – nothing would be lost.
         case store(PlanSurveyAnswers)
-        /// Answers for that week are there already (given on the device, or by someone else): ask first – "Von <Name>
-        /// erhalten – übernehmen?"; accepting saves this record.
+        /// Answers for that week are there already (given on the device, or by someone else, also in the trash): ask
+        /// first – "Von <Name> erhalten – übernehmen?"; accepting saves this record.
         case offer(PlanSurveyAnswers)
-        /// Nothing new (the same answers, older than what is stored, or empty).
+        /// Nothing new (the same answers, older than what is stored, empty), or not for the owner's "Rückmeldung" of
+        /// the fetched week (`validated(survey:slotWeek:)`).
         case unchanged
     }
 
-    /// The merge rule: answers given on the device (`.here`) are never overwritten, and neither are someone else's shared
-    /// answers – both give `.offer`. The same person's earlier feedback is replaced by a newer one; a record in the trash
-    /// stays there unless the feedback was sent after it was deleted.
-    /// - Parameter existing: the stored `plan.answer.<week>.<surveyID>` (newest copy, also one in the trash); nil: none.
-    public func merge(into existing: PlanSurveyAnswers?, now: Date) -> Merge {
-        guard hasAnswers else { return .unchanged }
-        let record = planSurveyAnswers(now: now)
+    /// The merge rule, after `validated(survey:slotWeek:)`: answers given on the device (`.here`) are never overwritten,
+    /// and neither are someone else's shared answers – both give `.offer`. The same person's earlier feedback is replaced
+    /// by a newer one. A record in the trash stays there unless the feedback was sent after it was deleted; then the
+    /// same person's (or anyone's shared) answers are replaced, the owner's own (`.here`, still restorable in "Zuletzt
+    /// gelöscht") are only offered.
+    /// - Parameters:
+    ///   - existing: the stored `plan.answer.<slotWeek>.rueckmeldung` (newest copy, also one in the trash); nil: none.
+    ///   - survey: the owner's "Rückmeldung" (`PlanSurvey.survey(PlanSurvey.feedbackID, stored:) ?? PlanSurvey.feedback`).
+    ///   - slotWeek: the week of the `fb-<week>` slot that was fetched.
+    public func merge(into existing: PlanSurveyAnswers?, survey: PlanSurvey, slotWeek: WeekKey, now: Date) -> Merge {
+        guard let feedback = validated(survey: survey, slotWeek: slotWeek) else { return .unchanged }
+        let record = feedback.record(now: now)
         guard let existing else { return .store(record) }
+        // Another week's or questionnaire's record is not the one this feedback would replace.
+        guard existing.settingKey == record.settingKey else { return .unchanged }
         if let deleted = existing.deletedAt {
-            return sentAt > deleted ? .store(record) : .unchanged
+            guard sentAt > deleted else { return .unchanged }
+            return existing.source == .shared ? .store(record) : .offer(record)
         }
         guard existing.hasAnswers else { return .store(record) }
         let same = ShareFeedback.sameAnswers(existing, record)

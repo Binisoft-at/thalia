@@ -9,9 +9,10 @@ enum ShrPlanFixture {
     static let current = WeekKey(year: 2027, week: 3)
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func share(mode: OutgoingShare.Mode = .live, ended: Bool = false) -> OutgoingShare {
+    static func share(mode: OutgoingShare.Mode = .live, ended: Bool = false, weeksAgo: Int = 0) -> OutgoingShare {
         OutgoingShare(id: "s1", partnerLabel: "Sam", ownerName: "Alex", token: ShrInviteFixture.token, key: ShrInviteFixture.key, mode: mode,
-                      createdAt: now.addingTimeInterval(-86_400), endedAt: ended ? now.addingTimeInterval(-60) : nil)
+                      createdAt: now.addingTimeInterval(-86_400 - Double(weeksAgo) * 7 * 86_400),
+                      endedAt: ended ? now.addingTimeInterval(-60) : nil)
     }
 
     static func weeks(back count: Int, from week: WeekKey = current) -> [WeekKey] {
@@ -85,16 +86,71 @@ struct SharingPublishPlanTests {
                                          now: ShrPlanFixture.now, lastPublished: ShrPlanFixture.now.addingTimeInterval(-30), forced: false)
         #expect(plan.publish && plan.writes.isEmpty && plan.weeks.isEmpty)
         #expect(plan.deletes.first == .now && plan.deletes.last == .meta)
-        // The device's weeks and the last eight (another device may have written them), each once.
+        // The device's weeks and every week since the share started (a week more), each once, oldest first.
         let weeks = plan.deletes.compactMap(\.week)
-        #expect(weeks.count == 9 && Set(weeks).count == 9 && weeks.contains(ShrPlanFixture.current.adding(weeks: -20)))
-        #expect(weeks.contains(ShrPlanFixture.current.adding(weeks: -7)) && !weeks.contains(ShrPlanFixture.current.adding(weeks: -8)))
+        #expect(weeks == [ShrPlanFixture.current.adding(weeks: -20)] + (0...2).reversed().map { ShrPlanFixture.current.adding(weeks: -$0) })
         #expect(!plan.deletes.contains { if case .feedback = $0 { return true } else { return false } })
         // A deleted share too.
         var deleted = ShrPlanFixture.share()
         deleted.deletedAt = ShrPlanFixture.now
         #expect(SharePublishPlan.make(share: deleted, currentWeek: ShrPlanFixture.current, published: [], now: ShrPlanFixture.now,
                                       lastPublished: nil, forced: false).writes.isEmpty)
+    }
+
+    @Test func endingDeletesWeeksAnotherDeviceWrote() {
+        // A week written 20 weeks ago by another device (iPad, Mac) or before a reinstall: this device's list doesn't know it.
+        let share = ShrPlanFixture.share(ended: true, weeksAgo: 30)
+        let plan = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [], now: ShrPlanFixture.now,
+                                         lastPublished: nil, forced: false)
+        let weeks = plan.deletes.compactMap(\.week)
+        #expect(plan.publish && weeks.contains(ShrPlanFixture.current.adding(weeks: -20)))
+        #expect(weeks.count == 33 && weeks.first == ShrPlanFixture.current.adding(weeks: -32) && weeks.last == ShrPlanFixture.current)
+        // At most five years back.
+        let old = SharePublishPlan.make(share: ShrPlanFixture.share(ended: true, weeksAgo: 600), currentWeek: ShrPlanFixture.current,
+                                        published: [], now: ShrPlanFixture.now, lastPublished: nil, forced: false)
+        #expect(old.deletes.compactMap(\.week).count == SharePublishPlan.cleanUpWeeks + 1 && old.deletes.count == SharePublishPlan.cleanUpWeeks + 3)
+    }
+
+    @Test func anEndedShareIsCleanedUpOnce() {
+        let share = ShrPlanFixture.share(ended: true)
+        // The clean-up ran after the end (the device's list is empty since): nothing more, every trigger.
+        let done = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [], now: ShrPlanFixture.now,
+                                         lastPublished: ShrPlanFixture.now.addingTimeInterval(-30), forced: false)
+        #expect(done == SharePublishPlan(publish: false))
+        // Not yet: the last run was before the end, or the device still lists weeks (it published after the end).
+        let before = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [], now: ShrPlanFixture.now,
+                                           lastPublished: ShrPlanFixture.now.addingTimeInterval(-120), forced: false)
+        #expect(before.publish && !before.deletes.isEmpty)
+        let listed = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [ShrPlanFixture.current],
+                                           now: ShrPlanFixture.now, lastPublished: ShrPlanFixture.now.addingTimeInterval(-30), forced: false)
+        #expect(listed.publish)
+        // Asked for on purpose: again.
+        #expect(SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [], now: ShrPlanFixture.now,
+                                      lastPublished: ShrPlanFixture.now.addingTimeInterval(-30), forced: true).publish)
+        // An ended report share never wrote anything.
+        #expect(!SharePublishPlan.make(share: ShrPlanFixture.share(mode: .report, ended: true), currentWeek: ShrPlanFixture.current,
+                                       published: [], now: ShrPlanFixture.now, lastPublished: nil, forced: true).publish)
+    }
+
+    @Test func otherDevicesWeeksAreKeptAndDroppedToo() {
+        let share = ShrPlanFixture.share(weeksAgo: 30)
+        // The last fetched meta lists weeks another device wrote: they stay listed, the oldest beyond eight go.
+        let listed = ShrPlanFixture.weeks(back: 9)
+        let plan = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [ShrPlanFixture.current], listed: listed,
+                                         now: ShrPlanFixture.now, lastPublished: nil, forced: false)
+        #expect(plan.weeks == [ShrPlanFixture.current] + Array(listed.prefix(7)))
+        #expect(plan.deletes == [.week(listed[8]), .week(listed[7])])
+        // A new week sweeps the eight weeks before the window, whoever wrote them; later runs of the week don't.
+        let newWeek = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: ShrPlanFixture.weeks(back: 7),
+                                            now: ShrPlanFixture.now, lastPublished: nil, forced: false)
+        #expect(newWeek.weeks.count == 8 && newWeek.deletes == (8...15).reversed().map { ShareSlot.week(ShrPlanFixture.current.adding(weeks: -$0)) })
+        let again = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: newWeek.weeks, now: ShrPlanFixture.now,
+                                          lastPublished: nil, forced: false)
+        #expect(again.deletes.isEmpty && again.weeks == newWeek.weeks)
+        // Never before the share started.
+        let young = SharePublishPlan.make(share: ShrPlanFixture.share(weeksAgo: 10), currentWeek: ShrPlanFixture.current, published: [],
+                                          now: ShrPlanFixture.now, lastPublished: nil, forced: false)
+        #expect(young.deletes.compactMap(\.week).allSatisfy { $0 >= ShrPlanFixture.current.adding(weeks: -12) } && young.deletes.count == 5)
     }
 
     @Test func aReportShareWritesNothing() {

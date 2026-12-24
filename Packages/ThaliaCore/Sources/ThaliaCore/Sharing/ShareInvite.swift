@@ -62,22 +62,41 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
         self = invite
     }
 
-    /// A `thalia://teilen…` link (valid or not) – `AppModel.open(_:)` routes it to "Einladung annehmen" before every
-    /// other rule.
+    /// A `thalia://teilen…` link (valid or not; also "thalia:teilen…" without the slashes) – `AppModel.open(_:)` routes
+    /// it to "Einladung annehmen" before every other rule. Every link of this form that holds a valid invite is read by
+    /// `init(url:)`.
     public static func isInviteURL(_ url: URL) -> Bool {
         guard (url.scheme ?? "").lowercased() == scheme else { return false }
         if (url.host ?? "").lowercased() == host { return true }
-        // "thalia:teilen?…" without "//".
-        let text = url.absoluteString.lowercased()
-        return text.hasPrefix("\(scheme):\(host)") || text.hasPrefix("\(scheme)://\(host)")
+        var rest = Substring(url.absoluteString.lowercased().dropFirst(scheme.count + 1))
+        var slashes = 0
+        while slashes < 2, rest.first == "/" {
+            rest = rest.dropFirst()
+            slashes += 1
+        }
+        guard rest.hasPrefix(host) else { return false }
+        // "teilen" itself, not the start of another word.
+        guard let next = rest.dropFirst(host.count).first else { return true }
+        return "?/#".contains(next)
     }
 
     // MARK: Finding a link in text
 
+    /// At most this many characters of a text are searched (a real invite has fewer than 200): hostile text pasted or
+    /// opened as a link never holds the main thread.
+    public static let scanLimit = 65_536
+    /// An unknown parameter's value is skipped for at most this many characters.
+    static let unknownValueLimit = 128
+    /// A link has at most this many parameters (an invite has three).
+    static let parameterLimit = 8
+    /// Spaces and line breaks skipped in one place at most (a link broken across lines has a few).
+    static let spaceLimit = 64
+
     /// The first valid invite link in `text` – alone or among other words, with spaces or line breaks inside it (also
-    /// inside the token and the key); nil when there is none or its token or key has the wrong length.
+    /// inside the token and the key); nil when there is none or its token or key has the wrong length. Linear in the
+    /// text: every try at a start reads a bounded number of characters.
     public static func find(in text: String) -> ShareInvite? {
-        let chars = Array(text)
+        let chars = Array(text.prefix(scanLimit))
         var start = 0
         while let match = locateStart(in: chars, from: start) {
             if let invite = scanParameters(chars, from: match.end) { return invite }
@@ -89,14 +108,24 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
     /// The same as `find(in:)` – a link typed or pasted on its own.
     public static func parse(_ text: String) -> ShareInvite? { find(in: text) }
 
-    /// "thalia://teilen" (any case, spaces or line breaks between its characters) at or after `from`: where it starts and
-    /// the index after it.
+    /// "thalia://teilen" – also "thalia:teilen" (what `isInviteURL` accepts), any case, spaces or line breaks between its
+    /// characters – at or after `from`: where it starts and the index after it.
     static func locateStart(in chars: [Character], from: Int) -> (start: Int, end: Int)? {
-        let pattern = Array("\(scheme)://\(host)")
+        let schemePattern = Array("\(scheme):")
+        let hostPattern = Array(host)
         guard from < chars.count else { return nil }
         var index = from
         while index < chars.count {
-            if lower(chars[index]) == pattern[0], let end = match(pattern, in: chars, at: index) { return (index, end) }
+            if lower(chars[index]) == schemePattern[0], let afterScheme = match(schemePattern, in: chars, at: index) {
+                // Up to two slashes after "thalia:".
+                var position = skipSpace(chars, afterScheme)
+                var slashes = 0
+                while slashes < 2, position < chars.count, chars[position] == "/" {
+                    slashes += 1
+                    position = skipSpace(chars, position + 1)
+                }
+                if let end = match(hostPattern, in: chars, at: position) { return (index, end) }
+            }
             index += 1
         }
         return nil
@@ -122,7 +151,9 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
         var token: String?
         var key: String?
         var name = ""
-        while true {
+        var parameters = 0
+        while parameters < parameterLimit {
+            parameters += 1
             index = skipSpace(chars, index)
             var parameter = ""
             while index < chars.count, chars[index].isASCII, chars[index].isLetter, parameter.count < 16 {
@@ -141,10 +172,17 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
                 key = value
             case "n":
                 // Spaces after "=" (not a line break: the words after an empty name are no name).
-                while index < chars.count, chars[index] == " " || chars[index] == "\t" { index += 1 }
+                let first = index
+                while index < chars.count, index - first < spaceLimit, chars[index] == " " || chars[index] == "\t" { index += 1 }
                 name = nameValue(chars, from: &index)
             default:
-                while index < chars.count, chars[index] != "&", !chars[index].isWhitespace { index += 1 }
+                // Bounded: a hostile "x=" without an end never makes every later start read the whole text.
+                var skipped = 0
+                while index < chars.count, chars[index] != "&", !chars[index].isWhitespace {
+                    skipped += 1
+                    guard skipped <= unknownValueLimit else { return nil }
+                    index += 1
+                }
             }
             let next = skipSpace(chars, index)
             guard next < chars.count, chars[next] == "&" else { break }
@@ -158,11 +196,13 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
     /// character, or when one more follows right after (too long).
     static func fixed(_ chars: [Character], from index: inout Int, length: Int, allowed: (Character) -> Bool) -> String? {
         var value = ""
+        var count = 0
         var position = skipSpace(chars, index)
-        while value.count < length {
-            position = value.isEmpty ? position : skipSpace(chars, position)
+        while count < length {
+            position = count == 0 ? position : skipSpace(chars, position)
             guard position < chars.count, allowed(chars[position]) else { return nil }
             value.append(chars[position])
+            count += 1
             position += 1
         }
         if position < chars.count, allowed(chars[position]) { return nil }
@@ -174,11 +214,13 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
     /// skipped. Punctuation at its end (from the text around it) and a broken escape are dropped.
     static func nameValue(_ chars: [Character], from index: inout Int) -> String {
         var raw = ""
+        var count = 0
         var position = index
-        while position < chars.count, raw.count < nameLimit * 12 {
+        while position < chars.count, count < nameLimit * 12 {
             let character = chars[position]
             if isNameCharacter(character) {
                 raw.append(character)
+                count += 1
                 position += 1
             } else if character.isWhitespace, pendingEscape(raw) {
                 position = skipSpace(chars, position)
@@ -200,9 +242,12 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
         return tail.count == 2 && tail[0] == "%" && isHexCharacter(tail[1])
     }
 
+    /// The index after the spaces, line breaks and zero-width spaces at `index` – at most `spaceLimit` of them.
     static func skipSpace(_ chars: [Character], _ index: Int) -> Int {
         var position = index
-        while position < chars.count, chars[position].isWhitespace || chars[position] == "\u{200B}" { position += 1 }
+        while position < chars.count, position - index < spaceLimit, chars[position].isWhitespace || chars[position] == "\u{200B}" {
+            position += 1
+        }
         return position
     }
 
@@ -266,6 +311,17 @@ public struct ShareInvite: Equatable, Hashable, Sendable {
 
     static func randomBytes<R: RandomNumberGenerator>(_ count: Int, using generator: inout R) -> [UInt8] {
         (0..<count).map { _ in UInt8.random(in: 0...255, using: &generator) }
+    }
+}
+
+extension ShareInvite: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    /// Never the key (`ShareRedaction`): "ShareInvite(t=0123…, k=…, n=Alex)".
+    public var description: String { "ShareInvite(t=\(ShareRedaction.token(token)), k=\(ShareRedaction.key), n=\(name))" }
+
+    public var debugDescription: String { description }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: ["token": ShareRedaction.token(token), "key": ShareRedaction.key, "name": name], displayStyle: .struct)
     }
 }
 

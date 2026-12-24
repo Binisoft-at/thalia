@@ -40,20 +40,20 @@ public struct ShareScope: Equatable, Sendable, Codable {
         self.workTotals = workTotals
     }
 
-    /// Reads the scope tolerantly: missing fields take the defaults (personal text off).
+    /// Reads a stored scope tolerantly – and closed: a missing or unreadable field shares nothing (no goal, no names, no
+    /// notes, no measures, no PH). The generous defaults of `init(allGoals:…)` are only for a new invite.
     public init(fields object: [String: JSONValue]) {
         let f = RecordFields(object)
-        let defaults = ShareScope()
-        allGoals = f.bool("allGoals") ?? defaults.allGoals
+        allGoals = f.bool("allGoals") ?? false
         var keys: [String] = []
         for value in object["goalKeys"]?.arrayValue ?? [] {
             if let key = value.stringValue?.trimmingCharacters(in: .whitespaces), !key.isEmpty, !keys.contains(key) { keys.append(key) }
         }
         goalKeys = keys
-        itemNames = f.bool("itemNames") ?? defaults.itemNames
-        notes = f.bool("notes") ?? defaults.notes
-        measures = f.bool("measures") ?? defaults.measures
-        workTotals = f.bool("workTotals") ?? defaults.workTotals
+        itemNames = f.bool("itemNames") ?? false
+        notes = f.bool("notes") ?? false
+        measures = f.bool("measures") ?? false
+        workTotals = f.bool("workTotals") ?? false
         unknown = object.filter { !ShareScope.fieldNames.contains($0.key) }
     }
 
@@ -115,7 +115,7 @@ public struct OutgoingShare: SettingRecord, Equatable {
     public static let fieldNames: Set<String> = ["id", "partnerLabel", "ownerName", "token", "key", "scope", "mode", "createdAt",
                                                  "modifiedAt", "endedAt", "deletedAt"]
 
-    /// How the other person sees the goals. One from a newer build reads as `live`.
+    /// How the other person sees the goals. One from a newer build reads as `report` – nothing is written for it.
     public enum Mode: String, CaseIterable, Sendable {
         /// The other person follows in their Thalia ("live").
         case live
@@ -140,7 +140,13 @@ public struct OutgoingShare: SettingRecord, Equatable {
     public var token: String
     /// The invite's key: 32 bytes, base64url without padding.
     public var key: String
-    public var scope: ShareScope
+    /// What is shared. Setting it (the scope sheet) makes an unreadable stored scope readable again.
+    public var scope: ShareScope {
+        didSet { unreadableScope = nil }
+    }
+    /// The stored scope when it was missing (`.null`) or not an object – written back unchanged; nothing is published
+    /// while it is set (`publishes`).
+    private var unreadableScope: JSONValue?
     /// As stored ("live", "report"; one from a newer build is kept).
     public var modeText: String
     public var createdAt: Date
@@ -188,7 +194,13 @@ public struct OutgoingShare: SettingRecord, Equatable {
         ownerName = f.text("ownerName")
         token = f.text("token")
         key = f.text("key")
-        scope = ShareScope(fields: object["scope"]?.objectValue ?? [:])
+        if let stored = object["scope"]?.objectValue {
+            scope = ShareScope(fields: stored)
+            unreadableScope = nil
+        } else {
+            scope = ShareScope(fields: [:])
+            unreadableScope = object["scope"] ?? .null
+        }
         modeText = f.optional("mode") ?? Mode.live.rawValue
         createdAt = f.date("createdAt") ?? f.date("modifiedAt") ?? Date(timeIntervalSince1970: 0)
         modifiedAt = f.date("modifiedAt") ?? createdAt
@@ -204,7 +216,11 @@ public struct OutgoingShare: SettingRecord, Equatable {
         w.set("ownerName", ownerName)
         w.set("token", token)
         w.set("key", key)
-        w.object["scope"] = .object(scope.fields)
+        if let unreadableScope {
+            if unreadableScope != .null { w.object["scope"] = unreadableScope }
+        } else {
+            w.object["scope"] = .object(scope.fields)
+        }
         w.set("mode", modeText)
         w.set("createdAt", createdAt)
         w.set("modifiedAt", modifiedAt)
@@ -221,21 +237,26 @@ public struct OutgoingShare: SettingRecord, Equatable {
         if id.isEmpty, settingKey.hasPrefix(Self.prefix) { id = String(settingKey.dropFirst(Self.prefix.count)) }
     }
 
-    /// The way: an unknown mode is `live`.
+    /// The way: an unknown mode (from a newer build) is `report`, which writes nothing.
     public var mode: Mode {
-        get { Mode(rawValue: modeText) ?? .live }
+        get { Mode(rawValue: modeText) ?? .report }
         set { modeText = newValue.rawValue }
     }
 
     /// Not ended and not deleted.
     public var isActive: Bool { endedAt == nil && deletedAt == nil }
 
-    /// Active and live: the records in the public database are kept up to date.
-    public var publishes: Bool { isActive && mode == .live }
+    /// This build understands the record: not written by a newer build (`v`, which may have narrowed the scope in a
+    /// way this build can't read) and its scope could be read.
+    public var isReadable: Bool { (unknown["v"]?.versionValue ?? 0) <= OutgoingShare.version && unreadableScope == nil }
 
-    /// The invite link of a live share; nil for a report share or a broken token/key.
+    /// Active, live (exactly "live", not a mode of a newer build) and readable: the records in the public database are
+    /// kept up to date. Anything this build doesn't understand shares nothing (fail closed).
+    public var publishes: Bool { isActive && modeText == Mode.live.rawValue && isReadable }
+
+    /// The invite link of a live share; nil for a report share (or a mode of a newer build) or a broken token/key.
     public var invite: ShareInvite? {
-        guard mode == .live else { return nil }
+        guard modeText == Mode.live.rawValue else { return nil }
         return ShareInvite(token: token, key: key, name: ownerName)
     }
 
@@ -341,6 +362,49 @@ public struct IncomingShare: SettingRecord, Equatable {
         if copy.removedAt == nil { copy.removedAt = now }
         copy.modifiedAt = now
         return copy
+    }
+}
+
+// MARK: - Never the key in a description
+
+/// A share's key opens everything it shares: it never shows in `String(describing:)`, `String(reflecting:)`, `dump`, a
+/// log line or a failing test's output – "k=…" instead, and the token cut to its first four characters.
+enum ShareRedaction {
+    static let key = "…"
+
+    static func token(_ token: String) -> String {
+        token.count <= 4 ? token : String(token.prefix(4)) + "…"
+    }
+}
+
+extension OutgoingShare: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "OutgoingShare(id: \(id), mode: \(modeText), t=\(ShareRedaction.token(token)), k=\(ShareRedaction.key), active: \(isActive))"
+    }
+
+    public var debugDescription: String { description }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: [
+            "id": id, "partnerLabel": partnerLabel, "ownerName": ownerName, "token": ShareRedaction.token(token), "key": ShareRedaction.key,
+            "scope": scope, "mode": modeText, "createdAt": createdAt, "modifiedAt": modifiedAt, "endedAt": endedAt as Any,
+            "deletedAt": deletedAt as Any,
+        ], displayStyle: .struct)
+    }
+}
+
+extension IncomingShare: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "IncomingShare(id: \(ShareRedaction.token(id)), t=\(ShareRedaction.token(token)), k=\(ShareRedaction.key), active: \(isActive))"
+    }
+
+    public var debugDescription: String { description }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: [
+            "id": ShareRedaction.token(id), "ownerName": ownerName, "token": ShareRedaction.token(token), "key": ShareRedaction.key,
+            "myName": myName, "addedAt": addedAt, "removedAt": removedAt as Any, "modifiedAt": modifiedAt, "deletedAt": deletedAt as Any,
+        ], displayStyle: .struct)
     }
 }
 

@@ -34,8 +34,10 @@ struct SharingRecordsTests {
         let selection = ShareScope(allGoals: false, goalKeys: ["3", "1"])
         #expect(selection.includes(goal: "1") && !selection.includes(goal: "2"))
         #expect(ShareScope(allGoals: false).sharesNothing)
-        // A record without a scope reads the defaults.
-        #expect(ShareScope(fields: [:]) == scope)
+        // A stored scope reads closed: missing fields share nothing (the generous defaults are only for a new invite).
+        let stored = ShareScope(fields: [:])
+        #expect(!stored.allGoals && stored.sharesNothing && !stored.itemNames && !stored.notes && !stored.measures && !stored.workTotals)
+        #expect(ShareScope(fields: scope.fields) == scope)
         #expect(scope.summaryLines(goals: ShrFixture.goals) == [
             "Alle Jahresziele", "Punkte ohne Namen (Punkt 1, Punkt 2 …)", "Messwerte mit Ziel und Ist", "Keine Notizen",
             "Power-Hours als Summe", "Nie geteilt: Reflexionen, Antworten und Werte aus Apple Health",
@@ -54,8 +56,8 @@ struct SharingRecordsTests {
         """
         let share = try #require(OutgoingShare(settingValue: json))
         #expect(share.id == "s1" && share.partnerLabel == "Sam" && share.ownerName == "Alex" && share.isActive)
-        // An unknown mode reads as live and is kept; the scope reads tolerantly and keeps its unknown field.
-        #expect(share.mode == .live && share.modeText == "gruppe" && share.publishes)
+        // An unknown mode is kept and writes nothing (it reads as a report share); a newer version doesn't publish either.
+        #expect(share.mode == .report && share.modeText == "gruppe" && !share.publishes && share.invite == nil && !share.isReadable)
         #expect(!share.scope.allGoals && share.scope.goalKeys == ["1", "3", "4"] && share.scope.itemNames && !share.scope.notes)
         #expect(share.scope.unknown["zukunft"] == .number(1))
         let again = try #require(OutgoingShare(settingValue: share.settingValue))
@@ -66,6 +68,61 @@ struct SharingRecordsTests {
         let bare = try #require(OutgoingShare(settingValue: #"{"mode":"report"}"#, key: "share.out.x9"))
         #expect(bare.id == "x9" && bare.mode == .report && bare.invite == nil && !bare.publishes)
         #expect(OutgoingShare.Mode.allCases.map(\.label) == ["Live in Thalia", "Wochenbericht per Nachricht"])
+    }
+
+    @Test func whatThisBuildDoesntUnderstandSharesNothing() throws {
+        let token = ShrInviteFixture.token
+        let key = ShrInviteFixture.key
+        func share(_ extra: String) throws -> OutgoingShare {
+            try #require(OutgoingShare(settingValue: #"{"id":"s1","token":"\#(token)","key":"\#(key)"\#(extra)}"#))
+        }
+        // Known and complete: publishes.
+        let good = try share(#","mode":"live","scope":{"allGoals":true,"measures":true}"#)
+        #expect(good.publishes && good.isReadable && good.scope.allGoals && good.scope.measures && !good.scope.workTotals)
+        // A mode of a newer build ("paused"), a newer version, no scope or a broken one: nothing is published.
+        let paused = try share(#","mode":"paused","scope":{"allGoals":true}"#)
+        #expect(!paused.publishes && paused.mode == .report && paused.modeText == "paused")
+        let newer = try share(#","v":3,"mode":"live","scope":{"allGoals":true,"measureCodes":["x"]}"#)
+        #expect(!newer.publishes && !newer.isReadable && newer.isActive && newer.scope.unknown["measureCodes"] != nil)
+        let missing = try share(#","mode":"live""#)
+        #expect(!missing.publishes && !missing.isReadable && missing.scope.sharesNothing && !missing.scope.measures)
+        let broken = try share(#","mode":"live","scope":"kaputt""#)
+        #expect(!broken.publishes && !broken.scope.allGoals && !broken.scope.measures && !broken.scope.workTotals)
+        // A broken scope is written back as it was – and a scope chosen anew makes the share publish again.
+        #expect(JSONText.object(broken.settingValue)?["scope"] == .string("kaputt"))
+        #expect(JSONText.object(missing.settingValue)?["scope"] == nil)
+        #expect(try #require(OutgoingShare(settingValue: broken.settingValue)).publishes == false)
+        var chosen = broken
+        chosen.scope = ShareScope(allGoals: false, goalKeys: ["2"])
+        #expect(chosen.publishes && JSONText.object(chosen.settingValue)?["scope"]?.objectValue?["goalKeys"] == .array([.string("2")]))
+        var edited = missing
+        edited.scope.itemNames = true
+        #expect(edited.isReadable)
+        // The publish plan writes nothing for them.
+        for share in [paused, newer, missing, broken] {
+            let plan = SharePublishPlan.make(share: share, currentWeek: ShrPlanFixture.current, published: [], now: ShrPlanFixture.now,
+                                             lastPublished: nil, forced: true)
+            #expect(!plan.publish && plan.writes.isEmpty && plan.deletes.isEmpty, "\(share.modeText)")
+        }
+    }
+
+    @Test func theKeyNeverShowsInADescription() throws {
+        let invite = ShrInviteFixture.invite(name: "Kim")
+        let outgoing = OutgoingShare(id: "s1", partnerLabel: "Sam", ownerName: "Alex", token: invite.token, key: invite.key)
+        let incoming = IncomingShare(invite: invite, myName: "Sam", now: ShrFixture.now)
+        func texts(_ value: Any) -> [String] {
+            var dumped = ""
+            dump(value, to: &dumped)
+            return [String(describing: value), String(reflecting: value), "\(value)", dumped]
+        }
+        for text in texts(invite) + texts(outgoing) + texts(incoming) + texts([outgoing]) + texts(Optional(incoming)) {
+            #expect(!text.contains(invite.key) && !text.contains(invite.token), "\(text.prefix(80))")
+            #expect(!text.contains(String(invite.key.prefix(12))))
+        }
+        #expect(String(describing: invite) == "ShareInvite(t=\(invite.token.prefix(4))…, k=…, n=Kim)")
+        #expect(String(describing: outgoing).contains("k=…") && String(describing: incoming).contains("k=…"))
+        // The link itself still holds it – it is what is sent.
+        #expect(invite.link.contains(invite.key))
     }
 
     @Test func endingAShareStopsIt() throws {

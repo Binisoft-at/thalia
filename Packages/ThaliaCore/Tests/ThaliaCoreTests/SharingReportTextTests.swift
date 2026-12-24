@@ -20,7 +20,8 @@ struct SharingReportTextTests {
         #expect(text.contains("\n\nFitness – \(Format.score(fitness.score, outOf: true))\n\nBewegung – "))
         #expect(text.contains("\n• Punkt 1 – 2,5 von 6: Mo ✓ Di ✓ Mi ✗ Do ½ Fr –\n"))
         #expect(text.contains("\n• Punkt 2 – 1 von 2: Di ✓ Do ✗\n"))
-        #expect(text.contains("\n• Punkt 3 (Nebensache) – 0 von 5: Mo ○ Di ○ Mi ○ Do ○ Fr ○\n"))
+        // An untouched "Nebensache" owes nothing: no count, only the days so far.
+        #expect(text.contains("\n• Punkt 3 (Nebensache): Mo ○ Di ○ Mi ○ Do ○ Fr ○\n"))
         #expect(text.contains("\n• Punkt 1 – Wochenziel zu 60 %: "))
         // Measures: Health without numbers, the others as the snapshot says.
         #expect(text.contains("\nMesswerte:\n• Messwert 1: aus Apple Health – nicht geteilt\n"))
@@ -31,6 +32,21 @@ struct SharingReportTextTests {
         #expect(!text.contains("|") && !text.contains("#") && !text.contains("**"))
         // Notes off: none of them.
         for note in ["Regen", "Ruhig bleiben", "Ausflug", "Motto", "Notizen"] { #expect(!text.contains(note), "\(note)") }
+    }
+
+    @Test func theSectionsAreTheTextsBlocks() {
+        let snapshot = ShrFixture.snapshot(ShareScope(notes: true))
+        let sections = ShareReportText.sections(snapshot)
+        #expect(sections.map { $0.lines.joined(separator: "\n") }.joined(separator: "\n\n") + "\n" == ShareReportText.text(snapshot))
+        #expect(sections.first?.kind == .head && sections.last?.kind == .footer && sections.last?.title == ShareReportText.footer)
+        #expect(sections.filter { $0.kind == .goal }.map(\.title).map { $0.components(separatedBy: " – ")[0] } == ["Fitness", "Lesen", "Projekte"])
+        let category = sections.first { $0.kind == .category }
+        #expect(category?.title.hasPrefix("Bewegung – ") == true && category?.body.first?.hasPrefix("• Punkt 1 – ") == true)
+        #expect(sections.contains { $0.kind == .motto } && sections.contains { $0.kind == .dayNotes } && sections.contains { $0.kind == .work })
+        // Only the shared scope: what isn't shared is in no block (a PDF drawn from them shows no more than the text).
+        let off = ShareReportText.sections(ShrFixture.snapshot(ShareScope(allGoals: false, goalKeys: ["2"], workTotals: false)))
+        let all = off.flatMap(\.lines).joined(separator: "\n")
+        for text in ["Fitness", "Bewegung", "Projekte", "Ruhig bleiben", "Ausflug", "Power-Hours", "9123"] { #expect(!all.contains(text), "\(text)") }
     }
 
     @Test func notesAndNamesWhenShared() {

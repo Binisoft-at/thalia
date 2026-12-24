@@ -142,6 +142,43 @@ struct SharingInviteTests {
         #expect(ShareInvite.isInviteURL(try #require(URL(string: "thalia:teilen?t=1"))))
         #expect(!ShareInvite.isInviteURL(try #require(URL(string: "thalia://today"))))
         #expect(!ShareInvite.isInviteURL(try #require(URL(string: "https://teilen.example/?t=1"))))
+        #expect(!ShareInvite.isInviteURL(try #require(URL(string: "thalia:teilenx?t=1"))))
+    }
+
+    @Test func everyInviteURLThatIsRecognisedIsRead() throws {
+        let invite = ShrInviteFixture.invite(name: "Sam")
+        // Without the slashes ("thalia:teilen?…"), with one, any case: recognised as an invite and read as one.
+        let forms = [invite.link, invite.link.replacingOccurrences(of: "thalia://", with: "thalia:"),
+                     invite.link.replacingOccurrences(of: "thalia://", with: "THALIA:"),
+                     invite.link.replacingOccurrences(of: "thalia://teilen", with: "thalia:teilen/")]
+        for form in forms {
+            let url = try #require(URL(string: form), "\(form)")
+            #expect(ShareInvite.isInviteURL(url) && ShareInvite(url: url) == invite, "\(form)")
+            #expect(ShareInvite.find(in: "Hier: \(form) bis dann") == invite, "\(form)")
+        }
+        #expect(ShareInvite.find(in: invite.link.replacingOccurrences(of: "thalia://", with: "thalia:/")) == invite)
+        // Three slashes, or another word after "thalia:": not an invite.
+        #expect(ShareInvite.find(in: invite.link.replacingOccurrences(of: "thalia://", with: "thalia:///")) == nil)
+        #expect(ShareInvite.find(in: invite.link.replacingOccurrences(of: "thalia://teilen", with: "thalia:heute")) == nil)
+    }
+
+    @Test func hostileTextReturnsQuickly() {
+        let invite = ShrInviteFixture.invite(name: "Kim")
+        let clock = ContinuousClock()
+        let hostile = [
+            String(repeating: "thalia://teilen?x=", count: 12_000),
+            String(repeating: "thalia://teilen?a=thalia://teilen?a=&", count: 6_000),
+            String(repeating: "thalia://teilen?n=" + String(repeating: "a", count: 500), count: 400),
+            "thalia://teilen?" + String(repeating: " ", count: 200_000) + "t=\(invite.token)&k=\(invite.key)",
+            String(repeating: "t h a l i a : / / t e i l e n ? t = ", count: 6_000),
+        ]
+        for text in hostile {
+            let elapsed = clock.measure { #expect(ShareInvite.find(in: text) == nil) }
+            #expect(elapsed < .seconds(3), "\(text.prefix(30)) took \(elapsed)")
+        }
+        // A real invite after a long text is still found; one beyond the first 64 K characters isn't looked for.
+        #expect(ShareInvite.find(in: String(repeating: "Hallo ", count: 5_000) + invite.link) == invite)
+        #expect(ShareInvite.find(in: String(repeating: "x", count: ShareInvite.scanLimit) + " " + invite.link) == nil)
     }
 
     @Test func base64URLRoundTrips() {

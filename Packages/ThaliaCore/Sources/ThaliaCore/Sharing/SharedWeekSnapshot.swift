@@ -3,7 +3,8 @@ import Foundation
 // Kv12 wave 3: one week as the other person sees it – only the shared scope. Built from the same `WeekReportInput` the
 // week report uses, with the same scorer (`Scorer.score` on `WeekReportInput.weekData`) and the same measure rules
 // (`Measures`, `WeekReport.targetText`, `WeekReport.targetStatus`), so the partner view, the message report and the app
-// show the same numbers. Item titles become "Punkt 1", "Punkt 2" … per category when item names are off; a measure that
+// show the same numbers. Item titles become "Punkt 1", "Punkt 2" … per category when item names are off (and a typed
+// measure unit goes with them, only generic units stay); a day type typed by hand only travels with notes; a measure that
 // reads Apple Health never carries a number (`notShared`); reflections and answers are never in it.
 //
 // Mark codes per day: "1" ✓, "0.5" ½, "0" ✗, "na" N/A, null open, "-" not planned that day.
@@ -147,11 +148,15 @@ public struct SharedItem: Codable, Equatable, Sendable {
     public static let notPlannedCode = "-"
 
     public var title: String
-    /// Monday … Sunday: "1", "0.5", "0", "na", nil (open), "-" (not planned that day).
+    /// Monday … Sunday: "1", "0.5", "0", "na", nil (open), "-" (not planned that day – also, once the week is over, a
+    /// day a "Nebensache", "bedingt" or "optional" item wasn't marked on: it wasn't due).
     public var marks: [String?]
-    /// Points of the week's ✓ (1) and ½ (0.5).
+    /// Points of the week's ✓ (1) and ½ (0.5); "n× pro Woche": the days with ✓ or ½, as the app counts them
+    /// (`WeekContext.quotaProgress`).
     public var done: Double
-    /// "n× pro Woche": n; otherwise the days it is due (sick, holiday, free days and N/A left out).
+    /// What was due, by the scorer's rules: "n× pro Woche": n; a fixed or progress item: the days it counts or is still
+    /// open (sick, holiday, free days and N/A left out); a "Nebensache", "bedingt" or "optional" item: only the days it was
+    /// marked on (0 for an untouched "Nebensache", which the score skips).
     public var planned: Int
     /// A progress item: share of its weekly target reached (1 = reached); nil for others and for one fed by Apple Health.
     public var progress: Double?
@@ -495,15 +500,21 @@ extension SharedWeekSnapshot {
         let categoryKeys = Set(categories.map(\.key))
 
         // The week's score as the app shows it; for a selection the same scorer over the shared goals only (equally
-        // weighted, as in the app).
+        // weighted, as in the app). A frozen closed week: what it stored – for a selection the mean of the stored scores
+        // of the shared goals, the goal scores this snapshot shows.
+        let frozen = !storedGoalScores.isEmpty
+        let storedMean: Double? = {
+            let stored = goals.compactMap { storedGoalScores[$0.key] }
+            return stored.isEmpty ? nil : stored.reduce(0, +) / Double(stored.count)
+        }()
         var overall: Double?
         if scope.allGoals {
-            overall = storedScore ?? (score.isExcused ? nil : score.overall)
+            overall = storedScore ?? (score.isExcused ? nil : (frozen ? storedMean : score.overall))
         } else if !goals.isEmpty {
             var shared = data
             shared.goals = goals
             let partial = Scorer.score(shared)
-            overall = partial.isExcused ? nil : partial.overall
+            overall = partial.isExcused ? nil : (frozen ? storedMean : partial.overall)
         }
 
         let healthCodes = Set(input.measures.filter(isHealthBacked).map(\.code))
@@ -522,7 +533,7 @@ extension SharedWeekSnapshot {
             }
             let ownMeasures = measures.filter { $0.categoryKey == category.key }.enumerated().map { index, measure in
                 sharedMeasure(measure, name: scope.itemNames ? clean(measure.title, fallback: "Messwert \(index + 1)") : "Messwert \(index + 1)",
-                              input: input, data: data)
+                              unit: sharedUnit(measure.unit, scope: scope), input: input, data: data)
             }
             let note: String? = scope.notes ? markNotes(input, items: own, titles: titles) : nil
             sharedCategories.append(SharedCategory(key: category.key, goalKey: category.goalKey, name: clean(category.title, fallback: category.key),
@@ -537,7 +548,7 @@ extension SharedWeekSnapshot {
             let looseMeasures = measures.filter { !categoryKeys.contains($0.categoryKey) }
             loose = looseMeasures.enumerated().map { index, measure in
                 sharedMeasure(measure, name: scope.itemNames ? clean(measure.title, fallback: "Messwert \(index + 1)") : "Messwert \(index + 1)",
-                              input: input, data: data)
+                              unit: sharedUnit(measure.unit, scope: scope), input: input, data: data)
             }
         }
 
@@ -547,8 +558,8 @@ extension SharedWeekSnapshot {
         }
 
         let days = week.days.map { day -> SharedDay in
-            let type = input.days.first { $0.day == day }?.dayType.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return SharedDay(day: day, dayType: type.isEmpty ? nil : type, closed: input.closedDays.contains(day))
+            let type = input.days.first { $0.day == day }?.dayType ?? ""
+            return SharedDay(day: day, dayType: sharedDayType(type, scope: scope), closed: input.closedDays.contains(day))
         }
 
         var weekNote: String?
@@ -590,18 +601,36 @@ extension SharedWeekSnapshot {
         return item.applies(on: day) ? nil : SharedItem.notPlannedCode
     }
 
+    /// The item with its codes and counts by the scorer's rules (`SharedItem.planned`): an untouched "Nebensache" is due
+    /// nowhere, a "bedingt" or "optional" item only where it was marked – once the week is over their unmarked days are
+    /// "-", not open.
     static func sharedItem(_ item: ItemRecord, title: String, data: WeekData, healthCodes: Set<String>) -> SharedItem {
         let days = data.week.days
-        let marks = days.map { markCode(item, on: $0, data: data) }
-        let done = days.reduce(0.0) { sum, day in
-            guard let points = data.mark(item, on: day)?.points, points > 0 else { return sum }
-            return sum + points
+        let untouched = Scorer.isUntouchedSecondary(item, data: data)
+        // Not due on a day by itself: counts only once marked.
+        let onlyWhenMarked = item.secondary || item.schedule == .conditional || item.schedule == .optional
+        let notDueWhenBlank = untouched || onlyWhenMarked && item.schedule.weeklyTarget == nil
+        let marks = days.map { day -> String? in
+            let code = markCode(item, on: day, data: data)
+            return code == nil && data.isComplete && notDueWhenBlank ? SharedItem.notPlannedCode : code
         }
+        let counted = days.filter { data.mark(item, on: $0)?.counts == true }
+        let done: Double
         let planned: Int
         if let target = item.schedule.weeklyTarget {
-            planned = target
+            // As the app counts a quota (`WeekContext.quotaProgress`): the days with ✓ or ½.
+            done = Double(days.filter { data.mark(item, on: $0) == .done || data.mark(item, on: $0) == .partial }.count)
+            planned = untouched ? 0 : target
         } else {
-            planned = days.filter { data.applies(item, on: $0) && data.mark(item, on: $0) != .notApplicable }.count
+            done = counted.reduce(0.0) { sum, day in sum + max(0, data.mark(item, on: day)?.points ?? 0) }
+            if onlyWhenMarked {
+                planned = counted.count
+            } else {
+                // Fixed and progress items: the days that count, and the due days still open.
+                planned = days.filter { day in
+                    data.mark(item, on: day)?.counts == true || data.applies(item, on: day) && data.mark(item, on: day) == nil
+                }.count
+            }
         }
         var progress: Double?
         if item.schedule == .progress, !healthCodes.contains(item.measure), let ratio = data.progress[item.code], ratio.isFinite {
@@ -612,8 +641,8 @@ extension SharedWeekSnapshot {
 
     /// A measure as the week report shows it (`WeekReport.markdown`'s "Messwerte"): a weekly total with the target as it
     /// counts this week and the same status word; a daily measure's average and on how many days its target was met.
-    static func sharedMeasure(_ measure: MeasureRecord, name: String, input: WeekReportInput, data: WeekData) -> SharedMeasure {
-        let unit = measure.unit
+    /// - Parameter unit: the unit as shared (`sharedUnit`) – every text is built with it.
+    static func sharedMeasure(_ measure: MeasureRecord, name: String, unit: String, input: WeekReportInput, data: WeekData) -> SharedMeasure {
         let period = measure.period.rawValue
         if isHealthBacked(measure) { return SharedMeasure(name: name, unit: unit, period: period, notShared: true) }
         let week = input.week.week
@@ -661,6 +690,32 @@ extension SharedWeekSnapshot {
         return "\(text) \(shown)"
     }
 
+    /// Units that say how something is counted, never what it is ("PH", "h", "kg", "Seiten" …) – by `Units.normalized`.
+    public static let genericUnits: Set<String> = ["ph", "h", "min", "uhrzeit", "€", "kg", "g", "l", "ml", "km", "m", "kcal", "stück",
+                                                   "seiten", "schritte", "%"]
+
+    /// The unit as shared: as it is with item names; without them only a generic unit (`genericUnits`) – a typed unit
+    /// ("Tassen Kaffee") would name what "Messwert 1" is, so it becomes "" and only the numbers show.
+    static func sharedUnit(_ unit: String, scope: ShareScope) -> String {
+        if scope.itemNames { return unit }
+        return genericUnits.contains(Units.normalized(unit)) ? unit.trimmingCharacters(in: .whitespaces) : ""
+    }
+
+    /// A day type as shared: with notes the type as typed (at most 40 characters); without notes only a preset
+    /// ("Arbeitstag", "Krank" …) – a type typed by hand may name an appointment or a person, so it shows as the preset it
+    /// counts as ("Krank", "Urlaub", "Frei") or not at all.
+    static func sharedDayType(_ type: String, scope: ShareScope) -> String? {
+        let clean = WeekPlanningText.clean(type)
+        guard !clean.isEmpty else { return nil }
+        if scope.notes { return ShareClamp.text(clean, limit: 40) }
+        if let preset = DayTypes.presets.first(where: { $0.lowercased() == clean.lowercased() }) { return preset }
+        let lower = clean.lowercased()
+        if lower.contains("krank") { return "Krank" }
+        if lower.contains("urlaub") { return "Urlaub" }
+        if DayTypes.isWorkFree(clean) { return "Frei" }
+        return nil
+    }
+
     /// The notes of the category's marks, one line each: "Di · Punkt 2: Knie tat weh".
     static func markNotes(_ input: WeekReportInput, items: [ItemRecord], titles: [String: String]) -> String? {
         let order = Dictionary(items.enumerated().map { ($0.element.code, $0.offset) }, uniquingKeysWith: { first, _ in first })
@@ -686,7 +741,9 @@ extension SharedWeekSnapshot {
     public var byteCount: Int { (try? jsonData().count) ?? Int.max }
 
     /// The snapshot within `maxBytes` of JSON: as it is when it fits; otherwise without notes, then without the last
-    /// items of the largest categories, then without measures and categories from the end – `truncated` set.
+    /// items of the largest categories, then without the measures (loose ones first, then the categories' from the end),
+    /// then without categories and goals from the end – `truncated` set. Every round removes something, so it ends; only
+    /// a snapshot whose head alone is too large stays over the limit (`ShareCodec` refuses it then).
     public func fitted(maxBytes: Int = ShareCodec.maxPayloadBytes) -> SharedWeekSnapshot {
         var size = byteCount
         guard size > maxBytes else { return self }
@@ -696,28 +753,39 @@ extension SharedWeekSnapshot {
         copy.dayNotes = nil
         for index in copy.categories.indices { copy.categories[index].note = nil }
         size = copy.byteCount
-        var rounds = 0
-        while size > maxBytes, rounds < 64 {
-            rounds += 1
+        while size > maxBytes {
+            // About as many bytes as are too many go per round (each element's own size estimated), at least one element.
             var excess = size - maxBytes
-            var removed = false
-            // Items first: always from the category with the most, from its end.
-            while excess > 0, let index = copy.categories.indices.max(by: { copy.categories[$0].items.count < copy.categories[$1].items.count }),
-                  let last = copy.categories[index].items.last {
-                copy.categories[index].items.removeLast()
-                excess -= SharedWeekSnapshot.size(of: last) + 1
-                removed = true
-            }
-            if !removed {
-                if !copy.measures.isEmpty {
-                    copy.measures.removeAll()
-                } else if let index = copy.categories.lastIndex(where: { !$0.measures.isEmpty }) {
-                    copy.categories[index].measures.removeAll()
-                } else if !copy.categories.isEmpty {
-                    copy.categories.removeLast()
-                } else {
-                    break
+            if copy.categories.contains(where: { !$0.items.isEmpty }) {
+                // Items first: always from the category with the most, from its end.
+                while excess > 0, let index = copy.categories.indices.max(by: { copy.categories[$0].items.count < copy.categories[$1].items.count }),
+                      let last = copy.categories[index].items.last {
+                    copy.categories[index].items.removeLast()
+                    excess -= SharedWeekSnapshot.size(of: last) + 1
                 }
+            } else if !copy.measures.isEmpty {
+                while excess > 0, let last = copy.measures.last {
+                    copy.measures.removeLast()
+                    excess -= SharedWeekSnapshot.size(of: last) + 1
+                }
+            } else if copy.categories.contains(where: { !$0.measures.isEmpty }) {
+                while excess > 0, let index = copy.categories.lastIndex(where: { !$0.measures.isEmpty }),
+                      let last = copy.categories[index].measures.last {
+                    copy.categories[index].measures.removeLast()
+                    excess -= SharedWeekSnapshot.size(of: last) + 1
+                }
+            } else if !copy.categories.isEmpty {
+                while excess > 0, let last = copy.categories.last {
+                    copy.categories.removeLast()
+                    excess -= SharedWeekSnapshot.size(of: last) + 1
+                }
+            } else if !copy.goals.isEmpty {
+                while excess > 0, let last = copy.goals.last {
+                    copy.goals.removeLast()
+                    excess -= SharedWeekSnapshot.size(of: last) + 1
+                }
+            } else {
+                break
             }
             size = copy.byteCount
         }

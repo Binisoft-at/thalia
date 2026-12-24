@@ -136,7 +136,8 @@ struct SharingSnapshotTests {
         // 2× a week on Tue, Thu, Sat: "-" on the other days.
         #expect(move.items[1].marks == ["-", "1", "-", "0", "-", nil, "-"])
         #expect(move.items[1].done == 1 && move.items[1].planned == 2)
-        #expect(move.items[2].isSecondary && move.items[2].marks == [nil, nil, nil, nil, nil, "-", "-"])
+        // An untouched "Nebensache" is due nowhere (the score skips it): open while the week runs, but "0 of nothing".
+        #expect(move.items[2].isSecondary && move.items[2].marks == [nil, nil, nil, nil, nil, "-", "-"] && move.items[2].planned == 0)
         #expect(move.items[0].states == [.done, .done, .missed, .partial, .notApplicable, .open, .open])
         #expect(move.items[1].states.map(\.symbol) == ["", "✓", "", "✗", "", "○", ""])
         // A progress item follows its measure: worked Mon and Tue, N/A on the other work days, "-" at the weekend.
@@ -247,6 +248,117 @@ struct SharingSnapshotTests {
         #expect(frozen.score == 7.25 && frozen.goals.map(\.score) == [8, 6.5, nil])
     }
 
+    @Test func aFrozenSelectionScoresWhatItShows() {
+        func make(_ keys: [String], stored: [String: Double], storedScore: Double? = nil) -> SharedWeekSnapshot {
+            let scope = keys.isEmpty ? ShareScope() : ShareScope(allGoals: false, goalKeys: keys)
+            return SharedWeekSnapshot.make(input: ShrFixture.input(isClosed: true), scope: scope, ownerName: "Alex", now: ShrFixture.now,
+                                           storedScore: storedScore, storedGoalScores: stored)
+        }
+        // The overall score is the mean of the stored goal scores it shows – not a live score of the same goals.
+        let both = make(["1", "2"], stored: ["1": 9, "2": 9, "3": 2])
+        #expect(both.goals.map(\.score) == [9, 9] && both.score == 9)
+        let mixed = make(["2", "3"], stored: ["1": 9, "2": 6, "3": 7])
+        #expect(mixed.goals.map(\.score) == [6, 7] && mixed.score == 6.5)
+        // Shared goals without a stored score don't count; none at all: no score.
+        #expect(make(["1", "3"], stored: ["1": 8]).score == 8)
+        let none = make(["2"], stored: ["1": 8])
+        #expect(none.goals.map(\.score) == [nil] && none.score == nil)
+        // Every goal shared and no stored overall score: the mean of the stored goal scores, too.
+        #expect(make([], stored: ["1": 8, "2": 6]).score == 7 && make([], stored: ["1": 8], storedScore: 7.5).score == 7.5)
+        // Not frozen: the live score of the shared goals.
+        var shared = ShrFixture.input(isClosed: true).weekData
+        shared.goals = ShrFixture.goals.filter { $0.key == "2" }
+        #expect(make(["2"], stored: [:]).score == Scorer.score(shared).overall)
+        // An excused week has no score, stored or not.
+        let sick = ShrFixture.week.days.map { DayRecord(day: $0, dayType: "Krank") }
+        let excused = SharedWeekSnapshot.make(input: ShrFixture.input(days: sick, isClosed: true), scope: ShareScope(allGoals: false, goalKeys: ["1"]),
+                                              ownerName: "Alex", now: ShrFixture.now, storedGoalScores: ["1": 8])
+        #expect(excused.isExcused && excused.score == nil)
+    }
+
+    @Test func countsFollowTheScorersRules() throws {
+        let week = ShrFixture.week
+        let breathe = ItemRecord(week: week, code: "1.2-02", categoryKey: "1.2", position: 2, title: "Bei Stress Atemübung", schedule: .conditional)
+        let journal = ItemRecord(week: week, code: "1.2-03", categoryKey: "1.2", position: 3, title: "Tagebuch", schedule: .optional)
+        let swim = ItemRecord(week: week, code: "1.2-04", categoryKey: "1.2", position: 4, title: "Schwimmen", schedule: .weekly(2))
+        let side = ItemRecord(week: week, code: "1.2-05", categoryKey: "1.2", position: 5, title: "Aufräumen", secondary: true)
+        let idle = ItemRecord(week: week, code: "1.2-06", categoryKey: "1.2", position: 6, title: "Ausmisten", secondary: true)
+        let marks = [ShrFixture.mark(breathe, .wednesday, .done), ShrFixture.mark(journal, .monday, .done), ShrFixture.mark(journal, .tuesday, .missed),
+                     ShrFixture.mark(swim, .monday, .done), ShrFixture.mark(swim, .thursday, .partial), ShrFixture.mark(side, .tuesday, .done),
+                     ShrFixture.mark(side, .wednesday, .missed)] + ShrFixture.marks.filter { $0.itemCode == ShrFixture.bed.code }
+        func items(closed: Bool) throws -> [SharedItem] {
+            let input = WeekReportInput(week: WeekRecord(week: week), goals: ShrFixture.goals, categories: ShrFixture.categories,
+                                        items: [ShrFixture.bed, breathe, journal, swim, side, idle], measures: [], marks: marks,
+                                        isClosed: closed, today: closed ? ShrFixture.day(.sunday) : ShrFixture.day(.friday))
+            return try #require(ShrFixture.category("1.2", in: ShrFixture.snapshot(input: input))).items
+        }
+        let closed = try items(closed: true)
+        // "Bedingt" and "optional": due only where marked – once the week is over the other days aren't open.
+        #expect(closed[1].marks == ["-", "-", "1", "-", "-", "-", "-"] && closed[1].done == 1 && closed[1].planned == 1)
+        #expect(closed[2].marks == ["1", "0", "-", "-", "-", "-", "-"] && closed[2].done == 1 && closed[2].planned == 2)
+        // "2× pro Woche" counted as the app counts it: the days with ✓ or ½ – "2 von 2", not "1,5 von 2".
+        #expect(closed[3].done == 2 && closed[3].planned == 2 && closed[3].countText == "2 von 2")
+        #expect(closed[3].marks == ["1", nil, nil, "0.5", nil, nil, nil])
+        // A "Nebensache": the days it was marked on; untouched it is due nowhere.
+        #expect(closed[4].marks == ["-", "1", "0", "-", "-", "-", "-"] && closed[4].done == 1 && closed[4].planned == 2)
+        #expect(closed[5].marks == Array(repeating: "-", count: 7) && closed[5].done == 0 && closed[5].planned == 0)
+        // A fixed item: every day that counts or is still open (✓ Mon–Fri, Saturday and Sunday left blank).
+        #expect(closed[0].planned == 7 && closed[0].done == 5 && closed[0].marks == ["1", "1", "1", "1", "1", nil, nil])
+        // While the week runs, unmarked days stay open – but they still aren't due.
+        let running = try items(closed: false)
+        #expect(running[1].marks == [nil, nil, "1", nil, nil, nil, nil] && running[1].planned == 1 && running[5].planned == 0)
+        // The report text prints no "○ offen" for them once the week is over.
+        let input = WeekReportInput(week: WeekRecord(week: week), goals: ShrFixture.goals, categories: ShrFixture.categories,
+                                    items: [ShrFixture.bed, breathe, journal, swim, side, idle], measures: [], marks: marks, isClosed: true,
+                                    today: ShrFixture.day(.sunday))
+        let text = ShareReportText.text(ShrFixture.snapshot(input: input))
+        #expect(text.contains("\n• Punkt 2 – 1 von 1: Mi ✓\n") && text.contains("\n• Punkt 3 – 1 von 2: Mo ✓ Di ✗\n"))
+        #expect(text.contains("\n• Punkt 4 – 2 von 2: Mo ✓ Di ○ Mi ○ Do ½ Fr ○ Sa ○ So ○\n"))
+        #expect(text.contains("\n• Punkt 5 (Nebensache) – 1 von 2: Di ✓ Mi ✗\n") && text.contains("\n• Punkt 6 (Nebensache)\n"))
+    }
+
+    @Test func dayTypesTypedByHandStayPrivateWithoutNotes() throws {
+        let custom = [DayRecord(day: ShrFixture.day(.monday), dayType: "Termin bei Dr. Kim"),
+                      DayRecord(day: ShrFixture.day(.tuesday), dayType: "krank – Erkältung"),
+                      DayRecord(day: ShrFixture.day(.wednesday), dayType: "Familienurlaub"),
+                      DayRecord(day: ShrFixture.day(.thursday), dayType: "Geburtstag von Sam"),
+                      DayRecord(day: ShrFixture.day(.friday), dayType: " arbeitstag "),
+                      DayRecord(day: ShrFixture.day(.saturday), dayType: String(repeating: "Langer Tag ", count: 10))]
+        let off = ShrFixture.snapshot(input: ShrFixture.input(days: custom))
+        // Presets stay; a typed type shows as the preset it counts as, or not at all.
+        #expect(off.days.map(\.dayType) == [nil, "Krank", "Urlaub", "Frei", "Arbeitstag", nil, nil])
+        let json = ShrFixture.json(off)
+        for text in ["Termin", "Dr. Kim", "Erkältung", "Familienurlaub", "Geburtstag", "Sam", "Langer"] { #expect(!json.contains(text), "\(text)") }
+        // With notes: as typed, kept short.
+        let on = ShrFixture.snapshot(ShareScope(notes: true), input: ShrFixture.input(days: custom))
+        #expect(on.days[0].dayType == "Termin bei Dr. Kim" && on.days[1].dayType == "krank – Erkältung")
+        #expect(on.days[5].dayType?.count == 40 && on.days[5].dayType?.hasSuffix("…") == true)
+    }
+
+    @Test func aTypedUnitDoesntNameANamelessMeasure() throws {
+        let week = ShrFixture.week
+        let count = MeasureRecord(week: week, code: "zaehler", categoryKey: "1.2", position: 2, title: "Kaffee", unit: "Tassen Kaffee",
+                                  target: Target.parse("<=2"), period: .day)
+        let weekly = MeasureRecord(week: week, code: "woche", categoryKey: "1.2", position: 3, title: "Kaffee", unit: "Tassen Kaffee",
+                                   target: Target.parse(">=3"), period: .week, aggregation: .sum)
+        let entries = [EntryRecord(code: "zaehler", day: ShrFixture.day(.monday), value: 4), EntryRecord(code: "woche", day: ShrFixture.day(.monday), value: 5)]
+        let input = WeekReportInput(week: WeekRecord(week: week), goals: ShrFixture.goals, categories: ShrFixture.categories,
+                                    items: [ShrFixture.bed], measures: [count, weekly, ShrFixture.pages, ShrFixture.steps], marks: [],
+                                    entries: entries, today: ShrFixture.day(.friday))
+        let off = ShrFixture.snapshot(input: input)
+        let sleep = try #require(ShrFixture.category("1.2", in: off))
+        #expect(sleep.measures.map(\.name) == ["Messwert 1", "Messwert 2"] && sleep.measures.allSatisfy { $0.unit.isEmpty })
+        #expect(sleep.measures[0].actualText == "Ø 4" && sleep.measures[0].targetText == "≤ 2 pro Tag")
+        #expect(sleep.measures[1].actualText == "5" && sleep.measures[1].targetText == "≥ 3")
+        #expect(!ShrFixture.json(off).contains("Tassen") && !ShrFixture.json(off).contains("Kaffee"))
+        // Generic units stay ("Seiten", "Schritte" of a Health measure), and with names the unit is as typed.
+        #expect(ShrFixture.category("2.1", in: off)?.measures.first?.unit == "Seiten")
+        #expect(ShrFixture.category("1.1", in: off)?.measures.first?.unit == "Schritte")
+        let named = try #require(ShrFixture.category("1.2", in: ShrFixture.snapshot(ShareScope(itemNames: true), input: input)))
+        #expect(named.measures[0].unit == "Tassen Kaffee" && named.measures[0].actualText == "Ø 4 Tassen Kaffee")
+        #expect(SharedWeekSnapshot.sharedUnit(" PH ", scope: ShareScope()) == "PH" && SharedWeekSnapshot.sharedUnit("Stunden", scope: ShareScope()) == "Stunden")
+    }
+
     @Test func jsonRoundTripsAndIgnoresUnknownFields() throws {
         let snapshot = ShrFixture.snapshot(ShareScope(itemNames: true, notes: true))
         let data = try snapshot.jsonData()
@@ -312,6 +424,27 @@ struct SharingSnapshotTests {
         #expect(ShrFixture.category("1.2", in: trimmed)?.items.count == 1)
         // Within the limit nothing changes.
         #expect(full.fitted(maxBytes: full.byteCount) == full)
+    }
+
+    @Test func manyCategoriesWithOnlyMeasuresFitToo() throws {
+        let measures = (1...5).map { number in
+            SharedMeasure(name: "Messwert \(number)", unit: "kg", period: "woche", targetText: "≥ 100 kg", actualText: "80 kg",
+                          statusText: "hinter dem Plan", met: false)
+        }
+        let categories = (1...300).map { number in
+            SharedCategory(key: "\(number).1", goalKey: "\(number)", name: "Kategorie \(number)", colorName: "coral", measures: measures)
+        }
+        let goals = (1...300).map { SharedGoal(key: "\($0)", name: "Ziel \($0)", colorName: "coral") }
+        let big = SharedWeekSnapshot(ownerName: "Alex", week: ShrFixture.week, generatedAt: ShrFixture.now, goals: goals, categories: categories,
+                                     measures: measures)
+        #expect(big.byteCount > 100_000)
+        let fitted = big.fitted(maxBytes: 20_000)
+        #expect(fitted.truncated && fitted.byteCount <= 20_000 && fitted.measures.isEmpty)
+        // Categories from the end; the first ones stay in order.
+        #expect(fitted.categories.first?.key == "1.1" && fitted.categories.count < 300)
+        // A limit even the head can't meet still ends (the codec refuses it then).
+        let tiny = big.fitted(maxBytes: 10)
+        #expect(tiny.truncated && tiny.categories.isEmpty && tiny.goals.isEmpty && tiny.byteCount > 10)
     }
 
     @Test func colorNamesFollowTheGoalPalette() {
