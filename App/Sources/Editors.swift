@@ -71,18 +71,23 @@ struct WorkForm: View {
         initialTexts = [task, result, nextStep]
     }
 
-    /// v13: "1 PH = 50 Minuten · 2 PH = 1 h 40 min".
+    /// Kv12 wave 2: the tracking profile (cached in the store) – the minutes of one power-hour, the work areas.
+    private var tracking: TrackingRules { app.store.trackingRules }
+
+    /// v13: "1 PH = 50 Minuten · 2 PH = 1 h 40 min". Kv12 wave 2: the profile's minutes (legacy 50).
     private var powerHourSummary: String {
-        let minutes: Int = Int(PowerHour.minutes(powerHours).rounded())
-        let unit: String = Format.number(Double(PowerHour.minutes))
-        return "1 PH = \(unit) Minuten · \(Format.powerHours(powerHours)) = \(Format.duration(minutes: minutes))"
+        tracking.powerHourSummary(powerHours)
     }
 
-    /// The whole sentence, as before v13.
+    /// The whole sentence, as before v13. Kv12 wave 2: a profile from „Thalia einrichten“ gets it without the
+    /// legacy example.
     private var powerHourDetail: String {
-        let minutes: Int = Int(PowerHour.minutes(powerHours).rounded())
-        let unit: String = Format.number(Double(PowerHour.minutes))
-        return "1 PH = \(unit) Minuten konzentrierte Arbeit – Nachhilfe zählt genauso (\(Format.powerHours(powerHours)) = \(Format.duration(minutes: minutes)))."
+        let rules: TrackingRules = tracking
+        let minutes: Int = Int(rules.minutes(powerHours: powerHours).rounded())
+        let unit: String = Format.number(Double(rules.powerHourMinutes))
+        let amount: String = "\(Format.powerHours(powerHours)) = \(Format.duration(minutes: minutes))"
+        guard rules.isLegacy else { return "1 PH = \(unit) Minuten konzentrierte Arbeit, ohne Pausen (\(amount))." }
+        return "1 PH = \(unit) Minuten konzentrierte Arbeit – Nachhilfe zählt genauso (\(amount))."
     }
 
     private var sortedCategories: [TrackCategory] {
@@ -91,10 +96,12 @@ struct WorkForm: View {
     }
 
     /// Business areas (goal 3 without 3.1) as chips – all of them, wrapping (R33). Without any,
-    /// the first six areas.
+    /// the first six areas. Kv12 wave 2: the profile's work categories (`TrackingRules.powerHourChipKeys`; legacy as
+    /// before).
     private var chipCategories: [TrackCategory] {
-        let business: [TrackCategory] = sortedCategories.filter { $0.goalKey == "3" && $0.key != "3.1" }
-        return business.isEmpty ? Array(sortedCategories.prefix(6)) : business
+        let sorted: [TrackCategory] = sortedCategories
+        let keys: [String] = tracking.powerHourChipKeys(sorted.map(\.record))
+        return keys.compactMap { key in sorted.first { $0.key == key } }
     }
 
     /// Every other area, in the menu "Anderer Bereich".
@@ -2506,6 +2513,11 @@ private struct CaptureSheetPage: View {
     private func hiddenOptions(focus: CaptureFocus) -> Set<String> {
         var hidden: Set<String> = []
         if context.workFromApps { hidden.insert("ph") }
+        // Kv12 wave 2: power-hours switched off in „Mein Tracking“ – no power-hours tile and no „Fokus ansehen“.
+        if !context.tracking.usesPowerHours {
+            hidden.insert("ph")
+            hidden.insert("focus")
+        }
         if context.spendingInFinn { hidden.insert("expense") }
         if focus == .closeDay { hidden.insert("close") }
         return hidden
@@ -2526,7 +2538,7 @@ private struct CaptureSheetPage: View {
             "reading": CaptureRoute.reading,
             "goal-entry": CaptureRoute.goalEntry,
         ]
-        if !context.workFromApps {
+        if !context.workFromApps && context.tracking.usesPowerHours {
             routes["ph"] = CaptureRoute.work
         }
         return routes
@@ -2539,8 +2551,10 @@ private struct CaptureSheetPage: View {
     /// fit one line.
     private func options(day: DayKey) -> [CreateOption] {
         let app: AppModel = self.app
+        // Kv12 wave 2: the legacy example only for the legacy profile.
+        let workSubtitle: String = context.tracking.isLegacy ? "Bereich, Menge, Wofür – Nachhilfe inklusive" : "Bereich, Menge, Wofür – mit Ergebnis"
         return [
-            CreateOption(id: "ph", title: "Power-Hours", subtitle: "Bereich, Menge, Wofür – Nachhilfe inklusive",
+            CreateOption(id: "ph", title: "Power-Hours", subtitle: workSubtitle,
                          symbol: "bolt.fill") { app.sheet = .work(WorkDraft(day: day)) },
             CreateOption(id: "expense", title: "Ausgabe", subtitle: "Betrag und wofür – Tag und Woche im Blick",
                          symbol: "eurosign.circle.fill") { app.sheet = .expenses(day) },

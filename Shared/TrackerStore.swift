@@ -278,7 +278,9 @@ struct TrackerStore {
         // HEALTHSHARE: also the sharing's state and the week's shared days (`HealthShareWeek` counts them where the gate allows).
         let shareKeys: [String] = [HealthShare.stateKey] + HealthShare.keys(week: week)
         let inboxKeys: [String] = ExchangeInbox.keys(sources: sourceIDs, days: CaptureDecision.inboxDays(week: week, today: today))
-        var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + inboxKeys + shareKeys + CaptureSetting.keys)
+        // Kv12 wave 2: the tracking profile (`profile.main`) in the same query – the week is scored with it.
+        var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + inboxKeys + shareKeys + CaptureSetting.keys
+            + [ThaliaProfile.mainKey])
         result += settings(prefix: LinkRule.prefix)
         if goalYear {
             result += settings(prefix: "goal.") + settings(prefix: GoalTrack.settingPrefix)
@@ -468,7 +470,13 @@ struct TrackerStore {
     /// the trend of the last four weeks. Kv12: `own` – the statements gathered in the app (`WeekPlanningText.own`),
     /// written under section F's last heading; nil for the copy/paste path. `includeHealth` false (the AI path unless
     /// its setting is on): the source week's Health measures read "aus Apple Health – nicht mitgesendet".
-    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil, includeHealth: Bool = true) -> String {
+    /// Kv12 wave 2: the tracking profile shapes the prompt (`PlanPrompt.text(tracking:connectedApps:)`) – for the owner
+    /// (no profile record, the legacy profile) it is byte for byte what it was, with the template structure as the fallback
+    /// without goals; any other profile gets no template fallback and only the lines it uses. `tracking`: the store's
+    /// rules when the caller has them; nil reads the profile record (one key – the prompt is built on demand only).
+    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil, includeHealth: Bool = true,
+                        tracking: TrackingRules? = nil) -> String {
+        let rules: TrackingRules = tracking ?? TrackingRules(profile: record(ThaliaProfile.self, key: ThaliaProfile.mainKey))
         let structure = weekContext(for: target, today: today)
         var measures = structure.measures.compactMap(\.record)
         var report: String?
@@ -487,8 +495,8 @@ struct TrackerStore {
             currentPlan = PlanCSV.export(exportDocument(weeks: [source]).planOnly(week: source))
             trend = (0..<4).reversed().map { offset in trendLine(source.adding(weeks: -offset), today: today) }
         }
-        let goals = structure.data.goals.isEmpty ? Template.goals : structure.data.goals
-        let categories = structure.data.categories.isEmpty ? Template.categories : structure.data.categories
+        let goals = structure.data.goals.isEmpty && rules.isLegacy ? Template.goals : structure.data.goals
+        let categories = structure.data.categories.isEmpty && rules.isLegacy ? Template.categories : structure.data.categories
         // v11 P3.4: the target week's days already set in the app ("Schon eingetragen für KW48: Fr 27.11. Urlaub").
         let setDays: [DayRecord] = structure.days.values.compactMap(\.record)
             .filter { !$0.dayType.trimmingCharacters(in: .whitespaces).isEmpty || !$0.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -500,28 +508,32 @@ struct TrackerStore {
         let ruleLines: [String] = periodRulePromptLines(for: target, today: today)
         // v13 §1.2.2: section C names the sources the connected apps delivered in the last 30 days.
         let appLinks: [ExchangeLinkOffer] = exchangeLinkOffers(today: today)
+        // Kv12 wave 2: the apps that delivered at all (Finn's amounts are no link offer) – only a profile's prompt uses them.
+        let connectedApps: Set<String> = rules.isLegacy ? [] : Set(exchangeSources().ids)
         AppLog.info("Planning prompt built for \(target.string)", category: "import")
         // v10 (§1.2.5): where the goals' results stand – for information, without Health values.
         return PlanPrompt.text(for: target, goals: goals, categories: categories, measures: measures, lastWeekReport: report,
                                changes: changes, currentPlan: currentPlan, currentPlanWeek: source, trend: trend,
                                results: resultLines(today: today), setDays: setDays, basis: basis, ruleLines: ruleLines,
-                               appLinks: appLinks, own: own)
+                               appLinks: appLinks, own: own, tracking: rules, connectedApps: connectedApps)
     }
 
-    /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–").
+    /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–"). Kv12 wave 2: without power-hours (the profile) and
+    /// without any in the week "KW44: Wertung 7,1".
     private func trendLine(_ week: WeekKey, today: DayKey) -> String {
         let context = weekContext(for: week, today: today, goalYear: false)
         let score = context.plan?.historyScore ?? context.score.overall
         let worked = context.workTotals().powerHours
-        let work: String
+        var work: String
         if let target = context.workTarget {
-            work = "\(Format.number(worked, decimals: 2)) von \(Format.number(target, decimals: 2)) PH"
+            work = " · \(Format.number(worked, decimals: 2)) von \(Format.number(target, decimals: 2)) PH"
         } else {
-            work = Format.powerHours(worked)
+            work = " · " + Format.powerHours(worked)
         }
+        if !context.tracking.usesPowerHours && worked <= 0 && context.workTarget == nil { work = "" }
         // v8: a week that was all sick or holiday days has no score on purpose.
-        if score == nil, context.score.isExcused { return "\(week.label): \(WeekScore.excusedText) · \(work)" }
-        return "\(week.label): Wertung \(Format.score(score)) · \(work)"
+        if score == nil, context.score.isExcused { return "\(week.label): \(WeekScore.excusedText)\(work)" }
+        return "\(week.label): Wertung \(Format.score(score))\(work)"
     }
 
     /// R92: the source week's plan as an import file for `target` (runs through the normal preview).
@@ -1668,13 +1680,13 @@ struct TrackerStore {
 
     /// The week's spending measurement; with `create`, "Ausgaben" (€, area of goal 8, carried over)
     /// is created when the week has none – like the button in the spending sheet.
+    /// Kv12 wave 2: in the first category of the profile's spending goal (`TrackingRules.spendingCategoryKey`; legacy goal 8,
+    /// as before); without one, without a category.
     func expenseMeasure(week: WeekKey, create: Bool) -> MeasureDefinition? {
         let existing = measures(week).filter { $0.record?.isExpense ?? false }.sorted { ($0.position, $0.code) < ($1.position, $1.code) }
         if let first = existing.first { return first }
         guard create else { return nil }
-        let category = liveCategories().filter { $0.goalKey == "8" }
-            .sorted { CategoryRecord.sortKey($0.key).lexicographicallyPrecedes(CategoryRecord.sortKey($1.key)) }
-            .first?.key ?? ""
+        let category: String = trackingRules.spendingCategoryKey(liveCategories().map(\.record)) ?? ""
         return addMeasure(week: week, categoryKey: category, title: "Ausgaben", unit: "€", target: nil, period: .day, carryOver: true)
     }
 

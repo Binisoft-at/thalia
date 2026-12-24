@@ -55,16 +55,20 @@ struct WorkAreaQuery: EntityStringQuery {
 
     @MainActor
     static func areas() -> [WorkAreaEntity] {
+        let store = intentStore()
+        // Kv12 wave 2: the work categories of the tracking profile first (legacy: goal 3 without 3.1, as before).
+        let rules: TrackingRules = store.trackingRules
         // v11 P3.16 (3): one copy per key, the most recently changed one (copies made on two devices offline).
-        let categories = Array(intentStore().liveCategories().latest(by: \.key, modified: \.modifiedAt).values)
+        let categories = Array(store.liveCategories().latest(by: \.key, modified: \.modifiedAt).values)
             .sorted { CategoryRecord.sortKey($0.key).lexicographicallyPrecedes(CategoryRecord.sortKey($1.key)) }
-        let business = categories.filter { isBusiness($0) }
-        let others = categories.filter { !isBusiness($0) }
+        let business = categories.filter { isBusiness($0, rules: rules) }
+        let others = categories.filter { !isBusiness($0, rules: rules) }
         return (business + others).map { WorkAreaEntity(id: $0.key, title: $0.title) }
     }
 
-    static func isBusiness(_ category: TrackCategory) -> Bool {
-        category.goalKey == "3" && category.key != "3.1"
+    /// A work category of the tracking profile (`TrackingRules.isWork`; legacy goal 3 without 3.1).
+    static func isBusiness(_ category: TrackCategory, rules: TrackingRules = .legacy) -> Bool {
+        rules.isWork(category.record)
     }
 }
 
@@ -100,6 +104,10 @@ struct LogPowerHourIntent: AppIntent {
         if week.workFromApps {
             let shown: String = week.workTotals(on: now).shortText
             return .result(dialog: "Power-Hours kommen aus Theo – trag sie dort ein. Heute: \(shown).")
+        }
+        // Kv12 wave 2: power-hours switched off in „Mein Tracking“ – nothing to enter.
+        if !week.tracking.usesPowerHours {
+            return .result(dialog: "Power-Hours sind in Thalia aus. Einschalten unter Einstellungen → Mein Tracking.")
         }
         let what = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty else {

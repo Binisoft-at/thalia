@@ -283,35 +283,44 @@ extension TrackerStore {
     func preview(_ text: String) -> ImportPreview {
         // v11 P3.12: read the file against the structure first, then compare it with only what it is about.
         let structure = existingState(weeks: [], includeRecords: false, includeWork: false)
-        let probe = Self.probe(text, structure: structure)
-        return Self.preview(text, probe: probe, existing: existingState(for: probe))
+        let goalCount: Int? = importGoalCount(structure)
+        let probe = Self.probe(text, structure: structure, goalCount: goalCount)
+        return Self.preview(text, probe: probe, existing: existingState(for: probe), goalCount: goalCount)
     }
 
     /// v11 P3.10, P3.12: `preview(_:)` with the reading and comparing off the main thread (`ImportPreview` is
     /// `Sendable`) – a year's backup doesn't freeze the app. The app's state is read here, on the main context.
     func backgroundPreview(_ text: String) async -> ImportPreview {
         let structure = existingState(weeks: [], includeRecords: false, includeWork: false)
+        let goalCount: Int? = importGoalCount(structure)
         let probe: PlanCSV.Document = await Task.detached(priority: .userInitiated) {
-            TrackerStore.probe(text, structure: structure)
+            TrackerStore.probe(text, structure: structure, goalCount: goalCount)
         }.value
         let existing = existingState(for: probe)
         return await Task.detached(priority: .userInitiated) {
-            TrackerStore.preview(text, probe: probe, existing: existing)
+            TrackerStore.preview(text, probe: probe, existing: existing, goalCount: goalCount)
         }.value
     }
 
+    /// Kv12 wave 2: what the warning about a file's number of goals compares with (`PlanCSV.goalCount`) – nil for the
+    /// owner (the legacy profile with goals: ten, word for word as before), else the app's number of goals.
+    func importGoalCount(_ structure: ExistingState) -> Int? {
+        PlanCSV.goalCount(storeGoals: structure.goals.count, tracking: trackingRules)
+    }
+
     /// The file read against the app's structure (categories, measurement ids, goals) – what `ImportPreview`
-    /// reads, without the app's items (only the warnings about marks need those).
-    nonisolated static func probe(_ text: String, structure: ExistingState) -> PlanCSV.Document {
+    /// reads, without the app's items (only the warnings about marks need those). `goalCount`: see `PlanCSV.parse`.
+    nonisolated static func probe(_ text: String, structure: ExistingState, goalCount: Int? = nil) -> PlanCSV.Document {
         PlanCSV.parse(text, knownCategories: structure.categoryTitles, knownMeasures: structure.measureCodes,
-                      knownGoals: Set(structure.goals.keys))
+                      knownGoals: Set(structure.goals.keys), goalCount: goalCount)
     }
 
     /// The preview from the first reading and the limited state: a file with marks is read again with the
     /// items of its weeks (marks on unknown items get a warning), any other file is the first reading.
-    nonisolated static func preview(_ text: String, probe: PlanCSV.Document, existing: ExistingState) -> ImportPreview {
+    nonisolated static func preview(_ text: String, probe: PlanCSV.Document, existing: ExistingState,
+                                    goalCount: Int? = nil) -> ImportPreview {
         guard !probe.marks.isEmpty else { return ImportPreview(document: probe, existing: existing) }
-        return ImportPreview(text: text, existing: existing)
+        return ImportPreview(text: text, existing: existing, goalCount: goalCount)
     }
 
     struct ImportResult {
@@ -1247,10 +1256,13 @@ extension TrackerStore {
             templateItems = items(source).latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
             templateMeasures = measures(source).latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
         }
+        // Kv12 wave 2: the template structure is the owner's fallback only (the legacy profile); a profile from "Thalia
+        // einrichten" gets the store's own structure, also when it is empty.
+        let isLegacy: Bool = TrackingRules(profile: record(ThaliaProfile.self, key: ThaliaProfile.mainKey)).isLegacy
         var goals = liveGoals().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
-        if goals.isEmpty { goals = Template.goals }
+        if goals.isEmpty, isLegacy { goals = Template.goals }
         var categories = liveCategories().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
-        if categories.isEmpty { categories = Template.categories }
+        if categories.isEmpty, isLegacy { categories = Template.categories }
         AppLog.info("Past-week prompt built (\(weeks.count) weeks, \(templateItems.count) items)", category: "import")
         return PastWeekPrompt.text(weeks: weeks, items: templateItems, categories: categories, goals: goals,
                                    measures: templateMeasures)
@@ -1266,11 +1278,12 @@ extension TrackerStore {
     /// v11 P3.12: the file is read against the structure first, then compared with only the weeks it is about.
     func pastPreview(_ text: String, blanksAsMissed: Bool, today: DayKey, replacingArchives: Bool = false) -> ImportPreview {
         let structure = existingState(weeks: [], includeRecords: false, includeWork: false)
-        let probe = Self.probe(text, structure: structure)
+        let goalCount: Int? = importGoalCount(structure)
+        let probe = Self.probe(text, structure: structure, goalCount: goalCount)
         let existing = existingState(for: probe)
         let document: PlanCSV.Document = probe.marks.isEmpty ? probe
             : PlanCSV.parse(text, knownCategories: existing.categoryTitles, knownMeasures: existing.measureCodes,
-                            knownItems: existing.itemKeys, knownGoals: Set(existing.goals.keys))
+                            knownItems: existing.itemKeys, knownGoals: Set(existing.goals.keys), goalCount: goalCount)
         return ImportPreview.pastWeeks(document, existing: existing, blanksAsMissed: blanksAsMissed,
                                        replacingArchives: replacingArchives, today: today)
     }

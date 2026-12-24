@@ -170,13 +170,7 @@ struct GoalsContent: View {
             VStack(alignment: .leading, spacing: 16) {
                 yearCard
                 if context.goals.isEmpty {
-                    // v18 (WP08): Thalia's own empty state, German throughout (the kit's said "Import my data").
-                    ThaliaEmptyState(symbol: "target", title: "Noch keine Jahresziele",
-                                     message: "Richte deine Struktur ein oder importiere einen Wochenplan.",
-                                     primaryTitle: "Meine Struktur einrichten",
-                                     primary: { _ = app.store.seedStructure() },
-                                     secondaryTitle: "Wochenplan importieren",
-                                     secondary: { app.sheet = .importPlan(prompt: true) })
+                    goalsEmptyState
                 } else {
                     if !context.listItems.isEmpty {
                         // v10 (§1.3.4): the books being read – a tap enters the progress.
@@ -194,6 +188,35 @@ struct GoalsContent: View {
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// v18 (WP08): Thalia's own empty state, German throughout (the kit's said "Import my data"). Kv12 wave 2: „Thalia
+    /// einrichten“ (the onboarding) first, then the import; the fixed structure only for the legacy profile. The tour's
+    /// practice page (always with goals) keeps the old one.
+    @ViewBuilder
+    private var goalsEmptyState: some View {
+        if app.isSandbox {
+            ThaliaEmptyState(symbol: "target", title: "Noch keine Jahresziele",
+                             message: "Richte deine Struktur ein oder importiere einen Wochenplan.",
+                             primaryTitle: "Meine Struktur einrichten",
+                             primary: { _ = app.store.seedStructure() },
+                             secondaryTitle: "Wochenplan importieren",
+                             secondary: { app.sheet = .importPlan(prompt: true) })
+        } else {
+            ThaliaEmptyState(symbol: "target", title: "Noch keine Jahresziele",
+                             message: "Richte deine Struktur ein oder importiere einen Wochenplan.",
+                             primaryTitle: OnboardingText.entryTitle,
+                             primary: { app.openOnboarding() },
+                             secondaryTitle: "Wochenplan importieren",
+                             secondary: { app.sheet = .importPlan(prompt: true) },
+                             tertiaryTitle: structureTitle,
+                             tertiary: { _ = app.store.seedStructure() })
+        }
+    }
+
+    /// Kv12 wave 2: „Meine Struktur einrichten“ only for the legacy profile (no profile record, or one saved in Einstellungen).
+    private var structureTitle: String? {
+        app.store.trackingRules.isLegacy ? "Meine Struktur einrichten" : nil
     }
 
     /// The goals – read only, each opens its goal page. v18 (WP08): on the iPhone two columns of tiles that zoom into

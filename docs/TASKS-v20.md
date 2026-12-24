@@ -147,3 +147,82 @@ Ein Schema-Deploy in der CloudKit Console ist für diese Welle nicht nötig.
 - **Accountability:** den Fortschritt mit einer Person teilen und ihre Rückmeldung von dort zurückbekommen – zuerst ohne
   CloudKit-Freigabe (Export oder Link); im Datenformat ist die Quelle „geteilt“ schon vorgesehen.
 - Sobald Vendor/BinisoftKit auf v1.2 steht: die Kopien in `ThaliaCore/AI` und `App/Sources/AI` löschen.
+
+## Welle 2 – Thalia einrichten, Mein Tracking (Version 1.20.0, Tour-Version 20)
+
+Der Wunsch: Andere Menschen installieren Thalia, richten es mit ihren eigenen Zielen, ihrem Zieljahr und ihren
+Wochenregeln ein und wählen selbst, wie sie ihre Ziele verfolgen. (Accountability folgt in Welle 3.)
+
+### Entscheidungen
+
+- **Kein Konto, kein Server:** „Anmelden“ heißt das eigene iCloud, wie bisher. Die Einrichtung sagt das in einer Zeile.
+- **Für bestehende Daten ändert sich nichts.** Alles Neue hängt an einem neuen Eintrag `profile.main` (`ThaliaProfile`,
+  JSON in den bestehenden Einstellungen-Datensätzen, kein Schema-Deploy). Ohne ihn – jede bestehende Datenbank – gelten
+  die bisherigen Regeln („legacy“): Arbeit = Ziel 3 ohne 3.1, Power-Hours an mit 50 Minuten, Ausgaben bei Ziel 8,
+  Planung per Prompt, ChatGPT. Wird „Mein Tracking“ ohne Einrichtung gespeichert (Herkunft „settings“), bleiben Texte
+  und Prompt wie bisher. Alle bisherigen Tests laufen unverändert, nur die Tour-Zählung ist angepasst.
+- **Erster Start** = keine Ziele, keine Kategorien, keine Wochenpunkte, kein Demo/Screenshot/Übungsseite, und iCloud hatte
+  seine Chance (der erste Import oder höchstens 6 Sekunden). Kommen Ziele, während die Einrichtung offen ist, schließt
+  sie mit „Deine Daten aus iCloud sind da.“ und legt nichts an. Danach erst die Tour.
+- **Nichts wird angelegt vor der Zusammenfassung.** „Thalia einrichten“ baut eine Plan-Datei aus dem Entwurf und spielt
+  sie über den bestehenden Import ein (Vorschau, Anwenden), dazu Profil, Zieljahr und Wochenregeln. Auf einem leeren
+  Thalia nimmt „Widerrufen“ alles zurück. Der Entwurf liegt nur auf dem Gerät.
+- **Keine neue Wertung:** jede Tracking-Art wird auf bestehende Planzeilen abgebildet (Punkt, Messwert, Ergebnis).
+
+### Was gebaut wurde
+
+- **Einrichtung** (`App/Sources/Onboarding/`): sieben Schritte – Willkommen („Los geht's“, „Ich nutze Thalia schon auf
+  einem anderen Gerät“, „Später“), Über dich (Name, Zieljahr, Rückblick-Woche, Motto), Ziele (elf neutrale Vorschläge,
+  eigene Ziele, „In eigenen Worten beschreiben (mit Claude)“, höchstens 12), je Ziel Kategorien und Punkte (Vorschläge
+  an/aus, „Eigener Punkt“), Deine Woche (Arbeitstage, Power-Hours und Arbeitskategorien, Ausgaben, feste Regeln),
+  Planen (mit Thalia, Prompt für eine Chat-App – ChatGPT, Claude oder eine andere mit https-Link –, selbst eintragen),
+  Zusammenfassung. iPhone ganz, iPad und Mac als Fenster.
+- **Tracking-Arten:** abhaken an festen Tagen, n× pro Woche, Menge (pro Tag oder Woche), Grenze, Uhrzeit, Apple Health,
+  Liste (Bücher, Kurse), Jahresergebnis (abhaken, Anzahl, Wert), optional.
+- **Core** (`Packages/ThaliaCore/Sources/ThaliaCore/Onboarding/`): `ThaliaProfile` und `TrackingRules` (eine Antwort für
+  jede Stelle: Arbeit, Power-Hours, Ausgaben-Ziel, Planungsweg, Chat-App), `StarterLibrary`, `OnboardingDraft`,
+  `OnboardingBuilder` (Plan-Datei ohne Warnungen für jede Vorlage und jede Art – getestet), der Prompt nach Profil
+  (legacy byte-gleich, getestet), die Warnung zur Zahl der Jahresziele nach der Zahl in der App, die KI-Einrichtung
+  (`ThaliaAITask.onboarding`, strenges JSON-Schema, `parseOnboarding`).
+- **Mein Tracking:** iPhone und iPad Einstellungen → Erfassen → „Mein Tracking“, Mac Einstellungen (⌘,) → Allgemein →
+  „Mein Tracking“ (kein achter Tab – das Fenster bleibt 620 pt breit). Link `thalia://settings/tracking`.
+- **Die Stellen im Code** fragen das Profil: Arbeitskategorien und Planung freier Tage, die Power-Hours-Chips und das
+  Power-Hours-Menü (aus, wenn Power-Hours aus sind – auch im langen Druck auf + und in den Mac-Befehlen), das
+  Ausgaben-Ziel, die Texte mit der Chat-App, die Übungswoche der Tour (neutral, wenn ein Profil aus der Einrichtung da ist).
+
+### Wo es losgeht
+
+- Erster Start eines leeren Thalia: von selbst (siehe oben).
+- Heute oder Woche ohne Plan und ohne Ziele: „Thalia einrichten“ über „Plan einfügen“.
+- Ziele ohne Jahresziele: „Thalia einrichten“ als großer Knopf, darunter „Wochenplan importieren“ und – nur ohne Profil
+  aus der Einrichtung – „Meine Struktur einrichten“.
+- Einstellungen → Jahresziele ohne Ziele: „Thalia einrichten …“; „Meine Struktur einrichten (10 Ziele, 18 Kategorien)“
+  nur ohne Profil aus der Einrichtung.
+- Link `thalia://onboarding`.
+
+### Tour, Screenshots, Prüfungen
+
+- Tour-Karte `tracking` (since 20) „Eigene Ziele, eigenes Tracking“ nach „Woche mit Thalia planen“; nach dem Update ist
+  sie „Neu in Thalia“. Einrichtung und Einstellungen gibt es auf der Übungsseite nicht.
+- Screenshots (`Config/ci.env`): iPhone `onboarding`, `onboarding-goals`, `onboarding-trackers`, `onboarding-summary`
+  (mit einem festen Beispiel-Entwurf, nichts wird gespeichert), `settings-tracking`; Mac `onboarding`. Dazu gibt es
+  `onboarding-ai` (die Beschreibung mit der festen Beispiel-Antwort), nicht in der Liste.
+- ThaliaCore-Tests: Profil und Regeln (legacy unverändert), Vorlagen, Arten, Entwurf, Plan-Datei, Prompt, Zahl der Ziele,
+  KI-Einrichtung, Tour 20 und die Links (`OnbIntegrationTests`).
+
+### Nach der Prüfung (Review-Runde)
+
+- Erster Start: wartet, solange iCloud lädt (höchstens 90 s, 6 s, wenn gar kein Abgleich beginnt), und bietet die
+  Einrichtung nicht an, sobald ein anderes Gerät desselben Accounts bekannt ist. Ziele, Kategorien oder Punkte aus iCloud
+  schließen sie; „Thalia einrichten“ prüft direkt vor dem Schreiben noch einmal und fragt, solange iCloud noch laden kann.
+  Ohne speicherbaren Speicher (nur vorübergehend) keine Einrichtung von selbst.
+- Die Länge einer Power-Hour gilt überall: „PH × 25 min = … netto“ (Tag abschließen, Fokus, Woche, PDF) und der
+  Wochenbericht im Prompt. Ohne Power-Hours hat der Bericht keinen Arbeitsteil und der Verlauf kein „· 0 PH“.
+- „Mein Tracking“ beim eigenen Profil (aus den bisherigen Werten): Power-Hours aus, eine andere Länge oder kein
+  Ausgaben-Ziel ändern den Prompt; alles andere bleibt wie bisher. Ohne Eintrag unverändert.
+- Der Planungsweg wirkt nach dem Wochenabschluss: „Mit Thalia“ führt, „Prompt“ führt mit dem Prompt, „Selbst eintragen“
+  hebt nichts hervor (ohne Profil wie bisher).
+- „Welche Kategorien sind Arbeit?“ steht bei den Arbeitstagen, auch ohne Power-Hours. Ohne Ziele ist „Thalia einrichten“
+  der einzige Hauptknopf auf Heute. Die Import-Vorschau vergleicht die Zahl der Ziele überall mit der App.
+
+Ein Schema-Deploy in der CloudKit Console ist auch für diese Welle nicht nötig.

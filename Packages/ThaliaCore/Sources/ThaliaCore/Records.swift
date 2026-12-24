@@ -198,7 +198,8 @@ public struct MeasureRecord: Equatable, Sendable {
 
 /// When an item or measurement is due on free days (Familientag, Erholungstag, Urlaub …).
 public enum DayRule: String, Sendable {
-    /// Decided by the category: Business (goal 3, except the morning routine 3.1) only on work days.
+    /// Decided by the category: a work category only on work days – legacy Business (goal 3, except the morning
+    /// routine 3.1); Kv12 wave 2: with a profile the categories it chose (`TrackingRules.isWork`, `WeekData.workCategories`).
     case auto = ""
     /// Only on work days ("arbeit").
     case workOnly = "arbeit"

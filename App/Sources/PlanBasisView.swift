@@ -608,6 +608,12 @@ struct PlanBasisEntryEditor: View {
         }
     }
 
+    /// "ChatGPT", "Claude" – "der Chat-App" for an own app without a name.
+    private var chatName: String {
+        let chat: ChatApp = app.store.chatApp
+        return chat.isUnnamed ? "der Chat-App" : chat.name
+    }
+
     private var textSection: some View {
         Section {
             TextEditor(text: $text)
@@ -616,7 +622,8 @@ struct PlanBasisEntryEditor: View {
         } header: {
             Text("Text")
         } footer: {
-            Text("Wie du es ChatGPT sagen würdest – Listen mit „-“ gehen gut. So steht es im Prompt.")
+            // Kv12 wave 2: the chat app of the tracking profile (legacy ChatGPT, as before).
+            Text("Wie du es \(chatName) sagen würdest – Listen mit „-“ gehen gut. So steht es im Prompt.")
         }
     }
 

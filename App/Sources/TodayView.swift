@@ -1518,7 +1518,8 @@ struct CategoryPage: View {
                     Label("Power-Hours kommen aus Theo", systemImage: "arrow.left.arrow.right")
                         .font(.rowDetail)
                         .foregroundStyle(.secondary)
-                } else {
+                } else if context.tracking.usesPowerHours {
+                    // Kv12 wave 2: with power-hours off („Mein Tracking“) only the blocks already there stay.
                     NewWorkRow(categoryKey: category.key, day: day)
                 }
             } header: {
@@ -1630,8 +1631,9 @@ struct CategoryPage: View {
                 Button("Messwert anlegen", systemImage: "ruler") {
                     app.sheet = .editMeasure(nil, day.week, categoryKey: category.key)
                 }
-                // v13 (TASKS-v13 §1.3.1): not while power-hours come from Theo.
-                if category.goalKey == "3" && !context.workFromApps {
+                // v13 (TASKS-v13 §1.3.1): not while power-hours come from Theo. Kv12 wave 2: under the profile's work
+                // categories (legacy: every category of goal 3, as before), never with power-hours off.
+                if context.tracking.offersPowerHours(categoryKey: category.key, goalKey: category.goalKey) && !context.workFromApps {
                     Button("Power-Hours mit Ergebnis und nächstem Schritt", systemImage: "bolt") {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: category.key))
                     }
@@ -2937,8 +2939,9 @@ struct MeasureInput: View {
                 Text(value.map { Format.powerHours($0) } ?? "0 PH")
                     .font(.system(.callout, design: .rounded).weight(.bold))
                     .monospacedDigit()
-                // v13 (TASKS-v13 §1.3.1): no "Erfassen" while power-hours come from Theo.
-                if offersWorkButton && !context.workFromApps {
+                // v13 (TASKS-v13 §1.3.1): no "Erfassen" while power-hours come from Theo. Kv12 wave 2: nor with power-hours
+                // off („Mein Tracking“).
+                if offersWorkButton && !context.workFromApps && context.tracking.usesPowerHours {
                     Button {
                         app.sheet = .work(WorkDraft(day: day, categoryKey: workCategory))
                     } label: {
@@ -4278,6 +4281,8 @@ struct NoPlanView: View {
     @State private var sourceWeek: WeekKey?
     /// v19: the week `sourceWeek` belongs to – Thalia's sentence waits for the lookup (no wrong sentence for a frame).
     @State private var lookedUp: WeekKey?
+    /// Kv12 wave 2: the annual goals – none at all: „Thalia einrichten“ is offered first (the owner's store always has some).
+    @Query(filter: #Predicate<AnnualGoal> { $0.deletedAt == nil }) private var goals: [AnnualGoal]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -4289,6 +4294,10 @@ struct NoPlanView: View {
                 syncLabel(syncLine)
             }
             if !app.isSandbox {
+                if goals.isEmpty {
+                    // Kv12 wave 2: an empty Thalia – the onboarding again (after „Später“), next to the usual buttons.
+                    setupButton
+                }
                 actions
                 if week >= app.today.week {
                     // Kv12: the planning steps with Claude – the answer goes through the same import preview.
@@ -4338,7 +4347,7 @@ struct NoPlanView: View {
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("Plan aus ChatGPT einfügen – oder eine Woche wiederholen.")
+                Text(pasteLine)
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -4346,11 +4355,19 @@ struct NoPlanView: View {
         }
     }
 
+    /// Kv12 wave 2: the chat app of the profile (legacy ChatGPT, the same words as before).
+    private var chat: ChatApp { app.store.chatApp }
+
+    /// "Plan aus ChatGPT einfügen – oder eine Woche wiederholen."
+    private var pasteLine: String {
+        "Plan \(chat.fromPhrase) einfügen – oder eine Woche wiederholen."
+    }
+
     /// The way from ChatGPT to the plan in three numbered steps.
     private var steps: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             NoPlanStep(number: 1, text: "Prompt kopieren")
-            NoPlanStep(number: 2, text: "In ChatGPT einfügen")
+            NoPlanStep(number: 2, text: ChatApp.sentence(chat.inPhrase) + " einfügen")
             NoPlanStep(number: 3, text: "Antwort hier einsetzen")
         }
     }
@@ -4398,17 +4415,29 @@ struct NoPlanView: View {
         #endif
     }
 
+    /// Kv12 wave 2: with no goals at all „Thalia einrichten“ is the one primary action – „Plan einfügen“ then in plain glass.
+    @ViewBuilder
     private func importButton(full: Bool) -> some View {
-        Button {
-            app.sheet = .planWeek(week)
-        } label: {
-            Label("Plan einfügen", systemImage: "square.and.arrow.down")
-                .frame(maxWidth: full ? .infinity : nil)
-                // The symbol took the tint and vanished on the gold fill (run 96) – white like the words.
-                .foregroundStyle(Color.white)
+        if goals.isEmpty {
+            Button(action: openPlanImport) {
+                Label("Plan einfügen", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: full ? .infinity : nil)
+            }
+            .buttonStyle(.glass)
+        } else {
+            Button(action: openPlanImport) {
+                Label("Plan einfügen", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: full ? .infinity : nil)
+                    // The symbol took the tint and vanished on the gold fill (run 96) – white like the words.
+                    .foregroundStyle(Color.white)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color.accentFill)
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color.accentFill)
+    }
+
+    private func openPlanImport() {
+        app.sheet = .planWeek(week)
     }
 
     @ViewBuilder
@@ -4424,6 +4453,21 @@ struct NoPlanView: View {
             .help("Den Plan von \(sourceWeek.label) übernehmen")
             .accessibilityHint("Übernimmt den Plan von \(sourceWeek.label)")
         }
+    }
+
+    /// Kv12 wave 2: „Thalia einrichten“ – own goals, categories and tracking in a few steps (`OnboardingView`).
+    private var setupButton: some View {
+        Button {
+            app.openOnboarding()
+        } label: {
+            Label(OnboardingText.entryTitle, systemImage: OnboardingText.entrySymbol)
+                .frame(maxWidth: stacksActions ? .infinity : nil)
+                // White like „Plan einfügen“ on the gold fill.
+                .foregroundStyle(Color.white)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.accentFill)
+        .accessibilityHint("Eigene Ziele, Kategorien und Tracking in wenigen Schritten")
     }
 
     /// Kv12: „Mit Thalia planen“ – its own row under the two buttons (three side by side would cut their labels).
@@ -4584,7 +4628,10 @@ struct TodayToolbar: ToolbarContent {
                 Button("Suchen…", systemImage: "magnifyingglass") { app.sheet = .quickFind }
                 Divider()
                 Button("Heute im Blick", systemImage: "info.circle") { app.sheet = .dayOverview(day) }
-                Button("Fokus (Power-Hours)", systemImage: "bolt") { app.sheet = .focus(day) }
+                // Kv12 wave 2: not with power-hours off („Mein Tracking“).
+                if app.store.trackingRules.usesPowerHours {
+                    Button("Fokus (Power-Hours)", systemImage: "bolt") { app.sheet = .focus(day) }
+                }
                 Button("Ausgaben", systemImage: "eurosign.circle") { app.sheet = .expenses(day) }
                 // v11 P4.19: import, catching up, PDFs, the trash and Settings work on real data – not in the practice.
                 if !app.isSandbox {
@@ -4746,7 +4793,8 @@ struct MacCaptureMenu: View {
 
     @ViewBuilder
     private var captureItems: some View {
-        if !workFromApps {
+        // Kv12 wave 2: not with power-hours off („Mein Tracking“).
+        if !workFromApps && app.store.trackingRules.usesPowerHours {
             Button("Power-Hours…", systemImage: "bolt") { app.sheet = .work(WorkDraft(day: app.captureDay)) }
         }
         if !spendingInFinn {

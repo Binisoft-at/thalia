@@ -128,6 +128,8 @@ public enum AIPreflight {
         case .weekPlan: output = 4_000 + 350 * sections
         case .documentCheck: output = 2_500 + (characters * 40 + 999) / 1_000
         case .modelAdvice: output = 600
+        // Kv12 wave 2: a draft of goals, categories and trackers – grows with the person's text.
+        case .onboarding: output = min(32_000, 6_000 + 4 * freeText)
         }
 
         let size = share(Double(input), of: 50_000)
@@ -140,6 +142,7 @@ public enum AIPreflight {
         case .weekPlan: complexity = 0.3 * size + 0.3 * sectionShare + 0.25 * ruleShare + 0.15 * freeShare
         case .documentCheck: complexity = 0.35 * size + 0.35 * pageShare + 0.15 * sectionShare + 0.15 * ruleShare
         case .modelAdvice: complexity = 0
+        case .onboarding: complexity = 0.5 * freeShare + 0.5 * size
         }
         complexity = (min(1, max(0, complexity)) * 100).rounded() / 100
 
@@ -171,6 +174,9 @@ public enum AIPreflight {
         case .modelAdvice:
             effort = .low
             reasons.append("Kurze Frage – wenig Aufwand")
+        case .onboarding:
+            effort = complexity >= 0.6 ? .xhigh : .high
+            reasons.append(freeText >= 1_500 ? "Viel eigener Text zu Zielen und Woche" : "Ziele in eigenen Worten")
         }
         return Profile(task: task, inputCharacters: characters, estimatedInputTokens: input, expectedOutputTokens: output,
                        sections: sections, rules: rules, freeTextCharacters: freeText, documentPages: pages, complexity: complexity,
@@ -342,6 +348,8 @@ public enum AIModelAdvisor {
             "ein Dokument gegen die Ziele, Messwerte und den Plan in Thalia prüfen und Korrekturen vorschlagen"
         case .modelAdvice:
             "für eine Aufgabe ein Modell und eine Tiefe empfehlen"
+        case .onboarding:
+            "aus der eigenen Beschreibung einer Person Jahresziele, Kategorien und Tracking-Punkte für die Einrichtung als JSON vorschlagen"
         }
     }
 

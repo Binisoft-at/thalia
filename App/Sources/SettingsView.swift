@@ -7,12 +7,15 @@ import AppKit
 #endif
 
 /// v11 (§1.8.2): a page of Einstellungen that `SettingsView(initialPage:)` opens right away on top –
-/// "Sicherungen" (`-DemoScreen backup`), Kv12 „KI (Claude)“ and, on iPhone and iPad, Apple Health and (v18) „Widgets
-/// und Kontrollzentrum“, also scrolled to its „Zustände“ (`-DemoScreen widgets-more`).
+/// "Sicherungen" (`-DemoScreen backup`), Kv12 „KI (Claude)“ and „Mein Tracking“ and, on iPhone and iPad, Apple Health and
+/// (v18) „Widgets und Kontrollzentrum“, also scrolled to its „Zustände“ (`-DemoScreen widgets-more`).
 enum SettingsPage: String, Hashable, Identifiable {
     case backups
     /// Kv12: „KI (Claude)“ – the key, the model, the consent and what is sent (`-DemoScreen settings-ai`).
     case ai
+    /// Kv12 wave 2: „Mein Tracking“ – work, power-hours, the spending goal, the planning way and the chat app
+    /// (`TrackingSettingsView`, `-DemoScreen settings-tracking`, thalia://settings/tracking).
+    case tracking
     #if os(iOS)
     case health
     case widgets
@@ -205,12 +208,16 @@ struct SettingsCaptureSection: View {
                 } label: {
                     Label("Jahresziele und Zieljahr", systemImage: "target")
                 }
+                trackingLink
                 // v10 (§1.5.5): Theo, George, Nina, Finn … on the same device.
                 NavigationLink {
                     ConnectedAppsView()
                 } label: {
                     Label("Verbundene Apps", systemImage: "arrow.left.arrow.right")
                 }
+            } else {
+                // Kv12 wave 2: the Mac's settings window has tabs for the other pages – „Mein Tracking“ stays here (Allgemein).
+                trackingLink
             }
             Toggle("Bedingte Punkte zuerst abfragen", isOn: $askConditionals)
         } header: {
@@ -219,6 +226,15 @@ struct SettingsCaptureSection: View {
             // v13 (S1): one line, the rest on "Mehr".
             InfoNote("Thalia fragt zuerst, ob die Situation heute vorkam.",
                      detail: "Statt jeden bedingten Punkt einzeln zu bewerten, fragt Thalia: „Gab es diese Situation heute?“ – nur was vorkam, markierst du, der Rest zählt automatisch als „Entfällt“.")
+        }
+    }
+
+    /// Kv12 wave 2: Einstellungen → „Mein Tracking“ (the tracking profile).
+    private var trackingLink: some View {
+        NavigationLink {
+            TrackingSettingsView()
+        } label: {
+            Label(TrackingSettingsView.title, systemImage: TrackingSettingsView.symbol)
         }
     }
 }
@@ -446,6 +462,8 @@ private struct SettingsPageView: View {
             BackupsPage()
         case .ai:
             ThaliaAISettingsPage()
+        case .tracking:
+            TrackingSettingsView()
         }
         #else
         switch page {
@@ -453,6 +471,8 @@ private struct SettingsPageView: View {
             BackupsPage()
         case .ai:
             ThaliaAISettingsPage()
+        case .tracking:
+            TrackingSettingsView()
         }
         #endif
     }
@@ -1110,7 +1130,14 @@ struct GoalYearSettingsView: View {
     private var goalsSection: some View {
         Section {
             if goals.isEmpty {
-                Button("Meine Struktur einrichten (10 Ziele, 18 Kategorien)", systemImage: "plus") { app.store.seedStructure() }
+                // Kv12 wave 2: „Thalia einrichten …“ (the onboarding) for an empty Thalia; the fixed structure only for the
+                // legacy profile (no profile record, or one saved here in Einstellungen).
+                if !app.isSandbox {
+                    Button(OnboardingText.settingsTitle, systemImage: OnboardingText.entrySymbol) { app.openOnboarding() }
+                }
+                if app.store.trackingRules.isLegacy {
+                    Button("Meine Struktur einrichten (10 Ziele, 18 Kategorien)", systemImage: "plus") { app.store.seedStructure() }
+                }
             }
             ForEach(sortedGoals) { goal in
                 NavigationLink {

@@ -365,9 +365,9 @@ struct ContentTests {
         // `catalog(healthShare: true)` (V11Tests).
         // v13 (TASKS-v13 §2): tour version 13 – "Rückmeldung im Wochenabschluss" after "Planbasis", "Werte kommen aus deinen
         // Apps" after "Verbundene Apps".
-        #expect(ThaliaTour.version == 19)
-        // Kv12 (1.19) without the TestFlight step: welcome, 49 steps, finish (v18: 49 cards, v17: 48, v16: 31).
-        #expect(ThaliaTour.catalog.allSteps.count == 50)
+        #expect(ThaliaTour.version == 20)
+        // Kv12 wave 2 (1.20) without the TestFlight step: welcome, 50 steps, finish (1.19: 50 cards, v18: 49, v17: 48, v16: 31).
+        #expect(ThaliaTour.catalog.allSteps.count == 51)
         #expect(ThaliaTour.catalog.steps(newerThan: 0).first?.id == "welcome")
         #expect(ThaliaTour.catalog.steps(newerThan: ThaliaTour.version).isEmpty)
         // v14 took the tour → "Neu in Thalia" with the two v15 cards (V15Tests); v13 → also the v14 card.
