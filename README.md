@@ -34,7 +34,8 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
   goals document (PDF, text, CSV) against your goals and proposes corrections, also through the preview. Before each
   task Thalia recommends a model and a depth (asked of Claude once, then cached). Einstellungen → „KI (Claude)“ holds
   the key (Keychain, shared with the other Binisoft apps), the model, the consent and what is sent; Apple Health
-  values stay out unless switched on. The ChatGPT prompt and every old import path stay as they were.
+  values stay out unless switched on. The ChatGPT prompt and every old import path stay as they were. George 2.0's
+  „Fitnesswert“ (`fitness_score`, 0–100) can feed a measure or a target; its other figures are left alone quietly.
 - **New in 1.18** ([docs/TASKS-v19.md](docs/TASKS-v19.md)) – the Unison Buddy design: Thalia, a golden star with a
   coral flag, as the new app icon and as a calm companion at transitions only (an empty week, right after closing a
   day, the week's reflection, the tour); gold/ocher accent instead of teal, blue for „im Plan“, the warm paper

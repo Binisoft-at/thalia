@@ -821,9 +821,14 @@ struct WeekPlanningView: View {
             Button {
                 model.handOff(model.answer, app: app)
             } label: {
-                Label("In der Vorschau prüfen", systemImage: "eye")
-                    .frame(maxWidth: .infinity)
+                // One line on every width: the short title where the long one would wrap.
+                ViewThatFits(in: .horizontal) {
+                    Label("In der Vorschau prüfen", systemImage: "eye").lineLimit(1)
+                    Label("Vorschau prüfen", systemImage: "eye").lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
             }
+            .accessibilityLabel("In der Vorschau prüfen")
             .thaliaPrimaryAction()
             .keyboardShortcut(returnKey)
         case .paused:

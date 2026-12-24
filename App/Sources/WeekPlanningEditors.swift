@@ -631,7 +631,14 @@ struct WeekPlanningSectionCard: View {
             HStack(spacing: Space.m) {
                 Button("Feld hinzufügen", systemImage: "plus", action: onAddField)
                 Spacer(minLength: Space.s)
-                Button("Abschnitt bearbeiten", systemImage: "slider.horizontal.3", action: onEdit)
+                Button(action: onEdit) {
+                    // One line next to „Feld hinzufügen“: the short title where the long one would wrap.
+                    ViewThatFits(in: .horizontal) {
+                        Label("Abschnitt bearbeiten", systemImage: "slider.horizontal.3").lineLimit(1)
+                        Label("Bearbeiten", systemImage: "slider.horizontal.3").lineLimit(1)
+                    }
+                }
+                .accessibilityLabel("Abschnitt bearbeiten")
             }
             .font(.rowDetail.weight(.semibold))
             .buttonStyle(.borderless)

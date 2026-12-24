@@ -54,7 +54,9 @@ struct MacSettingsView: View {
                     GoalYearSettingsView()
                 }
             }
-            Tab("Verbundene Apps", systemImage: "arrow.left.arrow.right", value: MacSettingsTab.apps) {
+            // Kv12: „Apps“ – with seven tabs „Verbundene Apps“ pushed the bar into its overflow menu (the page inside
+            // keeps the full title).
+            Tab("Apps", systemImage: "arrow.left.arrow.right", value: MacSettingsTab.apps) {
                 NavigationStack {
                     ConnectedAppsView()
                 }
