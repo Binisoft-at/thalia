@@ -1,0 +1,3 @@
+run 35 (workflow_dispatch) commit b784a246c36516512ea71635c3f2f9cc470766af
+prune=success upload=success build=72 (diagnose run 35)
+details: https://github.com/Binisoft-at/thalia/actions/runs/51674629584
