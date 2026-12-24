@@ -956,6 +956,14 @@ private struct WeekSummaryPanel: View {
                 } label: {
                     Label("\(nextWeek.label) planen", systemImage: "sparkles")
                 }
+                // Kv12: the planning steps with Claude for the same week.
+                if !app.isSandbox {
+                    Button {
+                        app.sheet = .planWithAI(nextWeek)
+                    } label: {
+                        Label(WeekPlanningEntry.title(nextWeek), systemImage: "wand.and.sparkles")
+                    }
+                }
                 PDFShareButton(context: context)
                 Button {
                     sharing = ShareRequest(content: .week(context))

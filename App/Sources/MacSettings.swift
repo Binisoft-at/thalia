@@ -13,6 +13,8 @@ enum MacSettingsTab: String, CaseIterable {
     case reminders = "erinnerungen"
     case goals = "ziele"
     case apps = "apps"
+    /// Kv12: „KI (Claude)“ – also the page of `thalia://settings/ki`.
+    case ai = "ki"
     case data = "daten"
     case help = "hilfe"
 
@@ -55,6 +57,12 @@ struct MacSettingsView: View {
             Tab("Verbundene Apps", systemImage: "arrow.left.arrow.right", value: MacSettingsTab.apps) {
                 NavigationStack {
                     ConnectedAppsView()
+                }
+            }
+            // Kv12: the key, the model, the consent and what is sent.
+            Tab(ThaliaAI.settingsTitle, systemImage: ThaliaAI.settingsSymbol, value: MacSettingsTab.ai) {
+                NavigationStack {
+                    ThaliaAISettingsPage()
                 }
             }
             Tab("Daten", systemImage: "externaldrive", value: MacSettingsTab.data) {

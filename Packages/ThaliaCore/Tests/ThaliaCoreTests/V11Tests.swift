@@ -1130,7 +1130,8 @@ struct V11TourTests {
         // v12: tour 12 adds "Planbasis" (V12Tests), v13 two more cards (V13Tests); the v11 cards stay.
         #expect(plain.problems().isEmpty && shared.problems().isEmpty && ThaliaTour.version >= 13)
         #expect(ThaliaTour.catalog.allSteps.map(\.id) == plain.allSteps.map(\.id))
-        #expect(plain.allSteps.count == 49 && shared.allSteps.count == 50)
+        // Kv12: tour 19 adds "Woche mit Thalia planen" (Kv12IntegrationTests).
+        #expect(plain.allSteps.count == 50 && shared.allSteps.count == 51)
         #expect(plain.steps(newerThan: 10).filter { $0.since <= 16 }.map(\.id) == ["whats-new", "day-hints", "today-head", "reminder-counts", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "backup", "rules-11", "finish"])
         #expect(shared.steps(newerThan: 10).filter { $0.since <= 16 }.map(\.id) == ["whats-new", "day-hints", "today-head", "reminder-counts", "plan-basis", "feedback", "catch-up", "app-values", "app-day", "backup", "rules-11",
                                                           "health-share", "finish"])

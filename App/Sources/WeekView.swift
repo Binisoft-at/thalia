@@ -647,6 +647,10 @@ private struct WeekMoreMenu: View {
         let folded: Int = foldedCount
         Menu {
             Button("\(next.label) planen", systemImage: "sparkles") { app.sheet = .planWeek(next) }
+            // Kv12: the planning steps with Claude for the same week (the practice page has neither).
+            if !app.isSandbox {
+                Button(WeekPlanningEntry.title(next), systemImage: "wand.and.sparkles") { app.sheet = .planWithAI(next) }
+            }
             Button("Bericht", systemImage: "doc.text") { app.sheet = .report(context.week) }
             Button("Wochenkontext bearbeiten…", systemImage: "pencil") { app.sheet = .weekInfo(context.week) }
             if context.hasPlan && total > 0 {

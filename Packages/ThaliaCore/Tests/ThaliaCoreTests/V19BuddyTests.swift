@@ -5,11 +5,12 @@ import Testing
 @Suite("v19 tour 18 – Thalia begleitet")
 struct V19BuddyTourTests {
     @Test func buddyStep() {
-        #expect(ThaliaTour.version == 18)
+        // Kv12: tour 19 adds "Woche mit Thalia planen" (Kv12IntegrationTests) – the 1.17 list below without it.
+        #expect(ThaliaTour.version >= 18)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
             // Someone who took the 1.17 tour gets just this card.
-            #expect(catalog.steps(newerThan: 17).map(\.id) == ["whats-new", "buddy", "finish"])
+            #expect(catalog.steps(newerThan: 17).filter { $0.since <= 18 }.map(\.id) == ["whats-new", "buddy", "finish"])
         }
         let step = ThaliaTour.catalog.allSteps.first { $0.id == "buddy" }
         #expect(step?.since == 18)

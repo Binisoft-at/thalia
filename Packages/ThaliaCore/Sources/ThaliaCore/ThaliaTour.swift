@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 18
+    public static let version = 19
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// Kv12 (1.19): 51 cards in the full tour (welcome, 49 steps, finish) – 50 without `health-share`; the step with
+    /// `since: 19` (Woche mit Thalia planen) makes up "Neu in Thalia" after 1.18.
     /// v18 (v19 Buddy round): 50 cards in the full tour (welcome, 48 steps, finish) – 49 without `health-share`; the
     /// step with `since: 18` (Thalia begleitet) makes up "Neu in Thalia" after 1.17.
     /// v17 (v18 round, Kv11): 49 cards in the full tour (welcome, 47 steps, finish) – 48 without `health-share`; the seventeen
@@ -182,6 +184,11 @@ public enum ThaliaTour {
                 id: "week-handoff", since: 17, symbol: "arrow.up.forward.app", title: "Vom Abschluss zum neuen Plan",
                 body: "Nach dem Wochenabschluss kopiert „Prompt kopieren und ChatGPT öffnen“ den Planungs-Prompt und öffnet ChatGPT; „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein langer Druck auf einen Punkt „Notiz…“.",
                 macBody: "Nach dem Wochenabschluss kopiert „Prompt kopieren und ChatGPT öffnen“ den Planungs-Prompt und öffnet ChatGPT; „Antwort einsetzen“ bringt die Antwort direkt in den Import. Im Tagesabschluss öffnet ein Rechtsklick auf einen Punkt „Notiz…“."
+            ),
+            TourStep(
+                id: "ai-plan", since: 19, symbol: "sparkles", title: "Woche mit Thalia planen",
+                body: "„Woche abschließen“ → „Mit Thalia planen“ (auch Woche → ⋯): Rückblick, Rückmeldung und kommende Woche in fünf kurzen Schritten – eine fertige Wochennotiz lässt sich einfügen. Thalia empfiehlt Modell und Tiefe, Claude schreibt den Plan, und er landet in der gewohnten Vorschau: Nichts ändert sich vor „Importieren“. Einmal einrichten unter Einstellungen → „KI (Claude)“ mit einem Schlüssel aus der Claude Console; Apple-Health-Werte gehen nur mit, wenn das dort eingeschaltet ist. Ziele → ⋯ → „Ziele prüfen lassen…“ gleicht ein Dokument mit den Zielen ab.",
+                macBody: "„Woche abschließen“ (⇧⌘↩) → „Mit Thalia planen“ oder Ablage → „Woche mit Thalia planen…“: Rückblick, Rückmeldung und kommende Woche in fünf kurzen Schritten – eine fertige Wochennotiz lässt sich einfügen. Thalia empfiehlt Modell und Tiefe, Claude schreibt den Plan, und er landet in der gewohnten Vorschau: Nichts ändert sich vor „Importieren“. Einmal einrichten unter Einstellungen (⌘,) → „KI (Claude)“ mit einem Schlüssel aus der Claude Console. Ablage → „Ziele prüfen lassen…“ gleicht ein Dokument mit den Zielen ab."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",

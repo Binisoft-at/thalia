@@ -7,10 +7,12 @@ import AppKit
 #endif
 
 /// v11 (§1.8.2): a page of Einstellungen that `SettingsView(initialPage:)` opens right away on top –
-/// "Sicherungen" (`-DemoScreen backup`) and, on iPhone and iPad, Apple Health and (v18) „Widgets und Kontrollzentrum“,
-/// also scrolled to its „Zustände“ (`-DemoScreen widgets-more`).
+/// "Sicherungen" (`-DemoScreen backup`), Kv12 „KI (Claude)“ and, on iPhone and iPad, Apple Health and (v18) „Widgets
+/// und Kontrollzentrum“, also scrolled to its „Zustände“ (`-DemoScreen widgets-more`).
 enum SettingsPage: String, Hashable, Identifiable {
     case backups
+    /// Kv12: „KI (Claude)“ – the key, the model, the consent and what is sent (`-DemoScreen settings-ai`).
+    case ai
     #if os(iOS)
     case health
     case widgets
@@ -64,6 +66,17 @@ struct SettingsView: View {
                 SectionHeader("Auf dem Home-Bildschirm")
             }
             #endif
+
+            // Kv12: Claude for the week planning and the document check – the key, the model and what is sent.
+            Section {
+                NavigationLink {
+                    ThaliaAISettingsPage()
+                } label: {
+                    Label(ThaliaAI.settingsTitle, systemImage: ThaliaAI.settingsSymbol)
+                }
+            } header: {
+                SectionHeader("Assistent")
+            }
 
             // v18: the tour and one link to every explanation (they were twelve rows here).
             SettingsHelpSection(inSettingsWindow: inSettingsWindow)
@@ -431,9 +444,16 @@ private struct SettingsPageView: View {
             WidgetGalleryView(scrollTarget: "category")
         case .backups:
             BackupsPage()
+        case .ai:
+            ThaliaAISettingsPage()
         }
         #else
-        BackupsPage()
+        switch page {
+        case .backups:
+            BackupsPage()
+        case .ai:
+            ThaliaAISettingsPage()
+        }
         #endif
     }
 }

@@ -96,6 +96,11 @@ enum AppSheet: Identifiable {
     case planBasis
     /// v18 (WP25): „Punkt finden…“ (⌘K) – an item, a category or a page by typing (`QuickFindSheet`).
     case quickFind
+    /// Kv12: „Woche mit Thalia planen“ – the planning steps for this week (the planned one), Claude writes the plan
+    /// (`WeekPlanningView`); the result goes through the import's preview.
+    case planWithAI(WeekKey)
+    /// Kv12: „Ziele prüfen lassen“ – a document against the goals and the plan (`AIDocumentCheckView`).
+    case aiCheck
 
     var id: String {
         switch self {
@@ -139,6 +144,8 @@ enum AppSheet: Identifiable {
         case .settingsPage(let page): "settings-" + page.rawValue
         case .planBasis: "plan-basis"
         case .quickFind: "quick-find"
+        case .planWithAI(let week): "plan-ai-" + week.string
+        case .aiCheck: "ai-check"
         }
     }
 }
@@ -407,6 +414,9 @@ final class AppModel {
     // HEALTHSHARE: "Health-Werte mit Mac und Watch teilen" (TestFlight only, §1.4) – the switch, the writer and the gate as
     // the views show them.
     let healthShare: HealthShareController
+    /// Kv12: the AI features (key, model, consent, usage) – `ThaliaAISettingsPage`, the AI sheets. The demo and the
+    /// practice page get a demo service: no Keychain, no network.
+    let ai: AIService
 
     init(container: ModelContainer, mode: StorageMode, launch: LaunchOptions = .current, isSandbox: Bool = false) {
         self.container = container
@@ -426,6 +436,7 @@ final class AppModel {
         self.toasts = ToastCenter()
         // HEALTHSHARE: the demo and the practice page show the switch but never write.
         self.healthShare = HealthShareController(isDemo: launch.isDemo, isSandbox: isSandbox)
+        self.ai = AIService(appName: ThaliaAI.appName, consentVersion: ThaliaAI.consentVersion, isDemo: launch.isDemo || isSandbox)
         guard !isSandbox else { return }
         // v8: no evening reminder on sick and holiday days, whoever plans the reminders.
         ReminderScheduler.skipsDay = { [weak self] day in self?.isDayExcused(day) ?? false }
@@ -1006,6 +1017,14 @@ final class AppModel {
                 !store.items(week).isEmpty || store.archiveGrades(week) != nil || store.plan(week)?.recordedScore != nil
             }
         )
+    }
+
+    /// Kv12: the week „Woche mit Thalia planen“ is about when none is given (the Mac menu, a link) – the import's choice:
+    /// at the weekend next week; during the week this week while it has no plan, else the next one.
+    func weekToPlan() -> WeekKey {
+        let day: DayKey = today
+        if day.weekday == .saturday || day.weekday == .sunday { return day.week.adding(weeks: 1) }
+        return store.items(day.week).isEmpty ? day.week : day.week.adding(weeks: 1)
     }
 
     /// The next / previous page of Today (R35).
@@ -1878,6 +1897,12 @@ final class AppModel {
             sheet = .rangePDF
         case "connected-apps":
             sheet = .connectedApps
+        case "plan-ai":
+            // Kv12: "plan-ai[:2026-W52]" – „Woche mit Thalia planen“ for that week (else the week to plan now).
+            sheet = .planWithAI(argument.flatMap { WeekKey($0) } ?? weekToPlan())
+        case "ai-check":
+            // Kv12: „Ziele prüfen lassen“.
+            sheet = .aiCheck
         case "reading":
             sheet = .reading(today, itemID: nil)
         case "goal-entry":
@@ -1967,8 +1992,8 @@ final class AppModel {
     }
 
     /// v18 (WP20): thalia://settings[/<page>]. iPhone and iPad: Einstellungen as the sheet – "widgets" (Widgets und
-    /// Kontrollzentrum), "backups" (Sicherungen) or "health" (Apple Health) on top. Mac: the settings window (RootView opens
-    /// it), on the tab the page names ("daten", "hilfe" …; "backups" → Daten).
+    /// Kontrollzentrum), "backups" (Sicherungen), "health" (Apple Health) or (Kv12) "ki" / "ai" (KI (Claude)) on top. Mac: the
+    /// settings window (RootView opens it), on the tab the page names ("daten", "hilfe", "ki" …; "backups" → Daten).
     private func openSettings(page: String?) {
         let name: String = page ?? ""
         #if os(macOS)
@@ -1976,6 +2001,9 @@ final class AppModel {
             MacSettingsTab.select(tab)
         } else if name == "backups" {
             MacSettingsTab.select(.data)
+        } else if name == "ai" {
+            // Kv12: "ki" is the tab's own name; "ai" works too.
+            MacSettingsTab.select(.ai)
         }
         settingsWindowRequested = true
         #else
@@ -1986,6 +2014,9 @@ final class AppModel {
             sheet = .settingsPage(.backups)
         case "health":
             sheet = .settingsPage(.health)
+        case ThaliaAI.settingsPage, "ai":
+            // Kv12: Einstellungen → KI (Claude) (`openAISettings`, thalia://settings/ki).
+            sheet = .settingsPage(.ai)
         default:
             sheet = .settings
         }
@@ -2249,6 +2280,18 @@ final class AppModel {
         case "plan-basis":
             // v12 (§1.1.4): the Planbasis with the demo's neutral sections and rule (`DemoData`).
             sheet = .planBasis
+        case "ai-plan", "ai-plan-run":
+            // Kv12: „Woche mit Thalia planen“ for next week – step 4 with sample values ("ai-plan") or step 5 with a canned
+            // recommendation and a finished plan ("ai-plan-run"); the sheet sets itself up (`WeekPlanningModel.applyDemo`),
+            // in memory only, never online.
+            sheet = .planWithAI(today.week.adding(weeks: 1))
+        case "ai-check":
+            // Kv12: „Ziele prüfen lassen“ with the canned result (the demo service never goes online).
+            AIDocumentCheckView.demoShowsResult = true
+            sheet = .aiCheck
+        case "settings-ai":
+            // Kv12: Einstellungen → KI (Claude) with the demo's checked key, „Modell A“ and the consent given.
+            sheet = .settingsPage(.ai)
         case "quick-find":
             // v18 (WP25): „Punkt finden…“ over Today with a word typed – the demo's „Genug Wasser“ and its category.
             tab = .today

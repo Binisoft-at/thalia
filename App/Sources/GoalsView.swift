@@ -555,6 +555,11 @@ struct GoalsContent: View {
         Divider()
         Button("Leseliste", systemImage: "books.vertical") { showsReadingList = true }
         Button("Jahresziele bearbeiten", systemImage: "pencil") { showsGoalSettings = true }
+        if !app.isSandbox {
+            // Kv12: a goals document (PDF, text, CSV) checked by Claude against the goals and the plan – its corrections go
+            // through the import's preview.
+            Button("Ziele prüfen lassen…", systemImage: "checklist") { app.sheet = .aiCheck }
+        }
         Divider()
         Button("Neuen Abschnitt beginnen…", systemImage: "flag.2.crossed") { sheet = .segment }
     }

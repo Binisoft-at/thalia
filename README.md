@@ -26,6 +26,15 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.19** ([docs/TASKS-v20.md](docs/TASKS-v20.md)) – „Woche mit Thalia planen“: the Sunday planning in five
+  calm steps instead of a note copied into a chat (the week looked back on, your recap, feedback from a close person,
+  the coming week's must-haves per category with values carried from the week before, „Offen“ and „0“), then Claude
+  writes the plan with your own Anthropic API key and the answer goes through the usual import preview – nothing
+  changes before you import. A weekly note can be pasted and is read into the steps. „Ziele prüfen lassen“ checks a
+  goals document (PDF, text, CSV) against your goals and proposes corrections, also through the preview. Before each
+  task Thalia recommends a model and a depth (asked of Claude once, then cached). Einstellungen → „KI (Claude)“ holds
+  the key (Keychain, shared with the other Binisoft apps), the model, the consent and what is sent; Apple Health
+  values stay out unless switched on. The ChatGPT prompt and every old import path stay as they were.
 - **New in 1.18** ([docs/TASKS-v19.md](docs/TASKS-v19.md)) – the Unison Buddy design: Thalia, a golden star with a
   coral flag, as the new app icon and as a calm companion at transitions only (an empty week, right after closing a
   day, the week's reflection, the tour); gold/ocher accent instead of teal, blue for „im Plan“, the warm paper

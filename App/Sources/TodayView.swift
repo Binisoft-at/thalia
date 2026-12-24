@@ -4290,6 +4290,10 @@ struct NoPlanView: View {
             }
             if !app.isSandbox {
                 actions
+                if week >= app.today.week {
+                    // Kv12: the planning steps with Claude – the answer goes through the same import preview.
+                    planWithAIButton
+                }
                 if week < app.today.week {
                     // v8: a week that is over – enter it afterwards (plan, documents or just the score).
                     Button {
@@ -4420,6 +4424,18 @@ struct NoPlanView: View {
             .help("Den Plan von \(sourceWeek.label) übernehmen")
             .accessibilityHint("Übernimmt den Plan von \(sourceWeek.label)")
         }
+    }
+
+    /// Kv12: „Mit Thalia planen“ – its own row under the two buttons (three side by side would cut their labels).
+    private var planWithAIButton: some View {
+        Button {
+            app.sheet = .planWithAI(week)
+        } label: {
+            Label(WeekPlanningEntry.shortTitle, systemImage: WeekPlanningEntry.symbol)
+                .frame(maxWidth: stacksActions ? .infinity : nil)
+        }
+        .buttonStyle(.glass)
+        .accessibilityHint("Claude schreibt den Plan, du prüfst ihn in der Vorschau")
     }
 
     /// v11 P3.16: while iCloud syncs, or when the last sync is more than 10 minutes ago – only where Thalia syncs

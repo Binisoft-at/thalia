@@ -227,6 +227,20 @@ struct ImportView: View {
             }
             .thaliaPrimaryAction()
             ChatGPTLink()
+            if !app.isSandbox {
+                // Kv12: the same week with Claude instead of the chat – the answer comes back into this preview; and a
+                // goals document checked against the goals and the plan (its corrections come back here, too).
+                Button {
+                    app.sheet = .planWithAI(targetWeek)
+                } label: {
+                    Label(WeekPlanningEntry.title(targetWeek), systemImage: "wand.and.sparkles")
+                }
+                Button {
+                    app.sheet = .aiCheck
+                } label: {
+                    Label("Dokument mit Thalia prüfen", systemImage: "checklist")
+                }
+            }
             // v12 (§1.1.4): the plan basis goes into the prompt (section B) – edited from here too.
             NavigationLink {
                 PlanBasisView()

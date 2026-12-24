@@ -31,6 +31,8 @@ struct RootView: View {
                 switch phase {
                 case .active:
                     app.refreshToday()
+                    // Kv12: another Binisoft app may have added or removed the Claude key meanwhile.
+                    app.ai.reload()
                     app.drainWidgetActions()
                     app.scheduleReminders()
                     app.clearRemindersOfClosedDays()
@@ -672,7 +674,7 @@ private struct SheetContent: View {
     }
 
     /// v11 P4.19: the tour's practice page offers nothing that reaches real things (import, past weeks, the PDF
-    /// report, the trash, the archive, settings with the real reminders) – it says so instead.
+    /// report, the trash, the archive, settings with the real reminders, Kv12: the AI sheets) – it says so instead.
     @ViewBuilder
     private var shown: some View {
         if app.isSandbox && isUnavailableInPractice {
@@ -685,6 +687,8 @@ private struct SheetContent: View {
     private var isUnavailableInPractice: Bool {
         switch sheet {
         case .importPlan, .importPast, .planWeek, .rangePDF, .trash, .archive, .settings, .settingsPage: return true
+        // Kv12: the practice page reaches neither Claude nor the import.
+        case .planWithAI, .aiCheck: return true
         default: return false
         }
     }
@@ -789,6 +793,12 @@ private struct SheetContent: View {
         case .quickFind:
             // v18 (WP25): „Punkt finden…“ – also on the tour's practice page (it only moves between its pages).
             QuickFindSheet()
+        case .planWithAI(let week):
+            // Kv12: „Woche mit Thalia planen“.
+            WeekPlanningView(week: week)
+        case .aiCheck:
+            // Kv12: „Ziele prüfen lassen“.
+            AIDocumentCheckView()
         }
     }
 }

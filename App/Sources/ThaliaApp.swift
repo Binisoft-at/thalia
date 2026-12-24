@@ -337,6 +337,11 @@ struct ThaliaCommands: Commands {
             Button("Wochenplan importieren…") { present { _ in .importPlan(prompt: true) } }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(isBlocked || isTourOpen)
+            // Kv12: the planning with Claude (the week the import would pick) and the check of a goals document.
+            Button(WeekPlanningEntry.menuTitle) { present { .planWithAI($0.weekToPlan()) } }
+                .disabled(isBlocked || isTourOpen)
+            Button("Ziele prüfen lassen…") { present { _ in .aiCheck } }
+                .disabled(isBlocked || isTourOpen)
             // v8: past weeks and several weeks as one PDF.
             Button("Vergangene Woche nachtragen…") { present { _ in .importPast(nil) } }
                 .disabled(isBlocked || isTourOpen)

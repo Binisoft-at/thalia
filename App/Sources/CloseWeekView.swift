@@ -604,7 +604,15 @@ struct CloseWeekForm: View {
     private var planningSection: some View {
         Section {
             if closed {
-                stepAnchor(handoffButton, id: CloseWeekForm.planningAnchor, step: 4)
+                if plansWithAI {
+                    // Kv12: with the key and the consent there, the planning with Claude is the primary action – the
+                    // prompt for ChatGPT stays right below it.
+                    stepAnchor(planWithAIButton, id: CloseWeekForm.planningAnchor, step: 4)
+                    handoffButton
+                        .thaliaSecondaryAction()
+                } else {
+                    stepAnchor(handoffButton.thaliaPrimaryAction(), id: CloseWeekForm.planningAnchor, step: 4)
+                }
                 Button {
                     openImport(with: nil)
                 } label: {
@@ -615,11 +623,23 @@ struct CloseWeekForm: View {
                 HandoffPasteRow { pasted in
                     openImport(with: pasted)
                 }
+                if !plansWithAI && !app.isSandbox {
+                    // Kv12: before the setup the planning with Claude waits as a plain row (the wizard sets it up).
+                    Button(action: openPlanWithAI) {
+                        Label(WeekPlanningEntry.shortTitle, systemImage: "wand.and.sparkles")
+                    }
+                }
             } else {
                 stepAnchor(planningHint, id: CloseWeekForm.planningAnchor, step: 4)
                 Button(action: copyPrompt) {
                     Label(copiedPrompt ? "Planungs-Prompt kopiert" : "Planungs-Prompt für \(next.label) kopieren",
                           systemImage: copiedPrompt ? "checkmark" : "sparkles")
+                }
+                if !app.isSandbox {
+                    // Kv12: the planning with Claude (its first step offers to close this week first).
+                    Button(action: openPlanWithAI) {
+                        Label(WeekPlanningEntry.title(next), systemImage: "wand.and.sparkles")
+                    }
                 }
             }
             // v12 (§1.1.4): the plan basis goes into the prompt (section B) – edited from here too.
@@ -636,13 +656,33 @@ struct CloseWeekForm: View {
         }
     }
 
-    /// The primary action of a closed week: copy the prompt, open ChatGPT.
+    /// The primary action of a closed week: copy the prompt, open ChatGPT. Kv12: the secondary one while the planning
+    /// with Claude is set up (`plansWithAI`) – the caller gives the style.
     private var handoffButton: some View {
         Button(action: copyPromptAndOpenChatGPT) {
             Label("Prompt kopieren und ChatGPT öffnen", systemImage: copiedPrompt ? "checkmark" : "sparkles")
                 .frame(maxWidth: .infinity)
         }
+    }
+
+    /// Kv12: key and consent are there (never on the tour's practice page) – „Mit Thalia planen“ leads.
+    private var plansWithAI: Bool {
+        !app.isSandbox && WeekPlanningEntry.isReady(app.ai)
+    }
+
+    /// Kv12: „Mit Thalia planen“ – the primary action of a closed week once the AI is set up.
+    private var planWithAIButton: some View {
+        Button(action: openPlanWithAI) {
+            Label(WeekPlanningEntry.shortTitle, systemImage: WeekPlanningEntry.symbol)
+                .frame(maxWidth: .infinity)
+        }
         .thaliaPrimaryAction()
+    }
+
+    /// Kv12: the planning steps for next week in place of this sheet (the answers are saved first).
+    private func openPlanWithAI() {
+        saveAnswers()
+        app.sheet = .planWithAI(next)
     }
 
     private var planningHint: some View {

@@ -65,6 +65,41 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## Kv12 – Woche mit Thalia planen, Ziele prüfen lassen (ab Version 1.19.0)
+
+Plan: [TASKS-v20.md](TASKS-v20.md). Einmal vorher: einen API-Schlüssel in der Claude Console erstellen (siehe dort,
+„Einmal einrichten“).
+
+- [ ] Einstellungen → „KI (Claude)“ (Mac: Einstellungen ⌘, → Tab „KI (Claude)“): Schlüssel einfügen → „Prüfen und
+      sichern“ → „Der Schlüssel funktioniert“. „Daten an Anthropic senden“ einschalten → die Liste „Was gesendet wird“
+      erscheint → zustimmen. Ein Modell wählen.
+- [ ] Am Mac (oder iPhone) danach dieselbe Seite öffnen: Der Schlüssel ist schon da (iCloud-Schlüsselbund, für alle
+      Binisoft-Apps). Zustimmung und Modell gibt es je Gerät.
+- [ ] „Apple-Health-Werte mitsenden“ ist aus. „Was gesendet wird“ nennt Health unter „Was nie gesendet wird“.
+- [ ] Sonntag → Woche abschließen → unter „Nächste Woche“ ist „Mit Thalia planen“ der große Knopf, „Prompt kopieren
+      und ChatGPT öffnen“ steht darunter und geht wie bisher.
+- [ ] „Mit Thalia planen“ → Schritt 1 „Rückblick“: Wertung und Zahlen der Woche stimmen. „Notiz einfügen“ mit einer
+      eigenen Wochennotiz (Rückblick, Rückmeldung, kommende Woche) → die Vorschau zeigt, was erkannt wurde →
+      „Übernehmen“ füllt die Schritte 2–4.
+- [ ] Schritt 2 „Mein Rückblick“: die Antworten stehen danach auch in „Woche abschließen“ → Wochenreflexion.
+- [ ] Schritt 3 „Rückmeldung“: 1–10 mit Grund, Ja/Nein, Text; „Fragen bearbeiten“: eine Frage hinzufügen, umbenennen,
+      verschieben, löschen – nächste Woche ist sie wieder da.
+- [ ] Schritt 4 „Kommende Woche“: ein Feld der Vorwoche zeigt „wie KW…“; ändern → „geändert“; „Offen“ und „0“
+      setzen; „Zurücksetzen“. Ein Feld hinzufügen. Sheet schließen und wieder öffnen → alles noch da.
+- [ ] Schritt 5: Die Empfehlung („Empfohlen: … · Gründlich“) mit Grund; „Ändern“ → anderes Modell und andere Tiefe.
+      „Plan erstellen“ → Fortschritt, „Stoppen“ bricht ab. Nochmals → fertig → „In der Vorschau prüfen“ → die gewohnte
+      Import-Vorschau mit dem Plan; erst „Importieren“ ändert die Woche.
+- [ ] Am Mac: Ablage → „Woche mit Thalia planen…“ und Woche → Wochenübersicht → „KW… mit Thalia planen“.
+- [ ] iPhone: Woche → ⋯ → „KW… mit Thalia planen“; Heute auf einer Woche ohne Plan → „Mit Thalia planen“.
+- [ ] Ziele → ⋯ → „Ziele prüfen lassen…“ (Mac: Ablage oder die Jahreskarte): ein PDF oder eine Textdatei mit Zielen
+      wählen → „Prüfen“ → Fehler, Hinweise, „Passt“ und offene Fragen. Gibt es Korrekturen: „Änderungen in der Vorschau
+      öffnen“ → die Import-Vorschau.
+- [ ] Ohne Internet „Plan erstellen“: eine ruhige Fehlerkarte mit „Noch einmal versuchen“, nichts geht verloren.
+- [ ] Einstellungen → „KI (Claude)“ → „Daten an Anthropic senden“ aus → „Plan erstellen“ fragt wieder nach der
+      Zustimmung.
+- [ ] Der alte Weg bleibt: Woche → ⋯ → „KW… planen“ → „Planungs-Prompt kopieren“ → ChatGPT → CSV einfügen.
+- [ ] „Neu in Thalia“ nach dem Update: eine Karte „Woche mit Thalia planen“.
+
 ## v19 – Unison Buddy (ab Version 1.18.0)
 
 - [ ] Neues App-Icon (das Original: goldener Stern mit Flagge auf der Stufe) auf iPhone, Mac (Dock) und Watch – auf der Watch ganz sichtbar, Flagge nicht abgeschnitten.
