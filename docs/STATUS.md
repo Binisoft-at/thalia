@@ -60,7 +60,7 @@ Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
 - **Oberfläche, Welle 3** (`App/Sources/Sharing/`): Einstellungen → „Mit anderen“ → „Teilen und Rechenschaft“ (Mac:
   Ablage → „Teilen und Rechenschaft…“ und Einstellungen → Ziele), `thalia://settings/teilen`: „Ich teile mit“, „Person
   einladen“ (wer, eigener Name, Umfang je Ziel, Weg, „Bevor du teilst“ mit „Was … sieht“ und „Bleibt bei dir“; erst
-  „Teilen starten“ legt an, dann QR-Code, „Link senden“, „Link kopieren“), „Geteilt mit mir“, „Einladung einfügen“.
+  „Teilen starten“ legt an, dann QR-Code, „Link senden“, „Link kopieren“), „Geteilt mit mir“, „Einladung einsetzen“.
   Seite der Person: „Jetzt aktualisieren“, „Ändern“, Rückmeldungen je Woche, „So sieht es …“ (Vorschau ohne zweites
   Gerät), „Wochenbericht senden“, „Teilen beenden“ (offline beim nächsten Öffnen oder mit „Jetzt löschen“ nachgeholt).
   Die geteilte Woche nur lesend (`PartnerWeekView`): Wertungsring, Tagessymbole mit VoiceOver-Texten, Wochenwahl, alle

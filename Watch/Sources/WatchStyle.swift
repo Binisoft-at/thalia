@@ -69,9 +69,12 @@ private struct WatchRingCenter: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             if let caption {
+                // Kv12: one line that shrinks a little – "Woche" in the 64-pt week ring was cut to "Woc…".
                 Text(caption)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
         }
     }

@@ -31,18 +31,18 @@ enum WPNoteFixture {
     Früher ins Bett.
 
     3 FEEDBACK (Partner:in)
-    1. Wie zufrieden warst du diese Woche mit mir? (1–10)
+    1. Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte? (1–10)
     8
-    -2: zu wenig gemeinsame Abende
-    2. Hast du dich geliebt, unterstützt und wertgeschätzt gefühlt?
+    -2: zwei Termine verschoben
+    2. Habe ich gehalten, was ich dir zugesagt hatte?
     Ja
-    3. Hatten wir genug gemeinsame Zeit?
+    3. Hatten wir diese Woche genug Kontakt?
     Nein, am Wochenende war zu viel los.
-    4. Was habe ich diese Woche besonders gut gemacht?
+    4. Was ist dir diese Woche positiv aufgefallen?
     Das Kochen am Freitag.
-    5. Was wünschst du dir konkret von mir für nächste Woche?
-    Einen Abend ohne Handy.
-    Und einen Spaziergang.
+    5. Worauf soll ich nächste Woche achten?
+    Mehr Pausen einplanen.
+    Und pünktlich Feierabend machen.
 
     4 COMING WEEK MUST HAVES
     Details:
@@ -103,12 +103,12 @@ enum WPNoteFixture {
 
     ## Feedback
     Von: Partner:in
-    - How happy were you with me this week? (1-10)
+    - How well did I follow through on my plans this week? (1-10)
     - 7
-    - -3: too little time together
-    - Did you feel supported?
+    - -3: too many late evenings
+    - Did I keep my promises?
     - Yes, mostly.
-    - Did we have enough time together? No
+    - Did we talk often enough? No
     Noch eine Zeile ohne Frage davor
 
     ## Coming week
@@ -134,12 +134,12 @@ enum WPNoteFixture {
 
     /// Only the questionnaire, answers partly on the question's line.
     static let questionnaire = """
-    Wie zufrieden warst du diese Woche mit mir? (1–10) 9
-    Hast du dich unterstützt gefühlt? Ja – sehr.
-    Hatten wir genug gemeinsame Zeit?
+    Wie gut lief meine Woche aus deiner Sicht? (1–10) 9
+    Habe ich mich an die Absprachen gehalten? Ja – sehr.
+    Hatten wir genug Kontakt?
     Nein
-    Was wünschst du dir für nächste Woche?
-    Mehr Spaziergänge.
+    Was soll ich als Nächstes anpacken?
+    Mehr Pausen.
     """
 
     /// Plain headings with colons, bold blocks, a bullet "Details:", checkboxes, a combined list, three levels of bullets.
@@ -148,10 +148,10 @@ enum WPNoteFixture {
     Viel geschafft, wenig geschlafen. Der Lauftreff Dienstag war gut.
 
     Rückmeldung von Partner:in
-    * Zufriedenheit mit mir (1-10): 8/10 – schöne gemeinsame Abende
-    * Hast du dich wertgeschätzt gefühlt?
+    * Umsetzung der Vorhaben (1-10): 8/10 – fast alles geschafft
+    * Habe ich Wort gehalten?
       * Ja
-    * Was soll ich besser machen?
+    * Was soll ich anders machen?
       * Weniger am Handy sein.
       * Pünktlicher sein.
 
@@ -192,12 +192,12 @@ struct WeekPlanningNoteImportTests {
         #expect(result.respondent == "Partner:in")
         #expect(result.feedback.count == 5)
         let first = result.feedback[0]
-        #expect(first.text == "Wie zufrieden warst du diese Woche mit mir?" && first.isScale && first.kind == .scale10Reason)
-        #expect(first.answer == .init(score: 8, text: "zu wenig gemeinsame Abende"))
+        #expect(first.text == "Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?" && first.isScale && first.kind == .scale10Reason)
+        #expect(first.answer == .init(score: 8, text: "zwei Termine verschoben"))
         #expect(result.feedback[1].answer == .init(yes: true) && result.feedback[1].kind == .yesNo)
         #expect(result.feedback[2].answer == .init(yes: false, text: "am Wochenende war zu viel los.") && result.feedback[2].kind == .yesNoReason)
         #expect(result.feedback[3].answer == .init(text: "Das Kochen am Freitag.") && result.feedback[3].kind == .text)
-        #expect(result.feedback[4].answer.text == "Einen Abend ohne Handy.\nUnd einen Spaziergang.")
+        #expect(result.feedback[4].answer.text == "Mehr Pausen einplanen.\nUnd pünktlich Feierabend machen.")
 
         #expect(result.weekNumber == 12)
         #expect(result.specials == ["Dienstag Feiertag", "Freitag Besuch"])
@@ -235,9 +235,9 @@ struct WeekPlanningNoteImportTests {
         let result = WeekNoteImport.parse(WPNoteFixture.markdown, goals: WPNoteFixture.goals)
         #expect(result.recapText == "Busy week. Work went well, sleep did not." && result.recapQuestions.isEmpty)
         #expect(result.respondent == "Partner:in")
-        #expect(result.feedback.map(\.text) == ["How happy were you with me this week?", "Did you feel supported?",
-                                                "Did we have enough time together?"])
-        #expect(result.feedback[0].answer == .init(score: 7, text: "too little time together"))
+        #expect(result.feedback.map(\.text) == ["How well did I follow through on my plans this week?", "Did I keep my promises?",
+                                                "Did we talk often enough?"])
+        #expect(result.feedback[0].answer == .init(score: 7, text: "too many late evenings"))
         #expect(result.feedback[1].answer == .init(yes: true, text: "mostly."))
         // The line after the last answer belongs to it.
         #expect(result.feedback[2].answer == .init(yes: false, text: "Noch eine Zeile ohne Frage davor"))
@@ -265,18 +265,18 @@ struct WeekPlanningNoteImportTests {
     @Test func questionnaireOnItsOwn() {
         let result = WeekNoteImport.parse(WPNoteFixture.questionnaire, goals: [])
         #expect(result.sections.isEmpty && result.weekNumber == nil)
-        #expect(result.feedback.map(\.text) == ["Wie zufrieden warst du diese Woche mit mir?", "Hast du dich unterstützt gefühlt?",
-                                                "Hatten wir genug gemeinsame Zeit?", "Was wünschst du dir für nächste Woche?"])
+        #expect(result.feedback.map(\.text) == ["Wie gut lief meine Woche aus deiner Sicht?", "Habe ich mich an die Absprachen gehalten?",
+                                                "Hatten wir genug Kontakt?", "Was soll ich als Nächstes anpacken?"])
         #expect(result.feedback.map(\.answer) == [.init(score: 9), .init(yes: true, text: "sehr."), .init(yes: false),
-                                                  .init(text: "Mehr Spaziergänge.")])
+                                                  .init(text: "Mehr Pausen.")])
     }
 
     @Test func mixedStyles() throws {
         let result = WeekNoteImport.parse(WPNoteFixture.mixed, goals: WPNoteFixture.goals)
         #expect(result.recapText == "Viel geschafft, wenig geschlafen. Der Lauftreff Dienstag war gut.")
         #expect(result.respondent == "Partner:in")
-        #expect(result.feedback.map(\.text) == ["Zufriedenheit mit mir", "Hast du dich wertgeschätzt gefühlt?", "Was soll ich besser machen?"])
-        #expect(result.feedback[0].answer == .init(score: 8, text: "schöne gemeinsame Abende"))
+        #expect(result.feedback.map(\.text) == ["Umsetzung der Vorhaben", "Habe ich Wort gehalten?", "Was soll ich anders machen?"])
+        #expect(result.feedback[0].answer == .init(score: 8, text: "fast alles geschafft"))
         #expect(result.feedback[1].answer == .init(yes: true))
         #expect(result.feedback[2].answer == .init(text: "Weniger am Handy sein.\nPünktlicher sein."))
         #expect(result.weekNumber == 7)
@@ -302,7 +302,7 @@ struct WeekPlanningNoteImportTests {
         // Nothing of the prompt itself is read (its report, its rules, its example).
         #expect(result.recapText.isEmpty && result.unread.isEmpty)
         #expect(result.respondent == "Partner:in" && result.feedback.count == 5)
-        #expect(result.feedback[0].answer == .init(score: 8, text: "mehr Zeit am Abend"))
+        #expect(result.feedback[0].answer == .init(score: 8, text: "zwei Termine verschoben"))
         #expect(result.feedback[2].answer == .init(yes: false, text: "zu wenig am Wochenende"))
         #expect(result.weekNumber == 3)
         #expect(result.specials == ["Dienstag Feiertag"] && result.priorities == ["Projekt A", "Steuer"])
@@ -328,7 +328,7 @@ struct WeekPlanningNoteImportTests {
         Wie zufrieden (1 - 10)? 7 – passt
         Zuhören (1–10)
         Punkte: 6
-        Hast du dich gesehen gefühlt?
+        War die Woche ausgewogen?
         Jein.
 
         4 COMING WEEK
@@ -394,13 +394,13 @@ struct WeekPlanningNoteApplyTests {
         let answers = try #require(records.surveyAnswers.first)
         #expect(records.surveyAnswers.count == 1 && answers.week == WPNoteFixture.recapWeek && answers.surveyID == "rueckmeldung")
         #expect(answers.respondent == "Partner:in" && answers.source == .here && answers.modifiedAt == WPNoteFixture.stamp)
-        #expect(answers.answer("zufrieden") == .init(score: 8, text: "zu wenig gemeinsame Abende"))
-        #expect(answers.answer("wertgeschaetzt") == .init(yes: true))
+        #expect(answers.answer("zufrieden") == .init(score: 8, text: "zwei Termine verschoben"))
+        #expect(answers.answer("zusagen") == .init(yes: true))
         // A yes/no question keeps the words after "Nein".
-        #expect(answers.answer("gemeinsam") == .init(yes: false, text: "am Wochenende war zu viel los."))
-        #expect(answers.answer("gut") == .init(text: "Das Kochen am Freitag."))
-        #expect(answers.answer("wunsch") == .init(text: "Einen Abend ohne Handy.\nUnd einen Spaziergang."))
-        #expect(answers.answer("sprechen") == nil && answers.questionTexts.count == 5)
+        #expect(answers.answer("kontakt") == .init(yes: false, text: "am Wochenende war zu viel los."))
+        #expect(answers.answer("positiv") == .init(text: "Das Kochen am Freitag."))
+        #expect(answers.answer("achten") == .init(text: "Mehr Pausen einplanen.\nUnd pünktlich Feierabend machen."))
+        #expect(answers.answer("mehr") == nil && answers.answer("sonst") == nil && answers.questionTexts.count == 5)
 
         // The form: the header lists, each block into its goal's section with new fields.
         #expect(records.sections.map(\.id) == ["ziel-1", "ziel-2", "ziel-3", "ziel-4"])
@@ -471,7 +471,7 @@ struct WeekPlanningNoteApplyTests {
     @Test func newFeedbackQuestionsAndExistingAnswers() throws {
         let note = """
         3 RÜCKMELDUNG
-        Wie zufrieden warst du diese Woche mit mir? (1-10)
+        Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte? (1-10)
         6 – zu viel Arbeit
         Hast du genug geschlafen?
         Ja
@@ -483,7 +483,7 @@ struct WeekPlanningNoteApplyTests {
         survey.personLabel = "Partner:in"
         var existing = PlanSurveyAnswers(week: WPNoteFixture.recapWeek, surveyID: survey.id, respondent: "Partner:in", source: .shared,
                                          createdAt: WPNoteFixture.stamp)
-        existing.set(.init(text: "Ein Ausflug"), for: survey.questions[5])
+        existing.set(.init(text: "Auf genug Schlaf"), for: survey.questions[5])
         let (updated, answers) = result.feedbackRecords(week: WPNoteFixture.recapWeek, survey: survey, existing: existing,
                                                         now: WPNoteFixture.stamp)
         let changed = try #require(updated)
@@ -493,7 +493,7 @@ struct WeekPlanningNoteApplyTests {
         #expect(changed.createdAt == WPNoteFixture.stamp && changed.modifiedAt == WPNoteFixture.stamp)
         let merged = try #require(answers)
         #expect(merged.respondent == "Partner:in" && merged.source == .shared && merged.answers.count == 4)
-        #expect(merged.answer("zufrieden") == .init(score: 6, text: "zu viel Arbeit") && merged.answer("wunsch") == .init(text: "Ein Ausflug"))
+        #expect(merged.answer("zufrieden") == .init(score: 6, text: "zu viel Arbeit") && merged.answer("achten") == .init(text: "Auf genug Schlaf"))
         #expect(merged.answer("q-hast-du-genug-geschlafen") == .init(yes: true))
         #expect(merged.questionTexts["q-welcher-abend-war-der-schoenste"] == "Welcher Abend war der schönste?")
         // A role given by the app wins.

@@ -74,12 +74,12 @@ struct WeekPlanningRecordTests {
         var answers = PlanSurveyAnswers(week: WPRecordFixture.week(2), surveyID: PlanSurvey.feedbackID, respondent: "Partner:in",
                                         source: .shared, createdAt: WPRecordFixture.stamp)
         let feedback = PlanSurvey.feedback
-        answers.set(.init(score: 8, text: "Mehr Zeit am Abend"), for: feedback.questions[0])
+        answers.set(.init(score: 8, text: "Fast alles geschafft"), for: feedback.questions[0])
         answers.set(.init(yes: true), for: feedback.questions[1])
         answers.set(.init(), for: feedback.questions[2])
         #expect(answers.id == "2027-W02.rueckmeldung" && answers.settingKey == "plan.answer.2027-W02.rueckmeldung")
-        #expect(answers.answers.count == 2 && answers.questionTexts["zufrieden"] == "Wie zufrieden warst du diese Woche mit mir?")
-        #expect(answers.answer("gemeinsam") == nil && answers.hasAnswers && answers.source == .shared)
+        #expect(answers.answers.count == 2 && answers.questionTexts["zufrieden"] == "Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?")
+        #expect(answers.answer("kontakt") == nil && answers.hasAnswers && answers.source == .shared)
         let again = try #require(PlanSurveyAnswers(settingValue: answers.settingValue, key: answers.settingKey))
         #expect(again == answers)
         // A copy without week and survey in its JSON takes both from the key.

@@ -58,7 +58,7 @@ struct ShareFeedbackForm: View {
                     .font(.displayTitle)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("\(name) hat diese Fragen zu \(week.label) vorbereitet. Deine Antworten gehen an \(name) und landen in der Wochenplanung – auch wenn \(name) dafür eine KI nutzt.")
+                Text("\(name) hat diese Fragen zu \(week.label) vorbereitet. Deine Antworten gehen an \(name) und fließen in die Wochenplanung von \(name) ein. Plant \(name) mit einer KI, gehen sie dafür auch an den KI-Dienst.")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

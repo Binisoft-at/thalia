@@ -165,8 +165,8 @@ public enum StarterLibrary {
         id: "familie", title: "Beziehungen & Familie", intent: "Präsent sein und Zeit für die Menschen, die mir wichtig sind.",
         symbol: "figure.2.and.child.holdinghands",
         categories: [
-            StarterCategory(title: "Gemeinsame Zeit", trackers: [
-                TrackerDraft(id: "familie-1", title: "Gemeinsame Zeit ohne Handy", kind: .proWoche, symbol: "heart", timesPerWeek: 3),
+            StarterCategory(title: "Zeit füreinander", trackers: [
+                TrackerDraft(id: "familie-1", title: "Zeit füreinander ohne Handy", kind: .proWoche, symbol: "heart", timesPerWeek: 3),
                 TrackerDraft(id: "familie-2", title: "Gemeinsam gegessen", kind: .proWoche, symbol: "fork.knife", isOn: false, timesPerWeek: 4),
             ]),
             StarterCategory(title: "Kontakt", trackers: [

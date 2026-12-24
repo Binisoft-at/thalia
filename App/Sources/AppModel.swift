@@ -1878,7 +1878,7 @@ final class AppModel {
     }
 
     /// Kv12 wave 3: „Einladung annehmen“ for an invite – from a link (`open(_:)`) or from pasted text
-    /// (`ShareInvite.find(in:)`, „Einladung einfügen“). Nil: the link was broken, a note says so. An open sheet with typed
+    /// (`ShareInvite.find(in:)`, „Einladung einsetzen“). Nil: the link was broken, a note says so. An open sheet with typed
     /// input stays (as for every route).
     func openInvite(_ invite: ShareInvite?) {
         #if os(macOS)

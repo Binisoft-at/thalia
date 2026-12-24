@@ -67,9 +67,13 @@ struct WeekPlanningSurveyStep: View {
     @ViewBuilder
     private func intro(_ survey: PlanSurvey) -> some View {
         if isFeedback {
-            InfoNote("Gib das Gerät weiter: \(personLabel(survey)) beantwortet die Fragen zu \(model.source.label) selbst.",
-                     detail: "Die Antworten bleiben bei \(model.source.label) und gehen in den Plan für \(model.target.label) ein. Danach gibst du das Gerät zurück und tippst auf „Weiter“. Leere Fragen fehlen einfach im Plan.",
-                     symbol: "hand.raised")
+            // Answers that came in through a share („Von Sam erhalten“, unchanged) need no hand-over; once they are
+            // edited the note is back.
+            if !WeekPlanningSharedFeedback.showsReceived(model) {
+                InfoNote("Gib das Gerät weiter: \(personLabel(survey)) beantwortet die Fragen zu \(model.source.label) selbst.",
+                         detail: "Die Antworten bleiben bei \(model.source.label) und gehen in den Plan für \(model.target.label) ein. Danach gibst du das Gerät zurück und tippst auf „Weiter“. Leere Fragen fehlen einfach im Plan.",
+                         symbol: "hand.raised")
+            }
         } else {
             Text("Wie war \(model.source.label)? Erst in eigenen Worten, dann die Fragen – so viel oder wenig, wie du magst. Es sind dieselben Antworten wie beim Wochenabschluss.")
                 .font(.rowDetail)

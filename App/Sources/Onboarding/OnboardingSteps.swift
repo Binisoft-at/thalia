@@ -131,7 +131,8 @@ struct OnboardingGoalsStep: View {
     @State private var addsOwn = false
     @State private var full = false
 
-    private let columns: [GridItem] = [GridItem(.adaptive(minimum: 160), spacing: Space.m)]
+    /// Top-aligned, so the cards of a row start on one line.
+    private let columns: [GridItem] = [GridItem(.adaptive(minimum: 160), spacing: Space.m, alignment: .top)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -310,9 +311,11 @@ struct OnboardingStarterCard: View {
                     .foregroundStyle(Brand.accent)
                     .accessibilityHidden(true)
                 Spacer(minLength: Space.s)
+                // A white check on the ocher circle (5.9:1 in both modes); a cut-out would show the card through it.
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isOn ? Color.accentFill : Color.textSecondary)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(isOn ? Color.white : Color.textSecondary, isOn ? Color.accentFill : Color.textSecondary)
                     .accessibilityHidden(true)
             }
             Text(title)
@@ -323,14 +326,17 @@ struct OnboardingStarterCard: View {
                 .font(.rowMeta)
                 .foregroundStyle(Color.textSecondary)
                 .thaliaLineLimit(3)
-            if isOn {
-                Button(action: rename) {
-                    Label("Umbenennen", systemImage: "pencil")
-                        .font(.rowMeta)
-                }
-                .buttonStyle(.borderless)
-                .tint(Brand.accent)
+            // Always laid out, so choosing a card doesn't change its height; hidden and tap-through while not chosen.
+            Button(action: rename) {
+                Label("Umbenennen", systemImage: "pencil")
+                    .font(.rowMeta)
             }
+            .buttonStyle(.borderless)
+            .tint(Brand.accent)
+            .disabled(!isOn)
+            .opacity(isOn ? 1 : 0)
+            .allowsHitTesting(isOn)
+            .accessibilityHidden(!isOn)
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
@@ -606,9 +612,11 @@ struct OnboardingPlanningStep: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // A white check on the ocher circle (5.9:1 in both modes); a cut-out would show the card through it.
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isOn ? Color.accentFill : Color.textSecondary)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(isOn ? Color.white : Color.textSecondary, isOn ? Color.accentFill : Color.textSecondary)
                     .accessibilityHidden(true)
             }
             .padding(Space.m)

@@ -118,7 +118,9 @@ struct WeekPlanningSharedFeedback: View {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(ShareTexts.feedbackReceived(name))
                     .font(.rowTitle.weight(.semibold))
-                Text("Die Antworten unten hat \(name) in Thalia geschickt. Du kannst sie ändern – dann bleiben es deine, und eine neue Rückmeldung von \(name) bietet Thalia nur zum Übernehmen an.")
+                // As `ShareFeedback.merge`: untouched answers are replaced by newer ones, edited ones only get the offer
+                // (`ShareOfferCard`, same wording).
+                Text("Die Antworten unten hat \(name) in Thalia geschickt. Neuere Antworten von \(name) ersetzen sie – hast du etwas geändert, fragt Thalia vorher: „\(ShareTexts.feedbackOffer(name))“")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

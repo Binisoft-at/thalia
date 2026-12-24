@@ -678,7 +678,7 @@ final class WeekPlanningModel {
             recapAnswers.set(PlanSurveyAnswers.Answer(text: "Ruhige Woche, zwei Läufe geschafft, abends zu spät ins Bett."), for: free)
         }
         if let first = feedbackSurvey.questions.first {
-            feedbackAnswers.set(PlanSurveyAnswers.Answer(score: 8, text: "Viel gemeinsame Zeit am Wochenende."), for: first)
+            feedbackAnswers.set(PlanSurveyAnswers.Answer(score: 8, text: "Fast alles geschafft, nur der Freitag ging unter."), for: first)
             feedbackAnswers.respondent = "Partner:in"
         }
     }

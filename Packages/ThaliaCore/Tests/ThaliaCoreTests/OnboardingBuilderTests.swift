@@ -452,6 +452,10 @@ struct OnbCoreBuilderTests {
         #expect(summary.goals == 10 && summary.categories == 13 && summary.items == plan.items.count && summary.measures == plan.measures.count)
         #expect(summary.results == 7 && summary.rules == 3 && summary.trackers == draft.chosenTrackerCount && summary.week == OnbCoreBuildFixture.week)
         #expect(summary.lines.first == "10 Jahresziele · 13 Kategorien")
+        // The chosen trackers are the "Punkte" (as the goal rows count them), the measures come on top.
+        #expect(summary.lines[1] == Format.count(draft.chosenTrackerCount, "Punkt", "Punkte") + " · dazu "
+            + Format.count(plan.measures.count, "Messwert", "Messwerte"))
+        #expect(!summary.lines.contains { $0.contains("Tracker") })
         #expect(summary.lines.contains("7 Jahresergebnisse") && summary.lines.contains("3 Regeln in der Planbasis"))
         #expect(summary.lines.last == "Erste Woche: \(OnbCoreBuildFixture.week.label) (\(OnbCoreBuildFixture.week.rangeLabel))")
         let small = OnboardingBuilder.summary(OnboardingDraft.sample(today: OnbCoreBuildFixture.today), firstWeek: OnbCoreBuildFixture.week)

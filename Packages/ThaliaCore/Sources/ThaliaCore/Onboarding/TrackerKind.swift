@@ -394,6 +394,21 @@ public struct TrackerDraft: Codable, Equatable, Hashable, Identifiable, Sendable
         }
     }
 
+    /// The grey line under a tracker row: the kind's word before `summary` only where the summary doesn't say the
+    /// kind already ("Abhaken · Mo, Mi, Fr", "Menge · ≥ 150 min pro Woche", "Uhrzeit · spätestens 23:00"), else the
+    /// summary alone ("3× pro Woche", "≤ 2 Tassen pro Tag", "Apple Health · ≥ 10.000 Schritte", "Liste · 12 Bücher im
+    /// Zieljahr", "ohne Wertung"). "≥" and "≤" keep to their number (a no-break space), so a wrapped line never ends in one.
+    public var rowLine: String {
+        var line = summary
+        switch kind {
+        case .abhaken, .menge, .uhrzeit:
+            if line.range(of: kind.title, options: [.caseInsensitive, .diacriticInsensitive]) == nil { line = kind.title + " · " + line }
+        case .proWoche, .limit, .appleHealth, .liste, .jahresergebnis, .optional:
+            break
+        }
+        return line.replacingOccurrences(of: "≥ ", with: "≥\u{00A0}").replacingOccurrences(of: "≤ ", with: "≤\u{00A0}")
+    }
+
     /// "≥ 10.000 Schritte", "≤ 2 Tassen", "≤ 30 €", "≥ 7 h", "≤ 23:00".
     static func label(_ target: Target, unit: String) -> String {
         if target.isTime || Units.isTime(unit) { return target.label }

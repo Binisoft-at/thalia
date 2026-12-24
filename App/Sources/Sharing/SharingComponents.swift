@@ -236,7 +236,7 @@ enum ShareNames {
     }
 }
 
-/// The texts that go out with an invite or a reminder (the share sheet) – the link inside, so "Einladung einfügen"
+/// The texts that go out with an invite or a reminder (the share sheet) – the link inside, so "Einladung einsetzen"
 /// finds it in the whole pasted message.
 enum ShareInviteMessage {
     /// The share sheet's subject.
@@ -246,7 +246,7 @@ enum ShareInviteMessage {
     static func text(_ invite: ShareInvite) -> String {
         "Öffne den Link auf einem Gerät mit Thalia, dann siehst du meine Ziele und meine Woche:\n"
             + invite.link
-            + "\n\nAntippen klappt nicht? Kopier diese Nachricht und füg sie in Thalia ein: Einstellungen → Teilen und Rechenschaft → Einladung einfügen."
+            + "\n\nAntippen klappt nicht? Kopier diese Nachricht und setz sie in Thalia ein: Einstellungen → Teilen und Rechenschaft → Einladung einsetzen."
     }
 
     /// "Rückmeldung anfragen": a short reminder for `week`, the link at its end (for a person who isn't connected yet).

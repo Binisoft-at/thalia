@@ -370,11 +370,16 @@ struct ThaliaCard: ViewModifier {
         content
             .padding(padding)
             .background(.surfaceCard, in: .rect(cornerRadius: Radius.card, style: .continuous))
-            .overlay(alignment: .leading) {
+            .overlay {
+                // Kv12: the stripe is clipped by the card's own shape, so it follows the rounded leading corners
+                // (a 3-pt-wide rounded shape capped its radius at 1.5 pt and stuck out past the curve).
                 if let accent {
-                    UnevenRoundedRectangle(topLeadingRadius: Radius.card, bottomLeadingRadius: Radius.card, style: .continuous)
+                    Rectangle()
                         .fill(accent)
                         .frame(width: 3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }

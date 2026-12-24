@@ -53,11 +53,12 @@ struct OnboardingView: View {
             .safeAreaInset(edge: .bottom) {
                 bar
             }
-            .navigationTitle(model.step.title)
+            // The welcome step's own heading already says "Willkommen bei Thalia".
+            .navigationTitle(model.step == .welcome ? OnboardingText.entryTitle : model.step.title)
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if model.step != .welcome {
+                    if showsToolbarLater {
                         SheetCloseButton(title: "Später") { close(.postponed) }
                             .keyboardShortcut(.cancelAction)
                             .disabled(model.isApplying)
@@ -91,6 +92,16 @@ struct OnboardingView: View {
         }
         // While it is set up, the sheet doesn't go and menu commands wait.
         .unsavedInput(model.isApplying, in: app)
+    }
+
+    /// "Später" in the toolbar: on the iPhone and iPad from step 2 on (the welcome step has its own text button); on the
+    /// Mac on every step, so the sheet keeps its bottom button bar like every other Mac sheet.
+    private var showsToolbarLater: Bool {
+        #if os(macOS)
+        return true
+        #else
+        return model.step != .welcome
+        #endif
     }
 
     /// The scroll view starts at the top on every step and goal page.
@@ -152,7 +163,7 @@ struct OnboardingView: View {
         .background(.bar)
     }
 
-    /// Step 1: "Los geht's", the other device, "Später".
+    /// Step 1: "Los geht's", the other device, "Später" (on the Mac "Später" sits in the toolbar).
     private var welcomeActions: some View {
         VStack(spacing: Space.xs) {
             Button {
@@ -163,30 +174,41 @@ struct OnboardingView: View {
             }
             .thaliaPrimaryAction()
             .keyboardShortcut(returnKey)
-            // The two text buttons: the whole row can be tapped, at least 44 pt high.
+            // The text buttons: the whole row can be clicked or tapped, on the iPhone and iPad at least 44 pt high.
             Button {
                 showsOtherDevice = true
             } label: {
                 Text(OnboardingText.otherDeviceTitle)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: textButtonMinHeight)
                     .contentShape(Rectangle())
             }
             .font(.rowDetail)
             .buttonStyle(.borderless)
             .tint(Brand.accent)
+            #if os(iOS)
             Button {
                 close(.postponed)
             } label: {
                 Text("Später")
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: textButtonMinHeight)
                     .contentShape(Rectangle())
             }
             .font(.rowDetail)
             .buttonStyle(.borderless)
             .foregroundStyle(Color.textSecondary)
             .keyboardShortcut(.cancelAction)
+            #endif
         }
+    }
+
+    /// The touch target of the welcome step's text buttons: 44 pt on the iPhone and iPad, none on the Mac.
+    private var textButtonMinHeight: CGFloat? {
+        #if os(iOS)
+        return 44
+        #else
+        return nil
+        #endif
     }
 
     /// ⏎ on the Mac (and a hardware keyboard) – only while no text field has the keyboard, so typing never jumps on.

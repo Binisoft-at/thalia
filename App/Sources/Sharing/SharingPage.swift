@@ -5,8 +5,8 @@ import ThaliaCore
 // Kv12 wave 3 (A7): Einstellungen → „Teilen und Rechenschaft“ (`SettingsPage.sharing`; the Mac: the row in the settings
 // tab „Ziele“, Ablage → „Teilen und Rechenschaft…“ as a sheet, `-DemoScreen share-settings`): „Ich teile mit“ (each
 // share: name, way, what is shared, last update, feedback), „Person einladen“, „Geteilt mit mir“ (each followed person)
-// and „Einladung einfügen“ (PasteButton). Opening it fetches the other people's feedback and refreshes what is followed
-// (at most every 15 minutes; pulling down forces both).
+// and „Einladung einsetzen“ (PasteButton, which the system labels „Einsetzen“). Opening it fetches the other people's
+// feedback and refreshes what is followed (at most every 15 minutes; pulling down forces both).
 
 /// The page – pushed from Einstellungen (iPhone, iPad), inside the Mac's settings window, or in `SharingPageSheet`.
 struct SharingPage: View {
@@ -16,7 +16,7 @@ struct SharingPage: View {
     @Environment(AppModel.self) private var app
     /// „Person einladen“ – a sheet on this page (never `app.sheet`: that would replace Einstellungen).
     @State private var invites = false
-    /// „Einladung einfügen“: the invite found in the pasted text.
+    /// „Einladung einsetzen“: the invite found in the pasted text.
     @State private var pasted: SharePastedInvite?
 
     var body: some View {
@@ -110,7 +110,7 @@ struct SharingPage: View {
             SharingSectionTitle("Geteilt mit mir")
             if sharing.incoming.isEmpty {
                 SharingEmptyCard(symbol: "person.2", title: "Noch niemand teilt mit dir",
-                                 text: "Schickt dir jemand einen Thalia-Link, tipp ihn an – oder kopier die Nachricht und füg sie unten ein.")
+                                 text: "Schickt dir jemand einen Thalia-Link, tipp ihn an – oder kopier die Nachricht und setz sie unten ein.")
             } else {
                 ForEach(sharing.incoming, id: \.id) { (share: IncomingShare) in
                     NavigationLink {
@@ -126,8 +126,8 @@ struct SharingPage: View {
 
     private var pasteCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            SharingCardHead("Einladung einfügen",
-                            detail: "Kopier die Nachricht mit dem Thalia-Link und füg sie hier ein – der Text drumherum stört nicht.")
+            SharingCardHead("Einladung einsetzen",
+                            detail: "Kopier die Nachricht mit dem Thalia-Link und setz sie hier ein – der Text drumherum stört nicht.")
             PasteButton(payloadType: String.self) { (strings: [String]) in
                 let text: String = strings.joined(separator: "\n")
                 Task { @MainActor in
@@ -136,7 +136,7 @@ struct SharingPage: View {
             }
             .labelStyle(.titleAndIcon)
             .buttonBorderShape(.capsule)
-            .accessibilityLabel("Einladung einfügen")
+            .accessibilityLabel("Einladung einsetzen")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .thaliaCard()
@@ -174,7 +174,8 @@ struct ShareOutgoingRow: View {
         let status: ShareStatus = sharing.status(of: share)
         let feedback: Int = sharing.receivedFeedback(share).count
         let offers: Int = sharing.offers.filter { (offer: ShareFeedbackOffer) -> Bool in offer.shareID == share.id }.count
-        HStack(alignment: .top, spacing: Space.m) {
+        // Centred and with the filled symbol, as the rows under „Geteilt mit mir“.
+        HStack(alignment: .center, spacing: Space.m) {
             Image(systemName: share.isActive ? "person.crop.circle.fill" : "person.crop.circle.badge.xmark")
                 .font(.title2)
                 .foregroundStyle(share.isActive ? Brand.accent : Color.textSecondary)
@@ -245,7 +246,7 @@ struct ShareIncomingRow: View {
         let snapshot: SharedWeekSnapshot? = sharing.followedShare(share)?.snapshot()
         let ended: Bool = sharing.isEnded(share)
         HStack(alignment: .center, spacing: Space.m) {
-            Image(systemName: ended ? "person.crop.circle.badge.xmark" : "person.crop.circle")
+            Image(systemName: ended ? "person.crop.circle.badge.xmark" : "person.crop.circle.fill")
                 .font(.title2)
                 .foregroundStyle(ended ? Color.textSecondary : Brand.accent)
                 .accessibilityHidden(true)

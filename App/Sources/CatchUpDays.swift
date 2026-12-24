@@ -9,6 +9,9 @@ import ThaliaCore
 struct CatchUpDaysSection: View {
     let context: WeekContext
     @Binding var selection: DayKey?
+    /// Kv12: true when the first row comes on screen, false when it leaves – the closing's step bar tracks
+    /// "Nachtragen" with it (on that one row only: one insert and one remove per step).
+    var onFirstRow: (Bool) -> Void = { _ in }
 
     var body: some View {
         let days: [DayKey] = CatchUp.days(of: context.week, today: context.today)
@@ -16,7 +19,10 @@ struct CatchUpDaysSection: View {
         if !open.isEmpty {
             Section {
                 ForEach(days, id: \.self) { day in
+                    let isFirst: Bool = day == days.first
                     CatchUpDayRow(context: context, day: day) { selection = day }
+                        .onAppear { if isFirst { onFirstRow(true) } }
+                        .onDisappear { if isFirst { onFirstRow(false) } }
                 }
             } header: {
                 SectionHeader("Tage nachtragen")

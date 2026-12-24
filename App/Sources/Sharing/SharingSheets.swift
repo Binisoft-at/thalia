@@ -81,7 +81,7 @@ struct ShareDetailSheet: View {
 }
 
 /// „Einladung annehmen“ (`AppSheet.acceptInvite` from a thalia://teilen link, or a local sheet after „Einladung
-/// einfügen“): whose invite it is, that the shared data stays on this device, the name feedback is signed with,
+/// einsetzen“): whose invite it is, that the shared data stays on this device, the name feedback is signed with,
 /// „Annehmen“ / „Abbrechen“. `opensWeek`: after „Annehmen“ the person's week opens (the app's sheet; a local sheet
 /// returns to its page, which lists the person).
 struct AcceptInviteSheet: View {

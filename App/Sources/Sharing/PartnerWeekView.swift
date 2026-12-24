@@ -117,10 +117,12 @@ private struct PartnerWeekContent: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
+            // iOS 26 squeezed the menu and wrapped its title mid-date („KW52 · 21.–“ / „27. Dez.“).
+            .fixedSize()
             .disabled(weeks.count < 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .thaliaCard(padding: Space.m)
+        .thaliaCard()
     }
 
     /// „Rückmeldung geben“ (the screen's one primary action) for the owner's running week and the one before – both
@@ -136,7 +138,7 @@ private struct PartnerWeekContent: View {
         let others: [WeekKey] = slots.filter { (week: WeekKey) -> Bool in week != first }
         VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Rückmeldung an \(name)",
-                            detail: "\(name) hat ein paar Fragen zur Woche vorbereitet. Deine Antworten gehen an \(name) und landen in der Wochenplanung – auch wenn \(name) dafür eine KI nutzt.")
+                            detail: "\(name) hat ein paar Fragen zur Woche vorbereitet. Deine Antworten gehen an \(name) und fließen in die Wochenplanung von \(name) ein. Plant \(name) mit einer KI, gehen sie dafür auch an den KI-Dienst.")
             if sharing.survey(of: share) != nil {
                 feedbackLink(first, primary: true)
                 ForEach(others, id: \.self) { (week: WeekKey) in
@@ -253,10 +255,25 @@ struct PartnerWeekHeader: View {
     /// The fetch on this device (its spinner); nil: the owner's own preview („So sieht es Sam“).
     let status: ShareStatus?
 
-    private var stateText: String {
+    /// Closed or excused; nil while the week runs (then `runningState`).
+    private var finishedText: String? {
         if snapshot.isExcused { return "Woche entschuldigt" }
         if snapshot.isClosed { return "Woche abgeschlossen" }
-        return "Woche läuft · Stand \(snapshot.asOf.weekday.name)"
+        return nil
+    }
+
+    /// „Woche läuft · eingetragen bis Donnerstag“ on one line where it fits (Mac), else two lines – never a „·“ left
+    /// hanging at a line end next to the ring. „Stand“ stays the update line's word only.
+    private var runningState: some View {
+        let day: String = snapshot.asOf.weekday.name
+        return ViewThatFits(in: .horizontal) {
+            Text("Woche läuft · eingetragen bis \(day)")
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text("Woche läuft")
+                Text("Eingetragen bis \(day)")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     var body: some View {
@@ -269,9 +286,15 @@ struct PartnerWeekHeader: View {
                 Text(snapshot.title)
                     .font(.rowTitle)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(stateText)
-                    .font(.rowDetail)
-                    .foregroundStyle(Color.textSecondary)
+                Group {
+                    if let finishedText {
+                        Text(finishedText)
+                    } else {
+                        runningState
+                    }
+                }
+                .font(.rowDetail)
+                .foregroundStyle(Color.textSecondary)
                 if !snapshot.allGoals {
                     Text("Wertung der geteilten Ziele")
                         .font(.rowMeta)

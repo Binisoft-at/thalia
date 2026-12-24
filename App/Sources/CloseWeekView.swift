@@ -26,6 +26,9 @@ struct CloseWeekForm: View {
     /// v19: Thalia above the reflection (Einstellungen → Darstellung → Thalia).
     @AppStorage(BuddyPresence.storageKey) private var presence: BuddyPresence = .compact
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var sharing: ShareRequest?
     @State private var answers: [String: String] = [:]
     /// The answers as last loaded or saved – typed text differs until it is saved (R14).
@@ -59,6 +62,15 @@ struct CloseWeekForm: View {
     private var week: WeekKey { context.week }
     private var next: WeekKey { week.adding(weeks: 1) }
     private var closed: Bool { context.isClosed }
+
+    /// „Woche abschließen“ – on an iPhone „Abschluss“: next to ×, ⋯ and „Abschließen“ the long title was cut to
+    /// „Woche abschl…“ (like the day sheet's); the hero card below names the week anyway.
+    private var navigationTitle: String {
+        #if os(iOS)
+        if sizeClass == .compact { return closed ? "Abgeschlossen" : "Abschluss" }
+        #endif
+        return "Woche abschließen"
+    }
 
     /// v11 P6.7: planning the week after this one only while that week isn't over yet (Monday after a week still
     /// plans this week) – an old week closed from the Rückblick offers none.
@@ -303,7 +315,11 @@ struct CloseWeekForm: View {
 
             // v15 (TASKS-v15 §2): days not filled in yet – each opens as one list to catch up before closing.
             if !closed {
-                CatchUpDaysSection(context: context, selection: $catchUpDay)
+                // Kv12: its first row tells the step bar that "Nachtragen" (step 0) is on screen.
+                CatchUpDaysSection(context: context, selection: $catchUpDay,
+                                   onFirstRow: { (shown: Bool) in
+                                       if shown { stepAppeared(0) } else { stepDisappeared(0) }
+                                   })
                     .id(CloseWeekForm.catchUpAnchor)
             }
 
@@ -381,7 +397,7 @@ struct CloseWeekForm: View {
         }
         .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Woche abschließen")
+        .navigationTitle(navigationTitle)
         .inlineNavigationTitle()
         .onAppear {
             guard !loaded else { return }

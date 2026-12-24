@@ -205,7 +205,7 @@ struct OnboardingTrackerRow: View {
                         Text(tracker.title)
                             .font(.rowTitle)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(tracker.kind.title + " · " + tracker.summary)
+                        Text(tracker.rowLine)
                             .font(.rowMeta)
                             .foregroundStyle(Color.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)

@@ -44,8 +44,8 @@ public struct OnboardingSummary: Equatable, Sendable {
     public var results: Int
     /// Plan basis sections (weekly rules, work days).
     public var rules: Int
-    /// "3 Jahresziele · 5 Kategorien", "9 Tracker: 8 Punkte, 4 Messwerte", "2 Jahresergebnisse", "2 Regeln in der Planbasis",
-    /// "Erste Woche: KW52 (21.–27. Dez.)".
+    /// "3 Jahresziele · 5 Kategorien", "9 Punkte · dazu 4 Messwerte" (the chosen trackers, as the goal rows count them),
+    /// "2 Jahresergebnisse", "2 Regeln in der Planbasis", "Erste Woche: KW52 (21.–27. Dez.)".
     public var lines: [String]
 }
 
@@ -311,11 +311,10 @@ public enum OnboardingBuilder {
         let trackers = draft.chosenTrackerCount
         var lines = ["\(Format.count(doc.goals.count, "Jahresziel", "Jahresziele")) · \(Format.count(doc.categories.count, "Kategorie", "Kategorien"))"]
         if trackers > 0 {
-            var parts: [String] = []
-            if !doc.items.isEmpty { parts.append(Format.count(doc.items.count, "Punkt", "Punkte")) }
-            if !doc.measures.isEmpty { parts.append(Format.count(doc.measures.count, "Messwert", "Messwerte")) }
-            let detail = parts.isEmpty ? "" : ": " + parts.joined(separator: ", ")
-            lines.append(Format.count(trackers, "Tracker", "Tracker") + detail)
+            // The chosen trackers are the "Punkte" (as the goal rows count them); the measures they bring come on top.
+            var line = Format.count(trackers, "Punkt", "Punkte")
+            if !doc.measures.isEmpty { line += " · dazu " + Format.count(doc.measures.count, "Messwert", "Messwerte") }
+            lines.append(line)
         }
         if !doc.records.isEmpty { lines.append(Format.count(doc.records.count, "Jahresergebnis", "Jahresergebnisse")) }
         if !records.planBasis.isEmpty { lines.append(Format.count(records.planBasis.count, "Regel", "Regeln") + " in der Planbasis") }

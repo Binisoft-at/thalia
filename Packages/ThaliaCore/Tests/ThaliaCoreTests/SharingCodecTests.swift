@@ -48,7 +48,7 @@ struct SharingCodecTests {
         #expect(try codec.payload(SharedWeekSnapshot.self, from: value, key: ShrCodecFixture.key) == snapshot)
         let meta = ShrCodecFixture.meta
         #expect(try codec.payload(ShareMeta.self, from: try codec.value(meta, key: ShrCodecFixture.key), key: ShrCodecFixture.key) == meta)
-        let feedback = ShareFeedback(week: ShrFixture.week, fromName: "Sam", answers: ["gut": .init(text: "Viel gelacht")], sentAt: ShrFixture.now)
+        let feedback = ShareFeedback(week: ShrFixture.week, fromName: "Sam", answers: ["positiv": .init(text: "Viel gelacht")], sentAt: ShrFixture.now)
         let sealed = try codec.value(feedback, key: ShrCodecFixture.key)
         #expect(try codec.payload(ShareFeedback.self, from: " \(sealed)\n", key: ShrCodecFixture.key) == feedback)
     }
@@ -110,7 +110,7 @@ struct SharingCodecTests {
         #expect(meta.scopeSummary.first == "Ziele: Fitness" && meta.scopeSummary.last == ShareTexts.neverShared && !meta.isEnded)
         let survey = try #require(meta.survey)
         #expect(survey.id == "rueckmeldung" && survey.questions.count == 7 && survey.questions[0].kind == .scale10Reason)
-        #expect(survey.questions[1].kind == .yesNo && survey.question("gut")?.kind == .text)
+        #expect(survey.questions[1].kind == .yesNo && survey.question("positiv")?.kind == .text)
         // The other person's form uses the owner's questions as a questionnaire of a person.
         #expect(survey.planSurvey.audience == .person && survey.planSurvey.questions.map(\.id) == PlanSurvey.feedback.questions.map(\.id))
         #expect(try ShareMeta.decode(try meta.jsonData()) == meta)

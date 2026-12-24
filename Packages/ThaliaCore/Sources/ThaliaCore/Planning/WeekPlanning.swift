@@ -189,16 +189,18 @@ public struct PlanSurvey: SettingRecord, Equatable {
                           createdAt: Date(timeIntervalSince1970: 0))
     }
 
-    /// "Rückmeldung": neutral questions for a close person – the person's own questions are theirs to write.
+    /// "Rückmeldung": neutral questions that fit any close person (a friend, a coach, family, a partner) looking back
+    /// on how the week went – how well the plans were carried out, kept promises, enough contact, then four open
+    /// questions. Anything more personal is the owner's to write in their own copy.
     public static var feedback: PlanSurvey {
         let questions = [
-            Question(id: "zufrieden", text: "Wie zufrieden warst du diese Woche mit mir?", kind: .scale10Reason),
-            Question(id: "wertgeschaetzt", text: "Hast du dich geliebt, unterstützt und wertgeschätzt gefühlt?", kind: .yesNo),
-            Question(id: "gemeinsam", text: "Hatten wir genug gemeinsame Zeit?", kind: .yesNo),
-            Question(id: "gut", text: "Was habe ich diese Woche besonders gut gemacht?"),
-            Question(id: "besser", text: "Was hätte ich besser machen können?"),
-            Question(id: "wunsch", text: "Was wünschst du dir konkret von mir für nächste Woche?"),
-            Question(id: "sprechen", text: "Gibt es etwas, worüber wir sprechen sollten?"),
+            Question(id: "zufrieden", text: "Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?", kind: .scale10Reason),
+            Question(id: "zusagen", text: "Habe ich gehalten, was ich dir zugesagt hatte?", kind: .yesNo),
+            Question(id: "kontakt", text: "Hatten wir diese Woche genug Kontakt?", kind: .yesNo),
+            Question(id: "positiv", text: "Was ist dir diese Woche positiv aufgefallen?"),
+            Question(id: "mehr", text: "Wo hätte ich mehr tun können?"),
+            Question(id: "achten", text: "Worauf soll ich nächste Woche achten?"),
+            Question(id: "sonst", text: "Möchtest du mir sonst noch etwas sagen?"),
         ]
         return PlanSurvey(id: feedbackID, title: "Rückmeldung", audience: .person, questions: questions, order: 1,
                           createdAt: Date(timeIntervalSince1970: 0))

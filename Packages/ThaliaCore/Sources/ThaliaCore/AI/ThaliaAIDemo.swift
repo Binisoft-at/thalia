@@ -98,7 +98,7 @@ public enum ThaliaAIDemo {
     Dreimal pro Woche Sport, eine Einheit davon im Lauftreff am Dienstag.
 
     ## Familie
-    Der Samstag bleibt frei für gemeinsame Zeit.
+    Der Samstag bleibt frei für die Familie.
     """
 
     /// The canned check result: one error with a correction row (a category's description, valid against the

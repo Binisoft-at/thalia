@@ -452,11 +452,11 @@ enum ShareDemo {
 
         // Sam's feedback on last week, for the demo's own share.
         let answers: [String: PlanSurveyAnswers.Answer] = [
-            "zufrieden": PlanSurveyAnswers.Answer(score: 8, text: "Eine ruhige, gute Woche."),
-            "wertgeschaetzt": PlanSurveyAnswers.Answer(yes: true),
-            "gemeinsam": PlanSurveyAnswers.Answer(yes: false, text: "Am Wochenende gern mehr."),
-            "gut": PlanSurveyAnswers.Answer(text: "Die Spaziergänge am Abend."),
-            "wunsch": PlanSurveyAnswers.Answer(text: "Ein gemeinsamer Abend ohne Handy."),
+            "zufrieden": PlanSurveyAnswers.Answer(score: 8, text: "Fast alles geschafft, nur der Freitag ging unter."),
+            "zusagen": PlanSurveyAnswers.Answer(yes: true),
+            "kontakt": PlanSurveyAnswers.Answer(yes: false, text: "Am Wochenende gern öfter."),
+            "positiv": PlanSurveyAnswers.Answer(text: "Die Trainings am Morgen."),
+            "achten": PlanSurveyAnswers.Answer(text: "Mehr Pausen zwischen den Terminen."),
         ]
         let feedback = ShareFeedback(week: last, survey: SharedSurvey(survey), fromName: partnerLabel, answers: answers,
                                      sentAt: now.addingTimeInterval(-3 * 3600))

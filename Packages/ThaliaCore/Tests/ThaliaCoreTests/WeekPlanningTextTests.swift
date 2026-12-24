@@ -23,10 +23,10 @@ enum WPTextFixture {
     static var feedback: FilledSurvey {
         let survey = PlanSurvey.feedback
         var answers = PlanSurveyAnswers(week: source, surveyID: survey.id, respondent: "Partner:in", createdAt: stamp)
-        answers.set(.init(score: 8, text: "mehr Zeit am Abend"), for: survey.questions[0])
+        answers.set(.init(score: 8, text: "zwei Termine verschoben"), for: survey.questions[0])
         answers.set(.init(yes: true), for: survey.questions[1])
         answers.set(.init(yes: false, text: "zu wenig am Wochenende"), for: survey.questions[2])
-        answers.set(.init(text: "Ein gemeinsamer Ausflug"), for: survey.questions[5])
+        answers.set(.init(text: "Mehr Pausen einplanen"), for: survey.questions[5])
         // An answer to a question since removed keeps the text it was asked with.
         answers.answers["alt"] = .init(text: "Gern wieder")
         answers.questionTexts["alt"] = "Sollen wir wieder kochen?"
@@ -84,14 +84,14 @@ struct WeekPlanningTextTests {
           Lauftreff Dienstag
 
         #### Rückmeldung (Partner:in)
-        - Wie zufrieden warst du diese Woche mit mir?
-          8/10 – mehr Zeit am Abend
-        - Hast du dich geliebt, unterstützt und wertgeschätzt gefühlt?
+        - Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?
+          8/10 – zwei Termine verschoben
+        - Habe ich gehalten, was ich dir zugesagt hatte?
           ja
-        - Hatten wir genug gemeinsame Zeit?
+        - Hatten wir diese Woche genug Kontakt?
           nein – zu wenig am Wochenende
-        - Was wünschst du dir konkret von mir für nächste Woche?
-          Ein gemeinsamer Ausflug
+        - Worauf soll ich nächste Woche achten?
+          Mehr Pausen einplanen
         - Sollen wir wieder kochen?
           Gern wieder
 

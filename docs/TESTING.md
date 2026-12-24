@@ -88,7 +88,7 @@ richtig so; „Vorschau ansehen“ zeigt dort, was die Person sieht. Nur ausgeda
 - [ ] Gerät B: den Link in Nachrichten antippen → „Einladung annehmen“: „<Name> möchte Ziele mit dir teilen“, „Die
       geteilten Daten bleiben nur auf diesem Gerät.“, „Dein Name für Rückmeldungen“ → „Annehmen“ → die Woche öffnet sich.
 - [ ] Gerät B: den QR-Code von Gerät A mit der Kamera scannen → Thalia öffnet „Einladung annehmen“.
-- [ ] Gerät B: die ganze Nachricht kopieren → „Teilen und Rechenschaft“ → „Einladung einfügen“ → „Einladung annehmen“.
+- [ ] Gerät B: die ganze Nachricht kopieren → „Teilen und Rechenschaft“ → „Einladung einsetzen“ → „Einladung annehmen“.
       Ein Text ohne Link → „Kein gültiger Thalia-Link gefunden“.
 - [ ] Gerät B zeigt nur die zwei gewählten Ziele, Punkte als „Punkt 1, Punkt 2 …“, je Tag ✓ ½ ✗ – oder ○, die Zähler, die
       Wertung („Wertung der geteilten Ziele“). Ein Messwert aus Apple Health steht als „aus Apple Health – nicht geteilt“.

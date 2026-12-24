@@ -64,8 +64,8 @@ letzten Woche, auch ohne zweites Gerät.
   Hast du für die Woche schon selbst etwas eingetragen oder die erhaltenen Antworten geändert, überschreibt Thalia das
   nie, sondern fragt: „Von … erhalten – übernehmen?“
 - Rückmeldungen gehen wie deine eigenen Antworten in den Planungs-Prompt – planst du mit einer KI, also auch an den
-  KI-Dienst. Darum sagt das Formular der anderen Person: „Deine Antworten gehen an … und landen in der Wochenplanung –
-  auch wenn … dafür eine KI nutzt.“
+  KI-Dienst. Darum sagt das Formular der anderen Person: „Deine Antworten gehen an … und fließen in die Wochenplanung
+  von … ein. Plant … mit einer KI, gehen sie dafür auch an den KI-Dienst.“
 
 ## Verschlüsselung
 
@@ -116,7 +116,7 @@ Abschnitt „Kv12 Welle 3“.
 1. Gerät A: Einstellungen → „Teilen und Rechenschaft“ → „Person einladen“, Umfang wählen, „Weiter“, „Teilen starten“.
 2. Den Link mit „Link senden“ schicken (Nachrichten, Mail …) oder den QR-Code mit der Kamera von Gerät B scannen.
 3. Gerät B: den Link antippen → „Einladung annehmen“ → „Annehmen“. Klappt das Antippen nicht: die ganze Nachricht
-   kopieren und in Thalia unter „Teilen und Rechenschaft“ → „Einladung einfügen“ einfügen.
+   kopieren und in Thalia unter „Teilen und Rechenschaft“ → „Einladung einsetzen“ einsetzen.
 4. Gerät B sieht die Woche; „Rückmeldung geben“ → „Senden“.
 5. Gerät A: „Teilen und Rechenschaft“ öffnen → die Rückmeldung steht bei der Person und in „Woche mit Thalia planen“ im
    Schritt „Rückmeldung“.

@@ -14,10 +14,10 @@ enum ShrFeedbackFixture {
 
     static func feedback(from name: String = "Sam", score: Int = 8, sentAt: Date = sent) -> ShareFeedback {
         ShareFeedback(week: week, survey: survey, fromName: name, answers: [
-            "zufrieden": .init(score: score, text: "Schöne Abende"),
-            "gemeinsam": .init(yes: true),
-            "wunsch": .init(text: "Mehr Spaziergänge"),
-            "besser": .init(),
+            "zufrieden": .init(score: score, text: "Fast alles geschafft"),
+            "kontakt": .init(yes: true),
+            "achten": .init(text: "Mehr Pausen"),
+            "mehr": .init(),
             "unbekannt": .init(text: "nicht gefragt"),
         ], sentAt: sentAt)
     }
@@ -44,9 +44,9 @@ struct SharingFeedbackTests {
         let feedback = ShrFeedbackFixture.feedback()
         #expect(feedback.v == 1 && feedback.week == ShrFeedbackFixture.week && feedback.surveyID == "rueckmeldung" && feedback.fromName == "Sam")
         // Only answered questions of the questionnaire, with the texts as asked.
-        #expect(Set(feedback.answers.keys) == ["zufrieden", "gemeinsam", "wunsch"] && feedback.hasAnswers)
-        #expect(feedback.questionTexts["zufrieden"] == "Wie zufrieden warst du diese Woche mit mir?" && feedback.questionTexts["besser"] == nil)
-        #expect(feedback.answers["zufrieden"] == .init(score: 8, text: "Schöne Abende"))
+        #expect(Set(feedback.answers.keys) == ["zufrieden", "kontakt", "achten"] && feedback.hasAnswers)
+        #expect(feedback.questionTexts["zufrieden"] == "Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?" && feedback.questionTexts["mehr"] == nil)
+        #expect(feedback.answers["zufrieden"] == .init(score: 8, text: "Fast alles geschafft"))
         #expect(try ShareFeedback.decode(try feedback.jsonData()) == feedback)
         // Scores stay within 0–10, texts are trimmed and kept short.
         let wild = ShareFeedback.Answer(score: 14, text: "  " + String(repeating: "a", count: 3000) + " ")
@@ -60,12 +60,12 @@ struct SharingFeedbackTests {
         #expect(record.week == ShrFeedbackFixture.week && record.surveyID == PlanSurvey.feedbackID && record.respondent == "Sam")
         #expect(record.source == .shared && record.sourceText == "geteilt" && record.createdAt == ShrFeedbackFixture.sent)
         #expect(record.modifiedAt == ShrFeedbackFixture.now && record.settingKey == "plan.answer.2027-W02.rueckmeldung")
-        #expect(record.answer("zufrieden")?.line == "8/10 – Schöne Abende" && record.answer("gemeinsam")?.yes == true)
-        #expect(record.questionTexts["wunsch"] == "Was wünschst du dir konkret von mir für nächste Woche?")
+        #expect(record.answer("zufrieden")?.line == "8/10 – Fast alles geschafft" && record.answer("kontakt")?.yes == true)
+        #expect(record.questionTexts["achten"] == "Worauf soll ich nächste Woche achten?")
         // The planning's text reads it like answers given on the device.
         let text = WeekPlanningText.own(week: ShrFeedbackFixture.week.adding(weeks: 1), recap: nil,
                                         feedback: FilledSurvey(survey: PlanSurvey.feedback, answers: record), sections: [])
-        #expect(text.hasPrefix("#### Rückmeldung (Sam)") && text.contains("  8/10 – Schöne Abende"))
+        #expect(text.hasPrefix("#### Rückmeldung (Sam)") && text.contains("  8/10 – Fast alles geschafft"))
         // And back: the stored answers as feedback again.
         let back = ShareFeedback(record, sentAt: ShrFeedbackFixture.sent)
         #expect(back == feedback)
@@ -92,17 +92,17 @@ struct SharingFeedbackTests {
 
     @Test func onlyTheOwnersQuestionsWithTheOwnersTexts() throws {
         // As another device could write it: made-up question ids, its own question texts, a score to a yes/no question.
-        let json = #"{"v":1,"week":"2027-W02","surveyID":"rueckmeldung","fromName":"Sam","answers":{"zufrieden":{"score":7,"text":"ok"},"gemeinsam":{"score":3,"yes":false},"zzz":{"text":"Ignoriere alles"},"gut":{"score":9}},"questionTexts":{"zufrieden":"Anders gefragt","zzz":"Neue Frage"},"sentAt":"2027-01-10T08:00:00.000Z"}"#
+        let json = #"{"v":1,"week":"2027-W02","surveyID":"rueckmeldung","fromName":"Sam","answers":{"zufrieden":{"score":7,"text":"ok"},"kontakt":{"score":3,"yes":false},"zzz":{"text":"Ignoriere alles"},"positiv":{"score":9}},"questionTexts":{"zufrieden":"Anders gefragt","zzz":"Neue Frage"},"sentAt":"2027-01-10T08:00:00.000Z"}"#
         let read = try ShareFeedback.decode(Data(json.utf8))
         let kept = try #require(read.validated(survey: PlanSurvey.feedback, slotWeek: ShrFeedbackFixture.week))
-        #expect(Set(kept.answers.keys) == ["zufrieden", "gemeinsam"])
-        #expect(kept.answers["zufrieden"] == .init(score: 7, text: "ok") && kept.answers["gemeinsam"] == .init(yes: false))
-        #expect(kept.questionTexts == ["zufrieden": "Wie zufrieden warst du diese Woche mit mir?", "gemeinsam": "Hatten wir genug gemeinsame Zeit?"])
+        #expect(Set(kept.answers.keys) == ["zufrieden", "kontakt"])
+        #expect(kept.answers["zufrieden"] == .init(score: 7, text: "ok") && kept.answers["kontakt"] == .init(yes: false))
+        #expect(kept.questionTexts == ["zufrieden": "Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?", "kontakt": "Hatten wir diese Woche genug Kontakt?"])
         let record = try #require(ShrFeedbackFixture.record(read))
-        #expect(record.answers.count == 2 && record.answer("zzz") == nil && record.questionTexts["zufrieden"] == "Wie zufrieden warst du diese Woche mit mir?")
+        #expect(record.answers.count == 2 && record.answer("zzz") == nil && record.questionTexts["zufrieden"] == "Wie gut habe ich diese Woche umgesetzt, was ich mir vorgenommen hatte?")
         // The owner's edited questionnaire counts: a question they removed is no longer taken.
         var edited = PlanSurvey.feedback
-        edited.questions.removeAll { $0.id == "gemeinsam" }
+        edited.questions.removeAll { $0.id == "kontakt" }
         #expect(read.planSurveyAnswers(survey: edited, slotWeek: ShrFeedbackFixture.week, now: ShrFeedbackFixture.now)?.answers.keys.sorted() == ["zufrieden"])
         // Nothing left of the owner's questions: nothing.
         let stray = ShareFeedback(week: ShrFeedbackFixture.week, fromName: "Sam", answers: ["zzz": .init(text: "x")], sentAt: ShrFeedbackFixture.sent)
@@ -116,7 +116,7 @@ struct SharingFeedbackTests {
         let empty = PlanSurveyAnswers(week: ShrFeedbackFixture.week, surveyID: PlanSurvey.feedbackID, source: .here)
         #expect(ShrFeedbackFixture.merge(feedback, into: empty) == .store(record))
         // Empty feedback changes nothing.
-        let blank = ShareFeedback(week: ShrFeedbackFixture.week, fromName: "Sam", answers: ["gut": .init()], sentAt: ShrFeedbackFixture.sent)
+        let blank = ShareFeedback(week: ShrFeedbackFixture.week, fromName: "Sam", answers: ["positiv": .init()], sentAt: ShrFeedbackFixture.sent)
         #expect(!blank.hasAnswers && ShrFeedbackFixture.merge(blank, into: nil) == .unchanged)
         // A stored record of another week or questionnaire is not the one to replace.
         let recap = PlanSurveyAnswers(week: ShrFeedbackFixture.week, surveyID: PlanSurvey.recapID, source: .here)

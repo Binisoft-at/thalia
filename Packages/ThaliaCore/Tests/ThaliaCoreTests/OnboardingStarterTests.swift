@@ -203,6 +203,34 @@ struct OnbCoreTrackerKindTests {
         #expect(TrackerDraft(title: "x", kind: .optional).summary == "ohne Wertung")
     }
 
+    @Test func rowLinesNameTheKindOnce() {
+        // The kind's word only where the summary doesn't say it already; "≥" and "≤" keep to their number.
+        let space = "\u{00A0}"
+        #expect(TrackerDraft(title: "x", kind: .abhaken, days: DayMask([.monday, .wednesday, .friday])).rowLine == "Abhaken · Mo, Mi, Fr")
+        #expect(TrackerDraft(title: "x", kind: .proWoche, timesPerWeek: 3).rowLine == "3× pro Woche")
+        #expect(TrackerDraft(title: "x", kind: .menge, amount: 150, unit: "min", perWeek: true).rowLine == "Menge · ≥\(space)150 min pro Woche")
+        #expect(TrackerDraft(title: "x", kind: .limit, amount: 2, unit: "Tassen").rowLine == "≤\(space)2 Tassen pro Tag")
+        #expect(TrackerDraft(title: "x", kind: .uhrzeit, time: "23:00").rowLine == "Uhrzeit · spätestens 23:00")
+        #expect(TrackerDraft(title: "x", kind: .uhrzeit, time: "").rowLine == "Uhrzeit")
+        #expect(TrackerDraft(title: "x", kind: .appleHealth, amount: 10000, healthKind: "steps").rowLine == "Apple Health · ≥\(space)10.000 Schritte")
+        #expect(TrackerDraft(title: "x", kind: .liste, amount: 20, resultTarget: 12).rowLine == "Liste · 12 Bücher im Zieljahr · ≥\(space)20 Seiten pro Tag")
+        #expect(TrackerDraft(title: "x", kind: .jahresergebnis, resultKind: "check").rowLine == "Jahresergebnis · abhaken")
+        #expect(TrackerDraft(title: "x", kind: .optional).rowLine == "ohne Wertung")
+        // Every kind – a new "Eigener Punkt", the starter templates and a few without their parameters: the word once at most.
+        var drafts = TrackerKind.allCases.map { TrackerDraft.make($0, title: "Eigener Punkt") }
+        drafts += StarterLibrary.goals.flatMap(\.trackers)
+        drafts += [TrackerDraft(title: "Menge Wasser", kind: .menge), TrackerDraft(title: "Kaffee", kind: .limit),
+                   TrackerDraft(title: "x", kind: .uhrzeit, time: ""), TrackerDraft(title: "x", kind: .appleHealth, amount: nil),
+                   TrackerDraft(title: "x", kind: .appleHealth, healthKind: "bedtime"), TrackerDraft(title: "x", kind: .liste),
+                   TrackerDraft(title: "x", kind: .jahresergebnis, resultKind: "value"), TrackerDraft(title: "x", kind: .jahresergebnis)]
+        for kind in TrackerKind.allCases { #expect(drafts.contains { $0.kind == kind }, "\(kind)") }
+        for draft in drafts {
+            let line = draft.rowLine.lowercased()
+            #expect(line.components(separatedBy: draft.kind.title.lowercased()).count <= 2, "\(draft.kind): \(draft.rowLine)")
+            #expect(!line.isEmpty && !line.contains("≥ ") && !line.contains("≤ "), "\(draft.rowLine)")
+        }
+    }
+
     @Test func trackerJSONRoundTripsAndReadsLoosely() throws {
         for tracker in StarterLibrary.goals.flatMap(\.trackers) {
             let data = try JSONEncoder().encode(tracker)
