@@ -1247,10 +1247,13 @@ extension TrackerStore {
             templateItems = items(source).latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
             templateMeasures = measures(source).latest(by: \.key, modified: \.modifiedAt).values.compactMap(\.record)
         }
+        // Kv12 wave 2: the template structure is the owner's fallback only (the legacy profile); a profile from "Thalia
+        // einrichten" gets the store's own structure, also when it is empty.
+        let isLegacy: Bool = TrackingRules(profile: record(ThaliaProfile.self, key: ThaliaProfile.mainKey)).isLegacy
         var goals = liveGoals().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
-        if goals.isEmpty { goals = Template.goals }
+        if goals.isEmpty, isLegacy { goals = Template.goals }
         var categories = liveCategories().latest(by: \.key, modified: \.modifiedAt).values.map(\.record)
-        if categories.isEmpty { categories = Template.categories }
+        if categories.isEmpty, isLegacy { categories = Template.categories }
         AppLog.info("Past-week prompt built (\(weeks.count) weeks, \(templateItems.count) items)", category: "import")
         return PastWeekPrompt.text(weeks: weeks, items: templateItems, categories: categories, goals: goals,
                                    measures: templateMeasures)

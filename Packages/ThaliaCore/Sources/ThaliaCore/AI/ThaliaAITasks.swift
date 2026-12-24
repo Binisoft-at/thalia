@@ -8,6 +8,8 @@ import Foundation
 // - The document check: a goals document, a CSV or any notes against Thalia's structure (goals, categories,
 //   measures, results, the current week's plan) – findings and correction rows as JSON (`checkSchema`).
 // - The model advice (`AIModelAdvisor`, ModelAdvisor.swift): which model and depth for a task.
+// - Kv12 wave 2, the onboarding: goals and routines in the person's own words go in, a draft for "Thalia einrichten"
+//   comes out as JSON (`onboardingSchema`, OnboardingAI.swift) – edited in the onboarding's screens before anything is made.
 //
 // Everything here is plain text and JSON: the App sends it with `AIConversation` and shows the answer. The AI only
 // proposes – nothing changes until the person confirms in the preview. No model is named anywhere: the models come
@@ -21,6 +23,12 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
     case documentCheck
     /// The pre-analysis: which model and depth suit a task.
     case modelAdvice
+    /// Kv12 wave 2, "In eigenen Worten beschreiben (mit Claude)": a draft for "Thalia einrichten" from the person's text.
+    case onboarding
+
+    /// The tasks of the planning loop, in this order – the onboarding runs once at the set-up and is not one of them (the
+    /// list stays what Einstellungen, the demo and the tests go through).
+    public static let allCases: [ThaliaAITask] = [.weekPlan, .documentCheck, .modelAdvice]
 
     public var id: String { rawValue }
 
@@ -29,6 +37,7 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
         case .weekPlan: "Wochenplan"
         case .documentCheck: "Dokument prüfen"
         case .modelAdvice: "Modellempfehlung"
+        case .onboarding: "Einrichtung"
         }
     }
 
@@ -38,6 +47,7 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
         case .weekPlan: ThaliaAIPrompts.weekPlanSystem
         case .documentCheck: ThaliaAIPrompts.checkSystem
         case .modelAdvice: AIModelAdvisor.adviceSystem
+        case .onboarding: ThaliaAIPrompts.onboardingSystem
         }
     }
 
@@ -47,6 +57,7 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
         case .weekPlan: nil
         case .documentCheck: ThaliaAIPrompts.checkSchema
         case .modelAdvice: AIModelAdvisor.adviceSchema
+        case .onboarding: ThaliaAIPrompts.onboardingSchema
         }
     }
 

@@ -468,7 +468,13 @@ struct TrackerStore {
     /// the trend of the last four weeks. Kv12: `own` – the statements gathered in the app (`WeekPlanningText.own`),
     /// written under section F's last heading; nil for the copy/paste path. `includeHealth` false (the AI path unless
     /// its setting is on): the source week's Health measures read "aus Apple Health – nicht mitgesendet".
-    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil, includeHealth: Bool = true) -> String {
+    /// Kv12 wave 2: the tracking profile shapes the prompt (`PlanPrompt.text(tracking:connectedApps:)`) – for the owner
+    /// (no profile record, the legacy profile) it is byte for byte what it was, with the template structure as the fallback
+    /// without goals; any other profile gets no template fallback and only the lines it uses. `tracking`: the store's
+    /// rules when the caller has them; nil reads the profile record (one key – the prompt is built on demand only).
+    func planningPrompt(for target: WeekKey, today: DayKey, own: String? = nil, includeHealth: Bool = true,
+                        tracking: TrackingRules? = nil) -> String {
+        let rules: TrackingRules = tracking ?? TrackingRules(profile: record(ThaliaProfile.self, key: ThaliaProfile.mainKey))
         let structure = weekContext(for: target, today: today)
         var measures = structure.measures.compactMap(\.record)
         var report: String?
@@ -487,8 +493,8 @@ struct TrackerStore {
             currentPlan = PlanCSV.export(exportDocument(weeks: [source]).planOnly(week: source))
             trend = (0..<4).reversed().map { offset in trendLine(source.adding(weeks: -offset), today: today) }
         }
-        let goals = structure.data.goals.isEmpty ? Template.goals : structure.data.goals
-        let categories = structure.data.categories.isEmpty ? Template.categories : structure.data.categories
+        let goals = structure.data.goals.isEmpty && rules.isLegacy ? Template.goals : structure.data.goals
+        let categories = structure.data.categories.isEmpty && rules.isLegacy ? Template.categories : structure.data.categories
         // v11 P3.4: the target week's days already set in the app ("Schon eingetragen für KW48: Fr 27.11. Urlaub").
         let setDays: [DayRecord] = structure.days.values.compactMap(\.record)
             .filter { !$0.dayType.trimmingCharacters(in: .whitespaces).isEmpty || !$0.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -500,12 +506,14 @@ struct TrackerStore {
         let ruleLines: [String] = periodRulePromptLines(for: target, today: today)
         // v13 §1.2.2: section C names the sources the connected apps delivered in the last 30 days.
         let appLinks: [ExchangeLinkOffer] = exchangeLinkOffers(today: today)
+        // Kv12 wave 2: the apps that delivered at all (Finn's amounts are no link offer) – only a profile's prompt uses them.
+        let connectedApps: Set<String> = rules.isLegacy ? [] : Set(exchangeSources().ids)
         AppLog.info("Planning prompt built for \(target.string)", category: "import")
         // v10 (§1.2.5): where the goals' results stand – for information, without Health values.
         return PlanPrompt.text(for: target, goals: goals, categories: categories, measures: measures, lastWeekReport: report,
                                changes: changes, currentPlan: currentPlan, currentPlanWeek: source, trend: trend,
                                results: resultLines(today: today), setDays: setDays, basis: basis, ruleLines: ruleLines,
-                               appLinks: appLinks, own: own)
+                               appLinks: appLinks, own: own, tracking: rules, connectedApps: connectedApps)
     }
 
     /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–").

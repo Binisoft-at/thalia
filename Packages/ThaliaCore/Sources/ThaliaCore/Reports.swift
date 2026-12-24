@@ -578,29 +578,131 @@ public enum PlanPrompt {
     }
 
     /// The principles for everyone (§1.3) – general, nothing personal: the owner's own rules belong in the plan basis.
-    static let principles: [String] = [
-        "- Die Jahresziele sind die Grundlage. Pro Kategorie **so viele Punkte wie nötig, um die Wochenziele zu unterstützen – nicht mehr**. Zwei Punkte sind in Ordnung; keine Fülltätigkeiten.",
-        "- Ziele bleiben, wie sie sind: keine neuen Ziele ohne meine ausdrückliche Bitte. Neue Kategorien und Punkte nur über die vorhandenen Zeilenarten (category, measure, item); bestehende ids nie für sachfremde Inhalte.",
-        "- Eine Woche in der Datei ist der vollständige Wochenplan: Was fehlt, entfällt für diese Woche. Frühere Wochen behalten ihre Punkte, Markierungen und Werte.",
-        "- Dauerregeln der Planbasis, die ich nicht nenne, laufen weiter.",
-        "- Schnell abhakbar formulieren: ein Punkt ist eine Ja/Nein-Frage über mein eigenes Verhalten („Training gemacht“, „30 Minuten gelesen“, „An Projekt A gearbeitet“) – nie über das Verhalten anderer. Abhaken statt protokollieren. Sensible Themen sachlich, ohne Moral.",
-        "- Messwerte (measure) nur für Dinge mit einer Zahl: Power-Hours, Anzahlen (z. B. Seiten, Trainingseinheiten), Gewicht, Schlafdauer, Uhrzeiten.",
-        "- „Offen“ oder eine fehlende Angabe ist keine 0; „0“ ist eine ausdrückliche Menge. Fehlt ein nötiger Wochenwert (z. B. ein Budget), nenne ihn in der description der week-Zeile als „fehlt: …“, statt ihn zu erfinden.",
-        "- Journal: nur ein Punkt „Ins Journal eingetragen“ – keine Fragen.",
-        "- Arbeit in Power-Hours: 1 PH = 50 Fokusminuten. Arbeitsbudgets (Power-Hours je Bereich) setzen meine Angaben für die Woche; ohne Angabe gilt der Ausgangsplan. Wochenziele pro Bereich als measure mit link arbeit:<Kategorie> und period woche.",
-        "- Werte aus verbundenen Apps: Was eine App liefert (Abschnitt C, „Verbundene Apps – Quellen für link“), wird verknüpft, nicht von Hand erfasst – measure bzw. item mit genau diesem link, kein zweiter Messwert zum Eintippen. Die Power-Hours kommen aus Theo: Wochenziele je Bereich bleiben measure mit link arbeit:<Kategorie>, keine Punkte zum Erfassen von Arbeitszeit.",
-        "- Ausgaben kommen aus Finn: genau ein measure „Ausgaben“ in € (Tagesgrenze als target, wenn ich eine nenne) – Thalia zählt Finns Beträge je Tag von selbst dafür, kein link nötig, keine Punkte zum Eintippen von Ausgaben. Sobald C app:finn:habit=logged anbietet, zusätzlich ein Punkt „In Finn eingetragen“ mit link app:finn:habit=logged (Thalia hakt ihn ab, sobald Finn den Tag meldet).",
-        "- Zeitraum-Regeln: Eine Zeitraum-Regel der Planbasis, die in Abschnitt E fehlt (oder ohne Abschnitt E), als regel-Zeile anlegen – mit stabiler id (z. B. r-thema-q1). Eine Regel aus E nur über ihre id ändern oder mit flags löschen entfernen; sonst nicht wiederholen.",
-        "- Überlappende Zeiten (dieselbe Stunde für zwei Zwecke) nicht doppelt als Kapazität zählen.",
-        "- **Jedes tagesübergreifende Ziel** (8 PH für Projekt A, 100 Seiten Lesen, 3 Einheiten Sport / Verein …) bekommt immer zwei verknüpfte Zeilen: einen measure mit period woche und target (die Zahl, die ich eintrage oder die aus den Power-Hours kommt) und einen item mit schedule fortschritt und link auf genau diesen measure („An Projekt A gearbeitet“). Den Fortschrittspunkt hake ich nicht ab: Thalia leitet ihn aus dem Messwert ab (Tag mit Wert = gearbeitet) und bewertet am Ende – oder sobald das Ziel erreicht ist – rückwirkend nach dem Wochenergebnis. So zeigt die App für jedes Wochenziel einen Fortschrittsbalken mit „heute +x“.",
-        "- Gewichtung: Was für meine Ziele wirklich zählt, ist wichtig (Standard). Kleinkram, Details und Nice-to-have bekommen in flags „nebensache“: das zählt nur, wenn ich es ausfülle, und die App zeigt es beim schnellen Check-in eingeklappt. Lieber wenige wichtige Punkte als viele gleich laute.",
-        "- Freie Tage: Was nur an Arbeitstagen Sinn ergibt (Fokusarbeit, Business, Lernblöcke fürs Geschäft), bekommt flags „arbeit“; an Familien-, Erholungs- und freien Tagen zählt es dann nicht. Was auch an solchen Tagen geht (Mentales, Familie, Hobby, Lesen, Morgenroutine …), bekommt „frei“ oder bleibt ohne Angabe.",
-        "- Krank und Urlaub: Tage mit dem Tagestyp „Krank“ oder „Urlaub“ zählen nicht in die Wochenwertung. Wochenziele werden für diese Tage anteilig gekürzt, was deshalb fehlt, zählt halb. Den Plan dafür nicht umbauen.",
-        "- Einmalige Umstände der Vorwoche (Krankheit, Abwesenheit, Sondertage) sind keine Vorgaben für die neue Woche; sie bleiben Rückblick.",
-        "- Aktuelle, konkrete Angaben gehen alten, kopierten Sätzen vor. Widersprüche offen auflösen; Annahmen in die description der week-Zeile.",
-        "- Schlaf, Familie und geplante Erholung sind keine Reservezeit für Arbeit. Null Arbeit an einem geplanten freien Tag ist richtig – diese Tage bekommen keine Arbeitspunkte.",
-        "- Alles auf Deutsch mit richtigen Umlauten.",
-    ]
+    /// Kv12 wave 2: the legacy profile's list (the owner's) – exactly the lines from before profiles (`principleLines(_:)`).
+    static let principles: [String] = principleLines(.legacy)
+
+    /// Kv12 wave 2: what the prompt says about power-hours, the connected apps and spending. The legacy profile (no profile
+    /// record, or one saved in Einstellungen from the legacy values) says all of it exactly as before; any other profile only
+    /// what it uses: the power-hour lines when power-hours are on (with its minutes), the lines and examples of an app
+    /// (Theo, Finn, George, Nina, Serena) only when that app is connected, the spending line only with a spending goal.
+    struct Parts: Equatable, Sendable {
+        enum Spending: Equatable, Sendable {
+            /// Finn delivers the amounts ("Ausgaben kommen aus Finn …").
+            case finn
+            /// The person enters them in the measure.
+            case manual
+            /// No spending tracking: no line.
+            case off
+        }
+
+        /// Minutes of one power-hour; nil: no power-hours.
+        var powerHourMinutes: Int?
+        /// The connected apps (source ids, "theo", "george" …) whose lines and examples appear; nil: every one (legacy).
+        var apps: Set<String>?
+        var spending: Spending
+        /// The goal row's ids as before ("1 … 10"); else "1, 2, 3 …".
+        var legacyGoalIDs: Bool
+
+        /// The owner's prompt, as before profiles.
+        static let legacy = Parts(powerHourMinutes: PowerHour.minutes, apps: nil, spending: .finn, legacyGoalIDs: true)
+
+        init(powerHourMinutes: Int?, apps: Set<String>?, spending: Spending, legacyGoalIDs: Bool) {
+            self.powerHourMinutes = powerHourMinutes
+            self.apps = apps
+            self.spending = spending
+            self.legacyGoalIDs = legacyGoalIDs
+        }
+
+        /// The parts for `tracking`: legacy → `legacy`; else from the profile and the connected apps – `connectedApps` (the
+        /// store's known sources) together with the apps behind `appLinks`.
+        init(tracking: TrackingRules, appLinks: [ExchangeLinkOffer] = [], connectedApps: Set<String> = []) {
+            guard !tracking.isLegacy else {
+                self = .legacy
+                return
+            }
+            let known: Set<String> = Set(connectedApps.map { BinisoftExchange.sourceID($0) }.filter { !$0.isEmpty })
+            let apps: Set<String> = known.union(PlanPrompt.appIDs(appLinks))
+            let spending: Spending
+            if tracking.spendingGoalKey == nil {
+                spending = .off
+            } else {
+                spending = apps.contains("finn") ? .finn : .manual
+            }
+            self.init(powerHourMinutes: tracking.usesPowerHours ? tracking.powerHourMinutes : nil, apps: apps, spending: spending,
+                      legacyGoalIDs: false)
+        }
+
+        var hasPowerHours: Bool { powerHourMinutes != nil }
+
+        /// Whether `app`'s lines appear (legacy: always).
+        func has(_ app: String) -> Bool { apps?.contains(app) ?? true }
+    }
+
+    /// The apps behind section C's sources: "app:george:workout=tpl-1" → "george"; Theo's power-hours ("arbeit:3.2", no
+    /// app code) by the label's first part ("Theo · Power-Hours · …").
+    static func appIDs(_ offers: [ExchangeLinkOffer]) -> Set<String> {
+        var ids: Set<String> = []
+        for offer in offers {
+            if let app = MeasureSource(raw: offer.code).appSource {
+                ids.insert(BinisoftExchange.sourceID(app.source))
+            } else if let name = offer.label.components(separatedBy: " · ").first {
+                let id = BinisoftExchange.sourceID(name)
+                if !id.isEmpty { ids.insert(id) }
+            }
+        }
+        return ids
+    }
+
+    /// The principles with `parts` (`principles` is the legacy list).
+    static func principleLines(_ parts: Parts) -> [String] {
+        let ph: Bool = parts.hasPowerHours
+        let countable: String = ph ? "Power-Hours, " : ""
+        var lines: [String] = [
+            "- Die Jahresziele sind die Grundlage. Pro Kategorie **so viele Punkte wie nötig, um die Wochenziele zu unterstützen – nicht mehr**. Zwei Punkte sind in Ordnung; keine Fülltätigkeiten.",
+            "- Ziele bleiben, wie sie sind: keine neuen Ziele ohne meine ausdrückliche Bitte. Neue Kategorien und Punkte nur über die vorhandenen Zeilenarten (category, measure, item); bestehende ids nie für sachfremde Inhalte.",
+            "- Eine Woche in der Datei ist der vollständige Wochenplan: Was fehlt, entfällt für diese Woche. Frühere Wochen behalten ihre Punkte, Markierungen und Werte.",
+            "- Dauerregeln der Planbasis, die ich nicht nenne, laufen weiter.",
+            "- Schnell abhakbar formulieren: ein Punkt ist eine Ja/Nein-Frage über mein eigenes Verhalten („Training gemacht“, „30 Minuten gelesen“, „An Projekt A gearbeitet“) – nie über das Verhalten anderer. Abhaken statt protokollieren. Sensible Themen sachlich, ohne Moral.",
+            "- Messwerte (measure) nur für Dinge mit einer Zahl: \(countable)Anzahlen (z. B. Seiten, Trainingseinheiten), Gewicht, Schlafdauer, Uhrzeiten.",
+            "- „Offen“ oder eine fehlende Angabe ist keine 0; „0“ ist eine ausdrückliche Menge. Fehlt ein nötiger Wochenwert (z. B. ein Budget), nenne ihn in der description der week-Zeile als „fehlt: …“, statt ihn zu erfinden.",
+            "- Journal: nur ein Punkt „Ins Journal eingetragen“ – keine Fragen.",
+        ]
+        if let minutes = parts.powerHourMinutes {
+            lines.append("- Arbeit in Power-Hours: 1 PH = \(minutes) Fokusminuten. Arbeitsbudgets (Power-Hours je Bereich) setzen meine Angaben für die Woche; ohne Angabe gilt der Ausgangsplan. Wochenziele pro Bereich als measure mit link arbeit:<Kategorie> und period woche.")
+        }
+        let theo: String = ph && parts.has("theo") ? " Die Power-Hours kommen aus Theo: Wochenziele je Bereich bleiben measure mit link arbeit:<Kategorie>, keine Punkte zum Erfassen von Arbeitszeit." : ""
+        lines.append("- Werte aus verbundenen Apps: Was eine App liefert (Abschnitt C, „Verbundene Apps – Quellen für link“), wird verknüpft, nicht von Hand erfasst – measure bzw. item mit genau diesem link, kein zweiter Messwert zum Eintippen." + theo)
+        switch parts.spending {
+        case .finn:
+            lines.append("- Ausgaben kommen aus Finn: genau ein measure „Ausgaben“ in € (Tagesgrenze als target, wenn ich eine nenne) – Thalia zählt Finns Beträge je Tag von selbst dafür, kein link nötig, keine Punkte zum Eintippen von Ausgaben. Sobald C app:finn:habit=logged anbietet, zusätzlich ein Punkt „In Finn eingetragen“ mit link app:finn:habit=logged (Thalia hakt ihn ab, sobald Finn den Tag meldet).")
+        case .manual:
+            lines.append("- Ausgaben: genau ein measure „Ausgaben“ in € (Tagesgrenze als target, wenn ich eine nenne) – die Beträge trage ich dort ein, keine eigenen Punkte zum Eintippen von Ausgaben.")
+        case .off:
+            break
+        }
+        lines.append(contentsOf: [
+            "- Zeitraum-Regeln: Eine Zeitraum-Regel der Planbasis, die in Abschnitt E fehlt (oder ohne Abschnitt E), als regel-Zeile anlegen – mit stabiler id (z. B. r-thema-q1). Eine Regel aus E nur über ihre id ändern oder mit flags löschen entfernen; sonst nicht wiederholen.",
+            "- Überlappende Zeiten (dieselbe Stunde für zwei Zwecke) nicht doppelt als Kapazität zählen.",
+            progressPrinciple(powerHours: ph),
+            "- Gewichtung: Was für meine Ziele wirklich zählt, ist wichtig (Standard). Kleinkram, Details und Nice-to-have bekommen in flags „nebensache“: das zählt nur, wenn ich es ausfülle, und die App zeigt es beim schnellen Check-in eingeklappt. Lieber wenige wichtige Punkte als viele gleich laute.",
+            "- Freie Tage: Was nur an Arbeitstagen Sinn ergibt (Fokusarbeit, Business, Lernblöcke fürs Geschäft), bekommt flags „arbeit“; an Familien-, Erholungs- und freien Tagen zählt es dann nicht. Was auch an solchen Tagen geht (Mentales, Familie, Hobby, Lesen, Morgenroutine …), bekommt „frei“ oder bleibt ohne Angabe.",
+            "- Krank und Urlaub: Tage mit dem Tagestyp „Krank“ oder „Urlaub“ zählen nicht in die Wochenwertung. Wochenziele werden für diese Tage anteilig gekürzt, was deshalb fehlt, zählt halb. Den Plan dafür nicht umbauen.",
+            "- Einmalige Umstände der Vorwoche (Krankheit, Abwesenheit, Sondertage) sind keine Vorgaben für die neue Woche; sie bleiben Rückblick.",
+            "- Aktuelle, konkrete Angaben gehen alten, kopierten Sätzen vor. Widersprüche offen auflösen; Annahmen in die description der week-Zeile.",
+            "- Schlaf, Familie und geplante Erholung sind keine Reservezeit für Arbeit. Null Arbeit an einem geplanten freien Tag ist richtig – diese Tage bekommen keine Arbeitspunkte.",
+            "- Alles auf Deutsch mit richtigen Umlauten.",
+        ])
+        return lines
+    }
+
+    /// "Jedes tagesübergreifende Ziel …" – without power-hours with reading as the example instead of a project's PH.
+    static func progressPrinciple(powerHours: Bool) -> String {
+        let examples: String = powerHours ? "8 PH für Projekt A, 100 Seiten Lesen, 3 Einheiten Sport / Verein …" : "100 Seiten Lesen, 3 Einheiten Sport / Verein …"
+        let number: String = powerHours ? "die Zahl, die ich eintrage oder die aus den Power-Hours kommt" : "die Zahl, die ich eintrage"
+        let item: String = powerHours ? "An Projekt A gearbeitet" : "Gelesen"
+        let done: String = powerHours ? "gearbeitet" : "erledigt"
+        return "- **Jedes tagesübergreifende Ziel** (\(examples)) bekommt immer zwei verknüpfte Zeilen: einen measure mit period woche und target (\(number)) und einen item mit schedule fortschritt und link auf genau diesen measure („\(item)“). Den Fortschrittspunkt hake ich nicht ab: Thalia leitet ihn aus dem Messwert ab (Tag mit Wert = \(done)) und bewertet am Ende – oder sobald das Ziel erreicht ist – rückwirkend nach dem Wochenergebnis. So zeigt die App für jedes Wochenziel einen Fortschrittsbalken mit „heute +x“."
+    }
 
     /// - Parameters:
     ///   - currentPlan: the source week's plan as CSV (`PlanCSV.export(document.planOnly(week:))`) – ChatGPT
@@ -617,12 +719,20 @@ public enum PlanPrompt {
     ///     empty: no block "Verbundene Apps – Quellen für link".
     ///   - own: Kv12, the owner's statements gathered in the app (`WeekPlanningText.own`) – written right under
     ///     "### Mein Rückblick und Plan für KWnn:"; nil or empty: the heading stays last (the copy/paste path).
+    ///   - tracking: Kv12 wave 2, the person's tracking profile (`TrackingRules`). Legacy (the owner: no profile record, or
+    ///     one saved in Einstellungen from the legacy values): the text is exactly as before. Any other profile: the
+    ///     power-hour lines only with power-hours on (with its minutes), the lines and examples naming Theo, Finn, George,
+    ///     Nina or Serena only for a connected app, the spending line only with a spending goal (`Parts`).
+    ///   - connectedApps: the apps the store knows as sources (`ExchangeSourceList.ids`) – together with the apps behind
+    ///     `appLinks` they are the connected ones; ignored for the legacy profile.
     public static func text(for week: WeekKey, goals: [GoalRecord], categories: [CategoryRecord], measures: [MeasureRecord],
                             lastWeekReport: String?, changes: [PlanChangeRecord] = [], currentPlan: String? = nil,
                             currentPlanWeek: WeekKey? = nil, trend: [String] = [], results: [GoalResultLine] = [],
                             setDays: [DayRecord] = [], basis: String? = nil, ruleLines: [String] = [],
-                            appLinks: [ExchangeLinkOffer] = [], own: String? = nil) -> String {
+                            appLinks: [ExchangeLinkOffer] = [], own: String? = nil, tracking: TrackingRules = .legacy,
+                            connectedApps: Set<String> = []) -> String {
         let headings = headings(for: week)
+        let parts = Parts(tracking: tracking, appLinks: appLinks, connectedApps: connectedApps)
         var out: [String] = []
         out.append("Du hilfst mir, meinen Wochenplan für \(week.longLabel) (\(week.rangeLabel)) in meine Tracking-App „Thalia“ zu übertragen. Der Prompt hat die Abschnitte A–F; meine Angaben für diese Woche stehen ganz unten unter F.")
         out.append("")
@@ -634,7 +744,7 @@ public enum PlanPrompt {
         out.append(contentsOf: precedence(week))
         out.append("")
         out.append("### Grundsätze")
-        out.append(contentsOf: principles)
+        out.append(contentsOf: principleLines(parts))
         out.append("")
         out.append("### Ausgabe")
         out.append("Antworte mit genau einem ```csv-Codeblock. Die erste Zeile ist exakt:")
@@ -650,25 +760,16 @@ public enum PlanPrompt {
         out.append("| day | Datum, z. B. \(week.monday.string) | | Tagestyp: Arbeitstag, Reisetag, Familientag, Erholungstag, Frei, Krank, Urlaub, Prüfungstag … | Besonderheit, z. B. „Arbeit endet 15:00“ |")
         out.append("| measure | stabile id, z. B. seiten | Kategorie-id | Name | Hinweis |")
         out.append("| item | <Kategorie>-<Nr>, z. B. 1.1-01 | Kategorie-id | kurzer Titel als Ja/Nein | was als erledigt zählt |")
-        out.append("| goal | 1 … 10 | | Jahresziel | Absicht |")
+        out.append("| goal | \(parts.legacyGoalIDs ? "1 … 10" : "1, 2, 3 …") | | Jahresziel | Absicht |")
         out.append("| category | z. B. 1.1 | Ziel-id | Kategorie | |")
         out.append("| regel | stabile id, z. B. r-thema-q1 | Kategorie-id | Name der Zeitraum-Regel | Beschreibung |")
         out.append("")
         out.append("### Spalten")
-        out.append(contentsOf: [
-            "- days: täglich | Mo-Fr | Mo,Mi,Fr | Sa,So – an welchen Tagen der Punkt gilt (leer = täglich). Nicht geplante Tage zählen nie als verpasst.",
-            "- schedule (item): fix = an jedem seiner Tage fällig | woche:3 = 3× pro Woche an beliebigen seiner Tage (Fehlendes zählt am Wochenende als verpasst) | fortschritt = Tagesanteil an einem Wochenziel, link auf den Wochen-Messwert | bedingt = nur wenn die Situation eintritt, sonst N/A | optional = wird erfasst, nie bewertet.",
-            "- unit (measure): PH, Stück, Seiten, €, kg, h, min, Uhrzeit, %.",
-            "- target: >=150 | <=6 | <50 | <=23:00 | 150-180. Bei measure das Tages- oder Wochenziel. Bei item die Schwelle für den verknüpften Messwert (Thalia schlägt dann ✓ oder ✗ vor). Bei regel die Schwelle des Messwerts (leer = > 0).",
-            "- period (measure): tag | woche. Bei regel der Zeitraum: 2027-01-01..2027-03-31.",
-            "- link: bei item die id eines Messwerts. Bei measure die Quelle: leer = manuell | arbeit:3.2 = Power-Hours aus den Arbeitsblöcken dieser Kategorie | health:sleep, health:bedtime, health:bodyMass, health:steps … = Vorschlag aus Apple Health | list:buch = gelesene Seiten aus der Leseliste | app:<app>:<art>[=<ref>] = Werte aus einer verbundenen App (z. B. app:george:workout=tpl-1 zählt Workouts, app:george:cardio=tpl-1 deren Cardio-Teile, app:theo:task erledigte Aufgaben der Kategorie, app:nina:kcal den Tageswert, app:serena:sleep_h die Schlafdauer; Serena liefert außerdem bedtime, wake_time, sleep_quality, sleep_latency_min, awake_min, morning_energy, sleep_debt_h, bedtime_spread_min und mit app:serena:habit=program erledigte Programmtage; =X zählt auch X-…, z. B. app:george:workout=frei alle frei-…). Verknüpfungen aus dem Ausgangsplan unverändert übernehmen – auch app:… und list:…; ohne link verliert der Messwert seine Quelle nicht. Bei regel der Auslöser: Messwert-id und/oder punkt:<Punkt-id>, mit ; getrennt.",
-            "- flags (kommagetrennt, in Anführungszeichen wenn mehrere): nebensache = zählt nur wenn ausgefüllt, eingeklappt | arbeit = nur an Arbeitstagen | frei = auch an freien Tagen | bei item ko = persönliche Null-Regel (✗ → Kategorie an diesem Tag 0) | bei measure zusätzlich summe | letzter | schnitt | max | min (Standard summe; kg, Uhrzeit, % → letzter) | bei regel löschen = Regel entfernen. Beispiel: \"arbeit,ko\".",
-            "- date, value, note: für den Plan leer lassen.",
-        ])
+        out.append(contentsOf: columns(parts))
         out.append("")
         out.append("### Beispiel (nur das Format – Bezeichnungen und Werte sind erfunden)")
         out.append("```csv")
-        out.append(exampleCSV(week).trimmingCharacters(in: .newlines))
+        out.append(exampleCSV(week, powerHours: parts.hasPowerHours).trimmingCharacters(in: .newlines))
         out.append("```")
         out.append("")
 
@@ -776,6 +877,41 @@ public enum PlanPrompt {
         return out.joined(separator: "\n")
     }
 
+    /// Section A's column list (`Parts.legacy`: exactly as before) – without power-hours no "PH" unit and no work source.
+    static func columns(_ parts: Parts) -> [String] {
+        let ph: Bool = parts.hasPowerHours
+        let units: String = ph ? "PH, " : ""
+        let workSource: String = ph ? "arbeit:3.2 = Power-Hours aus den Arbeitsblöcken dieser Kategorie | " : ""
+        return [
+            "- days: täglich | Mo-Fr | Mo,Mi,Fr | Sa,So – an welchen Tagen der Punkt gilt (leer = täglich). Nicht geplante Tage zählen nie als verpasst.",
+            "- schedule (item): fix = an jedem seiner Tage fällig | woche:3 = 3× pro Woche an beliebigen seiner Tage (Fehlendes zählt am Wochenende als verpasst) | fortschritt = Tagesanteil an einem Wochenziel, link auf den Wochen-Messwert | bedingt = nur wenn die Situation eintritt, sonst N/A | optional = wird erfasst, nie bewertet.",
+            "- unit (measure): \(units)Stück, Seiten, €, kg, h, min, Uhrzeit, %.",
+            "- target: >=150 | <=6 | <50 | <=23:00 | 150-180. Bei measure das Tages- oder Wochenziel. Bei item die Schwelle für den verknüpften Messwert (Thalia schlägt dann ✓ oder ✗ vor). Bei regel die Schwelle des Messwerts (leer = > 0).",
+            "- period (measure): tag | woche. Bei regel der Zeitraum: 2027-01-01..2027-03-31.",
+            "- link: bei item die id eines Messwerts. Bei measure die Quelle: leer = manuell | \(workSource)health:sleep, health:bedtime, health:bodyMass, health:steps … = Vorschlag aus Apple Health | list:buch = gelesene Seiten aus der Leseliste | app:<app>:<art>[=<ref>] = Werte aus einer verbundenen App (\(appExamples(parts))). Verknüpfungen aus dem Ausgangsplan unverändert übernehmen – auch app:… und list:…; ohne link verliert der Messwert seine Quelle nicht. Bei regel der Auslöser: Messwert-id und/oder punkt:<Punkt-id>, mit ; getrennt.",
+            "- flags (kommagetrennt, in Anführungszeichen wenn mehrere): nebensache = zählt nur wenn ausgefüllt, eingeklappt | arbeit = nur an Arbeitstagen | frei = auch an freien Tagen | bei item ko = persönliche Null-Regel (✗ → Kategorie an diesem Tag 0) | bei measure zusätzlich summe | letzter | schnitt | max | min (Standard summe; kg, Uhrzeit, % → letzter) | bei regel löschen = Regel entfernen. Beispiel: \"arbeit,ko\".",
+            "- date, value, note: für den Plan leer lassen.",
+        ]
+    }
+
+    /// The examples of app sources in the column `link`: George's, Theo's, Nina's and Serena's codes only for a connected
+    /// app (legacy: all of them, as before); without any, a pointer to section C.
+    static func appExamples(_ parts: Parts) -> String {
+        var examples: [String] = []
+        if parts.has("george") {
+            examples.append("app:george:workout=tpl-1 zählt Workouts")
+            examples.append("app:george:cardio=tpl-1 deren Cardio-Teile")
+        }
+        if parts.has("theo") { examples.append("app:theo:task erledigte Aufgaben der Kategorie") }
+        if parts.has("nina") { examples.append("app:nina:kcal den Tageswert") }
+        if parts.has("serena") { examples.append("app:serena:sleep_h die Schlafdauer") }
+        var text: String = examples.isEmpty ? "nur Codes aus Abschnitt C" : "z. B. " + examples.joined(separator: ", ")
+        if parts.has("serena") { text += "; Serena liefert außerdem bedtime, wake_time, sleep_quality, sleep_latency_min, awake_min, morning_energy, sleep_debt_h, bedtime_spread_min und mit app:serena:habit=program erledigte Programmtage" }
+        text += "; =X zählt auch X-…"
+        if parts.has("george") { text += ", z. B. app:george:workout=frei alle frei-…" }
+        return text
+    }
+
     /// A report's headings one level down ("# Wochenbericht" → "### Wochenbericht", "## Tage" → "#### Tage"), so they
     /// sit under "## D. Vorwoche".
     static func demoted(_ markdown: String) -> [String] {
@@ -803,7 +939,8 @@ public enum PlanPrompt {
 
     /// A few correct rows, written by the real exporter so the example never drifts from the format. Neutral labels
     /// only (v12 §1.3: "Sport / Verein", "Lesen", "Projekt A") – the owner's own content lives in the plan basis.
-    static func exampleCSV(_ week: WeekKey) -> String {
+    /// Kv12 wave 2: `powerHours` false (a profile without power-hours) leaves out the project's PH measure and its item.
+    static func exampleCSV(_ week: WeekKey, powerHours: Bool = true) -> String {
         var doc = PlanCSV.Document()
         doc.weeks = [WeekRecord(week: week, title: "Wiederholen statt steigern", details: "Annahme: Der Feiertag am Mittwoch ersetzt die alte Arbeitsvorgabe für diesen Tag.")]
         doc.days = [
@@ -831,6 +968,10 @@ public enum PlanPrompt {
             ItemRecord(week: week, code: "4-03", categoryKey: "4", position: 3, title: "Kein Bildschirm nach 23:00",
                        details: "Eigene Regel: verletzt → Kategorie an diesem Tag 0.", knockout: true),
         ]
+        if !powerHours {
+            doc.measures.removeAll { $0.code == "projekt_a_ph" }
+            doc.items.removeAll { $0.measure == "projekt_a_ph" }
+        }
         return PlanCSV.export(doc)
     }
 }
