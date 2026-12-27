@@ -10,13 +10,13 @@ import Testing
 @Suite("Kv12 tour 21 – Teilen und Rechenschaft")
 struct SharingIntegrationTourTests {
     @Test func sharingStep() throws {
-        #expect(ThaliaTour.version == 21)
+        #expect(ThaliaTour.version >= 21)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            // Someone who took tour 20 gets just this card.
-            #expect(catalog.steps(newerThan: 20).map(\.id) == ["whats-new", "sharing", "finish"])
+            // Someone who took tour 20 gets this card and the tour-22 cards (Kv13Tour22Tests).
+            #expect(catalog.steps(newerThan: 20).map(\.id) == ["whats-new", "sharing", "feedback-link", "ai-chat", "finish"])
             // 1.19 (tour 19) → 1.20: both new cards, in tour order.
-            #expect(catalog.steps(newerThan: 19).map(\.id) == ["whats-new", "tracking", "sharing", "finish"])
+            #expect(catalog.steps(newerThan: 19).filter { $0.since <= 21 }.map(\.id) == ["whats-new", "tracking", "sharing", "finish"])
         }
         let step = try #require(ThaliaTour.catalog.allSteps.first { $0.id == "sharing" })
         #expect(step.since == 21 && step.symbol == "person.2" && step.title == "Teilen und Rechenschaft")
@@ -50,9 +50,9 @@ struct SharingIntegrationTourTests {
     }
 
     @Test func fullTourCardCounts() {
-        // Welcome, 51 steps, finish – 53 with the TestFlight step `health-share`.
-        #expect(ThaliaTour.catalog(healthShare: false).allSteps.count == 52)
-        #expect(ThaliaTour.catalog(healthShare: true).allSteps.count == 53)
+        // Kv13 (tour 22): welcome, 53 steps, finish – 55 with the TestFlight step `health-share`.
+        #expect(ThaliaTour.catalog(healthShare: false).allSteps.count == 54)
+        #expect(ThaliaTour.catalog(healthShare: true).allSteps.count == 55)
         #expect(ThaliaTour.catalog(healthShare: true).allSteps.last?.id == "finish")
     }
 }

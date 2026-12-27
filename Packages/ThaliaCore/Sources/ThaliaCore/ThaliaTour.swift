@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 21
+    public static let version = 22
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// Kv13 (1.21, tour 22): 55 cards in the full tour (welcome, 53 steps, finish) – 54 without `health-share`; the steps with
+    /// `since: 22` (Rückmeldung per Link, Thalia fragen) make up "Neu in Thalia" after tour 21.
     /// Kv12 wave 3 (1.20, tour 21): 53 cards in the full tour (welcome, 51 steps, finish) – 52 without `health-share`; the step with
     /// `since: 21` (Teilen und Rechenschaft) makes up "Neu in Thalia" after tour 20.
     /// Kv12 wave 2 (1.20, tour 20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
@@ -206,6 +208,19 @@ public enum ThaliaTour {
                 id: "sharing", since: 21, symbol: "person.2", title: "Teilen und Rechenschaft",
                 body: "Einstellungen → „Teilen und Rechenschaft“ → „Person einladen“: festlegen, was die andere Person sieht – alle Jahresziele oder einzelne, die Namen der Punkte, Messwerte, Power-Hours als Summe, Notizen. Reflexionen, Antworten und Werte aus Apple Health gehen nie mit. „Live in Thalia“ schickt einen Link oder zeigt einen QR-Code: Wer ihn in Thalia öffnet, sieht die laufende Woche und die 7 davor und kann eine Rückmeldung geben – sie steht dann im Schritt „Rückmeldung“ von „Woche mit Thalia planen“. Ohne Thalia auf der anderen Seite: „Wochenbericht per Nachricht“, beim Wochenabschluss als Text oder PDF. Alles ist verschlüsselt, „Teilen beenden“ löscht es wieder. Wer selbst eingeladen wurde, findet die Woche unter Heute → ⋯ → „Geteilt mit mir“.",
                 macBody: "Ablage → „Teilen und Rechenschaft…“ (auch Einstellungen (⌘,) → Ziele) → „Person einladen“: festlegen, was die andere Person sieht – alle Jahresziele oder einzelne, die Namen der Punkte, Messwerte, Power-Hours als Summe, Notizen. Reflexionen, Antworten und Werte aus Apple Health gehen nie mit. „Live in Thalia“ schickt einen Link oder zeigt einen QR-Code: Wer ihn in Thalia öffnet, sieht die laufende Woche und die 7 davor und kann eine Rückmeldung geben – sie steht dann im Schritt „Rückmeldung“ von „Woche mit Thalia planen“. Ohne Thalia auf der anderen Seite: „Wochenbericht per Nachricht“, beim Wochenabschluss als Text oder PDF. Alles ist verschlüsselt, „Teilen beenden“ löscht es wieder. Wer selbst eingeladen wurde, findet die Woche in der Seitenleiste unter „Geteilt mit mir“."
+            ),
+            // Kv13: feedback from someone without Thalia – a questionnaire link out, the answer as a link back, optionally a share
+            // of a goal's week grade.
+            TourStep(
+                id: "feedback-link", since: 22, symbol: "bubble.left.and.text.bubble.right", title: "Rückmeldung per Link",
+                body: "Einstellungen → „Teilen und Rechenschaft“ → „Rückmeldung per Link“ → „Person hinzufügen“: Die andere Person braucht weder Thalia noch ein Konto und sieht nichts von der Woche – nur die Fragen aus „Rückmeldung“. „Link schicken“ öffnet das Teilen-Menü; im Browser tippt sie die Antworten an und schickt sie als Link zurück. Ein Tipp auf diesen Link → „In Thalia öffnen“: Thalia übernimmt die Antworten, zeigt „beantwortet“ oder „noch offen“ je Woche und unter „Antworten“, was geschrieben wurde. „Fragen und Wertung bearbeiten“ → „Zählt in die Wochennote“: Die Rückmeldung geht zu einem Anteil, etwa 50 %, in die Wochennote eines Ziels ein – auch wenn sie erst nach dem Wochenabschluss kommt.",
+                macBody: "Ablage → „Teilen und Rechenschaft…“ → „Rückmeldung per Link“ → „Person hinzufügen“: Die andere Person braucht weder Thalia noch ein Konto und sieht nichts von der Woche – nur die Fragen aus „Rückmeldung“. „Link schicken“ öffnet das Teilen-Menü; im Browser klickt sie die Antworten an und schickt sie als Link zurück. Ein Klick auf diesen Link → „In Thalia öffnen“: Thalia übernimmt die Antworten, zeigt „beantwortet“ oder „noch offen“ je Woche und unter „Antworten“, was geschrieben wurde. „Fragen und Wertung bearbeiten“ → „Zählt in die Wochennote“: Die Rückmeldung geht zu einem Anteil, etwa 50 %, in die Wochennote eines Ziels ein – auch wenn sie erst nach dem Wochenabschluss kommt."
+            ),
+            // Kv13: the chat with Claude that proposes changes, and the analysis in Rückblick.
+            TourStep(
+                id: "ai-chat", since: 22, symbol: "sparkles.rectangle.stack", title: "Thalia fragen",
+                body: "Heute → ⋯ oder Woche → ⋯ → „Thalia fragen…“: Fragen zu Zielen, Wochen und Wertungen stellen oder um eine Änderung bitten – etwa eine Kategorie anders beschreiben oder ein Ziel ergänzen. Ein Vorschlag erscheint als Karte; „Ansehen…“ öffnet die gewohnte Vorschau, und nichts ändert sich vor „Importieren“. Der Chat bleibt auf diesem Gerät, „Neuer Chat“ löscht ihn. Rückblick → „Thalia-Analyse“ → „Analyse erstellen“: eine kurze Zusammenfassung, drei Hinweise für die nächste Woche, dazu was gut lief, was gerutscht ist und Trends. Mit Einstellungen → „KI (Claude)“ → „Nach jedem Wochenabschluss automatisch“ entsteht sie nach jedem Abschluss im Hintergrund.",
+                macBody: "Ablage → „Thalia fragen…“: Fragen zu Zielen, Wochen und Wertungen stellen oder um eine Änderung bitten – etwa eine Kategorie anders beschreiben oder ein Ziel ergänzen. Ein Vorschlag erscheint als Karte; „Ansehen…“ öffnet die gewohnte Vorschau, und nichts ändert sich vor „Importieren“. Der Chat bleibt auf diesem Mac, „Neuer Chat“ löscht ihn. Rückblick → „Thalia-Analyse“ → „Analyse erstellen“: eine kurze Zusammenfassung, drei Hinweise für die nächste Woche, dazu was gut lief, was gerutscht ist und Trends. Mit Einstellungen (⌘,) → „KI (Claude)“ → „Nach jedem Wochenabschluss automatisch“ entsteht sie nach jedem Abschluss im Hintergrund."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",
