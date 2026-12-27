@@ -346,6 +346,9 @@ struct ThaliaCommands: Commands {
                 .disabled(isBlocked || isTourOpen)
             Button("Ziele prüfen lassen…") { present { _ in .aiCheck } }
                 .disabled(isBlocked || isTourOpen)
+            // Kv13: the chat with Claude about the goals and weeks.
+            Button("Thalia fragen…") { present { _ in .aiChat } }
+                .disabled(isBlocked || isTourOpen)
             // v8: past weeks and several weeks as one PDF.
             Button("Vergangene Woche nachtragen…") { present { _ in .importPast(nil) } }
                 .disabled(isBlocked || isTourOpen)

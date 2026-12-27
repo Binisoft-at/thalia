@@ -652,6 +652,8 @@ struct CloseWeekForm: View {
                         Label(WeekPlanningEntry.shortTitle, systemImage: "wand.and.sparkles")
                     }
                 }
+                // Kv13: the automatic „Thalia-Analyse“ – running, or its first hint (nothing when it is off).
+                AIAnalysisCloseRow(week: week)
             } else {
                 stepAnchor(planningHint, id: CloseWeekForm.planningAnchor, step: 4)
                 Button(action: copyPrompt) {

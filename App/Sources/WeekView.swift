@@ -650,6 +650,8 @@ private struct WeekMoreMenu: View {
             // Kv12: the planning steps with Claude for the same week (the practice page has neither).
             if !app.isSandbox {
                 Button(WeekPlanningEntry.title(next), systemImage: "wand.and.sparkles") { app.sheet = .planWithAI(next) }
+                // Kv13: the chat with Claude about the goals and weeks.
+                Button("Thalia fragen…", systemImage: "bubble.left.and.text.bubble.right") { app.sheet = .aiChat }
             }
             Button("Bericht", systemImage: "doc.text") { app.sheet = .report(context.week) }
             Button("Wochenkontext bearbeiten…", systemImage: "pencil") { app.sheet = .weekInfo(context.week) }

@@ -16,7 +16,8 @@ enum ThaliaAI {
     static let appName = AppInfo.name
 
     /// The version of what Thalia sends – raise it when Thalia starts sending something new; everyone is asked again.
-    static let consentVersion = 1
+    /// Kv13: 2 – „Thalia fragen“ sends the person's chat messages.
+    static let consentVersion = 2
 
     /// The page's title in Einstellungen and on the Mac's settings tab.
     static let settingsTitle = "KI (Claude)"
@@ -28,7 +29,9 @@ enum ThaliaAI {
     static let settingsSymbol = "sparkles"
 
     /// What is sent to Anthropic (the consent sheet, "Was gesendet wird") – everything the planning prompt
-    /// (`PlanPrompt.text`, the week report) and the document check (`aiStructureText`) carry.
+    /// (`PlanPrompt.text`, the week report) and the document check (`aiStructureText`) carry. Kv13: „Thalia fragen“
+    /// sends the same structure, this and the last week's reports and the scores with the person's messages;
+    /// „Thalia-Analyse“ the goal review and the last closed week's report.
     static let sent: [String] = [
         "Deine Jahresziele mit Kategorien, Messwerten und Ergebnissen",
         "Der Plan der Vorwoche (beim Prüfen: dieser Woche) mit Markierungen, Werten, Power-Hours (woran du gearbeitet hast) und Notizen, dazu die Wertungen der letzten Wochen",
@@ -37,6 +40,7 @@ enum ThaliaAI {
         "Dein Rückblick und die Rückmeldung einer nahestehenden Person (frag sie vorher)",
         "Deine Angaben für die kommende Woche",
         "Dokumente, die du zum Prüfen auswählst",
+        "Deine Nachrichten im Chat „Thalia fragen“",
     ]
 
     /// What is never sent. The lists show in places without the Health switch (the consent sheet of an AI screen,

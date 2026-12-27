@@ -4641,6 +4641,10 @@ struct TodayToolbar: ToolbarContent {
                 if app.sharing.followsAnyone {
                     TodaySharedWithMeItems()
                 }
+                // Kv13: the chat with Claude about the goals and weeks (the practice page reaches no Claude).
+                if !app.isSandbox {
+                    Button("Thalia fragen…", systemImage: "bubble.left.and.text.bubble.right") { app.sheet = .aiChat }
+                }
                 // v11 P4.19: import, catching up, PDFs, the trash and Settings work on real data – not in the practice.
                 if !app.isSandbox {
                     MoreMenuDataItems()

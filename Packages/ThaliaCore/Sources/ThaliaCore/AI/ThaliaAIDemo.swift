@@ -33,6 +33,10 @@ public enum ThaliaAIDemo {
             AIPreflight.analyze(task: .modelAdvice, inputCharacters: 2_400)
         case .onboarding:
             AIPreflight.analyze(task: .onboarding, inputCharacters: 9_000, freeTextCharacters: onboardingText.count)
+        case .chat:
+            AIPreflight.analyze(task: .chat, inputCharacters: 24_000, sections: 18, rules: 6, freeTextCharacters: chatQuestion.count)
+        case .analysis:
+            AIPreflight.analyze(task: .analysis, inputCharacters: 12_000, sections: 18)
         }
     }
 
@@ -59,6 +63,18 @@ public enum ThaliaAIDemo {
                 modelID: newestModelID, effort: .high,
                 reason: "Ein kurzer Text über Ziele und Woche – sorgfältig reicht für einen guten Entwurf.",
                 alternativeModelID: olderModelID, alternativeReason: "Schafft den Entwurf ebenso, etwas knapper.",
+                source: .advice, createdAt: now)
+        case .chat:
+            AIModelAdvisor.Recommendation(
+                modelID: newestModelID, effort: .high,
+                reason: "Fragen zu deinen Zielen und Wochen – sorgfältig reicht für gute Antworten.",
+                alternativeModelID: olderModelID, alternativeReason: "Antwortet auf kurze Fragen ebenso.",
+                source: .advice, createdAt: now)
+        case .analysis:
+            AIModelAdvisor.Recommendation(
+                modelID: newestModelID, effort: .high,
+                reason: "Ein Rückblick über die letzten Wochen – sorgfältig reicht.",
+                alternativeModelID: olderModelID, alternativeReason: "Schafft die kurze Auswertung ebenso.",
                 source: .advice, createdAt: now)
         }
     }

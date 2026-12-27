@@ -519,8 +519,8 @@ struct TrackerStore {
     }
 
     /// "KW44: Wertung 7,1 · 22 von 28 PH" (without a score "–"). Kv12 wave 2: without power-hours (the profile) and
-    /// without any in the week "KW44: Wertung 7,1".
-    private func trendLine(_ week: WeekKey, today: DayKey) -> String {
+    /// without any in the week "KW44: Wertung 7,1". Kv13: also the scores in „Thalia fragen“ (`aiChatContext`).
+    func trendLine(_ week: WeekKey, today: DayKey) -> String {
         let context = weekContext(for: week, today: today, goalYear: false)
         let score = context.plan?.historyScore ?? context.score.overall
         let worked = context.workTotals().powerHours

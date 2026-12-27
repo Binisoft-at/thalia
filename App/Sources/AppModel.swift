@@ -101,6 +101,9 @@ enum AppSheet: Identifiable {
     case planWithAI(WeekKey)
     /// Kv12: „Ziele prüfen lassen“ – a document against the goals and the plan (`AIDocumentCheckView`).
     case aiCheck
+    /// Kv13: „Thalia fragen“ – the chat with Claude about the goals and weeks (`AIChatView`); proposed changes go
+    /// through the import's preview.
+    case aiChat
     /// Kv12 wave 3: „Teilen und Rechenschaft“ as a sheet (`SharingPageSheet`; the Mac's Ablage menu, `-DemoScreen
     /// share-settings`).
     case sharing
@@ -159,6 +162,7 @@ enum AppSheet: Identifiable {
         case .quickFind: "quick-find"
         case .planWithAI(let week): "plan-ai-" + week.string
         case .aiCheck: "ai-check"
+        case .aiChat: "ai-chat"
         // Kv12 wave 3: never a whole token in an id.
         case .sharing: "sharing"
         case .shareInvite(let shareID): "share-invite-" + (shareID ?? "new")
@@ -442,6 +446,8 @@ final class AppModel {
     /// Kv12: the AI features (key, model, consent, usage) – `ThaliaAISettingsPage`, the AI sheets. The demo and the
     /// practice page get a demo service: no Keychain, no network.
     let ai: AIService
+    /// Kv13: „Thalia-Analyse“ – the last analysis (kept on this device only) and the running one (`AIAnalysisModel`).
+    let analysis: AIAnalysisModel
     /// Kv12 wave 3: „Teilen und Rechenschaft“ – the shares this person started and follows, publishing, feedback
     /// (`ShareService`). The demo and the practice page get canned shares in memory (`DemoShareCloud`): nothing is
     /// published, nothing goes online.
@@ -466,6 +472,7 @@ final class AppModel {
         // HEALTHSHARE: the demo and the practice page show the switch but never write.
         self.healthShare = HealthShareController(isDemo: launch.isDemo, isSandbox: isSandbox)
         self.ai = AIService(appName: ThaliaAI.appName, consentVersion: ThaliaAI.consentVersion, isDemo: launch.isDemo || isSandbox)
+        self.analysis = AIAnalysisModel(isDemo: launch.isDemo || isSandbox)
         // Kv12 wave 3: never published from the demo or the practice page (their own canned shares, in memory).
         let sharingKind: ShareService.Kind = isSandbox ? .practice : (launch.isDemo ? .demo : .live)
         self.sharing = ShareService(container: container, mode: mode, kind: sharingKind)
@@ -1539,6 +1546,8 @@ final class AppModel {
         weekStateChanged()
         // Kv12 wave 3: the shares get the closed week (its record, too) and the running one.
         sharing.publishAllSoon(forced: true, closedWeek: week)
+        // Kv13: „Thalia-Analyse“ in the background when switched on – closing never waits for it.
+        analysis.weekClosed(app: self)
     }
 
     /// v11 P6.8: opens a closed week again. What it stored is kept first, so "Widerrufen" brings back the closed
@@ -2042,6 +2051,9 @@ final class AppModel {
         case "ai-check":
             // Kv12: „Ziele prüfen lassen“.
             sheet = .aiCheck
+        case "ai-chat":
+            // Kv13: „Thalia fragen“.
+            sheet = .aiChat
         case "onboarding":
             // Kv12 wave 2: „Thalia einrichten“ (thalia://onboarding).
             openOnboarding()
@@ -2453,6 +2465,15 @@ final class AppModel {
         case "settings-ai":
             // Kv12: Einstellungen → KI (Claude) with the demo's checked key, „Modell A“ and the consent given.
             sheet = .settingsPage(.ai)
+        case "ai-chat":
+            // Kv13: „Thalia fragen“ with the canned question, answer and proposal card (in memory, never online).
+            AIChatView.demoShowsChat = true
+            sheet = .aiChat
+        case "ai-analysis":
+            // Kv13: Rückblick with the canned „Thalia-Analyse“ (in memory, never online).
+            analysis.showDemo(week: today.week.adding(weeks: -1))
+            tab = .review
+            sidebar = .review
         case "onboarding", "onboarding-goals", "onboarding-trackers", "onboarding-summary", "onboarding-ai":
             // Kv12 wave 2: „Thalia einrichten“ – the flow reads the screen itself and opens its step with a canned draft
             // (`OnboardingModel.applyDemo`: Willkommen, Ziele, a goal's page, the summary, or "onboarding-ai" the description

@@ -10,6 +10,8 @@ import Foundation
 // - The model advice (`AIModelAdvisor`, ModelAdvisor.swift): which model and depth for a task.
 // - Kv12 wave 2, the onboarding: goals and routines in the person's own words go in, a draft for "Thalia einrichten"
 //   comes out as JSON (`onboardingSchema`, OnboardingAI.swift) – edited in the onboarding's screens before anything is made.
+// - Kv13, „Thalia fragen“ (ThaliaChat.swift): a chat whose change requests come back as plan CSV rows for the preview;
+//   „Thalia-Analyse“ (ThaliaAnalysis.swift): a short summary of the last weeks with three hints.
 //
 // Everything here is plain text and JSON: the App sends it with `AIConversation` and shows the answer. The AI only
 // proposes – nothing changes until the person confirms in the preview. No model is named anywhere: the models come
@@ -25,10 +27,19 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
     case modelAdvice
     /// Kv12 wave 2, "In eigenen Worten beschreiben (mit Claude)": a draft for "Thalia einrichten" from the person's text.
     case onboarding
+    /// Kv13, „Thalia fragen“: a chat about goals and weeks; changes come as plan CSV rows for the import preview
+    /// (`ThaliaChat`).
+    case chat
+    /// Kv13, „Thalia-Analyse“: a short summary of the last weeks with three hints (`ThaliaAnalysis`).
+    case analysis
 
     /// The tasks of the planning loop, in this order – the onboarding runs once at the set-up and is not one of them (the
-    /// list stays what Einstellungen, the demo and the tests go through).
+    /// list stays what Einstellungen, the demo and the tests go through). Kv13: the chat and the analysis have their own
+    /// rows in Einstellungen (`ThaliaAITaskChoice`) and are not in this list either.
     public static let allCases: [ThaliaAITask] = [.weekPlan, .documentCheck, .modelAdvice]
+
+    /// Kv13: the tasks with their own model and depth in Einstellungen → KI (Claude).
+    public static let ownChoiceTasks: [ThaliaAITask] = [.chat, .analysis]
 
     public var id: String { rawValue }
 
@@ -38,6 +49,8 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
         case .documentCheck: "Dokument prüfen"
         case .modelAdvice: "Modellempfehlung"
         case .onboarding: "Einrichtung"
+        case .chat: "Thalia fragen"
+        case .analysis: "Thalia-Analyse"
         }
     }
 
@@ -48,6 +61,8 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
         case .documentCheck: ThaliaAIPrompts.checkSystem
         case .modelAdvice: AIModelAdvisor.adviceSystem
         case .onboarding: ThaliaAIPrompts.onboardingSystem
+        case .chat: ThaliaChat.system
+        case .analysis: ThaliaAnalysis.system
         }
     }
 
@@ -58,14 +73,18 @@ public enum ThaliaAITask: String, CaseIterable, Codable, Sendable, Identifiable 
         case .documentCheck: ThaliaAIPrompts.checkSchema
         case .modelAdvice: AIModelAdvisor.adviceSchema
         case .onboarding: ThaliaAIPrompts.onboardingSchema
+        case .chat: ThaliaChat.schema
+        case .analysis: ThaliaAnalysis.schema
         }
     }
 
-    /// The output budget: the model's own limit (at most 64 000) for the plan and the check, the kit's chat budget
-    /// when the limit is unknown; 8 000 for the advice.
+    /// The output budget: the model's own limit (at most 64 000) for the plan, the check and the chat (a proposal can
+    /// carry a whole week's plan), the kit's chat budget when the limit is unknown; 8 000 for the advice; at most 32 000
+    /// for the analysis (a short JSON after thinking).
     public func maxTokens(for model: AIModelInfo?) -> Int {
         if self == .modelAdvice { return 8_000 }
         guard let limit = model?.maxOutputTokens, limit > 0 else { return AIAPI.chatMaxTokens }
+        if self == .analysis { return min(limit, 32_000) }
         return min(limit, 64_000)
     }
 
