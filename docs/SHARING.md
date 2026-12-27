@@ -20,6 +20,49 @@ So kommst du hin:
    Seite der Person) schickst du über das Teilen-Menü einen Text oder ein PDF mit genau dem, was du teilst. Dabei wird
    nichts hochgeladen.
 
+## Rückmeldung per Link (ab 1.21.0)
+
+Der einfachste Weg, eine Rückmeldung zu bekommen: Die andere Person braucht **kein Thalia und kein Konto**. Sie bekommt
+einen Link, füllt deine Fragen aus „Rückmeldung“ im Browser aus und tippt auf „Senden“.
+
+So geht es:
+
+1. Einstellungen → „Teilen und Rechenschaft“ → Karte **„Rückmeldung per Link“** → „Person hinzufügen“: der Name der
+   Person (so heißt sie in Thalia) und dein Name (steht oben im Fragebogen). Die Person sieht nichts von deiner Woche –
+   nur deine Fragen und deinen Namen. Wer schon live oder per Wochenbericht mit dir teilt, steht dort auch.
+2. Woche wählen (bis Donnerstag ist die letzte Woche vorgewählt, ab Freitag die laufende) → **„Link schicken“** → zum
+   Beispiel WhatsApp oder Nachrichten.
+3. Die Person öffnet den Link, beantwortet die Fragen (1–10, Ja/Nein, Text – jede Frage ist freiwillig) und tippt auf
+   „Senden“ → „An … schicken“. Ihr Telefon öffnet das Teilen-Menü; sie schickt dir die Antwort als Link zurück. Ein
+   angefangener Fragebogen bleibt in ihrem Browser, bis er geschickt ist.
+4. Du tippst den Link an → „In Thalia öffnen“. Thalia übernimmt die Antworten und zeigt sie dir. Klappt das Öffnen nicht:
+   Link kopieren → „Einladung einsetzen“ auf derselben Seite.
+
+Danach steht bei der Person „KW 2 beantwortet“ (sonst „noch offen“), „Antworten“ zeigt, was sie geschrieben hat, und die
+Antworten stehen auch im Schritt „Rückmeldung“ von „Woche mit Thalia planen“. Dort schickt „Rückmeldung anfragen“
+jedem, der noch nicht geantwortet hat, denselben Link. Hattest du für die Woche schon selbst etwas eingetragen, fragt
+Thalia erst: „Von … erhalten – übernehmen?“. Antworten werden für die laufende Woche und die 12 davor übernommen.
+
+Sicherheit: Die Antworten werden im Browser der Person verschlüsselt (AES-GCM mit dem Schlüssel aus deinem Link). Der
+Antwort-Link enthält keinen Schlüssel – nur deine Thalia kann ihn lesen. Alles steht nach dem „#“ im Link; diesen Teil
+schickt ein Browser nie an den Server, die Seiten speichern nichts.
+
+Die beiden Seiten liegen in diesem Repository unter `docs/r` (Fragebogen) und `docs/a` (Antwort) und werden über
+**GitHub Pages** ausgeliefert: `https://binisoft-at.github.io/thalia/r/`. Einmal einschalten (siehe „Was es braucht“).
+
+## Rückmeldung in der Wochennote (ab 1.21.0)
+
+Die Rückmeldung kann in die Wochennote eines Jahresziels eingehen – zum Beispiel „Familie“ zur Hälfte:
+
+- „Teilen und Rechenschaft“ → „Rückmeldung per Link“ → **„Fragen und Wertung bearbeiten“** (oder „Woche mit Thalia
+  planen“ → Schritt „Rückmeldung“ → „Fragen bearbeiten“) → „Zählt in die Wochennote“: Ziel wählen, Anteil 25, 50, 75 oder
+  100 % (vorgewählt 50 %).
+- Die Wochennote des Ziels ist dann: (100 % − Anteil) × deine eigene Wertung + Anteil × Schnitt der Antworten von 1 bis
+  10. Beispiel 50 %: eigene Wertung 6, Rückmeldung 8 → 7. Ja/Nein- und Textfragen zählen nicht mit.
+- Ohne Antwort zählt nur deine eigene Wertung. Kommt die Antwort erst nach dem Wochenabschluss, rechnet Thalia die
+  abgeschlossene Woche neu.
+- Unter der Wochennote des Ziels (Woche und Ziele) steht dann „Rückmeldung 8/10 · zählt 50 %“.
+
 ## Was geteilt wird
 
 Immer dabei sind die Namen der geteilten Ziele und ihrer Kategorien, pro Tag erledigt oder nicht und die Wertung der
@@ -106,6 +149,10 @@ letzten Woche, auch ohne zweites Gerät.
   Karte mit dem Grund („In iCloud anmelden, um zu teilen“, „Keine Verbindung – später erneut“) und einem Knopf.
 - Lesen geht auch ohne iCloud-Anmeldung.
 - Der Wochenbericht per Nachricht braucht kein iCloud.
+- Rückmeldung per Link braucht kein iCloud, aber einmal **GitHub Pages** für dieses Repository: github.com/Binisoft-at/thalia
+  → Settings → Pages → „Build and deployment“ → Source „Deploy from a branch“ → Branch `main`, Ordner `/docs` → Save.
+  Nach ein, zwei Minuten öffnet `https://binisoft-at.github.io/thalia/r/` die Seite („Dieser Link ist unvollständig“ ohne
+  Fragen ist dabei richtig).
 
 ## Mit zwei Geräten testen
 
@@ -153,3 +200,11 @@ Für TestFlight ist nichts zu tun. Vor einem App-Store-Release:
   `week-<JJJJ-Www>`, `fb-<JJJJ-Www>`, `meta`. Inhalt höchstens 200 KB vor dem Verschlüsseln (sonst gekürzt, „Nicht alles
   passt in die geteilte Woche“).
 - Kein neues CloudKit-Feld, kein neuer Datensatztyp, keine neue Berechtigung: `CD_AppSetting` ist seit 1.0 in Production.
+- Rückmeldung per Link (1.21, `FeedbackLink`): Fragebogen-Link `https://binisoft-at.github.io/thalia/r/#v=1&t=<token>&k=<key>
+  &w=<JJJJ-Www>&n=<Name>&q=<base64url(SharedSurvey-JSON)>`; die Seite verschlüsselt die `ShareFeedback`-Nutzlast (dieselbe
+  wie im Slot `fb-<Woche>`) mit WebCrypto AES-GCM (12-Byte-Nonce + Chiffrat + 16-Byte-Tag, also CryptoKits `combined`) und
+  gibt `…/thalia/a/#v=1&t=<token>&d=<base64url>` zurück; die Antwortseite öffnet `thalia://antwort?t=…&d=…`
+  (`AppModel.openFeedbackAnswer`, `ShareService.importAnswer`). Freigabe-Art `feedback` („Rückmeldung per Link“) teilt
+  nichts (`ShareScope.none`, `publishes` false); ältere Builds lesen sie als Wochenbericht. Wertung: `PlanSurvey`
+  `scoreGoal`/`scoreShare` → `FeedbackScore.goalRatings` → `WeekData.goalRatings` → `Scorer` mischt je Ziel; späte
+  Antworten rechnen über `TrackerStore.scoredWeek(settingKey:)` die abgeschlossene Woche neu.
