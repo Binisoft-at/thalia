@@ -148,6 +148,8 @@ final class WeekPlanningModel {
     /// Kv13: „Bisher“ – the latest planned week before the target and its plan (goals, categories, items, measures).
     private(set) var baselineWeek: WeekKey?
     @ObservationIgnored private var baselinePlan: PlanCSV.Document?
+    /// Kv13: the goals with categories that count as work – their sections offer „Arbeitszeit und Projekte“.
+    private(set) var workGoalKeys: Set<String> = []
 
     // Saving
     @ObservationIgnored private var dirtyRecap: Set<String> = []
@@ -224,6 +226,25 @@ final class WeekPlanningModel {
         let week: WeekKey? = store.planningSourceWeek(for: target)
         baselinePlan = week.map { store.exportDocument(weeks: [$0]) }
         baselineWeek = week
+        let rules: TrackingRules = store.trackingRules
+        workGoalKeys = Set(store.liveCategories().filter { rules.isWork(categoryKey: $0.key, goalKey: $0.goalKey) }.map(\.goalKey))
+    }
+
+    /// Kv13: a goal section that counts as work and has no „Arbeitszeit und Projekte“ yet.
+    func offersWorkBudget(_ section: PlanFormSection) -> Bool {
+        guard let goalKey = section.goalKey, workGoalKeys.contains(goalKey) else { return false }
+        return !section.formFields.contains { $0.kind == .budget }
+    }
+
+    /// Kv13: adds „Arbeitszeit und Projekte“ at the top of `section` (it carries over from week to week) and returns the
+    /// field's id.
+    func addWorkBudget(to section: PlanFormSection, store: TrackerStore) -> String {
+        var edited: PlanFormSection = section
+        let label: String = PlanFormSection.FieldKind.budget.label
+        let field = PlanFormSection.Field(id: edited.newFieldID(label: label), label: label, kind: .budget, carry: .previousWeek)
+        edited.formFields.insert(field, at: 0)
+        saveSection(edited, store: store)
+        return field.id
     }
 
     /// Kv13: what `section` had before the planned week – the goal's items and measures of `baselineWeek` and the
@@ -648,6 +669,11 @@ final class WeekPlanningModel {
         case "ai-plan":
             fillDemoForm()
             step = .coming
+        case "ai-plan-work":
+            // Kv13: step 4 with „Arbeitszeit und Projekte“ open – the work section first, its budget from the week before.
+            fillDemoForm()
+            fillDemoWorkBudget()
+            step = .coming
         case "ai-plan-feedback":
             // Kv12 wave 3: step „Rückmeldung“ with the demo's feedback of Sam for the week looked back on, as stored from
             // the share (`.shared`, „Von Sam erhalten“) – in memory only.
@@ -707,6 +733,36 @@ final class WeekPlanningModel {
             feedbackAnswers.set(PlanSurveyAnswers.Answer(score: 8, text: "Fast alles geschafft, nur der Freitag ging unter."), for: first)
             feedbackAnswers.respondent = "Partner:in"
         }
+    }
+
+    /// Kv13: the field the demo opens in step 4 (`-DemoScreen ai-plan-work`).
+    private(set) var demoExpandedField: String?
+
+    /// Kv13: a work budget carried over from the week before, made-up names and numbers – in memory only.
+    private func fillDemoWorkBudget() {
+        let before: WeekKey = target.adding(weeks: -1)
+        let isWork: (PlanFormSection) -> Bool = { [workGoalKeys] section in section.goalKey.map { workGoalKeys.contains($0) } ?? false }
+        guard let index = sections.firstIndex(where: isWork) ?? sections.lastIndex(where: { !$0.isHeader }) else { return }
+        var section: PlanFormSection = sections.remove(at: index)
+        let field = PlanFormSection.Field(id: "arbeitszeit", label: PlanFormSection.FieldKind.budget.label, kind: .budget,
+                                          carry: .previousWeek)
+        section.formFields.insert(field, at: 0)
+        sections.insert(section, at: sections.firstIndex { !$0.isHeader } ?? sections.endIndex)
+        let course = WorkBudget.Units(id: "kurs", label: "Kurs-Einheiten", count: 8, hoursPerUnit: 0.6, hoursLabel: "Kurs-PH")
+        let budget = WorkBudget(directHours: 18, unitsTitle: "Kurse",
+                                units: [WorkBudget.Units(id: "gehalten", label: "Gehaltene Kurse", count: 4), course],
+                                projects: [
+                                    WorkBudget.Project(id: "web", title: "Website-Relaunch", targets: "Startseite live\nTexte für drei Unterseiten",
+                                                       hours: [WorkBudget.directID: 10, course.id: 2]),
+                                    WorkBudget.Project(id: "buch", title: "Buchhaltung", targets: "Belege Dezember erfasst",
+                                                       hours: [WorkBudget.directID: 4]),
+                                    WorkBudget.Project(id: "kurs", title: "Weiterbildung", targets: "Modul 3 abschließen",
+                                                       hours: [WorkBudget.directID: 3, course.id: 2.8]),
+                                ])
+        var earlier = PlanFormAnswers(week: before, sectionID: section.id)
+        earlier.values[field.id] = .value(budget.encoded)
+        formAnswers.append(earlier)
+        demoExpandedField = section.id + "." + field.id
     }
 
     private func showDemoResult(store: TrackerStore) {

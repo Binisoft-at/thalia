@@ -2482,7 +2482,7 @@ final class AppModel {
         case "plan-basis":
             // v12 (§1.1.4): the Planbasis with the demo's neutral sections and rule (`DemoData`).
             sheet = .planBasis
-        case "ai-plan", "ai-plan-run":
+        case "ai-plan", "ai-plan-run", "ai-plan-work":
             // Kv12: „Woche mit Thalia planen“ for next week – step 4 with sample values ("ai-plan") or step 5 with a canned
             // recommendation and a finished plan ("ai-plan-run"); the sheet sets itself up (`WeekPlanningModel.applyDemo`),
             // in memory only, never online.

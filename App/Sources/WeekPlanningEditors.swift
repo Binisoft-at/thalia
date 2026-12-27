@@ -552,7 +552,9 @@ struct WeekPlanningComingStep: View {
             ForEach(resolved) { section in
                 WeekPlanningSectionCard(section: section, baseline: model.baseline(for: section.section),
                                         expanded: $expanded, focus: focus,
+                                        offersWorkBudget: model.offersWorkBudget(section.section),
                                         onChange: { line in addChange(line, to: section.section) },
+                                        onAddWorkBudget: { addWorkBudget(to: section.section) },
                                         onValue: { fieldID, value in
                                             model.setValue(value, field: fieldID, section: section.id, store: app.store)
                                         },
@@ -576,6 +578,10 @@ struct WeekPlanningComingStep: View {
         .sheet(item: $sheet) { shown in
             sheetContent(shown)
                 .thaliaLocalSheet(app)
+        }
+        .onAppear {
+            // Kv13: the demo opens „Arbeitszeit und Projekte“ (`-DemoScreen ai-plan-work`).
+            if expanded == nil, let key = model.demoExpandedField { expanded = key }
         }
         .alert("Neuer Abschnitt", isPresented: $addsSection) {
             TextField("Titel", text: $newSectionTitle)
@@ -604,6 +610,14 @@ struct WeekPlanningComingStep: View {
                 model.saveSection(edited, store: app.store)
                 expanded = section.id + "." + field.id
             }
+        }
+    }
+
+    /// Kv13: „Arbeitszeit und Projekte planen“ – the field comes in at the top and opens.
+    private func addWorkBudget(to section: PlanFormSection) {
+        let fieldID: String = model.addWorkBudget(to: section, store: app.store)
+        withMotion(Motion.reveal) {
+            expanded = section.id + "." + fieldID
         }
     }
 
@@ -664,8 +678,12 @@ struct WeekPlanningSectionCard: View {
     var baseline: PlanBaseline = PlanBaseline(week: nil)
     @Binding var expanded: String?
     var focus: FocusState<String?>.Binding
+    /// Kv13: the section counts as work and has no „Arbeitszeit und Projekte“ yet.
+    var offersWorkBudget: Bool = false
     /// Kv13: a line of „Bisher“ to start a change with.
     var onChange: (String) -> Void = { _ in }
+    /// Kv13: „Arbeitszeit und Projekte planen“.
+    var onAddWorkBudget: () -> Void = { }
     let onValue: (String, PlanFormAnswers.FieldValue?) -> Void
     let onNote: (String) -> Void
     let onAddField: () -> Void
@@ -692,13 +710,21 @@ struct WeekPlanningSectionCard: View {
                         .accessibilityLabel("Ausgefüllt")
                 }
             }
+            if offersWorkBudget {
+                Button(action: onAddWorkBudget) {
+                    Label("Arbeitszeit und Projekte planen", systemImage: "chart.pie")
+                }
+                .thaliaSecondaryAction()
+                .accessibilityHint("Verfügbare Arbeitszeit, Einheiten und je Projekt Ergebnisse und PH – wird jede Woche übernommen")
+            }
             if !baseline.isEmpty {
                 WeekPlanningBaselineBox(baseline: baseline, canChange: section.section.field(PlanForm.changesFieldID) != nil,
                                         onChange: onChange)
             }
             ForEach(section.fields) { field in
                 let key: String = section.id + "." + field.id
-                WeekPlanningFieldRow(field: field, focusKey: key, isExpanded: expanded == key, focus: focus) {
+                WeekPlanningFieldRow(field: field, focusKey: key, isExpanded: expanded == key, focus: focus,
+                                     budgetProjects: baseline.groups.map(\.title)) {
                     withMotion(Motion.reveal) {
                         expanded = expanded == key ? nil : key
                     }
@@ -873,6 +899,8 @@ struct WeekPlanningFieldRow: View {
     let focusKey: String
     let isExpanded: Bool
     var focus: FocusState<String?>.Binding
+    /// Kv13: the first projects of a new work budget.
+    var budgetProjects: [String] = []
     let toggle: () -> Void
     let onValue: (PlanFormAnswers.FieldValue?) -> Void
 
@@ -929,7 +957,7 @@ struct WeekPlanningFieldRow: View {
             .buttonStyle(.thaliaPress(scale: PressScale.wide))
             .accessibilityHint(hint)
             if isExpanded {
-                WeekPlanningFieldEditor(field: field, focusKey: focusKey, focus: focus, onValue: onValue)
+                WeekPlanningFieldEditor(field: field, focusKey: focusKey, focus: focus, budgetProjects: budgetProjects, onValue: onValue)
                     .transition(.opacity)
             }
         }
@@ -968,14 +996,19 @@ struct WeekPlanningFieldEditor: View {
     let field: PlanForm.ResolvedField
     let focusKey: String
     var focus: FocusState<String?>.Binding
+    /// Kv13: the first projects of a new work budget (the goal's categories).
+    var budgetProjects: [String] = []
     let onValue: (PlanFormAnswers.FieldValue?) -> Void
     @State private var draft: String
+    /// Kv13: a new value after „wie KWnn“ rebuilds the work budget's form.
+    @State private var budgetToken = 0
 
-    init(field: PlanForm.ResolvedField, focusKey: String, focus: FocusState<String?>.Binding,
+    init(field: PlanForm.ResolvedField, focusKey: String, focus: FocusState<String?>.Binding, budgetProjects: [String] = [],
          onValue: @escaping (PlanFormAnswers.FieldValue?) -> Void) {
         self.field = field
         self.focusKey = focusKey
         self.focus = focus
+        self.budgetProjects = budgetProjects
         self.onValue = onValue
         let start: String = field.value
         _draft = State(initialValue: start)
@@ -1009,14 +1042,16 @@ struct WeekPlanningFieldEditor: View {
         VStack(alignment: .leading, spacing: Space.s) {
             input
             WrapLayout(spacing: Space.s) {
-                ChipButton(title: "Offen", isSelected: field.origin == PlanForm.Origin.open, symbol: "questionmark") {
-                    pick(.open)
+                if kind != .budget {
+                    ChipButton(title: "Offen", isSelected: field.origin == PlanForm.Origin.open, symbol: "questionmark") {
+                        pick(.open)
+                    }
+                    .accessibilityLabel("Offen – noch nicht geplant")
+                    ChipButton(title: "0", isSelected: field.origin == PlanForm.Origin.none, symbol: "circle.slash") {
+                        pick(.nothing)
+                    }
+                    .accessibilityLabel("0 – bewusst nichts")
                 }
-                .accessibilityLabel("Offen – noch nicht geplant")
-                ChipButton(title: "0", isSelected: field.origin == PlanForm.Origin.none, symbol: "circle.slash") {
-                    pick(.nothing)
-                }
-                .accessibilityLabel("0 – bewusst nichts")
                 if canReset {
                     ChipButton(title: resetTitle, isSelected: false, symbol: "arrow.uturn.backward") {
                         reset()
@@ -1043,6 +1078,12 @@ struct WeekPlanningFieldEditor: View {
                         .foregroundStyle(Color.textSecondary)
                 }
             }
+        case .budget:
+            // Kv13: „Arbeitszeit und Projekte“ – its own form; „wie KWnn“ starts it again from the week before.
+            WorkBudgetEditor(start: WorkBudget.decode(field.value), projects: budgetProjects) { budget in
+                onValue(PlanFormAnswers.FieldValue.value(budget.encoded))
+            }
+            .id(budgetToken)
         case .text, .list:
             TextField(field.field.label, text: textBinding, prompt: Text(prompt), axis: .vertical)
                 .font(.rowTitle)
@@ -1116,6 +1157,7 @@ struct WeekPlanningFieldEditor: View {
         draft = field.defaultValue ?? ""
         withMotion(Motion.tap) {
             onValue(nil)
+            budgetToken += 1
         }
     }
 }
@@ -1140,6 +1182,8 @@ enum WeekPlanningFieldText {
             return yes ? "Ja" : "Nein"
         case .text:
             return trimmed.replacingOccurrences(of: "\n", with: " ")
+        case .budget:
+            return WorkBudget.decode(trimmed)?.summary ?? trimmed.replacingOccurrences(of: "\n", with: " ")
         }
     }
 

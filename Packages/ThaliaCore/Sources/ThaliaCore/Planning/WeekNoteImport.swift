@@ -72,6 +72,8 @@ public enum WeekNoteImport {
                 case .yesNo: return .value(kind == .yesNo ? value : text)
                 case .list: return .value(value)
                 case .text: return .value(kind == .list ? value : text)
+                // Kv13: a pasted note never replaces the work budget (it is edited in its own form).
+                case .budget: return nil
                 }
             }
         }

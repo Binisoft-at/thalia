@@ -566,14 +566,17 @@ public struct PlanFormSection: SettingRecord, Equatable {
         case list
         /// "ja" or "nein".
         case yesNo
+        /// Kv13: „Arbeitszeit und Projekte“ – a `WorkBudget` as JSON (older builds read it as text).
+        case budget
 
-        /// "Text", "Zahl", "Liste", "Ja/Nein".
+        /// "Text", "Zahl", "Liste", "Ja/Nein", "Arbeitszeit und Projekte".
         public var label: String {
             switch self {
             case .text: "Text"
             case .number: "Zahl"
             case .list: "Liste"
             case .yesNo: "Ja/Nein"
+            case .budget: "Arbeitszeit und Projekte"
             }
         }
     }
@@ -1221,6 +1224,11 @@ public enum WeekPlanningText {
         case .none: return ["- \(label): 0 (bewusst nichts)"]
         case .carried(let week): suffix = " (wie \(week.label))"
         case .thisWeek: break
+        }
+        // Kv13: the work budget as its lines (available, units, projects, given and free).
+        if resolved.field.kind == .budget {
+            guard let budget = WorkBudget.decode(resolved.value) else { return [] }
+            return ["- \(label)\(suffix):"] + budget.promptLines.map { "  - \($0)" }
         }
         let items = lines(of: resolved.value)
         guard !items.isEmpty else { return [] }
