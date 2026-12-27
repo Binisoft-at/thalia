@@ -40,6 +40,8 @@ public struct WeekData: Sendable {
     /// Sick and holiday days (`DayTypes.isExcused`, v8): nothing is due, marks and own scores of the
     /// day don't count, a weekly quota's share of them counts half.
     public var excusedDays: Set<DayKey>
+    /// Kv13: the feedback of a close person for a goal (`FeedbackScore`) – part of that goal's week grade.
+    public var goalRatings: [String: GoalRating] = [:]
 
     /// Kv12 wave 2: `tracking` says which categories count as work (`TrackingRules`; legacy = goal 3 except 3.1, as before).
     public init(week: WeekKey, goals: [GoalRecord], categories: [CategoryRecord], items: [ItemRecord],
@@ -191,6 +193,10 @@ public struct GoalWeek: Equatable, Sendable {
     public var score: Double?
     public var categoriesScored: Int
     public var categoriesTotal: Int
+    /// Kv13: the grade from the goal's own categories, before the feedback (`rating`) was added; nil without one.
+    public var own: Double? = nil
+    /// Kv13: the feedback counted in `score` – nil when none counts.
+    public var rating: GoalRating? = nil
 }
 
 public struct DayOverall: Equatable, Sendable {
@@ -303,15 +309,33 @@ public enum Scorer {
             }
             let scores = relevant.compactMap { result.categoryWeek[$0.key] }
             let complete = !relevant.isEmpty && scores.count == relevant.count
-            let score = complete ? scores.reduce(0, +) / Double(scores.count) : nil
-            result.goalWeek[goal.key] = GoalWeek(score: score, categoriesScored: scores.count, categoriesTotal: relevant.count)
-            if let score { goalScores.append(score) }
+            let own: Double? = complete ? scores.reduce(0, +) / Double(scores.count) : nil
             // A goal whose items fell only on excused days doesn't count (v8); goals without items still do.
+            var goalExcused = false
             if relevant.isEmpty, !excused.isEmpty {
                 let keys = Set(categories.map(\.key))
                 let planned = data.items.filter { keys.contains($0.categoryKey) && $0.schedule.isScored }.flatMap(data.plannedDays)
-                if !planned.isEmpty, planned.allSatisfy(excused.contains) { goalsExcused += 1 }
+                if !planned.isEmpty, planned.allSatisfy(excused.contains) {
+                    goalsExcused += 1
+                    goalExcused = true
+                }
             }
+            // Kv13: the feedback counts its share of the grade – alone when nothing else of the goal counts that week (not
+            // for a goal left out as excused); a goal still open (not every category scored) stays open.
+            var score: Double? = own
+            var counted: GoalRating? = nil
+            if let rating = data.goalRatings[goal.key], rating.share > 0 {
+                if let own {
+                    score = rating.blended(own: own)
+                    counted = rating
+                } else if relevant.isEmpty, !goalExcused {
+                    score = rating.value
+                    counted = rating
+                }
+            }
+            result.goalWeek[goal.key] = GoalWeek(score: score, categoriesScored: scores.count, categoriesTotal: relevant.count,
+                                                 own: counted == nil ? nil : own, rating: counted)
+            if let score { goalScores.append(score) }
         }
         // The whole week excused: every day with something planned was sick or on holiday.
         let plannedDays = Set(data.items.filter(\.schedule.isScored).flatMap(data.plannedDays))

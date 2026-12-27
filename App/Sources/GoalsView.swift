@@ -756,6 +756,13 @@ struct GoalCard: View {
                 .foregroundStyle(.secondary)
                 .padding(.top, Space.xxs)
         }
+        // Kv13: the other person's feedback counts in this week („Rückmeldung 7,5/10 · zählt 50 %“).
+        if let rating = context.score.goalWeek[goal.key]?.rating {
+            Label(FeedbackScore.line(rating), systemImage: "text.bubble")
+                .font(.rowMeta.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.top, Space.xxs)
+        }
         if let recentAverage {
             Text("Ø 4 Wo. \(Format.score(recentAverage))")
                 .font(.rowMeta.weight(.semibold))

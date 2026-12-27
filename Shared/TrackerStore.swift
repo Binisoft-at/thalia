@@ -279,8 +279,9 @@ struct TrackerStore {
         let shareKeys: [String] = [HealthShare.stateKey] + HealthShare.keys(week: week)
         let inboxKeys: [String] = ExchangeInbox.keys(sources: sourceIDs, days: CaptureDecision.inboxDays(week: week, today: today))
         // Kv12 wave 2: the tracking profile (`profile.main`) in the same query – the week is scored with it.
+        // Kv13: the feedback questionnaire and the week's answers to it (`FeedbackScore` – part of a goal's grade).
         var result = sources + settings(keys: [ArchiveWeek.settingKey(week)] + inboxKeys + shareKeys + CaptureSetting.keys
-            + [ThaliaProfile.mainKey])
+            + [ThaliaProfile.mainKey] + FeedbackScore.settingKeys(week: week))
         result += settings(prefix: LinkRule.prefix)
         if goalYear {
             result += settings(prefix: "goal.") + settings(prefix: GoalTrack.settingPrefix)
@@ -2274,6 +2275,8 @@ struct TrackerStore {
     /// output, written while scoring. v11: nor a request `rescore.<week>` (P2.1).
     static func scoredWeek(settingKey key: String) -> WeekKey? {
         guard !key.hasPrefix(GoalTrack.settingPrefix), !key.hasPrefix(SettingKeys.rescoreRequest) else { return nil }
+        // Kv13: feedback answers count for a goal's grade – late ones score the closed week again.
+        if let week = FeedbackScore.scoredWeek(settingKey: key) { return week }
         return SettingKeys.week(of: key)
     }
 

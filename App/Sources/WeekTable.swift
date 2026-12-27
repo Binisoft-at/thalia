@@ -1090,7 +1090,8 @@ private struct GoalScoreLine: View {
     private var spokenText: String {
         if score == nil && isExcused { return "\(goal.key) \(goalTitle): \(WeekScore.excusedLabel), krank oder Urlaub" }
         guard let score else { return "\(goal.key) \(goalTitle): noch keine Wertung" }
-        return "\(goal.key) \(goalTitle): Wertung \(Format.score(score))"
+        let feedback: String = week?.rating.map { (rating: GoalRating) -> String in ", " + FeedbackScore.line(rating) } ?? ""
+        return "\(goal.key) \(goalTitle): Wertung \(Format.score(score))" + feedback
     }
 
     private var scoreColor: Color {
@@ -1115,6 +1116,13 @@ private struct GoalScoreLine: View {
             }
             // v13 (W2/W5): the week's one bar style – capsule, gradient in the goal colour, grows in.
             WeekCapsuleBar(fraction: fraction, tint: GoalPalette.color(goal: goal.key), height: 4)
+            // Kv13: the other person's feedback counts in („Rückmeldung 7,5/10 · zählt 50 %“).
+            if let rating = week?.rating {
+                Label(FeedbackScore.line(rating), systemImage: "text.bubble")
+                    .font(.rowMeta)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 1)
         .accessibilityElement(children: .ignore)

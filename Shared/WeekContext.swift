@@ -308,10 +308,13 @@ struct WeekContext {
             worked[item.code] = Measures.workedDays(for: item, measures: measureRecords, days: week.days,
                                                     entries: records, work: extras.work)
         }
-        data = WeekData(week: week, goals: goalRecords, categories: categoryRecords,
-                        items: itemRecords, marks: extras.marks, overrides: overrideValues, isComplete: isComplete,
-                        progress: progress, worked: worked, workFreeDays: free, excusedDays: excused, tracking: rules)
-        score = Scorer.score(data)
+        var weekData = WeekData(week: week, goals: goalRecords, categories: categoryRecords,
+                                items: itemRecords, marks: extras.marks, overrides: overrideValues, isComplete: isComplete,
+                                progress: progress, worked: worked, workFreeDays: free, excusedDays: excused, tracking: rules)
+        // Kv13: the feedback of a close person counts for the goal its questionnaire names (`FeedbackScore`).
+        weekData.goalRatings = FeedbackScore.goalRatings(settings: storedSettings, week: week)
+        data = weekData
+        score = Scorer.score(weekData)
 
         let archiveKey = ArchiveWeek.settingKey(week)
         let stored: AppSetting? = settings.filter { $0.key == archiveKey }.max { $0.modifiedAt < $1.modifiedAt }
@@ -581,7 +584,7 @@ struct WeekContext {
         // unchanged), so the report's scores are the screen's.
         let resolved: (items: [ItemRecord], measures: [MeasureRecord]) = tracking.resolvingDayRules(
             items: data.items, measures: measures.compactMap(\.record), categories: data.categories)
-        return WeekReportInput(
+        var input = WeekReportInput(
             week: weekRecord, goals: data.goals, categories: data.categories, items: resolved.items,
             measures: resolved.measures, marks: reportMarks,
             overrides: overrides.values.compactMap(\.record), days: days.values.compactMap(\.record),
@@ -590,6 +593,9 @@ struct WeekContext {
             closedDays: Set(week.days.filter { isClosed($0) }), isClosed: isClosed, today: today, results: results,
             ruleLines: ruleLines, tracking: tracking
         )
+        // Kv13: the feedback counted for a goal, as on screen.
+        input.goalRatings = data.goalRatings
+        return input
     }
 
     /// The own marks, plus the derived ✓ where there is no own mark (v10) – as the score counts them.

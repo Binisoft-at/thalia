@@ -40,6 +40,11 @@ public struct ShareScope: Equatable, Sendable, Codable {
         self.workTotals = workTotals
     }
 
+    /// Nothing at all – the scope of a "Rückmeldung per Link" share (`OutgoingShare.Mode.feedback`).
+    public static var none: ShareScope {
+        ShareScope(allGoals: false, goalKeys: [], itemNames: false, notes: false, measures: false, workTotals: false)
+    }
+
     /// Reads a stored scope tolerantly – and closed: a missing or unreadable field shares nothing (no goal, no names, no
     /// notes, no measures, no PH). The generous defaults of `init(allGoals:…)` are only for a new invite.
     public init(fields object: [String: JSONValue]) {
@@ -161,12 +166,17 @@ public struct OutgoingShare: SettingRecord, Equatable {
         case live
         /// A week report sent by message, no Thalia needed ("report").
         case report
+        /// Kv13: only the questionnaire link ("feedback") – nothing of the week is shared, the other person answers the
+        /// questions in the browser (`FeedbackLink`). An older build reads it as `report` (and shares nothing: its scope
+        /// is `ShareScope.none`).
+        case feedback
 
-        /// "Live in Thalia", "Wochenbericht per Nachricht".
+        /// "Live in Thalia", "Wochenbericht per Nachricht", "Rückmeldung per Link".
         public var label: String {
             switch self {
             case .live: "Live in Thalia"
             case .report: "Wochenbericht per Nachricht"
+            case .feedback: "Rückmeldung per Link"
             }
         }
     }

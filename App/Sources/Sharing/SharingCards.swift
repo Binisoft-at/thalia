@@ -102,13 +102,12 @@ struct WeekPlanningSharedFeedback: View {
         model.feedbackAnswers.source == .shared && model.feedbackAnswers.hasAnswers
     }
 
-    /// The live shares whose person hasn't answered for `week` yet (never on the practice page).
+    /// The people (live, week report or „Rückmeldung per Link“) who haven't answered for `week` yet – never on the practice
+    /// page. Kv13: each gets the questionnaire link (answered in the browser, no app needed).
     static func sharesToAsk(app: AppModel, week: WeekKey) -> [OutgoingShare] {
         guard !app.isSandbox else { return [] }
         let sharing: ShareService = app.sharing
-        return sharing.liveShares.filter { (share: OutgoingShare) -> Bool in
-            share.invite != nil && !sharing.receivedFeedback(share).contains { (feedback: ShareFeedback) -> Bool in feedback.week == week }
-        }
+        return sharing.feedbackLinkShares.filter { (share: OutgoingShare) -> Bool in !sharing.hasAnswered(share, week: week) }
     }
 
     /// „Von Sam erhalten“ – the answers below came through the share.
@@ -134,19 +133,18 @@ struct WeekPlanningSharedFeedback: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// „Rückmeldung anfragen“: a short message with the invite link to each person shared with live who hasn't answered.
+    /// „Rückmeldung anfragen“: a short message with the questionnaire link to each person who hasn't answered (Kv13 – the
+    /// answer comes back as a link; a live share's person can still answer in Thalia too).
     private func requestCard(_ shares: [OutgoingShare]) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Rückmeldung anfragen",
-                            detail: "Schick eine kurze Erinnerung – die Antworten kommen dann von selbst hierher.")
+                            detail: "Schick den Link – die Person antwortet im Browser in zwei Minuten. Tippst du ihre Antwort an, steht sie hier.")
             ForEach(shares, id: \.id) { (share: OutgoingShare) in
-                if let invite = share.invite {
-                    ShareLink(item: ShareInviteMessage.feedbackRequest(invite, week: model.source),
-                              subject: Text("Rückmeldung zu \(model.source.label)")) {
-                        Label("\(ShareTexts.displayName(share.partnerLabel)) fragen", systemImage: "paperplane")
-                    }
-                    .thaliaSecondaryAction()
+                ShareLink(item: app.sharing.feedbackMessage(for: share, week: model.source),
+                          subject: Text("Rückmeldung zu \(model.source.label)")) {
+                    Label("\(ShareTexts.displayName(share.partnerLabel)) fragen", systemImage: "paperplane")
                 }
+                .thaliaSecondaryAction()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,6 +158,7 @@ struct WeekPlanningSharedFeedback: View {
     static func fetch(app: AppModel, model: WeekPlanningModel) async {
         let sharing: ShareService = app.sharing
         guard !sharing.liveShares.isEmpty else { return }
+        // (Answers per link are stored when the link is opened – nothing to fetch for them.)
         let store: TrackerStore = app.store
         let week: WeekKey = model.source
         // Typed answers are saved first (as this person's own, `takeAsOwn`): a feedback arriving now is offered, never

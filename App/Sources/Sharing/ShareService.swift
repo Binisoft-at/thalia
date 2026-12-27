@@ -193,6 +193,48 @@ struct ShareStatus: Equatable, Sendable {
     }
 }
 
+/// Kv13: what became of an answer link (`ShareService.importAnswer`).
+enum FeedbackLinkImport: Equatable {
+    /// Stored as the week's answers.
+    case stored(shareID: String, name: String, week: WeekKey)
+    /// The week has other answers: „übernehmen?“ (the share's page and the planning step show the offer).
+    case offered(shareID: String, name: String, week: WeekKey)
+    /// The same answers are there already.
+    case unchanged(shareID: String, name: String, week: WeekKey)
+    /// No share of this person has the link's token (another person's link, or the share was removed).
+    case unknownShare
+    /// The share was ended – nothing is taken any more.
+    case ended(name: String)
+    /// A week in the future or longer ago than `FeedbackLink.acceptedWeeks`.
+    case wrongWeek(name: String, week: WeekKey)
+    /// The answers can't be opened (changed on the way, cut off).
+    case damaged
+
+    /// The share and week to show afterwards; nil when nothing was taken.
+    var shown: (shareID: String, week: WeekKey)? {
+        switch self {
+        case .stored(let id, _, let week), .offered(let id, _, let week), .unchanged(let id, _, let week): (id, week)
+        case .unknownShare, .ended, .wrongWeek, .damaged: nil
+        }
+    }
+
+    /// The note after it.
+    var message: String {
+        switch self {
+        case .stored(_, let name, let week): "Rückmeldung von \(name) zu \(week.label) übernommen"
+        case .offered(_, let name, let week): "Rückmeldung von \(name) zu \(week.label) erhalten – du hattest schon etwas eingetragen"
+        case .unchanged(_, let name, let week): "Die Rückmeldung von \(name) zu \(week.label) ist schon da"
+        case .unknownShare: "Diese Rückmeldung gehört zu keiner Person, mit der du teilst."
+        case .ended(let name): "Das Teilen mit \(name) ist beendet – Thalia übernimmt nichts mehr."
+        case .wrongWeek(let name, let week): "Die Rückmeldung von \(name) ist für \(week.label) – Thalia übernimmt nur die laufende Woche und die \(FeedbackLink.acceptedWeeks) davor."
+        case .damaged: "Rückmeldung unvollständig – bitte den Link noch einmal schicken lassen."
+        }
+    }
+
+    /// The symbol of the note.
+    var symbol: String { shown == nil ? "exclamationmark.bubble" : "tray.and.arrow.down" }
+}
+
 /// Feedback fetched for a week that already has answers of this person (or of someone else): "Von <Name> erhalten –
 /// übernehmen?" – `ShareService.acceptOffer` stores it, `dismissOffer` forgets it on this device.
 struct ShareFeedbackOffer: Identifiable, Equatable, Sendable {
@@ -911,9 +953,108 @@ final class ShareService {
         }
     }
 
-    /// The feedback fetched through `share`, newest week first.
+    /// The feedback of `share`'s person, newest week first: what was fetched or came per link in this launch, and the
+    /// answers stored from them (they sync – every device lists them, also after a restart).
     func receivedFeedback(_ share: OutgoingShare) -> [ShareFeedback] {
-        received[share.id] ?? []
+        var byWeek: [WeekKey: ShareFeedback] = [:]
+        for feedback in storedFeedback(from: share.partnerLabel) { byWeek[feedback.week] = feedback }
+        for feedback in received[share.id] ?? [] { byWeek[feedback.week] = feedback }
+        return byWeek.values.sorted { $0.week > $1.week }
+    }
+
+    /// The stored answers that came from `label`'s person (signed with the share's label, `source: .shared`).
+    private func storedFeedback(from label: String) -> [ShareFeedback] {
+        let name: String = ShareInvite.cleanName(label)
+        guard !name.isEmpty else { return [] }
+        let records: [PlanSurveyAnswers] = store.records(PlanSurveyAnswers.self)
+        return records.filter { (record: PlanSurveyAnswers) -> Bool in
+            record.surveyID == PlanSurvey.feedbackID && record.source == .shared && record.hasAnswers
+                && ShareFeedback.samePerson(record.respondent, name)
+        }
+        .map { (record: PlanSurveyAnswers) -> ShareFeedback in ShareFeedback(record, sentAt: record.createdAt) }
+    }
+
+    /// `share`'s person answered for `week` (stored, fetched, or waiting for „übernehmen?“).
+    func hasAnswered(_ share: OutgoingShare, week: WeekKey) -> Bool {
+        receivedFeedback(share).contains { $0.week == week }
+            || offers.contains { $0.shareID == share.id && $0.week == week }
+    }
+
+    // MARK: Owner side – feedback per link (Kv13)
+
+    /// The shares a questionnaire link can go out for: every active one this build understands – live, week report or
+    /// only „Rückmeldung per Link“ (each has its token and key).
+    var feedbackLinkShares: [OutgoingShare] {
+        outgoing.filter { (share: OutgoingShare) -> Bool in
+            share.isActive && share.isReadable && ShareInvite.isToken(share.token) && ShareInvite.isKey(share.key)
+        }
+    }
+
+    /// The link to the questionnaire page for `share`'s person and `week`, with this person's „Rückmeldung“ questions.
+    func feedbackLink(for share: OutgoingShare, week: WeekKey) -> String {
+        FeedbackLink.requestLink(token: share.token, key: share.key, week: week, ownerName: share.ownerName,
+                                 survey: SharedSurvey(store.planSurvey(PlanSurvey.feedbackID)))
+    }
+
+    /// The message with that link („Link schicken“).
+    func feedbackMessage(for share: OutgoingShare, week: WeekKey) -> String {
+        FeedbackLink.message(link: feedbackLink(for: share, week: week), week: week)
+    }
+
+    /// „Person hinzufügen“ of „Rückmeldung per Link“: a share that shares nothing – only its token and key, for the link.
+    @discardableResult
+    func startFeedbackShare(partnerLabel: String, ownerName: String, now: Date = Date()) -> OutgoingShare {
+        startShare(partnerLabel: partnerLabel, ownerName: ownerName, scope: .none, mode: .feedback, now: now)
+    }
+
+    /// An answer link opened or pasted: finds the share by its token, opens the answers with its key and takes them like
+    /// fetched feedback – signed with the share's label, checked against the questionnaire, stored (or offered when the
+    /// week has other answers). Answers that arrive late still count (they rescore the closed week).
+    func importAnswer(_ answer: FeedbackLink.Answer, now: Date = Date()) -> FeedbackLinkImport {
+        guard let share = allOutgoing.first(where: { $0.token == answer.token && $0.deletedAt == nil }) else { return .unknownShare }
+        let name: String = ShareTexts.displayName(share.partnerLabel)
+        guard share.isActive else { return .ended(name: name) }
+        let opened: ShareFeedback
+        do {
+            opened = try answer.feedback(key: share.key, cipher: CryptoKitShareCipher())
+        } catch {
+            AppLog.notice("Sharing: an answer link couldn't be opened", category: "sharing")
+            return .damaged
+        }
+        let feedback: ShareFeedback = opened.signed(as: share.partnerLabel)
+        let week: WeekKey = feedback.week
+        guard FeedbackLink.accepts(week: week, today: DayKey.today()) else { return .wrongWeek(name: name, week: week) }
+        let store = self.store
+        let survey: PlanSurvey = store.planSurvey(PlanSurvey.feedbackID)
+        guard let checked = feedback.validated(survey: survey, slotWeek: week) else { return .damaged }
+        var got: [ShareFeedback] = received[share.id] ?? []
+        got.removeAll { $0.week == week }
+        got.append(checked)
+        received[share.id] = got.sorted { $0.week > $1.week }
+        let existing: PlanSurveyAnswers? = store.record(
+            PlanSurveyAnswers.self, key: PlanSurveyAnswers.key(week: week, surveyID: PlanSurvey.feedbackID))
+        let result: FeedbackLinkImport
+        switch checked.merge(into: existing, survey: survey, slotWeek: week, now: now) {
+        case .store(let record):
+            store.withoutUndo { _ = store.save(record) }
+            offers.removeAll { $0.shareID == share.id && $0.week == week }
+            result = .stored(shareID: share.id, name: name, week: week)
+        case .offer(let record):
+            // Opened on purpose: offered again even when an older one was dismissed.
+            offers.removeAll { $0.shareID == share.id && $0.week == week }
+            offers.append(ShareFeedbackOffer(shareID: share.id, fromName: checked.fromName, feedback: checked, record: record))
+            result = .offered(shareID: share.id, name: name, week: week)
+        case .unchanged:
+            result = .unchanged(shareID: share.id, name: name, week: week)
+        }
+        AppLog.info("Sharing: an answer link was taken", category: "sharing")
+        return result
+    }
+
+    /// The answers of `share`'s person for `week` (the overview after an answer link).
+    func feedback(_ share: OutgoingShare, week: WeekKey) -> ShareFeedback? {
+        receivedFeedback(share).first { $0.week == week }
+            ?? offers.first { $0.shareID == share.id && $0.week == week }?.feedback
     }
 
     /// The feedback fetched for `week` from every share (step 3 of the planning).

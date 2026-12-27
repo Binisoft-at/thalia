@@ -67,7 +67,7 @@ struct SharingRecordsTests {
         // The id from the key when the JSON lacks it; a report share has no invite.
         let bare = try #require(OutgoingShare(settingValue: #"{"mode":"report"}"#, key: "share.out.x9"))
         #expect(bare.id == "x9" && bare.mode == .report && bare.invite == nil && !bare.publishes)
-        #expect(OutgoingShare.Mode.allCases.map(\.label) == ["Live in Thalia", "Wochenbericht per Nachricht"])
+        #expect(OutgoingShare.Mode.allCases.map(\.label) == ["Live in Thalia", "Wochenbericht per Nachricht", "Rückmeldung per Link"])
     }
 
     @Test func whatThisBuildDoesntUnderstandSharesNothing() throws {

@@ -395,6 +395,9 @@ enum ShareDemo {
     static let followedName = "Alex"
     /// The id of the demo's own share.
     static let outgoingID = "demo-sam"
+    /// Kv13: the demo's „Rückmeldung per Link“ person (shares nothing, answers in the browser).
+    static let linkPartnerLabel = "Alex"
+    static let linkShareID = "demo-alex-link"
 
     /// What `seed` put into the store and the cloud.
     struct Seeded {
@@ -431,10 +434,24 @@ enum ShareDemo {
         if store.record(IncomingShare.self, key: incoming.settingKey) == nil {
             store.withoutUndo { _ = store.save(incoming) }
         }
+        // Kv13: a person who only answers per link, added a week ago.
+        let linkShare = OutgoingShare(id: linkShareID, partnerLabel: linkPartnerLabel, ownerName: ownerName,
+                                      token: ShareInvite.newToken(using: &generator), key: ShareInvite.newKey(using: &generator),
+                                      scope: .none, mode: .feedback, createdAt: now.addingTimeInterval(-7 * 86_400))
+        if store.record(OutgoingShare.self, key: linkShare.settingKey) == nil {
+            store.withoutUndo { _ = store.save(linkShare) }
+        }
 
         let alexScope = ShareScope(allGoals: true, itemNames: true, notes: false, measures: true, workTotals: true)
-        let survey: PlanSurvey = store.planSurvey(PlanSurvey.feedbackID)
         let goals: [GoalRecord] = store.planningGoalRecords()
+        // Kv13: the demo's feedback counts half into its first goal's week grade („Zählt für …“).
+        var survey: PlanSurvey = store.planSurvey(PlanSurvey.feedbackID)
+        if survey.scoreGoalKey.isEmpty, let first = goals.first {
+            survey.scoreGoalKey = first.key
+            survey.scoreShare = FeedbackScore.defaultShare
+            let counted: PlanSurvey = survey
+            store.withoutUndo { _ = store.savePlanSurvey(counted) }
+        }
         let nowSnapshot: SharedWeekSnapshot = snapshot(store: store, week: current, today: today, scope: alexScope, now: now)
         let lastSnapshot: SharedWeekSnapshot = snapshot(store: store, week: last, today: today, scope: alexScope, now: now)
         let alexShare = OutgoingShare(id: "demo-alex", partnerLabel: ownerName, ownerName: followedName, token: alexToken, key: alexKey,

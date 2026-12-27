@@ -18,6 +18,8 @@ struct SharingPage: View {
     @State private var invites = false
     /// „Einladung einsetzen“: the invite found in the pasted text.
     @State private var pasted: SharePastedInvite?
+    /// Kv13: an answer link pasted there – what was taken.
+    @State private var pastedAnswer: FeedbackAnswersItem?
 
     var body: some View {
         let sharing: ShareService = app.sharing
@@ -29,6 +31,7 @@ struct SharingPage: View {
                                      text: "Live teilen und folgen braucht iCloud. Ein Wochenbericht per Nachricht geht trotzdem.")
                 }
                 mine(sharing)
+                FeedbackLinkCard()
                 inviteCard
                 theirs(sharing)
                 pasteCard
@@ -54,6 +57,10 @@ struct SharingPage: View {
         }
         .sheet(item: $pasted) { (item: SharePastedInvite) in
             AcceptInviteSheet(invite: item.invite)
+                .thaliaLocalSheet(app)
+        }
+        .sheet(item: $pastedAnswer) { (item: FeedbackAnswersItem) in
+            FeedbackAnswersSheet(shareID: item.shareID, week: item.week)
                 .thaliaLocalSheet(app)
         }
     }
@@ -127,7 +134,7 @@ struct SharingPage: View {
     private var pasteCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Einladung einsetzen",
-                            detail: "Kopier die Nachricht mit dem Thalia-Link und setz sie hier ein – der Rest stört nicht.")
+                            detail: "Kopier die Nachricht mit dem Thalia-Link – eine Einladung oder eine Rückmeldung – und setz sie hier ein. Der Rest stört nicht.")
             PasteButton(payloadType: String.self) { (strings: [String]) in
                 let text: String = strings.joined(separator: "\n")
                 Task { @MainActor in
@@ -145,6 +152,13 @@ struct SharingPage: View {
     // MARK: Actions
 
     private func takePasted(_ text: String) {
+        // Kv13: an answer of „Rückmeldung per Link“ is taken at once; what was taken opens.
+        if let answer = FeedbackLink.findAnswer(in: text) {
+            let result: FeedbackLinkImport = app.sharing.importAnswer(answer)
+            app.toasts.show(result.message, symbol: result.symbol)
+            if let shown = result.shown { pastedAnswer = FeedbackAnswersItem(shareID: shown.shareID, week: shown.week) }
+            return
+        }
         guard let invite = ShareInvite.find(in: text) else {
             app.toasts.show("Kein gültiger Thalia-Link gefunden – \(ShareError.invalidInvite.hint)", symbol: "link")
             return
@@ -187,10 +201,12 @@ struct ShareOutgoingRow: View {
                 Text(share.isActive ? share.mode.label : "Beendet")
                     .font(.rowDetail)
                     .foregroundStyle(share.isActive ? Color.primary : Color.textSecondary)
-                Text(scopeLine(sharing))
-                    .font(.rowMeta)
-                    .foregroundStyle(Color.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if share.mode != .feedback {
+                    Text(scopeLine(sharing))
+                        .font(.rowMeta)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 stateLine(status)
                 if feedback + offers > 0 {
                     StatusPill(feedbackText(feedback + offers), tint: StatusTint(kind: .onPlan))
@@ -224,7 +240,7 @@ struct ShareOutgoingRow: View {
         } else if share.isActive, share.mode == .live {
             SharingStatusLine(status: status)
         } else if share.isActive {
-            Text("Du schickst den Bericht selbst.")
+            Text(share.mode == .feedback ? "Sieht nichts von deiner Woche – nur deine Fragen." : "Du schickst den Bericht selbst.")
                 .font(.rowMeta)
                 .foregroundStyle(Color.textSecondary)
         }

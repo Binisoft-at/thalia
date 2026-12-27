@@ -52,6 +52,8 @@ private struct ShareDetailContent: View {
 
     private var name: String { ShareTexts.displayName(share.partnerLabel) }
     private var isLive: Bool { share.mode == .live }
+    /// Kv13: „Rückmeldung per Link“ only – nothing of the week is shared.
+    private var isFeedbackOnly: Bool { share.mode == .feedback }
 
     var body: some View {
         let status: ShareStatus = app.sharing.status(of: share)
@@ -63,12 +65,14 @@ private struct ShareDetailContent: View {
             if share.isActive && isLive {
                 inviteCard
             }
-            scopeCard
+            if !isFeedbackOnly {
+                scopeCard
+            }
             // An ended share keeps the feedback it got – without the line that more can come.
-            if isLive && (share.isActive || !app.sharing.receivedFeedback(share).isEmpty) {
+            if share.isActive || !app.sharing.receivedFeedback(share).isEmpty {
                 feedbackCard
             }
-            if share.isActive {
+            if share.isActive && !isFeedbackOnly {
                 reportCard
             }
             endCard
@@ -196,10 +200,19 @@ private struct ShareDetailContent: View {
         return VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Rückmeldungen", detail: "Was \(name) dir zu deiner Woche schreibt – es steht auch bei „Woche mit Thalia planen“ im Schritt „Rückmeldung“.")
             if received.isEmpty && offers.isEmpty && share.isActive {
-                Text("Noch keine Rückmeldung. \(name) kann sie in Thalia unter „Geteilt mit mir“ geben – für diese und die letzte Woche.")
+                Text(isLive ? "Noch keine Rückmeldung. \(name) kann sie in Thalia unter „Geteilt mit mir“ geben – oder über den Link unten im Browser."
+                     : "Noch keine Rückmeldung. Schick \(name) den Link – die Antwort kommt als Link zurück, Thalia übernimmt sie beim Antippen.")
                     .font(.rowDetail)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if share.isActive && share.isReadable {
+                // Kv13: the questionnaire link for the week asked about (until Thursday the last one).
+                let week: WeekKey = FeedbackLink.suggestedWeek(today: app.today)
+                ShareLink(item: app.sharing.feedbackMessage(for: share, week: week), subject: Text("Rückmeldung zu \(week.label)")) {
+                    Label("Link für \(week.label) schicken", systemImage: "paperplane")
+                }
+                .thaliaSecondaryAction()
             }
             ForEach(offers) { (offer: ShareFeedbackOffer) in
                 ShareOfferCard(offer: offer, accept: { accept(offer) }, dismiss: { app.sharing.dismissOffer(offer) })
@@ -284,6 +297,7 @@ private struct ShareDetailContent: View {
 
     /// What an ended share's card says – only after a clean-up without a problem that the person sees nothing any more.
     private func endedText(status: ShareStatus, pending: Bool) -> String {
+        if isFeedbackOnly { return "Thalia übernimmt keine Antworten von \(name) mehr. Du kannst die Person aus der Liste nehmen." }
         guard isLive else { return "Thalia erinnert nicht mehr an den Bericht für \(name). Du kannst die Freigabe aus der Liste nehmen." }
         if status.isWorking {
             return "Thalia löscht gerade, was \(name) von dir gesehen hat."
@@ -295,6 +309,9 @@ private struct ShareDetailContent: View {
     }
 
     private var endMessage: String {
+        if isFeedbackOnly {
+            return "Antworten von \(name) über den Link übernimmt Thalia danach nicht mehr. Was schon da ist, bleibt."
+        }
         if isLive {
             return "\(name) sieht danach nichts mehr. Thalia löscht alles, was dafür verschlüsselt in iCloud liegt."
         }
@@ -406,6 +423,20 @@ struct ShareReceivedFeedbackView: View {
                         .font(.rowDetail)
                         .foregroundStyle(Color.textSecondary)
                 }
+                // Kv13: waiting for „übernehmen?“ (the week has other answers) – also after an answer link.
+                ForEach(offers) { (offer: ShareFeedbackOffer) in
+                    ShareOfferCard(offer: offer, accept: {
+                        app.sharing.acceptOffer(offer)
+                        app.toasts.show("Übernommen – steht jetzt bei \(offer.week.label)", symbol: "tray.and.arrow.down")
+                    }, dismiss: { app.sharing.dismissOffer(offer) })
+                }
+                if let counts = scoreLine {
+                    Label(counts, systemImage: "chart.bar.fill")
+                        .font(.rowDetail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .thaliaCard(accent: Brand.accent)
+                }
                 ForEach(questionIDs, id: \.self) { (id: String) in
                     answerCard(id)
                 }
@@ -416,6 +447,23 @@ struct ShareReceivedFeedbackView: View {
         }
         .navigationTitle(feedback.week.label)
         .inlineNavigationTitle()
+    }
+
+    /// The offers of exactly this feedback.
+    private var offers: [ShareFeedbackOffer] {
+        app.sharing.offers.filter { (offer: ShareFeedbackOffer) -> Bool in offer.feedback.fingerprint == feedback.fingerprint }
+    }
+
+    /// Kv13: „Zählt für „Familie“: Rückmeldung 7,5/10 · zählt 50 %“ – when the questionnaire counts for a goal and the
+    /// answers have a score.
+    private var scoreLine: String? {
+        let survey: PlanSurvey = app.store.planSurvey(PlanSurvey.feedbackID)
+        guard !survey.scoreGoalKey.isEmpty else { return nil }
+        var record = PlanSurveyAnswers(week: feedback.week, surveyID: PlanSurvey.feedbackID)
+        for (id, answer) in feedback.answers { record.answers[id] = answer.planAnswer }
+        guard let rating = FeedbackScore.goalRatings(survey: survey, answers: record)[survey.scoreGoalKey] else { return nil }
+        let title: String = app.store.planningGoalRecords().first { $0.key == survey.scoreGoalKey }?.title ?? "Ziel \(survey.scoreGoalKey)"
+        return "Zählt für „\(title)“: \(FeedbackScore.line(rating))"
     }
 
     private func answerCard(_ id: String) -> some View {

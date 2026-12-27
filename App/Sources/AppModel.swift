@@ -114,6 +114,8 @@ enum AppSheet: Identifiable {
     case shareFeedback(String, WeekKey)
     /// Kv12 wave 3: one of this person's shares (`OutgoingShare.id`) as a sheet – `-DemoScreen share-detail`.
     case shareDetail(String)
+    /// Kv13: what a person answered for a week (`OutgoingShare.id`) – after an answer link, `-DemoScreen feedback-answers`.
+    case feedbackAnswers(String, WeekKey)
 
     var id: String {
         switch self {
@@ -166,6 +168,7 @@ enum AppSheet: Identifiable {
         case .sharePartner(let id): "share-partner-" + String(id.prefix(8))
         case .shareFeedback(let id, let week): "share-feedback-\(id.prefix(8))-\(week.string)"
         case .shareDetail(let id): "share-detail-" + String(id.prefix(8))
+        case .feedbackAnswers(let id, let week): "feedback-answers-\(id.prefix(8))-\(week.string)"
         }
     }
 }
@@ -1862,6 +1865,11 @@ final class AppModel {
     /// (thalia://day/2026-12-21, thalia://week/2026-W52, thalia://goal/3, thalia://capture/note …) through `ThaliaRoute`;
     /// a link it can't read goes by its name as before.
     func open(_ url: URL) {
+        // Kv13: an answer link (thalia://antwort?t=…&d=…, from the answer page) – never logged either.
+        if FeedbackLink.isAnswerURL(url) {
+            openFeedbackAnswer(FeedbackLink.findAnswer(in: url.absoluteString))
+            return
+        }
         // Kv12 wave 3: an invite (thalia://teilen?t=…&k=…&n=…) before every other rule – never logged, it holds the key.
         if ShareInvite.isInviteURL(url) {
             openInvite(ShareInvite(url: url))
@@ -1906,6 +1914,27 @@ final class AppModel {
             return
         }
         sheet = .acceptInvite(invite)
+    }
+
+    /// Kv13: an answer of „Rückmeldung per Link“ – from the answer page's link (`open(_:)`). The answers are taken at once
+    /// (also while a sheet is open); what was taken opens unless a sheet with typed input is open.
+    func openFeedbackAnswer(_ answer: FeedbackLink.Answer?) {
+        #if os(macOS)
+        if !isSandbox && tour == nil { MainWindow.showWithoutEnvironment() }
+        #endif
+        guard let answer else {
+            toasts.show(FeedbackLinkImport.damaged.message, symbol: FeedbackLinkImport.damaged.symbol)
+            return
+        }
+        let result: FeedbackLinkImport = sharing.importAnswer(answer)
+        toasts.show(result.message, symbol: result.symbol)
+        guard let shown = result.shown, onboarding == nil, !blocksSheetCommands else { return }
+        if case .offered = result {
+            // „Übernehmen?“ waits on the person's page.
+            sheet = .shareDetail(shown.shareID)
+        } else {
+            sheet = .feedbackAnswers(shown.shareID, shown.week)
+        }
     }
 
     /// Kv12 wave 3: the invite opened during „Thalia einrichten“, now that it closed (`OnboardingFinish`). True when one
@@ -2482,6 +2511,11 @@ final class AppModel {
         case "share-detail":
             // Kv12 wave 3 review: the demo's share with Sam – Sam's feedback, the scope in two lists, „So sieht es Sam“.
             if launch.isDemo, let share = sharing.demoOutgoing { sheet = .shareDetail(share.id) }
+        case "feedback-answers":
+            // Kv13: what Sam answered (as after an answer link) – with „Zählt für …“ when the questionnaire counts.
+            if launch.isDemo, let share = sharing.demoOutgoing, let feedback = sharing.receivedFeedback(share).first {
+                sheet = .feedbackAnswers(share.id, feedback.week)
+            }
         case "ai-plan-feedback":
             // Kv12 wave 3 review: this week's planning at step „Rückmeldung“ with Sam's feedback for last week („Von Sam
             // erhalten“, `WeekPlanningModel.applyDemo`) – in memory only.

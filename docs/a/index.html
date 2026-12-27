@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Rückmeldung für Thalia">
+<meta property="og:description" content="Antippen und in Thalia öffnen.">
+<title>Rückmeldung angekommen</title>
+<!--
+  Kv13 – "Rückmeldung per Link": the answer page. The link holds t = the share's token and d = the sealed answers after "#"
+  (never sent to this server). It can't read them – only Thalia has the key – it only hands them on:
+  thalia://antwort?t=…&d=… ("In Thalia öffnen"), or the link is copied and pasted into Thalia ("Einladung einsetzen").
+-->
+<style>
+  :root { --bg: #F8F7F4; --card: #FFFFFF; --text: #1C1B19; --muted: #6E6E73; --line: rgba(60, 50, 30, 0.12);
+    --accent: #8A5A00; --accent-text: #FFFFFF; --accent-soft: rgba(178, 130, 22, 0.14); --gold: #B28216;
+    --shadow: 0 1px 2px rgba(40, 30, 10, 0.06), 0 6px 18px rgba(40, 30, 10, 0.06); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0E0D0C; --card: #1B1A18; --text: #F2F0EC; --muted: #AEAEB2; --line: rgba(255, 240, 210, 0.12);
+      --accent: #F1CD79; --accent-text: #241A05; --accent-soft: rgba(241, 205, 121, 0.16); --gold: #F1CD79; --shadow: none; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 520px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 18px; box-shadow: var(--shadow);
+    text-align: center; }
+  img { width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); margin: 0 auto 12px; display: block; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .stack { display: grid; gap: 10px; margin-top: 18px; }
+  .btn { appearance: none; border: none; border-radius: 14px; min-height: 50px; padding: 0 22px; font: inherit; font-weight: 600;
+    background: var(--accent); color: var(--accent-text); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    text-decoration: none; touch-action: manipulation; }
+  .btn.secondary { background: var(--accent-soft); color: var(--gold); }
+  .steps { text-align: left; margin: 18px 0 0; padding-left: 22px; color: var(--muted); font-size: 15px; }
+  .steps li { margin: 4px 0; }
+  [hidden] { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="ok" hidden>
+    <img src="thalia.png" alt="" width="72" height="72">
+    <h1>Rückmeldung angekommen</h1>
+    <p class="muted">Tippe auf „In Thalia öffnen“ – Thalia übernimmt die Antworten und zeigt sie dir.</p>
+    <div class="stack">
+      <a class="btn" id="open" href="#">In Thalia öffnen</a>
+      <button class="btn secondary" id="copy" type="button">Link kopieren</button>
+    </div>
+    <p class="muted" id="copied" hidden style="margin-top:12px">Kopiert.</p>
+    <ol class="steps">
+      <li>Klappt das Öffnen nicht? Link kopieren.</li>
+      <li>In Thalia: Einstellungen → Teilen und Rechenschaft → „Einladung einsetzen“.</li>
+      <li>Thalia erkennt die Rückmeldung von selbst.</li>
+    </ol>
+  </div>
+  <div class="card" id="broken" hidden>
+    <img src="thalia.png" alt="" width="72" height="72">
+    <h1>Link unvollständig</h1>
+    <p class="muted">Bitte die Person, den Link noch einmal zu schicken – ungekürzt.</p>
+  </div>
+  <footer>Diese Seite kann die Antworten nicht lesen – nur deine Thalia.</footer>
+</main>
+<script>
+"use strict";
+(function () {
+  var hash = location.hash.replace(/^#/, "");
+  var p = {};
+  hash.split("&").slice(0, 16).forEach(function (pair) {
+    var i = pair.indexOf("=");
+    if (i > 0 && !(pair.slice(0, i) in p)) p[pair.slice(0, i)] = pair.slice(i + 1);
+  });
+  var valid = /^[0-9a-fA-F]{32}$/.test(p.t || "") && /^[A-Za-z0-9_-]{40,120000}$/.test(p.d || "");
+  document.getElementById(valid ? "ok" : "broken").hidden = false;
+  if (!valid) return;
+  var appLink = "thalia://antwort?t=" + p.t.toLowerCase() + "&d=" + p.d;
+  document.getElementById("open").setAttribute("href", appLink);
+  document.getElementById("copy").addEventListener("click", function () {
+    var done = function () { document.getElementById("copied").hidden = false; };
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(location.href).then(done, function () {});
+    }
+  });
+})();
+</script>
+</body>
+</html>

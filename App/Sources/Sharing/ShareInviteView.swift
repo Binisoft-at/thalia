@@ -426,6 +426,9 @@ private struct ShareConsentStep: View {
         case .report:
             return ["Nichts wird hochgeladen – du schickst den Bericht selbst über das Teilen-Menü.",
                     "Der Bericht zeigt nur, was oben steht."]
+        case .feedback:
+            // Kv13: never chosen here („Person hinzufügen“ of „Rückmeldung per Link“ starts these).
+            return ["Nichts wird geteilt – die Person sieht nur deine Fragen."]
         }
     }
 

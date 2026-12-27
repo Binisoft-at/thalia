@@ -18,8 +18,8 @@ import Foundation
 /// A questionnaire of the week planning: the own recap or the feedback of a close person.
 public struct PlanSurvey: SettingRecord, Equatable {
     public static let prefix = SettingKeys.planSurvey
-    public static let fieldNames: Set<String> = ["id", "title", "audience", "personLabel", "questions", "order", "createdAt",
-                                                 "modifiedAt", "deletedAt"]
+    public static let fieldNames: Set<String> = ["id", "title", "audience", "personLabel", "questions", "order", "scoreGoal",
+                                                 "scoreShare", "createdAt", "modifiedAt", "deletedAt"]
 
     /// Who answers.
     public enum Audience: String, CaseIterable, Sendable {
@@ -102,6 +102,10 @@ public struct PlanSurvey: SettingRecord, Equatable {
     public var questions: [Question]
     /// Position among the questionnaires (smaller first).
     public var order: Int
+    /// Kv13: the annual goal whose week grade the answers' scores count for ("" = none; `FeedbackScore`).
+    public var scoreGoalKey: String = ""
+    /// Kv13: their share of that grade, 0…1 (0.5 = half).
+    public var scoreShare: Double = FeedbackScore.defaultShare
     public var createdAt: Date
     public var modifiedAt: Date
     public var deletedAt: Date?
@@ -129,6 +133,8 @@ public struct PlanSurvey: SettingRecord, Equatable {
         personLabel = f.optional("personLabel") ?? PlanSurvey.defaultPersonLabel
         questions = f.objects("questions").map(Question.init(fields:))
         order = PlanSurvey.int(f.number("order")) ?? 0
+        scoreGoalKey = f.text("scoreGoal")
+        scoreShare = FeedbackScore.clampedShare(f.number("scoreShare") ?? FeedbackScore.defaultShare)
         createdAt = f.date("createdAt") ?? f.date("modifiedAt") ?? Date(timeIntervalSince1970: 0)
         modifiedAt = f.date("modifiedAt") ?? createdAt
         deletedAt = f.date("deletedAt")
@@ -143,6 +149,11 @@ public struct PlanSurvey: SettingRecord, Equatable {
         w.set("personLabel", personLabel)
         w.set("questions", objects: questions.map(\.object))
         w.set("order", Double(order))
+        // Kv13: only once a goal is chosen – a questionnaire without one is written exactly as before.
+        if !scoreGoalKey.isEmpty {
+            w.set("scoreGoal", scoreGoalKey)
+            w.set("scoreShare", scoreShare)
+        }
         w.set("createdAt", createdAt)
         w.set("modifiedAt", modifiedAt)
         w.set("deletedAt", deletedAt)

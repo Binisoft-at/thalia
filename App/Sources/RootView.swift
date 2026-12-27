@@ -825,6 +825,9 @@ private struct SheetContent: View {
             ShareFeedbackSheet(incomingID: id, week: week)
         case .shareDetail(let id):
             ShareDetailSheet(shareID: id)
+        case .feedbackAnswers(let id, let week):
+            // Kv13: what the person answered (after an answer link).
+            FeedbackAnswersSheet(shareID: id, week: week)
         }
     }
 }

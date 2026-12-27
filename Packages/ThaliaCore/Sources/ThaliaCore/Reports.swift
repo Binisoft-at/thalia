@@ -30,6 +30,8 @@ public struct WeekReportInput: Sendable {
     /// Kv12 wave 2: the tracking profile – the work section with its minutes per power-hour, and none when power-hours are
     /// off and nothing was recorded. The legacy profile (default): exactly as before.
     public var tracking: TrackingRules
+    /// Kv13: the feedback counted for goals (`FeedbackScore`) – the report's scores are the screen's.
+    public var goalRatings: [String: GoalRating] = [:]
 
     public init(week: WeekRecord, goals: [GoalRecord], categories: [CategoryRecord], items: [ItemRecord], measures: [MeasureRecord],
                 marks: [MarkRecord], overrides: [ScoreRecord] = [], days: [DayRecord] = [], entries: [EntryRecord] = [],
@@ -79,9 +81,11 @@ public struct WeekReportInput: Sendable {
             }
             worked[item.code] = Measures.workedDays(for: item, measures: all, days: week.week.days, entries: entries, work: work)
         }
-        return WeekData(week: week.week, goals: goals, categories: categories, items: items, marks: marksByKey,
-                        overrides: overridesByKey, isComplete: Scorer.isComplete(week: week.week, today: today, closed: isClosed),
-                        progress: progress, worked: worked, workFreeDays: free, excusedDays: excused)
+        var data = WeekData(week: week.week, goals: goals, categories: categories, items: items, marks: marksByKey,
+                            overrides: overridesByKey, isComplete: Scorer.isComplete(week: week.week, today: today, closed: isClosed),
+                            progress: progress, worked: worked, workFreeDays: free, excusedDays: excused)
+        data.goalRatings = goalRatings
+        return data
     }
 
     /// Days without work (Familientag, Erholungstag, Urlaub …).

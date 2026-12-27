@@ -242,7 +242,8 @@ public struct ShareFeedback: SharePayload, Equatable {
         return given(a) == given(b)
     }
 
-    static func samePerson(_ a: String, _ b: String) -> Bool {
+    /// The same person: the names alike apart from spaces and capitals.
+    public static func samePerson(_ a: String, _ b: String) -> Bool {
         WeekPlanningText.clean(a).lowercased() == WeekPlanningText.clean(b).lowercased()
     }
 }

@@ -65,7 +65,7 @@ struct WeekReader<Content: View>: View {
         // v13: the capture switches (`capture.work`, `capture.spending`). Kv12 wave 2: the tracking profile (`profile.main`) –
         // live, so a profile changed on another device shows here by itself.
         let keys = [ArchiveWeek.settingKey(week), ExchangeInbox.sourcesKey, HealthShare.stateKey] + HealthShare.keys(week: week)
-            + CaptureSetting.keys + [ThaliaProfile.mainKey]
+            + CaptureSetting.keys + [ThaliaProfile.mainKey] + FeedbackScore.settingKeys(week: week)
         _settings = Query(filter: #Predicate<AppSetting> { keys.contains($0.key) })
         let goalPrefix = "goal."
         let listPrefix = "list."

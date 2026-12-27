@@ -57,7 +57,7 @@ struct WeekPlanningSurveyStep: View {
             .thaliaSecondaryAction()
         }
         .sheet(isPresented: $editsQuestions) {
-            PlanSurveyEditor(survey: model.survey(surveyID)) { edited in
+            PlanSurveyEditor(survey: model.survey(surveyID), goals: app.store.planningGoalRecords()) { edited in
                 model.saveSurvey(edited, store: app.store)
             }
             .thaliaLocalSheet(app)
@@ -263,14 +263,17 @@ struct WeekPlanningYesNoPicker: View {
 /// The questions of a questionnaire: rename, kind, order, delete, add. Saved with „Fertig“.
 struct PlanSurveyEditor: View {
     let onSave: (PlanSurvey) -> Void
+    /// Kv13: the annual goals the feedback can count for („Zählt in die Wochennote“).
+    let goals: [GoalRecord]
     @Environment(\.dismiss) private var dismiss
     private let original: PlanSurvey
     @State private var draft: PlanSurvey
     @State private var newText = ""
     @State private var newKind: PlanSurvey.QuestionKind = .text
 
-    init(survey: PlanSurvey, onSave: @escaping (PlanSurvey) -> Void) {
+    init(survey: PlanSurvey, goals: [GoalRecord] = [], onSave: @escaping (PlanSurvey) -> Void) {
         original = survey
+        self.goals = goals
         self.onSave = onSave
         _draft = State(initialValue: survey)
         _newKind = State(initialValue: survey.audience == .person ? .scale10Reason : .text)
@@ -287,6 +290,9 @@ struct PlanSurveyEditor: View {
                 addSection
                 if draft.audience == .person {
                     personSection
+                }
+                if draft.id == PlanSurvey.feedbackID {
+                    PlanSurveyScoreSection(survey: $draft, goals: goals)
                 }
             }
             .formStyle(.grouped)
@@ -386,6 +392,49 @@ struct PlanSurveyEditor: View {
         if !trimmedNew.isEmpty { add() }
         onSave(draft)
         dismiss()
+    }
+}
+
+/// Kv13: „Zählt in die Wochennote“ of the feedback questionnaire – the mean of its 1–10 answers as part of one annual
+/// goal's week grade (`FeedbackScore`), also when the answers come after the week was closed.
+struct PlanSurveyScoreSection: View {
+    @Binding var survey: PlanSurvey
+    let goals: [GoalRecord]
+
+    var body: some View {
+        Section {
+            Picker("Zählt für", selection: $survey.scoreGoalKey) {
+                Text("Kein Ziel").tag("")
+                ForEach(goals, id: \.key) { (goal: GoalRecord) in
+                    Text(goal.title).tag(goal.key)
+                }
+                // A goal that is gone stays selectable until another is picked.
+                if !survey.scoreGoalKey.isEmpty && !goals.contains(where: { $0.key == survey.scoreGoalKey }) {
+                    Text("Ziel \(survey.scoreGoalKey)").tag(survey.scoreGoalKey)
+                }
+            }
+            if !survey.scoreGoalKey.isEmpty {
+                Picker("Anteil an der Wochennote", selection: $survey.scoreShare) {
+                    ForEach(FeedbackScore.shares, id: \.self) { (share: Double) in
+                        Text(FeedbackScore.shareText(share)).tag(share)
+                    }
+                    if !FeedbackScore.shares.contains(survey.scoreShare) {
+                        Text(FeedbackScore.shareText(survey.scoreShare)).tag(survey.scoreShare)
+                    }
+                }
+            }
+        } header: {
+            SectionHeader("Zählt in die Wochennote")
+        } footer: {
+            Text(footer)
+        }
+    }
+
+    private var footer: String {
+        guard let goal = goals.first(where: { $0.key == survey.scoreGoalKey }) else {
+            return "Wähl ein Ziel: Der Schnitt der Antworten von 1 bis 10 zählt dann in dessen Wochennote."
+        }
+        return "Die Wochennote von „\(goal.title)“ ist dann zu \(FeedbackScore.shareText(survey.scoreShare)) der Schnitt der Antworten von 1 bis 10 – auch wenn sie erst nach dem Wochenabschluss kommen. Ohne Antwort zählt nur deine eigene Wertung."
     }
 }
 

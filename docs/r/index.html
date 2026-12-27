@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0D0C" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Rückmeldung für Thalia">
+<meta property="og:description" content="Ein paar kurze Fragen zur Woche – in zwei Minuten beantwortet.">
+<title>Rückmeldung</title>
+<!--
+  Kv13 – "Rückmeldung per Link": the questionnaire page. Everything it needs is in the link after "#" (never sent to this
+  server): t = the share's token, k = its key, w = the week, n = the owner's name, q = the questions (base64url JSON of
+  Thalia's SharedSurvey). "Senden" seals the answers – the ShareFeedback payload Thalia's own form writes – with AES-GCM
+  (WebCrypto) under k and hands on the answer link https://…/thalia/a/#v=1&t=…&d=… (nonce + ciphertext + tag, base64url).
+  Nothing leaves the phone but through the share sheet the person picks. A draft stays in this browser (localStorage) until
+  it is sent. See Packages/ThaliaCore/Sources/ThaliaCore/Sharing/FeedbackLink.swift.
+-->
+<style>
+  :root {
+    --bg: #F8F7F4; --card: #FFFFFF; --text: #1C1B19; --muted: #6E6E73; --line: rgba(60, 50, 30, 0.12);
+    --accent: #8A5A00; --accent-text: #FFFFFF; --accent-soft: rgba(178, 130, 22, 0.14); --gold: #B28216;
+    --focus: rgba(138, 90, 0, 0.35); --ok: #2E7D4F; --error: #B3261E;
+    --radius: 18px; --shadow: 0 1px 2px rgba(40, 30, 10, 0.06), 0 6px 18px rgba(40, 30, 10, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0E0D0C; --card: #1B1A18; --text: #F2F0EC; --muted: #AEAEB2; --line: rgba(255, 240, 210, 0.12);
+      --accent: #F1CD79; --accent-text: #241A05; --accent-soft: rgba(241, 205, 121, 0.16); --gold: #F1CD79;
+      --focus: rgba(241, 205, 121, 0.45); --ok: #7BD3A0; --error: #FFB4AB;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 600px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 14px; margin: 8px 4px 18px; }
+  header img { width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); flex: none; }
+  .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--gold); text-transform: uppercase; margin: 0; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 2px 0 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 4px 0 0; font-size: 15px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 18px; margin: 0 0 14px; box-shadow: var(--shadow);
+    border: 1px solid var(--line); }
+  .intro { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 15px; }
+  .intro svg { flex: none; margin-top: 2px; color: var(--gold); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 12px; }
+  .q-num { flex: none; min-width: 26px; height: 26px; border-radius: 13px; background: var(--accent-soft); color: var(--gold);
+    font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .q-text { font-weight: 600; font-size: 17px; }
+  .q.answered .q-num { background: var(--accent); color: var(--accent-text); }
+  .scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+  @media (max-width: 420px) { .scale { grid-template-columns: repeat(5, 1fr); gap: 8px; } }
+  .chip { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 12px;
+    min-height: 44px; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: background 0.12s, color 0.12s, transform 0.08s; touch-action: manipulation; }
+  .chip:active { transform: scale(0.96); }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .scale-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .yesno { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  textarea { width: 100%; min-height: 48px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: transparent; color: var(--text); font: inherit; resize: none; overflow: hidden; line-height: 1.4; }
+  textarea::placeholder { color: var(--muted); }
+  .q.text-only textarea { margin-top: 0; min-height: 76px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--line); }
+  .bar-inner { max-width: 600px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .progress { flex: 1; font-size: 14px; color: var(--muted); }
+  .progress b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .btn { appearance: none; border: none; border-radius: 14px; min-height: 50px; padding: 0 22px; font: inherit; font-weight: 600;
+    background: var(--accent); color: var(--accent-text); cursor: pointer; touch-action: manipulation; display: inline-flex;
+    align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn.secondary { background: var(--accent-soft); color: var(--gold); }
+  .btn.wide { width: 100%; }
+  .stack { display: grid; gap: 10px; margin-top: 16px; }
+  .done-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--gold);
+    display: flex; align-items: center; justify-content: center; margin: 4px auto 14px; }
+  .center { text-align: center; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .small { font-size: 13px; }
+  .error { color: var(--error); }
+  .linkbox { word-break: break-all; font-size: 12px; color: var(--muted); background: var(--accent-soft); border-radius: 10px;
+    padding: 10px; margin-top: 12px; max-height: 84px; overflow: hidden; }
+  [hidden] { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="thalia.png" alt="" width="56" height="56">
+    <div>
+      <p class="eyebrow" id="eyebrow">Rückmeldung</p>
+      <h1 id="title">Rückmeldung</h1>
+      <p class="sub" id="subtitle"></p>
+    </div>
+  </header>
+
+  <section id="broken" class="card" hidden>
+    <p><strong>Dieser Link ist unvollständig.</strong></p>
+    <p class="muted">Bitte lass ihn dir noch einmal schicken – am besten direkt aus Thalia, ohne ihn zu kürzen.</p>
+  </section>
+
+  <section id="form-view" hidden>
+    <div class="card intro">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span id="intro-text"></span>
+    </div>
+    <form id="form" novalidate></form>
+  </section>
+
+  <section id="send-view" hidden>
+    <div class="card center">
+      <div class="done-icon" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+      </div>
+      <h2 id="send-title" style="margin:0 0 6px">Fast fertig</h2>
+      <p class="muted" id="send-text"></p>
+      <div class="stack">
+        <button class="btn wide" id="share-btn" type="button"></button>
+        <button class="btn secondary wide" id="copy-btn" type="button">Link kopieren</button>
+        <button class="btn secondary wide" id="edit-btn" type="button">Antworten ändern</button>
+      </div>
+      <p class="muted small" id="copy-note" hidden>Kopiert – füg den Link in den Chat ein und schick ihn ab.</p>
+    </div>
+  </section>
+
+  <section id="thanks-view" hidden>
+    <div class="card center">
+      <div class="done-icon" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </div>
+      <h2 style="margin:0 0 6px">Danke!</h2>
+      <p class="muted" id="thanks-text"></p>
+      <div class="stack">
+        <button class="btn secondary wide" id="again-btn" type="button">Noch einmal schicken</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>Thalia · verschlüsselt auf deinem Gerät, ohne Konto</footer>
+</main>
+
+<div class="bar" id="bar" hidden>
+  <div class="bar-inner">
+    <div class="progress" id="progress" aria-live="polite"></div>
+    <button class="btn" id="send-btn" type="button" disabled>Senden</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+(function () {
+  var ANSWER_BASE = new URL("../a/", location.href).href;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- Reading the link -------------------------------------------------------------------------------------------
+
+  function params(text) {
+    var out = {};
+    text.split("&").slice(0, 16).forEach(function (pair) {
+      var i = pair.indexOf("=");
+      if (i <= 0) return;
+      var name = pair.slice(0, i);
+      if (!(name in out)) out[name] = pair.slice(i + 1);
+    });
+    return out;
+  }
+  function b64urlToBytes(text) {
+    if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) throw new Error("base64url");
+    var b64 = text.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var raw = atob(b64), bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return bytes;
+  }
+  function bytesToB64url(bytes) {
+    var raw = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function utf8(bytes) { return new TextDecoder().decode(bytes); }
+
+  var kinds = { text: 1, scale10: 1, scale10Reason: 1, yesNo: 1, yesNoReason: 1 };
+  function readRequest() {
+    var hash = location.hash.replace(/^#/, "");
+    if (!hash) return null;
+    var p = params(hash);
+    if (!/^[0-9a-fA-F]{32}$/.test(p.t || "") || !/^[A-Za-z0-9_-]{43}$/.test(p.k || "")) return null;
+    if (!/^\d{4}-W\d{2}$/.test(p.w || "")) return null;
+    var survey;
+    try { survey = JSON.parse(utf8(b64urlToBytes(p.q || ""))); } catch (e) { return null; }
+    if (!survey || !Array.isArray(survey.questions)) return null;
+    var questions = survey.questions.filter(function (q) {
+      return q && typeof q.id === "string" && q.id && typeof q.text === "string" && q.text.trim();
+    }).map(function (q) {
+      return { id: q.id, text: q.text.trim(), kind: kinds[q.kind] ? q.kind : "text" };
+    });
+    if (!questions.length) return null;
+    var name = "";
+    try { name = decodeURIComponent(p.n || "").trim().slice(0, 40); } catch (e) { name = ""; }
+    return { token: p.t.toLowerCase(), key: p.k, week: p.w, name: name, surveyID: survey.id || "rueckmeldung",
+             title: typeof survey.title === "string" ? survey.title.trim() : "", questions: questions };
+  }
+
+  // ---- Weeks ------------------------------------------------------------------------------------------------------
+
+  function weekDates(week) {
+    var m = /^(\d{4})-W(\d{2})$/.exec(week);
+    var year = +m[1], number = +m[2];
+    var jan4 = new Date(Date.UTC(year, 0, 4));
+    var monday = new Date(jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86400000 + (number - 1) * 7 * 86400000);
+    var sunday = new Date(monday.getTime() + 6 * 86400000);
+    var months = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
+    var left = monday.getUTCMonth() === sunday.getUTCMonth() ? monday.getUTCDate() + "." : monday.getUTCDate() + ". " + months[monday.getUTCMonth()];
+    return { number: number, range: left + "–" + sunday.getUTCDate() + ". " + months[sunday.getUTCMonth()] };
+  }
+
+  // ---- State ------------------------------------------------------------------------------------------------------
+
+  var request = readRequest();
+  var answers = {};
+  var draftKey = "";
+  var answerLink = "";
+
+  function saveDraft() {
+    try { localStorage.setItem(draftKey, JSON.stringify(answers)); } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(draftKey) || "{}");
+      if (stored && typeof stored === "object") answers = stored;
+    } catch (e) { answers = {}; }
+  }
+  function isAnswered(a) {
+    return !!a && (typeof a.score === "number" || typeof a.yes === "boolean" || (typeof a.text === "string" && a.text.trim() !== ""));
+  }
+  function answeredCount() {
+    return request.questions.filter(function (q) { return isAnswered(answers[q.id]); }).length;
+  }
+
+  // ---- The form ---------------------------------------------------------------------------------------------------
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (name) {
+      if (name === "text") node.textContent = attrs[name];
+      else node.setAttribute(name, attrs[name]);
+    });
+    (children || []).forEach(function (child) { node.appendChild(child); });
+    return node;
+  }
+  function grow(area) { area.style.height = "auto"; area.style.height = Math.min(area.scrollHeight + 2, 420) + "px"; }
+
+  function answerOf(id) { return answers[id] || (answers[id] = {}); }
+
+  function textArea(q, placeholder) {
+    var area = el("textarea", { rows: "1", placeholder: placeholder, "aria-label": placeholder, maxlength: "2000" });
+    area.value = (answers[q.id] && answers[q.id].text) || "";
+    area.addEventListener("input", function () {
+      answerOf(q.id).text = area.value;
+      grow(area);
+      changed(q);
+    });
+    setTimeout(function () { grow(area); }, 0);
+    return area;
+  }
+
+  function scaleRow(q) {
+    var row = el("div", { class: "scale", role: "group", "aria-label": "Wert von 1 bis 10" });
+    for (var n = 1; n <= 10; n++) {
+      (function (value) {
+        var chip = el("button", { type: "button", class: "chip", "aria-pressed": String(answers[q.id] && answers[q.id].score === value), text: String(value) });
+        chip.addEventListener("click", function () {
+          var a = answerOf(q.id);
+          a.score = a.score === value ? undefined : value;
+          Array.prototype.forEach.call(row.children, function (c, i) { c.setAttribute("aria-pressed", String(a.score === i + 1)); });
+          changed(q);
+        });
+        row.appendChild(chip);
+      })(n);
+    }
+    return row;
+  }
+
+  function yesNoRow(q) {
+    var row = el("div", { class: "yesno", role: "group" });
+    [["Ja", true], ["Nein", false]].forEach(function (option) {
+      var chip = el("button", { type: "button", class: "chip", "aria-pressed": String(answers[q.id] && answers[q.id].yes === option[1]), text: option[0] });
+      chip.addEventListener("click", function () {
+        var a = answerOf(q.id);
+        a.yes = a.yes === option[1] ? undefined : option[1];
+        Array.prototype.forEach.call(row.children, function (c, i) { c.setAttribute("aria-pressed", String(a.yes === (i === 0))); });
+        changed(q);
+      });
+      row.appendChild(chip);
+    });
+    return row;
+  }
+
+  var cards = {};
+  function buildForm() {
+    var form = $("form");
+    form.textContent = "";
+    request.questions.forEach(function (q, index) {
+      var parts = [el("div", { class: "q-head" }, [el("span", { class: "q-num", text: String(index + 1) }), el("span", { class: "q-text", text: q.text })])];
+      if (q.kind === "scale10" || q.kind === "scale10Reason") {
+        parts.push(scaleRow(q));
+        parts.push(el("div", { class: "scale-ends" }, [el("span", { text: "1 = gar nicht" }), el("span", { text: "10 = voll und ganz" })]));
+        if (q.kind === "scale10Reason") parts.push(textArea(q, "Warum? (optional)"));
+      } else if (q.kind === "yesNo" || q.kind === "yesNoReason") {
+        parts.push(yesNoRow(q));
+        if (q.kind === "yesNoReason") parts.push(textArea(q, "Magst du es kurz erklären? (optional)"));
+      } else {
+        parts.push(textArea(q, "Deine Antwort"));
+      }
+      var card = el("div", { class: "card q" + (q.kind === "text" ? " text-only" : "") }, parts);
+      cards[q.id] = card;
+      form.appendChild(card);
+    });
+    refresh();
+  }
+
+  function changed(q) {
+    saveDraft();
+    refresh();
+  }
+
+  function refresh() {
+    request.questions.forEach(function (q) {
+      if (cards[q.id]) cards[q.id].classList.toggle("answered", isAnswered(answers[q.id]));
+    });
+    var count = answeredCount();
+    $("progress").innerHTML = "";
+    var strong = document.createElement("b");
+    strong.textContent = count + " von " + request.questions.length;
+    $("progress").appendChild(strong);
+    $("progress").appendChild(document.createTextNode(" beantwortet"));
+    $("send-btn").disabled = count === 0;
+  }
+
+  // ---- Sending ----------------------------------------------------------------------------------------------------
+
+  function payload() {
+    var given = {}, texts = {};
+    request.questions.forEach(function (q) {
+      var a = answers[q.id];
+      if (!isAnswered(a)) return;
+      var out = { text: (a.text || "").trim().slice(0, 2000) };
+      if ((q.kind === "scale10" || q.kind === "scale10Reason") && typeof a.score === "number") out.score = a.score;
+      if ((q.kind === "yesNo" || q.kind === "yesNoReason") && typeof a.yes === "boolean") out.yes = a.yes;
+      if (out.score === undefined && out.yes === undefined && !out.text) return;
+      given[q.id] = out;
+      texts[q.id] = q.text.slice(0, 500);
+    });
+    return { v: 1, week: request.week, surveyID: request.surveyID, fromName: "", answers: given, questionTexts: texts,
+             sentAt: new Date().toISOString() };
+  }
+
+  async function seal(data) {
+    var key = await crypto.subtle.importKey("raw", b64urlToBytes(request.key), { name: "AES-GCM" }, false, ["encrypt"]);
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, tagLength: 128 }, key, data));
+    var combined = new Uint8Array(iv.length + sealed.length);
+    combined.set(iv, 0);
+    combined.set(sealed, iv.length);
+    return bytesToB64url(combined);
+  }
+
+  function show(view) {
+    ["form-view", "send-view", "thanks-view", "broken"].forEach(function (id) { $(id).hidden = id !== view; });
+    $("bar").hidden = view !== "form-view";
+    window.scrollTo(0, 0);
+  }
+
+  async function send() {
+    var button = $("send-btn");
+    button.disabled = true;
+    try {
+      if (!window.crypto || !crypto.subtle) throw new Error("no crypto");
+      var data = new TextEncoder().encode(JSON.stringify(payload()));
+      answerLink = ANSWER_BASE + "#v=1&t=" + request.token + "&d=" + (await seal(data));
+      show("send-view");
+      $("copy-note").hidden = true;
+    } catch (e) {
+      alert("Das hat nicht geklappt – bitte öffne den Link in Safari oder Chrome und versuch es noch einmal.");
+    } finally {
+      refresh();
+    }
+  }
+
+  async function shareLink() {
+    var who = request.name || "die Person";
+    var text = "Meine Rückmeldung zu KW " + weekDates(request.week).number + " für " + who + ":";
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Rückmeldung", text: text, url: answerLink });
+        finished();
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    copyLink();
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(answerLink);
+    } catch (e) {
+      var area = el("textarea", {});
+      area.value = answerLink;
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand("copy"); } catch (ignored) {}
+      area.remove();
+    }
+    $("copy-note").hidden = false;
+  }
+
+  function finished() {
+    try { localStorage.removeItem(draftKey); } catch (e) {}
+    show("thanks-view");
+  }
+
+  // ---- Start ------------------------------------------------------------------------------------------------------
+
+  if (!request) {
+    $("title").textContent = "Rückmeldung";
+    show("broken");
+    return;
+  }
+  var who = request.name || "dich";
+  var dates = weekDates(request.week);
+  draftKey = "thalia-feedback-" + request.token.slice(0, 12) + "-" + request.week;
+  loadDraft();
+  $("eyebrow").textContent = "KW " + dates.number + " · " + dates.range;
+  $("title").textContent = request.name ? "Rückmeldung für " + request.name : (request.title || "Rückmeldung");
+  document.title = $("title").textContent;
+  $("subtitle").textContent = request.questions.length + (request.questions.length === 1 ? " kurze Frage" : " kurze Fragen") + " · etwa zwei Minuten";
+  $("intro-text").textContent = "Beantworte, was du magst – jede Frage ist freiwillig. Deine Antworten werden auf deinem Gerät verschlüsselt und gehen nur an "
+    + who + "; diese Seite speichert nichts auf einem Server.";
+  $("send-text").textContent = "Tippe auf „An " + (request.name || "die Person") + " schicken“ und wähle den Chat mit "
+    + (request.name || "der Person") + " (zum Beispiel WhatsApp oder Nachrichten). Thalia liest deine Antworten dann von selbst ein.";
+  $("share-btn").textContent = "An " + (request.name || "die Person") + " schicken";
+  $("thanks-text").textContent = "Sobald " + (request.name || "die Person") + " den Link antippt, landet deine Rückmeldung in Thalia.";
+  buildForm();
+  show("form-view");
+  $("send-btn").addEventListener("click", send);
+  $("share-btn").addEventListener("click", shareLink);
+  $("copy-btn").addEventListener("click", copyLink);
+  $("edit-btn").addEventListener("click", function () { show("form-view"); });
+  $("again-btn").addEventListener("click", function () { show("send-view"); });
+})();
+</script>
+</body>
+</html>
