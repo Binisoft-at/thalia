@@ -19,8 +19,17 @@ Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   `AIAnalysis.swift`, `AITaskChoice.swift`, `AIDeviceFile.swift`; strukturierte Antwort {answer, csv, change_summary} →
   Import-Vorschau; Verlauf nur auf dem Gerät (`ai-chat.json`, nicht gesichert); Analyse optional nach jedem
   Wochenabschluss (aus); `consentVersion` 2.
-- Tour 22: „Rückmeldung per Link“, „Thalia fragen“ (`Kv13TourTests`). Lokale Prüfung: 884 Tests in 176 Suiten.
-- Offen: CI (Lauf für `74ad25c`), Bildschirmfotos ansehen, TestFlight Build 73, Bericht an den Eigentümer.
+- „Bisher“ in „Kommende Woche“ (`a923e5c`): Core `Planning/PlanBaseline.swift` (Punkte und Messwerte der zuletzt
+  geplanten Woche je Ziel, letzte Änderungen und Notiz aus 8 Wochen), App `WeekPlanningBaselineBox`; ein Tipp schreibt
+  „Titel (Detail): “ in „Änderungen für diese Woche“.
+- „Arbeitszeit und Projekte“ (`fee9b58`, `830b689`): Core `Planning/WorkBudget.swift` (JSON im Feldwert, Feldart
+  `.budget`, übernimmt die Vorwoche; verfügbar = eingetragene PH + Einheiten × Faktor; je Projekt Ergebnisse/Targets und
+  PH je Art; im Prompt als verschachtelte Liste), App `WorkBudgetEditor.swift`, Knopf „Arbeitszeit und Projekte planen“
+  in Zielen mit Arbeits-Kategorien. Bezeichnungen legt jede Person selbst fest („Namen und Einheiten…“), im Code stehen
+  nur neutrale Beispiele. Demo `-DemoScreen ai-plan-work`.
+- Tour 22: „Rückmeldung per Link“, „Thalia fragen“, „Kommende Woche: Bisher und Arbeitszeit“ (`Kv13TourTests`). Lokale
+  Prüfung: 894 Tests in 178 Suiten. GitHub Pages ist an (erste Veröffentlichung erfolgreich).
+- CI 111 (`74ad25c`) grün. Offen: CI für `830b689` mit Bildschirmfotos, TestFlight Build 73, Bericht an den Eigentümer.
 
 ## Stand Kv12 Wellen 2 + 3 (Version 1.20.0, Tour-Versionen 20 und 21)
 - Anlass (24. Dez. 2026): andere Menschen sollen Thalia mit eigenen Zielen, eigenem Zieljahr und eigenen Wochenregeln

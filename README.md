@@ -37,6 +37,12 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
   propose changes – a proposal card opens the usual import preview, nothing changes before „Importieren“; the chat stays on
   the device. **„Thalia-Analyse“** in Rückblick: summary, three hints, wins, slips and trends; optionally after every week
   close in the background (Einstellungen → „KI (Claude)“). GitHub Pages must be on once (Settings → Pages → main, /docs).
+  **„Woche mit Thalia planen“, step „Kommende Woche“**: „Bisher“ under each goal shows what last planned week held (items
+  with their days or „3× pro Woche“, measures with target, the last changes and note); a tap starts a line in „Änderungen
+  für diese Woche“. **„Arbeitszeit und Projekte“** in a goal that counts as work: available hours (typed in, plus units ×
+  hours per unit), the units (all together „geplant“) and per project results/targets with the hours given of each kind;
+  „Verteilt … frei“ turns orange when more is given than there is. Names, units and factors are set in „Namen und
+  Einheiten…“; the whole block carries over week to week and goes into the planning prompt as a nested list.
 - **Also new in 1.20** ([docs/SHARING.md](docs/SHARING.md), wave 3) – „Teilen und Rechenschaft“: share the goals and the
   week with people who come along. Einstellungen → „Teilen und Rechenschaft“ (Mac: Ablage → „Teilen und
   Rechenschaft…“ or the settings tab „Ziele“) → „Person einladen“: per person what they see (all annual goals or a
