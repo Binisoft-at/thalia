@@ -42,6 +42,19 @@ struct CloseWeekShareSection: View {
                 }
             }
         }
+        // Kv13: „Rückmeldung per Link“ – who answered for this week, the link for who didn't.
+        let askable: [OutgoingShare] = sharing.feedbackLinkShares
+        if !app.isSandbox && !askable.isEmpty && FeedbackLink.accepts(week: week, today: app.today) {
+            Section {
+                ForEach(askable, id: \.id) { (share: OutgoingShare) in
+                    CloseWeekFeedbackRow(share: share, week: week)
+                }
+            } header: {
+                SectionHeader("Rückmeldung per Link")
+            } footer: {
+                Text("Die Antwort kommt als Link zurück. Kommt sie erst nach dem Abschluss, zählt sie trotzdem für \(week.label).")
+            }
+        }
     }
 
     private func liveRow(_ shares: [OutgoingShare]) -> some View {
@@ -64,6 +77,49 @@ struct CloseWeekShareSection: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Kv13: one person in „Woche abschließen“ – „beantwortet“ with „Antworten“, or „noch offen“ with „Link schicken“.
+private struct CloseWeekFeedbackRow: View {
+    let share: OutgoingShare
+    let week: WeekKey
+    @Environment(AppModel.self) private var app
+    @State private var showsAnswers = false
+
+    var body: some View {
+        let sharing: ShareService = app.sharing
+        let name: String = ShareTexts.displayName(share.partnerLabel)
+        let answered: Bool = sharing.hasAnswered(share, week: week)
+        HStack(spacing: Space.m) {
+            Label {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(name)
+                    Text(answered ? "Hat für \(week.label) geantwortet" : "Noch keine Antwort für \(week.label)")
+                        .font(.rowMeta)
+                        .foregroundStyle(answered ? StatusTint(kind: .reached).color : Color.textSecondary)
+                }
+            } icon: {
+                Image(systemName: answered ? "checkmark.bubble.fill" : "bubble.left")
+                    .foregroundStyle(answered ? StatusTint(kind: .reached).color : Color.textSecondary)
+            }
+            Spacer(minLength: Space.s)
+            if answered {
+                Button("Antworten") { showsAnswers = true }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+            } else {
+                ShareLink(item: sharing.feedbackMessage(for: share, week: week), subject: Text("Rückmeldung zu \(week.label)")) {
+                    Label("Link schicken", systemImage: "paperplane")
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+        }
+        .sheet(isPresented: $showsAnswers) {
+            FeedbackAnswersSheet(shareID: share.id, week: week)
+                .thaliaLocalSheet(app)
+        }
     }
 }
 
