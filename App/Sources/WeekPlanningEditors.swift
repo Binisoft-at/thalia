@@ -541,10 +541,30 @@ struct WeekPlanningComingStep: View {
     @State private var sheet: WeekPlanningFormSheet? = nil
     @State private var addsSection = false
     @State private var newSectionTitle = ""
+    /// Kv13: a field opened from elsewhere („Arbeitszeit und Projekte planen“, a line of „Bisher“) – scrolled to its top,
+    /// as „Bisher“ above it can be long.
+    @State private var scrollTarget: String? = nil
 
     var body: some View {
+        ScrollViewReader { proxy in
+            content
+                .onChange(of: scrollTarget) { _, key in
+                    guard let key else { return }
+                    Task { @MainActor in
+                        // After the opened field is laid out.
+                        try? await Task.sleep(for: .milliseconds(200))
+                        withMotion(Motion.reveal) {
+                            proxy.scrollTo(key, anchor: .top)
+                        }
+                        scrollTarget = nil
+                    }
+                }
+        }
+    }
+
+    private var content: some View {
         let resolved: [PlanForm.ResolvedSection] = model.resolvedSections()
-        VStack(alignment: .leading, spacing: Space.l) {
+        return VStack(alignment: .leading, spacing: Space.l) {
             Text(introText)
                 .font(.rowDetail)
                 .foregroundStyle(Color.textSecondary)
@@ -581,7 +601,10 @@ struct WeekPlanningComingStep: View {
         }
         .onAppear {
             // Kv13: the demo opens „Arbeitszeit und Projekte“ (`-DemoScreen ai-plan-work`).
-            if expanded == nil, let key = model.demoExpandedField { expanded = key }
+            if expanded == nil, let key = model.demoExpandedField {
+                expanded = key
+                scrollTarget = key
+            }
         }
         .alert("Neuer Abschnitt", isPresented: $addsSection) {
             TextField("Titel", text: $newSectionTitle)
@@ -616,9 +639,11 @@ struct WeekPlanningComingStep: View {
     /// Kv13: „Arbeitszeit und Projekte planen“ – the field comes in at the top and opens.
     private func addWorkBudget(to section: PlanFormSection) {
         let fieldID: String = model.addWorkBudget(to: section, store: app.store)
+        let key: String = section.id + "." + fieldID
         withMotion(Motion.reveal) {
-            expanded = section.id + "." + fieldID
+            expanded = key
         }
+        scrollTarget = key
     }
 
     /// Kv13: names the week „Bisher“ comes from.
@@ -636,6 +661,7 @@ struct WeekPlanningComingStep: View {
         withMotion(Motion.reveal) {
             expanded = key
         }
+        scrollTarget = key
         let binding: FocusState<String?>.Binding = focus
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
@@ -731,6 +757,7 @@ struct WeekPlanningSectionCard: View {
                 } onValue: { value in
                     onValue(field.id, value)
                 }
+                .id(key)
                 if field.id != lastFieldID {
                     Divider()
                 }
