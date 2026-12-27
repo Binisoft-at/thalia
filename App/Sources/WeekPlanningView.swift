@@ -145,6 +145,9 @@ final class WeekPlanningModel {
     private(set) var deletedSections: [PlanFormSection] = []
     /// Every week's values (the defaults come from earlier weeks); the planned week's as typed.
     private(set) var formAnswers: [PlanFormAnswers] = []
+    /// Kv13: „Bisher“ – the latest planned week before the target and its plan (goals, categories, items, measures).
+    private(set) var baselineWeek: WeekKey?
+    @ObservationIgnored private var baselinePlan: PlanCSV.Document?
 
     // Saving
     @ObservationIgnored private var dirtyRecap: Set<String> = []
@@ -218,6 +221,29 @@ final class WeekPlanningModel {
         sections = store.planFormSections()
         deletedSections = store.deletedPlanFormSections()
         formAnswers = store.planFormAnswers()
+        let week: WeekKey? = store.planningSourceWeek(for: target)
+        baselinePlan = week.map { store.exportDocument(weeks: [$0]) }
+        baselineWeek = week
+    }
+
+    /// Kv13: what `section` had before the planned week – the goal's items and measures of `baselineWeek` and the
+    /// section's „Jede Woche neu“ fields and note as last filled in.
+    func baseline(for section: PlanFormSection) -> PlanBaseline {
+        PlanBaseline.build(section: section, target: target, plan: baselinePlan, planWeek: baselineWeek, answers: formAnswers)
+    }
+
+    /// Kv13: adds `line` to the section's „Änderungen für diese Woche“ (a new line under what is there) and returns the
+    /// field's id; nil when the section has no such field.
+    @discardableResult
+    func addChange(_ line: String, section: PlanFormSection, store: TrackerStore) -> String? {
+        let fieldID: String = PlanForm.changesFieldID
+        guard section.field(fieldID) != nil else { return nil }
+        let current: String = PlanForm.resolve(section: section, week: target, answers: formAnswers)
+            .first { $0.id == fieldID }.map { $0.origin == .thisWeek ? $0.value : "" } ?? ""
+        let trimmed: String = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text: String = trimmed.isEmpty ? line : trimmed + "\n" + line
+        setValue(.value(text), field: fieldID, section: section.id, store: store)
+        return fieldID
     }
 
     /// The sheet goes: everything typed is saved, a running plan stops.

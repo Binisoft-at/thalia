@@ -545,12 +545,14 @@ struct WeekPlanningComingStep: View {
     var body: some View {
         let resolved: [PlanForm.ResolvedSection] = model.resolvedSections()
         VStack(alignment: .leading, spacing: Space.l) {
-            Text("Was steht in \(model.target.label) an? Ohne Eingabe gilt, was in der Vorwoche stand – tipp ein Feld an, um es zu ändern.")
+            Text(introText)
                 .font(.rowDetail)
                 .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(resolved) { section in
-                WeekPlanningSectionCard(section: section, expanded: $expanded, focus: focus,
+                WeekPlanningSectionCard(section: section, baseline: model.baseline(for: section.section),
+                                        expanded: $expanded, focus: focus,
+                                        onChange: { line in addChange(line, to: section.section) },
                                         onValue: { fieldID, value in
                                             model.setValue(value, field: fieldID, section: section.id, store: app.store)
                                         },
@@ -605,6 +607,28 @@ struct WeekPlanningComingStep: View {
         }
     }
 
+    /// Kv13: names the week „Bisher“ comes from.
+    private var introText: String {
+        guard let week = model.baselineWeek else {
+            return "Was steht in \(model.target.label) an? Ohne Eingabe gilt, was in der Vorwoche stand – tipp ein Feld an, um es zu ändern."
+        }
+        return "Was steht in \(model.target.label) an? Unter „Bisher“ steht je Ziel, was in \(week.label) geplant war. Bleibt es so, einfach weiter – sonst einen Punkt antippen oder ein Feld ändern."
+    }
+
+    /// Kv13: „Ändern…“ on a line of „Bisher“ – the line starts a new row in „Änderungen für diese Woche“, the field opens.
+    private func addChange(_ line: String, to section: PlanFormSection) {
+        guard let fieldID = model.addChange(line, section: section, store: app.store) else { return }
+        let key: String = section.id + "." + fieldID
+        withMotion(Motion.reveal) {
+            expanded = key
+        }
+        let binding: FocusState<String?>.Binding = focus
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            binding.wrappedValue = key
+        }
+    }
+
     /// Deleted sections come back from here (a goal's section too – it has no other way back).
     private var restoreMenu: some View {
         Menu {
@@ -636,8 +660,12 @@ struct WeekPlanningComingStep: View {
 /// One section: its fields with value and chip, its note, "Feld hinzufügen" and "Abschnitt bearbeiten".
 struct WeekPlanningSectionCard: View {
     let section: PlanForm.ResolvedSection
+    /// Kv13: what the section had before (the goal's items and measures, earlier entries).
+    var baseline: PlanBaseline = PlanBaseline(week: nil)
     @Binding var expanded: String?
     var focus: FocusState<String?>.Binding
+    /// Kv13: a line of „Bisher“ to start a change with.
+    var onChange: (String) -> Void = { _ in }
     let onValue: (String, PlanFormAnswers.FieldValue?) -> Void
     let onNote: (String) -> Void
     let onAddField: () -> Void
@@ -663,6 +691,10 @@ struct WeekPlanningSectionCard: View {
                         .foregroundStyle(Color.statusGreen)
                         .accessibilityLabel("Ausgefüllt")
                 }
+            }
+            if !baseline.isEmpty {
+                WeekPlanningBaselineBox(baseline: baseline, canChange: section.section.field(PlanForm.changesFieldID) != nil,
+                                        onChange: onChange)
             }
             ForEach(section.fields) { field in
                 let key: String = section.id + "." + field.id
@@ -715,6 +747,123 @@ struct WeekPlanningSectionCard: View {
         let current: String = section.note
         let report: (String) -> Void = onNote
         return Binding(get: { current }, set: { report($0) })
+    }
+}
+
+/// Kv13: „Bisher“ – what applied before the planned week, to compare with instead of the old notes: per category the
+/// items and measures of the latest planned week, then the section's „Jede Woche neu“ fields and note as last filled in.
+/// Open by default (the choice is remembered for all sections); „Ändern…“ on a line starts a change with it.
+struct WeekPlanningBaselineBox: View {
+    let baseline: PlanBaseline
+    let canChange: Bool
+    let onChange: (String) -> Void
+    @AppStorage("plan.baseline.shown") private var isShown = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Button {
+                withMotion(Motion.reveal) { isShown.toggle() }
+            } label: {
+                HStack(spacing: Space.s) {
+                    Label {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text("Bisher")
+                                .font(.rowDetail.weight(.semibold))
+                            if !baseline.summary.isEmpty {
+                                Text(baseline.summary)
+                                    .font(.rowMeta)
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    Spacer(minLength: Space.s)
+                    Image(systemName: "chevron.down")
+                        .font(.rowMeta.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        .rotationEffect(.degrees(isShown ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isShown ? "Blendet aus, was bisher galt" : "Zeigt, was bisher galt")
+            if isShown {
+                ForEach(baseline.groups) { (group: PlanBaseline.Group) in
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(group.title)
+                            .font(.rowMeta.weight(.semibold))
+                            .foregroundStyle(Color.textSecondary)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(group.lines) { (line: PlanBaseline.Line) in
+                            lineRow(line)
+                        }
+                    }
+                }
+                ForEach(baseline.earlier) { (entry: PlanBaseline.Earlier) in
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text("\(entry.label) · \(entry.week.label)")
+                            .font(.rowMeta.weight(.semibold))
+                            .foregroundStyle(Color.textSecondary)
+                        Text(entry.value)
+                            .font(.rowDetail)
+                            .foregroundStyle(Color.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+                }
+                if canChange && !baseline.groups.isEmpty {
+                    Text("Bleibt es so, einfach weiter. Sonst einen Punkt antippen – er kommt in „Änderungen für diese Woche“.")
+                        .font(.rowMeta)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.surfaceInset, in: .rect(cornerRadius: Radius.control, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func lineRow(_ line: PlanBaseline.Line) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Image(systemName: line.isMeasure ? "ruler" : "circle")
+                .font(.system(size: 7, weight: .semibold))
+                .foregroundStyle(Color.textSecondary)
+                .frame(width: 10)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(line.title)
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !line.detail.isEmpty {
+                    Text(line.detail)
+                        .font(.rowMeta)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        if canChange {
+            Button {
+                onChange(line.changeStart)
+            } label: {
+                row
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Übernimmt den Punkt in „Änderungen für diese Woche“")
+        } else {
+            row
+        }
     }
 }
 
