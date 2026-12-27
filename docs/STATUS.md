@@ -29,7 +29,10 @@ Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   nur neutrale Beispiele. Demo `-DemoScreen ai-plan-work`.
 - Tour 22: „Rückmeldung per Link“, „Thalia fragen“, „Kommende Woche: Bisher und Arbeitszeit“ (`Kv13TourTests`). Lokale
   Prüfung: 894 Tests in 178 Suiten. GitHub Pages ist an (erste Veröffentlichung erfolgreich).
-- CI 111 (`74ad25c`) grün. Offen: CI für `830b689` mit Bildschirmfotos, TestFlight Build 73, Bericht an den Eigentümer.
+- CI 116 (`ed62d43`) grün mit Bildschirmfotos (`ai-plan-work` auf iPhone und Mac: Feld oben, Rechnung stimmt; Schritt 4
+  scrollt zu einem von „Bisher“ oder „Arbeitszeit und Projekte planen“ geöffneten Feld).
+- TestFlight Build 73 (1.21.0, iOS mit Watch und macOS) hochgeladen (`testflight-diagnose` Lauf 36, zweiter Versuch –
+  der erste bekam keinen Mac-Runner).
 
 ## Stand Kv12 Wellen 2 + 3 (Version 1.20.0, Tour-Versionen 20 und 21)
 - Anlass (24. Dez. 2026): andere Menschen sollen Thalia mit eigenen Zielen, eigenem Zieljahr und eigenen Wochenregeln
