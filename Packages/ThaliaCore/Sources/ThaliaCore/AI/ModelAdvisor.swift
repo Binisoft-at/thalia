@@ -130,6 +130,10 @@ public enum AIPreflight {
         case .modelAdvice: output = 600
         // Kv12 wave 2: a draft of goals, categories and trackers – grows with the person's text.
         case .onboarding: output = min(32_000, 6_000 + 4 * freeText)
+        // Kv13: an answer, and with a change request a week's plan as CSV.
+        case .chat: output = 3_000 + 350 * sections
+        // Kv13: a short JSON (summary, lists, three hints).
+        case .analysis: output = 2_000
         }
 
         let size = share(Double(input), of: 50_000)
@@ -143,6 +147,8 @@ public enum AIPreflight {
         case .documentCheck: complexity = 0.35 * size + 0.35 * pageShare + 0.15 * sectionShare + 0.15 * ruleShare
         case .modelAdvice: complexity = 0
         case .onboarding: complexity = 0.5 * freeShare + 0.5 * size
+        case .chat: complexity = 0.4 * size + 0.3 * sectionShare + 0.2 * ruleShare + 0.1 * freeShare
+        case .analysis: complexity = 0.6 * size + 0.4 * sectionShare
         }
         complexity = (min(1, max(0, complexity)) * 100).rounded() / 100
 
@@ -177,6 +183,12 @@ public enum AIPreflight {
         case .onboarding:
             effort = complexity >= 0.6 ? .xhigh : .high
             reasons.append(freeText >= 1_500 ? "Viel eigener Text zu Zielen und Woche" : "Ziele in eigenen Worten")
+        case .chat:
+            effort = complexity >= 0.6 ? .xhigh : .high
+            reasons.append(manyParts ? "Fragen zu vielen Kategorien und Regeln" : "Fragen zu deinen Zielen und Wochen")
+        case .analysis:
+            effort = .high
+            reasons.append("Rückblick über die letzten Wochen")
         }
         return Profile(task: task, inputCharacters: characters, estimatedInputTokens: input, expectedOutputTokens: output,
                        sections: sections, rules: rules, freeTextCharacters: freeText, documentPages: pages, complexity: complexity,
@@ -350,6 +362,10 @@ public enum AIModelAdvisor {
             "für eine Aufgabe ein Modell und eine Tiefe empfehlen"
         case .onboarding:
             "aus der eigenen Beschreibung einer Person Jahresziele, Kategorien und Tracking-Punkte für die Einrichtung als JSON vorschlagen"
+        case .chat:
+            "Fragen zu Zielen, Wochen und Wertungen beantworten und gewünschte Änderungen als Plan-CSV für die Vorschau vorschlagen"
+        case .analysis:
+            "aus dem Rückblick der letzten Wochen eine kurze Auswertung mit drei Hinweisen für die nächste Woche schreiben"
         }
     }
 

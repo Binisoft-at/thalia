@@ -9,9 +9,11 @@ import ThaliaCore
 /// shows it in a tab inside a NavigationStack (`NavigationStack { ThaliaAISettingsPage() }`).
 struct ThaliaAISettingsPage: View {
     @Environment(AppModel.self) private var app
+    /// Kv13: the link „Thalia fragen öffnen“ – not on the settings sheet the chat opens over itself.
+    var showsChatLink = true
 
     var body: some View {
-        ThaliaAISettingsForm(service: app.ai)
+        ThaliaAISettingsForm(service: app.ai, showsChatLink: showsChatLink)
             // Another Binisoft app may have added or removed the key meanwhile.
             .onAppear { app.ai.reload() }
     }
@@ -20,6 +22,8 @@ struct ThaliaAISettingsPage: View {
 /// The page's form for a given service (`ThaliaAISettingsPage` passes `app.ai`).
 struct ThaliaAISettingsForm: View {
     let service: AIService
+    /// Kv13: the link into „Thalia fragen“ (`AIAssistantSettingsSections`).
+    var showsChatLink = true
     /// „Apple-Health-Werte mitsenden“ – off by default; the AI path builds the planning prompt without them.
     @AppStorage(ThaliaAI.includeHealthKey) private var includeHealth = false
 
@@ -28,6 +32,8 @@ struct ThaliaAISettingsForm: View {
             AISettingsSection(service: service) {
                 healthToggle
             }
+            // Kv13: „Thalia fragen“ and „Thalia-Analyse“ with their own model and depth.
+            AIAssistantSettingsSections(service: service, showsChatLink: showsChatLink)
             AIKeyHelpSection(expanded: !service.hasKey)
             Section {
                 NavigationLink {
@@ -36,7 +42,7 @@ struct ThaliaAISettingsForm: View {
                     Label("Was gesendet wird", systemImage: "hand.raised")
                 }
             } footer: {
-                Text("Die KI macht nur Vorschläge: Ein Wochenplan oder eine Korrektur ändert nichts, bis du sie in der Vorschau übernimmst.")
+                Text("Die KI macht nur Vorschläge: Ein Wochenplan, eine Korrektur oder ein Vorschlag aus dem Chat ändert nichts, bis du ihn in der Vorschau übernimmst.")
                     .foregroundStyle(Color.textSecondary)
             }
         }

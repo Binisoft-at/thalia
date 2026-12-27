@@ -198,6 +198,8 @@ struct ReviewContent: View {
             if !weeks.isEmpty {
                 heroSection(summary)
             }
+            // Kv13: „Thalia-Analyse“ – with a key or a saved analysis only.
+            AIAnalysisSection()
             if points.count > 0 {
                 chartSection(points: points, starts: starts, summary: summary)
             }
