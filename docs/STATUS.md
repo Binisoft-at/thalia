@@ -2,6 +2,26 @@
 
 Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) (davor [TASKS-v19.md](TASKS-v19.md), [TASKS-v18.md](TASKS-v18.md), [TASKS-v17.md](TASKS-v17.md)) · Teilen: [SHARING.md](SHARING.md) · Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
 
+## Stand Kv13 (Version 1.21.0, Tour-Version 22)
+
+- Auftrag (2026-12-27): Rückmeldung per Link mit schöner Seite, immer dieselben Fragen, „beantwortet“ verfolgen, zählt zu
+  50 % in die Wochennote eines Ziels (auch verspätet), Überblick in der App; KI-Chat, der Felder und Ziele ändern kann;
+  laufende Analyse mit Zusammenfassungen und Hinweisen.
+- Rückmeldung per Link (`bdc8632`, `020d98f`): Core `Sharing/FeedbackLink.swift` (Links, `findAnswer`, `suggestedWeek`,
+  `accepts` – laufende und 12 Wochen davor), Freigabe-Art `feedback` mit `ShareScope.none`; App `FeedbackLinkViews.swift`
+  (Karte, Zeile, Antworten, Person), `ShareService.importAnswer`, `AppModel.openFeedbackAnswer`, Zeilen im
+  Wochenabschluss; Seiten `docs/r` und `docs/a` (WebCrypto AES-GCM, Entwurf im localStorage). GitHub Pages muss der
+  Eigentümer einschalten (die API lehnte `repos/.../pages` ab).
+- Wertung (`bdc8632`): `PlanSurvey.scoreGoalKey/scoreShare`, `FeedbackScore`, `GoalRating`, `Scorer` mischt je Ziel,
+  `TrackerStore.scoredWeek(settingKey:)` rechnet abgeschlossene Wochen bei späten Antworten neu; Zeile „Rückmeldung 8/10 ·
+  zählt 50 %“ in Woche und Zielen.
+- „Thalia fragen“ und „Thalia-Analyse“ (`09eb97e`, Agent): `ThaliaChat`, `ThaliaAnalysis`, `AIChat.swift`,
+  `AIAnalysis.swift`, `AITaskChoice.swift`, `AIDeviceFile.swift`; strukturierte Antwort {answer, csv, change_summary} →
+  Import-Vorschau; Verlauf nur auf dem Gerät (`ai-chat.json`, nicht gesichert); Analyse optional nach jedem
+  Wochenabschluss (aus); `consentVersion` 2.
+- Tour 22: „Rückmeldung per Link“, „Thalia fragen“ (`Kv13TourTests`). Lokale Prüfung: 884 Tests in 176 Suiten.
+- Offen: CI (Lauf für `74ad25c`), Bildschirmfotos ansehen, TestFlight Build 73, Bericht an den Eigentümer.
+
 ## Stand Kv12 Wellen 2 + 3 (Version 1.20.0, Tour-Versionen 20 und 21)
 - Anlass (24. Dez. 2026): andere Menschen sollen Thalia mit eigenen Zielen, eigenem Zieljahr und eigenen Wochenregeln
   einrichten und selbst wählen, wie sie ihre Ziele verfolgen (Welle 2); dazu den Fortschritt mit einer begleitenden

@@ -26,6 +26,17 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.21** (Kv13, tour 22) – **„Rückmeldung per Link“** ([docs/SHARING.md](docs/SHARING.md)): the questions from
+  „Rückmeldung“ go out as a web link (`docs/r`, GitHub Pages); the other person needs no Thalia and no account, answers in
+  the browser, and the answer comes back as a link (sealed with AES-GCM in the browser, everything after the `#`, the page
+  stores nothing) that Thalia opens with „In Thalia öffnen“ (`thalia://antwort`). Per person and week: „beantwortet“ or
+  „noch offen“, „Antworten“ shows what was written; the week close lists who answered. **Feedback in the week grade**:
+  „Fragen und Wertung bearbeiten“ → „Zählt in die Wochennote“ – a goal and a share (25–100 %, default 50 %); the goal's
+  grade becomes (1 − share) × own + share × the mean of the 1–10 answers, closed weeks are rescored when an answer comes
+  late. **„Thalia fragen“** (Heute or Woche → ⋯, Mac: Ablage): a chat with Claude about goals, weeks and grades that can
+  propose changes – a proposal card opens the usual import preview, nothing changes before „Importieren“; the chat stays on
+  the device. **„Thalia-Analyse“** in Rückblick: summary, three hints, wins, slips and trends; optionally after every week
+  close in the background (Einstellungen → „KI (Claude)“). GitHub Pages must be on once (Settings → Pages → main, /docs).
 - **Also new in 1.20** ([docs/SHARING.md](docs/SHARING.md), wave 3) – „Teilen und Rechenschaft“: share the goals and the
   week with people who come along. Einstellungen → „Teilen und Rechenschaft“ (Mac: Ablage → „Teilen und
   Rechenschaft…“ or the settings tab „Ziele“) → „Person einladen“: per person what they see (all annual goals or a
