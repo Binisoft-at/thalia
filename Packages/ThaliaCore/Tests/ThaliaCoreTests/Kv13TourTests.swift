@@ -11,12 +11,13 @@ struct Kv13Tour22Tests {
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
             // Someone who took tour 21 gets just these two cards.
-            #expect(catalog.steps(newerThan: 21).map(\.id) == ["whats-new", "feedback-link", "ai-chat", "finish"])
+            #expect(catalog.steps(newerThan: 21).map(\.id) == ["whats-new", "feedback-link", "ai-chat", "plan-coming", "finish"])
         }
         // Right after „Teilen und Rechenschaft“, in this order.
         let ids = ThaliaTour.catalog.allSteps.map(\.id)
         let sharing = try #require(ids.firstIndex(of: "sharing"))
         #expect(ids.firstIndex(of: "feedback-link") == sharing + 1 && ids.firstIndex(of: "ai-chat") == sharing + 2)
+        #expect(ids.firstIndex(of: "plan-coming") == sharing + 3)
         #expect(ids.last == "finish")
     }
 
@@ -42,6 +43,16 @@ struct Kv13Tour22Tests {
             #expect(step.macBody.contains(phrase), "\(phrase)")
         }
         #expect(step.body.hasPrefix("Heute → ⋯ oder Woche → ⋯") && step.macBody.hasPrefix("Ablage → „Thalia fragen…“"))
+    }
+
+    @Test func comingWeekUsesTheAppsWords() throws {
+        let step = try #require(ThaliaTour.catalog.allSteps.first { $0.id == "plan-coming" })
+        #expect(step.since == 22)
+        for phrase in ["„Woche mit Thalia planen“", "„Kommende Woche“", "„Bisher“", "„Änderungen für diese Woche“",
+                       "„Arbeitszeit und Projekte planen“", "Ergebnisse/Targets", "„Verteilt“", "„Namen und Einheiten…“"] {
+            #expect(step.body.contains(phrase), "\(phrase)")
+            #expect(step.macBody.contains(phrase), "\(phrase)")
+        }
     }
 
     @Test func tourWording() {

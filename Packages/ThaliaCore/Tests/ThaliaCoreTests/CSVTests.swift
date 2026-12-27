@@ -368,7 +368,7 @@ struct ContentTests {
         #expect(ThaliaTour.version == 22)
         // Kv12 wave 3 (tour 21) without the TestFlight step: welcome, 51 steps, finish (tour 20: 51 cards, 1.19: 50, v18: 49, v17: 48,
         // v16: 31).
-        #expect(ThaliaTour.catalog.allSteps.count == 54)
+        #expect(ThaliaTour.catalog.allSteps.count == 55)
         #expect(ThaliaTour.catalog.steps(newerThan: 0).first?.id == "welcome")
         #expect(ThaliaTour.catalog.steps(newerThan: ThaliaTour.version).isEmpty)
         // v14 took the tour → "Neu in Thalia" with the two v15 cards (V15Tests); v13 → also the v14 card.

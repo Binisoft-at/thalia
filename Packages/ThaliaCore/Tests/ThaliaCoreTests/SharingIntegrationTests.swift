@@ -14,7 +14,7 @@ struct SharingIntegrationTourTests {
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
             // Someone who took tour 20 gets this card and the tour-22 cards (Kv13Tour22Tests).
-            #expect(catalog.steps(newerThan: 20).map(\.id) == ["whats-new", "sharing", "feedback-link", "ai-chat", "finish"])
+            #expect(catalog.steps(newerThan: 20).map(\.id) == ["whats-new", "sharing", "feedback-link", "ai-chat", "plan-coming", "finish"])
             // 1.19 (tour 19) → 1.20: both new cards, in tour order.
             #expect(catalog.steps(newerThan: 19).filter { $0.since <= 21 }.map(\.id) == ["whats-new", "tracking", "sharing", "finish"])
         }
@@ -50,9 +50,9 @@ struct SharingIntegrationTourTests {
     }
 
     @Test func fullTourCardCounts() {
-        // Kv13 (tour 22): welcome, 53 steps, finish – 55 with the TestFlight step `health-share`.
-        #expect(ThaliaTour.catalog(healthShare: false).allSteps.count == 54)
-        #expect(ThaliaTour.catalog(healthShare: true).allSteps.count == 55)
+        // Kv13 (tour 22): welcome, 54 steps, finish – 56 with the TestFlight step `health-share`.
+        #expect(ThaliaTour.catalog(healthShare: false).allSteps.count == 55)
+        #expect(ThaliaTour.catalog(healthShare: true).allSteps.count == 56)
         #expect(ThaliaTour.catalog(healthShare: true).allSteps.last?.id == "finish")
     }
 }

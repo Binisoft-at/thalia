@@ -27,8 +27,9 @@ public enum ThaliaTour {
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
-    /// Kv13 (1.21, tour 22): 55 cards in the full tour (welcome, 53 steps, finish) – 54 without `health-share`; the steps with
-    /// `since: 22` (Rückmeldung per Link, Thalia fragen) make up "Neu in Thalia" after tour 21.
+    /// Kv13 (1.21, tour 22): 56 cards in the full tour (welcome, 54 steps, finish) – 55 without `health-share`; the steps with
+    /// `since: 22` (Rückmeldung per Link, Thalia fragen, Kommende Woche: Bisher und Arbeitszeit) make up "Neu in Thalia"
+    /// after tour 21.
     /// Kv12 wave 3 (1.20, tour 21): 53 cards in the full tour (welcome, 51 steps, finish) – 52 without `health-share`; the step with
     /// `since: 21` (Teilen und Rechenschaft) makes up "Neu in Thalia" after tour 20.
     /// Kv12 wave 2 (1.20, tour 20): 52 cards in the full tour (welcome, 50 steps, finish) – 51 without `health-share`; the step with
@@ -221,6 +222,12 @@ public enum ThaliaTour {
                 id: "ai-chat", since: 22, symbol: "sparkles.rectangle.stack", title: "Thalia fragen",
                 body: "Heute → ⋯ oder Woche → ⋯ → „Thalia fragen…“: Fragen zu Zielen, Wochen und Wertungen stellen oder um eine Änderung bitten – etwa eine Kategorie anders beschreiben oder ein Ziel ergänzen. Ein Vorschlag erscheint als Karte; „Ansehen…“ öffnet die gewohnte Vorschau, und nichts ändert sich vor „Importieren“. Der Chat bleibt auf diesem Gerät, „Neuer Chat“ löscht ihn. Rückblick → „Thalia-Analyse“ → „Analyse erstellen“: eine kurze Zusammenfassung, drei Hinweise für die nächste Woche, dazu was gut lief, was gerutscht ist und Trends. Mit Einstellungen → „KI (Claude)“ → „Nach jedem Wochenabschluss automatisch“ entsteht sie nach jedem Abschluss im Hintergrund.",
                 macBody: "Ablage → „Thalia fragen…“: Fragen zu Zielen, Wochen und Wertungen stellen oder um eine Änderung bitten – etwa eine Kategorie anders beschreiben oder ein Ziel ergänzen. Ein Vorschlag erscheint als Karte; „Ansehen…“ öffnet die gewohnte Vorschau, und nichts ändert sich vor „Importieren“. Der Chat bleibt auf diesem Mac, „Neuer Chat“ löscht ihn. Rückblick → „Thalia-Analyse“ → „Analyse erstellen“: eine kurze Zusammenfassung, drei Hinweise für die nächste Woche, dazu was gut lief, was gerutscht ist und Trends. Mit Einstellungen (⌘,) → „KI (Claude)“ → „Nach jedem Wochenabschluss automatisch“ entsteht sie nach jedem Abschluss im Hintergrund."
+            ),
+            // Kv13: step „Kommende Woche“ – „Bisher“ per goal and „Arbeitszeit und Projekte“.
+            TourStep(
+                id: "plan-coming", since: 22, symbol: "chart.pie", title: "Kommende Woche: Bisher und Arbeitszeit",
+                body: "„Woche mit Thalia planen“ → Schritt „Kommende Woche“: Unter „Bisher“ steht je Ziel, was in der Vorwoche geplant war – Punkte mit ihren Tagen oder „3× pro Woche“, Messwerte mit Ziel und die letzten Änderungen. Bleibt es so, einfach weiter; ein Tipp auf einen Punkt übernimmt ihn in „Änderungen für diese Woche“. Im Ziel mit der Arbeit: „Arbeitszeit und Projekte planen“ – die verfügbare Arbeitszeit aus eingetragenen PH und Einheiten × Faktor (etwa 1 Einheit = 0,6 PH), die Einheiten und je Projekt Ergebnisse/Targets mit den zugewiesenen PH; „Verteilt“ zeigt, was noch frei ist. Alles wird von Woche zu Woche übernommen, „Namen und Einheiten…“ legt die eigenen Bezeichnungen fest.",
+                macBody: "„Woche mit Thalia planen“ → Schritt „Kommende Woche“: Unter „Bisher“ steht je Ziel, was in der Vorwoche geplant war – Punkte mit ihren Tagen oder „3× pro Woche“, Messwerte mit Ziel und die letzten Änderungen. Bleibt es so, einfach weiter; ein Klick auf einen Punkt übernimmt ihn in „Änderungen für diese Woche“. Im Ziel mit der Arbeit: „Arbeitszeit und Projekte planen“ – die verfügbare Arbeitszeit aus eingetragenen PH und Einheiten × Faktor (etwa 1 Einheit = 0,6 PH), die Einheiten und je Projekt Ergebnisse/Targets mit den zugewiesenen PH; „Verteilt“ zeigt, was noch frei ist. Alles wird von Woche zu Woche übernommen, „Namen und Einheiten…“ legt die eigenen Bezeichnungen fest."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",
