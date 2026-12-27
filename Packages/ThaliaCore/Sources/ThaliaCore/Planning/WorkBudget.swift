@@ -154,6 +154,12 @@ public struct WorkBudget: Codable, Equatable, Sendable {
     }
 
     /// Hours given to projects, of kinds that still exist.
+    /// All units together ("14 geplant") – nil with fewer than two kinds of units.
+    public var totalUnits: Double? {
+        guard units.count > 1 else { return nil }
+        return Self.rounded(units.reduce(0) { $0 + ($1.count ?? 0) })
+    }
+
     public var totalAssigned: Double { Self.rounded(hourKinds.reduce(0) { $0 + assigned($1.id) }) }
 
     /// Available minus given (negative when more is given than there is).
@@ -189,11 +195,13 @@ public struct WorkBudget: Codable, Equatable, Sendable {
     }
 
     /// The prompt's lines (without the leading "- "): available, units, each project, what is given and free.
+    /// Two spaces per level in front mark a sub-line (a project's targets, nested as typed).
     public var promptLines: [String] {
         var out: [String] = ["Verfügbare Arbeitszeit: \(Self.text(totalAvailable)) PH = \(availableFormula)"]
         let counted: [String] = units.map { "\(Self.clean($0.label, fallback: "Einheiten")) \(Self.text($0.count ?? 0))" }
         if !counted.isEmpty {
-            out.append("\(Self.clean(unitsTitle, fallback: Self.defaultUnitsTitle)): " + counted.joined(separator: " · "))
+            let total: String = totalUnits.map { "\(Self.text($0)) geplant – " } ?? ""
+            out.append("\(Self.clean(unitsTitle, fallback: Self.defaultUnitsTitle)): " + total + counted.joined(separator: " · "))
         }
         let kinds: [HourKind] = hourKinds
         for project in projects {
@@ -202,17 +210,32 @@ public struct WorkBudget: Codable, Equatable, Sendable {
                 return "\(kind.label) \(Self.text(value))"
             }
             var line: String = "Projekt „\(Self.clean(project.title, fallback: "Ohne Titel"))“: "
-            line += hours.isEmpty ? "keine PH zugewiesen" : hours.joined(separator: " · ")
-            let targets: String = project.targets.components(separatedBy: .newlines)
-                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "; ")
-            if !targets.isEmpty { line += " – Ergebnisse/Targets: " + targets }
+            line += hours.isEmpty ? "keine PH zugewiesen" : "\(Self.text(project.totalHours)) PH (" + hours.joined(separator: " · ") + ")"
+            let targets: [String] = Self.outline(project.targets)
+            if !targets.isEmpty { line += " – Ergebnisse/Targets:" }
             out.append(line)
+            out += targets.map { "  " + $0 }
         }
         let given: [String] = kinds.map { "\($0.label) \(Self.text(assigned($0.id))) von \(Self.text($0.available))" }
         var tail: String = "Zugewiesen: " + given.joined(separator: " · ")
         tail += totalFree >= 0 ? " · frei \(Self.text(totalFree)) PH" : " · \(Self.text(-totalFree)) PH mehr verteilt als verfügbar"
         out.append(tail)
         return out
+    }
+
+    /// Typed lines as an outline: empty lines dropped, a leading "- ", "* " or "• " taken off, and two spaces (or a tab)
+    /// in front kept as one level deeper.
+    static func outline(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines).compactMap { raw in
+            let expanded: String = raw.replacingOccurrences(of: "\t", with: "  ")
+            let lead: Int = expanded.prefix { $0 == " " }.count
+            var bare: String = expanded.trimmingCharacters(in: .whitespaces)
+            for bullet in ["- ", "* ", "• "] where bare.hasPrefix(bullet) {
+                bare = String(bare.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+            }
+            guard !bare.isEmpty else { return nil }
+            return String(repeating: "  ", count: min(lead / 2, 3)) + bare
+        }
     }
 
     // MARK: Stored form

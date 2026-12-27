@@ -36,13 +36,21 @@ struct WorkBudgetTests {
         let budget = sample
         #expect(budget.summary == "24,8 PH verfügbar · 20 PH verteilt · 2 Projekte")
         #expect(budget.availableFormula == "Fokus-PH 20 + Kurs-PH 4,8 (8 Kurs-Einheiten × 0,6)")
+        #expect(budget.totalUnits == 14)
         #expect(budget.promptLines == [
             "Verfügbare Arbeitszeit: 24,8 PH = Fokus-PH 20 + Kurs-PH 4,8 (8 Kurs-Einheiten × 0,6)",
-            "Kurse: Gehaltene Kurse 6 · Kurs-Einheiten 8",
-            "Projekt „Website“: Fokus-PH 10 · Kurs-PH 2 – Ergebnisse/Targets: Startseite live; Texte fertig",
-            "Projekt „Buchhaltung“: Fokus-PH 8",
+            "Kurse: 14 geplant – Gehaltene Kurse 6 · Kurs-Einheiten 8",
+            "Projekt „Website“: 12 PH (Fokus-PH 10 · Kurs-PH 2) – Ergebnisse/Targets:",
+            "  Startseite live",
+            "  Texte fertig",
+            "Projekt „Buchhaltung“: 8 PH (Fokus-PH 8)",
             "Zugewiesen: Fokus-PH 18 von 20 · Kurs-PH 2 von 4,8 · frei 4,8 PH",
         ])
+        // Targets keep their nesting as typed; bullets and empty lines go.
+        #expect(WorkBudget.outline("- Abgaben:\n  - Bericht\n\n\t• Folien\nTermin") == ["Abgaben:", "  Bericht", "  Folien", "Termin"])
+        var single = budget
+        single.units.removeFirst()
+        #expect(single.totalUnits == nil && single.promptLines[1] == "Kurse: Kurs-Einheiten 8")
         // A unit kind without its own hours name.
         let plain = WorkBudget.Units(id: "x", label: "Sitzungen", count: 2, hoursPerUnit: 1.5)
         #expect(plain.hoursName == "Sitzungen in PH" && plain.hours == 3)
@@ -83,6 +91,8 @@ struct WorkBudgetTests {
         #expect(lines.first == "- Arbeitszeit und Projekte (wie KW52):")
         #expect(lines.dropFirst().first == "  - Verfügbare Arbeitszeit: 24,8 PH = Fokus-PH 20 + Kurs-PH 4,8 (8 Kurs-Einheiten × 0,6)")
         #expect(lines.count == 1 + sample.promptLines.count)
+        #expect(lines.contains("  - Projekt „Website“: 12 PH (Fokus-PH 10 · Kurs-PH 2) – Ergebnisse/Targets:"))
+        #expect(lines.contains("    - Startseite live"))
         // A pasted weekly note never writes into it.
         let pasted = WeekNoteImport.Field(label: "Arbeitszeit", kind: .text, state: .value, value: "20", text: "20")
         #expect(pasted.entry(kind: .budget) == nil)

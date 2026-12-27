@@ -77,7 +77,8 @@ struct WorkBudgetEditor: View {
 
     private var unitsBlock: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            blockHead(WorkBudget.clean(budget.unitsTitle, fallback: WorkBudget.defaultUnitsTitle), value: nil)
+            blockHead(WorkBudget.clean(budget.unitsTitle, fallback: WorkBudget.defaultUnitsTitle),
+                      value: budget.totalUnits.map { "\(WorkBudget.text($0)) geplant" })
             ForEach(budget.units) { (units: WorkBudget.Units) in
                 WorkBudgetNumberRow(label: WorkBudget.clean(units.label, fallback: "Einheiten"), value: units.count,
                                     unit: units.givesHours ? "= \(WorkBudget.text(units.hours ?? 0)) PH" : nil) { value in
@@ -292,7 +293,7 @@ struct WorkBudgetProjectCard: View {
             }
             TextField("Ergebnisse/Targets", text: targetsBinding, prompt: Text("Ergebnisse/Targets – eins pro Zeile"), axis: .vertical)
                 .font(.rowDetail)
-                .lineLimit(1...8)
+                .lineLimit(1...14)
                 .textFieldStyle(.plain)
                 .padding(Space.s)
                 .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: Radius.control, style: .continuous))

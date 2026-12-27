@@ -1228,7 +1228,10 @@ public enum WeekPlanningText {
         // Kv13: the work budget as its lines (available, units, projects, given and free).
         if resolved.field.kind == .budget {
             guard let budget = WorkBudget.decode(resolved.value) else { return [] }
-            return ["- \(label)\(suffix):"] + budget.promptLines.map { "  - \($0)" }
+            return ["- \(label)\(suffix):"] + budget.promptLines.map { line in
+                let level: Int = line.prefix { $0 == " " }.count / 2
+                return String(repeating: "  ", count: level + 1) + "- " + line.trimmingCharacters(in: .whitespaces)
+            }
         }
         let items = lines(of: resolved.value)
         guard !items.isEmpty else { return [] }
