@@ -648,7 +648,7 @@ struct TestNoteGitHubSetupSheet: View {
                     if let url = Self.newRepository {
                         Link(destination: url) { Label("Neues Repository auf GitHub", systemImage: "plus.rectangle.on.folder") }
                     }
-                    step(2, "„Neuer Token“: Name „Thalia Testnotizen“ · Repository access „Only select repositories“ → das neue Repository · Permissions → Repository permissions: „Contents“ und „Pull requests“ auf „Read and write“ → „Generate token“ → kopieren.")
+                    step(2, "„Neuer Token“: Name „Binisoft Testnotizen“ · Repository access „Only select repositories“ → „test-notes“ · Permissions → Repository permissions: „Contents“ und „Pull requests“ auf „Read and write“ → „Generate token“ → kopieren.")
                     if let url = Self.newToken {
                         Link(destination: url) { Label("Neuer Token auf GitHub", systemImage: "key") }
                     }
