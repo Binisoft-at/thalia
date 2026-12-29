@@ -106,6 +106,9 @@ struct SettingsView: View {
 
             SettingsDiagnosisSection()
 
+            // Kv14: „Testnotizen“ – comments while testing, with pictures, for the chat or as a file.
+            SettingsTestNotesSection()
+
             SettingsAboutSection()
         }
         .formStyle(.grouped)
@@ -424,6 +427,53 @@ struct SettingsDiagnosisSection: View {
             InfoNote("Das Protokoll enthält keine Einträge, nur Abläufe.",
                      detail: "Wenn etwas nicht funktioniert: App-Protokoll → Protokoll kopieren, und in den Chat einfügen. Es enthält keine Einträge, nur Abläufe.")
         }
+    }
+}
+
+/// Kv14: „Testen“ – the list of test notes and, on iPhone/iPad, the floating button and shaking (this device only).
+struct SettingsTestNotesSection: View {
+    @Environment(AppModel.self) private var app
+    @AppStorage(TestNoteSettings.buttonKey) private var showsButton = true
+    @AppStorage(TestNoteSettings.shakeKey) private var shakeOpensNote = true
+
+    var body: some View {
+        Section {
+            NavigationLink {
+                TestNotesListView(store: app.testNotes)
+            } label: {
+                LabeledContent {
+                    Text(TestNoteReport.summary(notes: app.testNotes.notes))
+                } label: {
+                    Label("Testnotizen", systemImage: "ladybug")
+                }
+            }
+            #if os(iOS)
+            Toggle("Testnotiz-Knopf zeigen", isOn: $showsButton)
+                .onChange(of: showsButton) { _, _ in TestNoteCenter.shared.refresh() }
+            Toggle("Schütteln öffnet Testnotiz", isOn: $shakeOpensNote)
+                .onChange(of: shakeOpensNote) { _, _ in TestNoteCenter.shared.applyShake() }
+            #endif
+        } header: {
+            SectionHeader("Testen")
+        } footer: {
+            InfoNote(SettingsTestNotesSection.summary, detail: SettingsTestNotesSection.detail)
+        }
+    }
+
+    static let summary = "Notizen zum Testen sammeln – mit Bildern, für den Chat oder als Datei."
+
+    static var detail: String {
+        #if os(macOS)
+        return "Hilfe → „Testnotiz hinzufügen…“ (⌃⌘T) nimmt das vordere Fenster auf und öffnet eine Testnotiz; Hilfe → „Testnotizen…“ "
+            + "zeigt alle. „Für den Chat kopieren“ bringt den Text in die Zwischenablage, „Teilen…“ schickt Text und Bilder, "
+            + "„Als Datei sichern…“ legt eine ZIP-Datei an. Die Notizen bleiben auf diesem Mac – kein Abgleich, keine Sicherung, "
+            + "nie an die KI."
+        #else
+        return "Der Knopf mit dem Marienkäfer schwebt über allem – ziehen verschiebt ihn, lange drücken zeigt mehr. Er nimmt den "
+            + "Bildschirm auf und öffnet eine Testnotiz; Schütteln auch (solange das an ist, macht Schütteln nichts rückgängig). "
+            + "Nach einem Bildschirmfoto fragt Thalia kurz „Als Testnotiz sichern?“, solange der Knopf zu sehen ist. Die Notizen "
+            + "bleiben auf diesem Gerät – kein Abgleich, keine Sicherung, nie an die KI."
+        #endif
     }
 }
 

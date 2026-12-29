@@ -833,6 +833,15 @@ private struct SheetContent: View {
         case .feedbackAnswers(let id, let week):
             // Kv13: what the person answered (after an answer link).
             FeedbackAnswersSheet(shareID: id, week: week)
+        case .testNote(let editor):
+            // Kv14: a test note (the demo's; in use `TestNoteCenter` shows it over everything).
+            TestNoteSheet(store: app.testNotes, editor: editor) { app.sheet = nil }
+        case .testNotes:
+            // Kv14: „Testnotizen“ (the demo's made-up notes).
+            NavigationStack {
+                TestNotesListView(store: app.testNotes) { app.sheet = nil }
+            }
+            .thaliaSheetFrame(width: 560, height: 720)
         }
     }
 }

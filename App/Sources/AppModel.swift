@@ -119,6 +119,10 @@ enum AppSheet: Identifiable {
     case shareDetail(String)
     /// Kv13: what a person answered for a week (`OutgoingShare.id`) – after an answer link, `-DemoScreen feedback-answers`.
     case feedbackAnswers(String, WeekKey)
+    /// Kv14: „Testnotiz“ as the app's sheet – only the demo (`-DemoScreen test-note`); in use `TestNoteCenter` shows it.
+    case testNote(TestNoteEditor)
+    /// Kv14: „Testnotizen“ – the list with its ways out, as the app's sheet only in the demo (`-DemoScreen test-notes`).
+    case testNotes
 
     var id: String {
         switch self {
@@ -173,6 +177,8 @@ enum AppSheet: Identifiable {
         case .shareFeedback(let id, let week): "share-feedback-\(id.prefix(8))-\(week.string)"
         case .shareDetail(let id): "share-detail-" + String(id.prefix(8))
         case .feedbackAnswers(let id, let week): "feedback-answers-\(id.prefix(8))-\(week.string)"
+        case .testNote: "test-note"
+        case .testNotes: "test-notes"
         }
     }
 }
@@ -455,6 +461,9 @@ final class AppModel {
     /// (`ShareService`). The demo and the practice page get canned shares in memory (`DemoShareCloud`): nothing is
     /// published, nothing goes online.
     let sharing: ShareService
+    /// Kv14: „Testnotizen“ – on this device only (Application Support, no sync, no backup, never in a prompt). The demo
+    /// has three made-up notes in memory, the practice page an empty list in memory.
+    let testNotes: TestNoteStore
 
     init(container: ModelContainer, mode: StorageMode, launch: LaunchOptions = .current, isSandbox: Bool = false) {
         self.container = container
@@ -479,6 +488,8 @@ final class AppModel {
         // Kv12 wave 3: never published from the demo or the practice page (their own canned shares, in memory).
         let sharingKind: ShareService.Kind = isSandbox ? .practice : (launch.isDemo ? .demo : .live)
         self.sharing = ShareService(container: container, mode: mode, kind: sharingKind)
+        // Kv14: never the real notes in the demo or on the practice page.
+        self.testNotes = launch.isDemo ? TestNoteStore.demo() : TestNoteStore(kind: isSandbox ? .memory : .device)
         guard !isSandbox else { return }
         // v8: no evening reminder on sick and holiday days, whoever plans the reminders.
         ReminderScheduler.skipsDay = { [weak self] day in self?.isDayExcused(day) ?? false }
@@ -2537,6 +2548,12 @@ final class AppModel {
             if launch.isDemo, let share = sharing.demoOutgoing, let feedback = sharing.receivedFeedback(share).first {
                 sheet = .feedbackAnswers(share.id, feedback.week)
             }
+        case "test-notes":
+            // Kv14: „Testnotizen“ with three made-up notes and generated pictures (in memory); the floating button shows.
+            if launch.isDemo { sheet = .testNotes }
+        case "test-note":
+            // Kv14: a note being written – a sample text and a generated picture of the screen (in memory).
+            if launch.isDemo { sheet = .testNote(TestNoteEditor.demo()) }
         case "ai-plan-feedback":
             // Kv12 wave 3 review: this week's planning at step „Rückmeldung“ with Sam's feedback for last week („Von Sam
             // erhalten“, `WeekPlanningModel.applyDemo`) – in memory only.
