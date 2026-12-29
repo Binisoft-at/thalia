@@ -205,7 +205,7 @@ struct FeedbackAutomaticSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Automatisch empfangen")
+            .navigationTitle("Automatisch")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

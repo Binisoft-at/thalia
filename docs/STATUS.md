@@ -18,7 +18,15 @@ Letzte Aktualisierung: 2026-12-29 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   (Store in Application Support/Testnotizen, Knopf im eigenen Durchreich-Fenster, Schütteln, Screenshot-Hinweis, Mac-Menü
   ⌃⌘T, Liste mit Kopieren/Teilen/ZIP), Einstellungen → „Testen“, Tour-Schritt `test-notes` (since 23, 57 Karten).
   Demos `test-notes`, `test-note`. Schütteln zum Widerrufen ist aus, solange „Schütteln öffnet Testnotiz“ an ist.
-- Lokale Prüfung: 909 Tests in 180 Suiten grün.
+- „An Claude senden“ (Auftrag: „make it so the feedback can be sent to you by press of a button“; `2610bfb`, `dc2a4fb`):
+  nach der Absprache aller Binisoft-Apps („binisoft-test-notes v1“) ein gemeinsames privates Repository, je App Branch
+  `inbox-<app>` und Entwurfs-Pull-Request „<App>: Testnotizen“, dem die Chat-Sitzung der App folgt. Core
+  `TestNoteGitHub.swift` (Suite „Kv14 test notes to GitHub“), App `TestNoteGitHubSender.swift` (ein Commit je Sendung
+  über Blobs/Tree/Commit/Ref, nie erzwungen; `thalia/<Zeit>/notes.md`, Bilder, `log.txt`; Kommentar mit Kennzeile,
+  „@“ entschärft; Schlüsselbund-Eintrag `at.binisoft.test-notes`/`github` mit JSON, in der gemeinsamen Gruppe) und
+  `TestNoteGitHubSetupSheet` (Demo `test-notes-github`). Öffentliche Repositories werden abgelehnt. Offen: Repository
+  und Token des Besitzers, danach folgt die Sitzung dem Pull Request „Thalia: Testnotizen“.
+- Lokale Prüfung: 917 Tests in 181 Suiten grün; CI 118 (`9a6a4c3`) grün.
 
 ## Stand Kv13 (Version 1.21.0, Tour-Version 22)
 

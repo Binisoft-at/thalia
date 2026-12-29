@@ -2559,6 +2559,12 @@ final class AppModel {
         case "test-notes":
             // Kv14: „Testnotizen“ with three made-up notes and generated pictures (in memory); the floating button shows.
             if launch.isDemo { sheet = .testNotes }
+        case "test-notes-github":
+            // Kv14: „An Claude senden“ einrichten over the list (the shared test-notes repository; nothing is sent).
+            if launch.isDemo {
+                TestNotesListView.demoShowsSetup = true
+                sheet = .testNotes
+            }
         case "test-note":
             // Kv14: a note being written – a sample text and a generated picture of the screen (in memory).
             if launch.isDemo { sheet = .testNote(TestNoteEditor.demo()) }

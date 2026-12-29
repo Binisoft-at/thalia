@@ -282,6 +282,8 @@ struct TestNotesListView: View {
     @State private var sentText: String?
     @State private var setsUpGitHub = false
     @State private var gitHubTarget: TestNoteGitHub.Target?
+    /// Kv14 demo („test-notes-github“): the list opens with „An Claude senden“ einrichten.
+    @MainActor static var demoShowsSetup = false
     #if os(macOS)
     @State private var anchor = TestNoteAnchorBox()
     #endif
@@ -302,6 +304,10 @@ struct TestNotesListView: View {
             }
             .task {
                 gitHubTarget = TestNoteGitHubSender.isSetUp ? TestNoteGitHubSender.target : nil
+                if Self.demoShowsSetup {
+                    Self.demoShowsSetup = false
+                    setsUpGitHub = true
+                }
             }
             .sheet(isPresented: $setsUpGitHub) {
                 TestNoteGitHubSetupSheet { sendsNow in
