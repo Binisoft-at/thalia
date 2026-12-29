@@ -669,7 +669,8 @@ struct KeyboardShortcutLine: Identifiable {
     /// The keys in words for VoiceOver („Befehl Umschalt N“).
     var spokenKeys: String {
         let words: [(String, String)] = [
-            ("⌘", "Befehl "), ("⇧", "Umschalt "), ("⌥", "Wahl "), ("↩", "Return"),
+            // Kv14: ⌃ for ⌃⌘T („Testnotiz hinzufügen…“).
+            ("⌘", "Befehl "), ("⇧", "Umschalt "), ("⌥", "Wahl "), ("⌃", "Control "), ("↩", "Return"),
             ("↑", "Pfeil nach oben"), ("↓", "Pfeil nach unten"), ("–", " bis "), ("/", " und "),
         ]
         var text: String = keys
@@ -709,6 +710,9 @@ struct KeyboardShortcutLine: Identifiable {
         KeyboardShortcutLine("⌥⌘0", "Wochenübersicht"),
         .head("Auf „Heute“"),
         KeyboardShortcutLine("1 – 4", "Erledigt, Teilweise, Nicht erledigt, Entfällt"),
+        // Kv14: „Testnotizen“.
+        .head("Hilfe"),
+        KeyboardShortcutLine("⌃⌘T", "Testnotiz hinzufügen"),
         .head("Thalia"),
         KeyboardShortcutLine("⌘,", "Einstellungen"),
     ]

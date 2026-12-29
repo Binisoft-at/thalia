@@ -28,6 +28,8 @@ struct ThaliaApp: App {
         let opened = Persistence.shared
         let model = AppModel(container: opened.container, mode: opened.mode)
         _app = State(initialValue: model)
+        // Kv14: „Testnotizen“ – the floating button, shaking and the screenshot prompt (iPhone/iPad), the windows (Mac).
+        TestNoteCenter.shared.attach(model)
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         NotificationRouter.shared.route = { destination in model.route(destination) }
         #if os(iOS)
@@ -465,6 +467,11 @@ struct ThaliaCommands: Commands {
             // v18: every shortcut of these menus, in Einstellungen → Hilfe.
             Button("Tastaturkürzel") { showShortcuts() }
             #endif
+            Divider()
+            // Kv14: „Testnotizen“ – also while a sheet is open (the note takes the screen as it is).
+            Button("Testnotiz hinzufügen…") { TestNoteCenter.shared.beginNote() }
+                .keyboardShortcut("t", modifiers: [.command, .control])
+            Button("Testnotizen…") { TestNoteCenter.shared.showList() }
         }
     }
 

@@ -22,11 +22,13 @@ public struct ThaliaTourSnapshot: Equatable, Sendable {
 /// Thalia's interactive tour (German). To teach a new feature: add a step with
 /// `since: version + 1` and bump `version`; people who took the tour get only the new steps.
 public enum ThaliaTour {
-    public static let version = 22
+    public static let version = 23
 
     /// The tour without the TestFlight step (`catalog(healthShare: false)`).
     public static var catalog: TourCatalog<ThaliaTourSnapshot> { catalog(healthShare: false) }
 
+    /// Kv14 (tour 23): 57 cards in the full tour (welcome, 55 steps, finish) – 56 without `health-share`; the step with
+    /// `since: 23` (Testnotizen) makes up "Neu in Thalia" after tour 22.
     /// Kv13 (1.21, tour 22): 56 cards in the full tour (welcome, 54 steps, finish) – 55 without `health-share`; the steps with
     /// `since: 22` (Rückmeldung per Link, Thalia fragen, Kommende Woche: Bisher und Arbeitszeit) make up "Neu in Thalia"
     /// after tour 21.
@@ -228,6 +230,12 @@ public enum ThaliaTour {
                 id: "plan-coming", since: 22, symbol: "chart.pie", title: "Kommende Woche: Bisher und Arbeitszeit",
                 body: "„Woche mit Thalia planen“ → Schritt „Kommende Woche“: Unter „Bisher“ steht je Ziel, was in der Vorwoche geplant war – Punkte mit ihren Tagen oder „3× pro Woche“, Messwerte mit Ziel und die letzten Änderungen. Bleibt es so, einfach weiter; ein Tipp auf einen Punkt übernimmt ihn in „Änderungen für diese Woche“. Im Ziel mit der Arbeit: „Arbeitszeit und Projekte planen“ – die verfügbare Arbeitszeit aus eingetragenen PH und Einheiten × Faktor (etwa 1 Einheit = 0,6 PH), die Einheiten und je Projekt Ergebnisse/Targets mit den zugewiesenen PH; „Verteilt“ zeigt, was noch frei ist. Alles wird von Woche zu Woche übernommen, „Namen und Einheiten…“ legt die eigenen Bezeichnungen fest.",
                 macBody: "„Woche mit Thalia planen“ → Schritt „Kommende Woche“: Unter „Bisher“ steht je Ziel, was in der Vorwoche geplant war – Punkte mit ihren Tagen oder „3× pro Woche“, Messwerte mit Ziel und die letzten Änderungen. Bleibt es so, einfach weiter; ein Klick auf einen Punkt übernimmt ihn in „Änderungen für diese Woche“. Im Ziel mit der Arbeit: „Arbeitszeit und Projekte planen“ – die verfügbare Arbeitszeit aus eingetragenen PH und Einheiten × Faktor (etwa 1 Einheit = 0,6 PH), die Einheiten und je Projekt Ergebnisse/Targets mit den zugewiesenen PH; „Verteilt“ zeigt, was noch frei ist. Alles wird von Woche zu Woche übernommen, „Namen und Einheiten…“ legt die eigenen Bezeichnungen fest."
+            ),
+            // Kv14: „Testnotizen“ – comments with pictures while testing, exported for a chat with the developer.
+            TourStep(
+                id: "test-notes", since: 23, symbol: "ladybug", title: "Testnotizen",
+                body: "Der kleine Knopf mit dem Marienkäfer schwebt über allem, auch über offenen Fenstern, und lässt sich an den Rand ziehen. Ein Tipp nimmt den Bildschirm auf und öffnet „Testnotiz“: aufschreiben, was auffällt, mit „Bild hinzufügen“ weitere Bilder anhängen, „Sichern“. Schütteln öffnet dieselbe Notiz; nach einem Bildschirmfoto fragt Thalia „Als Testnotiz sichern?“. Einstellungen → „Testnotizen“: „Für den Chat kopieren“ bringt alles als Text in den Chat, „Teilen…“ schickt Text und Bilder, „Als Datei sichern…“ legt eine ZIP-Datei an. Die Notizen bleiben auf diesem Gerät – kein Abgleich, keine Sicherung, nie an die KI.",
+                macBody: "Hilfe → „Testnotiz hinzufügen…“ (⌃⌘T) nimmt das vordere Fenster auf und öffnet „Testnotiz“ in einem eigenen Fenster – ein offenes Fenster bleibt, wie es ist: aufschreiben, was auffällt, mit „Bild hinzufügen…“ weitere Bilder anhängen, „Sichern“. Hilfe → „Testnotizen…“ (auch Einstellungen (⌘,) → Daten): „Für den Chat kopieren“ bringt alles als Text in den Chat, „Teilen…“ schickt Text und Bilder, „Als Datei sichern…“ legt eine ZIP-Datei an. Die Notizen bleiben auf diesem Mac – kein Abgleich, keine Sicherung, nie an die KI."
             ),
             TourStep(
                 id: "goal-bars", since: 17, symbol: "chart.bar.xaxis", title: "Vom Ziel zur Kategorie",

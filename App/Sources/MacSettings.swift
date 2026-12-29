@@ -117,6 +117,8 @@ private struct MacSettingsDataTab: View {
                 ThaliaSyncSection()
                 SettingsDataSection()
                 SettingsDiagnosisSection()
+                // Kv14: „Testnotizen“ in this tab (the window keeps its seven tabs).
+                SettingsTestNotesSection()
             }
             .formStyle(.grouped)
             .navigationTitle("Daten")
