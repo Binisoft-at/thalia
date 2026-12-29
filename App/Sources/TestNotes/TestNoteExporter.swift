@@ -3,6 +3,7 @@
 // these three, only when asked: the notes never leave the device on their own.
 #if os(iOS) || os(macOS)
 import Foundation
+import SwiftUI
 import BinisoftKit
 import ThaliaCore
 #if os(iOS)
