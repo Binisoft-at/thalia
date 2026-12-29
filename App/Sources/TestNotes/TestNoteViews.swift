@@ -114,24 +114,34 @@ struct TestNoteSheet: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Space.s) {
                 ForEach(editor.pictures) { picture in
-                    TestNoteThumbnail(image: picture.thumbnail, size: 108)
-                        .overlay(alignment: .topTrailing) {
-                            Button {
-                                withMotion { editor.remove(picture.id) }
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.title3)
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.white, .black.opacity(0.55))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(Space.xs)
-                            .accessibilityLabel("Bild entfernen")
-                        }
+                    pictureCell(picture.thumbnail, id: picture.id)
                 }
             }
             .padding(.vertical, Space.xs)
         }
+    }
+
+    /// One picture with its remove button. Kept out of the `ForEach` closure and capturing only the id: the Release
+    /// compiler (Swift 6.3, whole-module) crashed on the nested closure that captured the whole picture.
+    private func pictureCell(_ thumbnail: CGImage?, id: UUID) -> some View {
+        TestNoteThumbnail(image: thumbnail, size: 108)
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    removePicture(id)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.55))
+                }
+                .buttonStyle(.plain)
+                .padding(Space.xs)
+                .accessibilityLabel("Bild entfernen")
+            }
+    }
+
+    private func removePicture(_ id: UUID) {
+        withMotion { editor.remove(id) }
     }
 
     @ViewBuilder
@@ -374,7 +384,8 @@ struct TestNotesListView: View {
     }
 
     private func row(_ note: TestNote) -> some View {
-        Button {
+        let id: UUID = note.id
+        return Button {
             editing = TestNoteEditor(note: note, store: store)
         } label: {
             HStack(alignment: .top, spacing: Space.m) {
@@ -403,9 +414,13 @@ struct TestNotesListView: View {
             }
             Divider()
             Button("Löschen", systemImage: "trash", role: .destructive) {
-                withMotion { store.delete([note.id]) }
+                deleteNote(id)
             }
         }
+    }
+
+    private func deleteNote(_ id: UUID) {
+        withMotion { store.delete([id]) }
     }
 
     // MARK: Ways out
