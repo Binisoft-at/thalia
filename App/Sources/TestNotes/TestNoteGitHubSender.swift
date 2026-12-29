@@ -1,60 +1,72 @@
-// Kv14: „An Claude senden“ – the test notes go to the owner's private GitHub repository (`TestNoteGitHub` in ThaliaCore
-// has the pure part): the files into the branch `testnotizen`, the report as a comment on the pull request „Testnotizen“,
-// which a Claude Code session follows – each comment arrives in its chat. The repository's name and the token live in
-// the Keychain only (synchronized through iCloud Keychain, so the Mac knows them too); never logged, never in a backup.
-// Thalia refuses a public repository. Only on a button press; nothing goes out by itself.
+// Kv14: „An Claude senden“ – the test notes go to the owner's private test-notes repository every Binisoft app shares
+// (`TestNoteGitHub` in ThaliaCore has the pure part and the agreed names): one commit into the branch `inbox-thalia`,
+// the report as a comment on the pull request „Thalia: Testnotizen“, which the developer's chat session follows – each
+// comment arrives in its chat. Repository and token are one shared keychain item for all Binisoft apps (synchronized
+// through iCloud Keychain); never logged, never in a backup. Thalia refuses a public repository. Only on a button
+// press; nothing goes out by itself. Logs hold counts and status codes only.
 #if os(iOS) || os(macOS)
 import Foundation
 import Security
 import BinisoftKit
 import ThaliaCore
 
-/// Kv14: the repository and the token of „An Claude senden“ in the Keychain.
+/// Kv14: repository and token of „An Claude senden“ – the keychain item every Binisoft app shares (service
+/// `at.binisoft.test-notes`, account `github`, JSON {"repository", "token"}), in the shared group when the app has it
+/// (Info.plist `BinisoftSharedKeychainGroup`, as the AI key), else in Thalia's own.
 enum TestNoteGitHubKeychain {
-    static let service = "at.binisoft.thalia.testnotes.github"
-
-    enum Item: String {
-        case repository = "repository"
-        case token = "token"
+    static func read() -> TestNoteGitHub.Credential? {
+        if let group = AIKeychain.sharedGroup, let credential = copy(group: group) { return credential }
+        return copy(group: nil)
     }
 
-    static func read(_ item: Item) -> String? {
-        var query: [String: Any] = baseQuery(item)
+    /// In the shared group when possible; false when the Keychain refused.
+    @discardableResult
+    static func save(_ credential: TestNoteGitHub.Credential) -> Bool {
+        guard let data = credential.encoded else { return false }
+        delete()
+        if let group = AIKeychain.sharedGroup, add(data, group: group) == errSecSuccess { return true }
+        let status: OSStatus = add(data, group: nil)
+        if status != errSecSuccess { AppLog.notice("Test notes: the Keychain refused the GitHub item (\(status))", category: "testnotes") }
+        return status == errSecSuccess
+    }
+
+    /// Off for every Binisoft app on this account.
+    static func delete() {
+        for group in [AIKeychain.sharedGroup, nil] {
+            var query: [String: Any] = baseQuery(group: group)
+            query[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+            SecItemDelete(query as CFDictionary)
+        }
+    }
+
+    private static func copy(group: String?) -> TestNoteGitHub.Credential? {
+        var query: [String: Any] = baseQuery(group: group)
         query[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data,
-              let text = String(data: data, encoding: .utf8), !text.isEmpty else { return nil }
-        return text
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return TestNoteGitHub.Credential.decode(data)
     }
 
-    @discardableResult
-    static func save(_ value: String, as item: Item) -> Bool {
-        delete(item)
-        var attributes: [String: Any] = baseQuery(item)
-        attributes[kSecValueData as String] = Data(value.utf8)
+    private static func add(_ data: Data, group: String?) -> OSStatus {
+        var attributes: [String: Any] = baseQuery(group: group)
+        attributes[kSecValueData as String] = data
         attributes[kSecAttrSynchronizable as String] = true
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        attributes[kSecAttrLabel as String] = "Thalia – Testnotizen an GitHub"
-        let status: OSStatus = SecItemAdd(attributes as CFDictionary, nil)
-        if status != errSecSuccess { AppLog.notice("Test notes: the Keychain refused the GitHub setting (\(status))", category: "testnotes") }
-        return status == errSecSuccess
+        attributes[kSecAttrLabel as String] = "Binisoft – Testnotizen an GitHub"
+        return SecItemAdd(attributes as CFDictionary, nil)
     }
 
-    static func delete(_ item: Item) {
-        var query: [String: Any] = baseQuery(item)
-        query[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        SecItemDelete(query as CFDictionary)
-    }
-
-    private static func baseQuery(_ item: Item) -> [String: Any] {
-        [
+    private static func baseQuery(group: String?) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: item.rawValue,
+            kSecAttrService as String: TestNoteGitHub.keychainService,
+            kSecAttrAccount as String: TestNoteGitHub.keychainAccount,
             kSecUseDataProtectionKeychain as String: true,
         ]
+        if let group { query[kSecAttrAccessGroup as String] = group }
+        return query
     }
 }
 
@@ -127,13 +139,14 @@ struct TestNoteGitHubClient: Sendable {
         return repository
     }
 
-    /// The files into the branch `testnotizen` (made when missing), the pull request „Testnotizen“ (opened when none is
-    /// open) and the comment on it.
+    /// One commit with `files` on the branch `inbox-thalia` (made when missing), the pull request „Thalia: Testnotizen“
+    /// (opened as a draft when none is open) and the comment on it.
     func send(files: [TestNoteExportItem], comment: String, message: String) async throws -> TestNoteGitHub.Pull {
         let repository: TestNoteGitHub.Repository = try await check()
         let encoder = JSONEncoder()
         let repo: String = "/repos/\(target.fullName)"
-        if try await branchSHA(TestNoteGitHub.branch) == nil {
+        var head: String? = try await branchSHA(TestNoteGitHub.branch)
+        if head == nil {
             var base: String? = try await branchSHA(repository.defaultBranch)
             if base == nil {
                 // A new, empty repository: its first file makes the default branch.
@@ -146,57 +159,82 @@ struct TestNoteGitHubClient: Sendable {
             }
             let ref = TestNoteGitHub.RefRequest(branch: TestNoteGitHub.branch, sha: base)
             _ = try await call("POST", repo + "/git/refs", body: try encoder.encode(ref), as: Ignored.self)
+            head = base
         }
+        guard let parent = head else { throw TestNoteGitHubFailure(message: "GitHub hat unerwartet geantwortet.") }
+        // One commit: the files as blobs, a tree on top of the branch's, the commit, the branch moved (never forced).
+        let parentCommit: TestNoteGitHub.GitCommit = try await call("GET", repo + "/git/commits/\(parent)", as: TestNoteGitHub.GitCommit.self)
+        var entries: [TestNoteGitHub.TreeRequest.Entry] = []
         for file in files {
-            let body = TestNoteGitHub.ContentsRequest(message: message, data: file.data, branch: TestNoteGitHub.branch)
-            _ = try await call("PUT", TestNoteGitHub.contentsPath(target, path: file.path), body: try encoder.encode(body), as: Ignored.self)
+            let blob: TestNoteGitHub.Created = try await call("POST", repo + "/git/blobs",
+                                                              body: try encoder.encode(TestNoteGitHub.BlobRequest(data: file.data)),
+                                                              as: TestNoteGitHub.Created.self)
+            entries.append(TestNoteGitHub.TreeRequest.Entry(path: file.path, sha: blob.sha))
         }
+        let tree: TestNoteGitHub.Created = try await call("POST", repo + "/git/trees",
+                                                          body: try encoder.encode(TestNoteGitHub.TreeRequest(baseTree: parentCommit.tree.sha, tree: entries)),
+                                                          as: TestNoteGitHub.Created.self)
+        let commit: TestNoteGitHub.Created = try await call("POST", repo + "/git/commits",
+                                                            body: try encoder.encode(TestNoteGitHub.CommitRequest(message: message, tree: tree.sha, parent: parent)),
+                                                            as: TestNoteGitHub.Created.self)
+        _ = try await call("PATCH", repo + "/git/refs/heads/\(TestNoteGitHub.branch)",
+                           body: try encoder.encode(TestNoteGitHub.RefUpdate(sha: commit.sha)), as: Ignored.self)
         let open: [TestNoteGitHub.Pull] = try await call("GET", TestNoteGitHub.openPullsPath(target), as: [TestNoteGitHub.Pull].self)
         let pull: TestNoteGitHub.Pull
         if let existing = open.first {
             pull = existing
         } else {
-            let opening = TestNoteGitHub.PullRequest(base: repository.defaultBranch)
-            pull = try await call("POST", repo + "/pulls", body: try encoder.encode(opening), as: TestNoteGitHub.Pull.self)
+            pull = try await openPull(base: repository.defaultBranch)
         }
         let body = TestNoteGitHub.CommentRequest(body: comment)
         _ = try await call("POST", repo + "/issues/\(pull.number)/comments", body: try encoder.encode(body), as: TestNoteGitHub.Comment.self)
         return pull
+    }
+
+    /// A draft pull request; where the plan has no drafts for private repositories (422), an ordinary one.
+    private func openPull(base: String) async throws -> TestNoteGitHub.Pull {
+        let encoder = JSONEncoder()
+        let path: String = "/repos/\(target.fullName)/pulls"
+        let (data, status) = try await request("POST", path, body: try encoder.encode(TestNoteGitHub.PullRequest(base: base)))
+        if (200..<300).contains(status), let pull = try? JSONDecoder().decode(TestNoteGitHub.Pull.self, from: data) { return pull }
+        guard status == 422 else {
+            AppLog.notice("Test notes: GitHub answered \(status) to POST", category: "testnotes")
+            throw TestNoteGitHubFailure(message: TestNoteGitHub.problem(status: status, target: target))
+        }
+        return try await call("POST", path, body: try encoder.encode(TestNoteGitHub.PullRequest(base: base, draft: false)), as: TestNoteGitHub.Pull.self)
     }
 }
 
 /// Kv14: „An Claude senden“ from the list.
 @MainActor
 enum TestNoteGitHubSender {
-    /// The repository set up, if any.
-    static var target: TestNoteGitHub.Target? {
-        TestNoteGitHubKeychain.read(.repository).flatMap { TestNoteGitHub.Target($0) }
-    }
+    /// The repository set up (in any Binisoft app), if any.
+    static var target: TestNoteGitHub.Target? { TestNoteGitHubKeychain.read()?.target }
 
-    /// Repository and token are both there.
-    static var isSetUp: Bool {
-        target != nil && TestNoteGitHubKeychain.read(.token) != nil
-    }
+    /// Repository and token are there.
+    static var isSetUp: Bool { TestNoteGitHubKeychain.read() != nil }
 
-    /// Checks `target` with `token` (reachable, private), then keeps both.
+    /// The saved token, for „leer lassen zum Behalten“.
+    static var savedToken: String? { TestNoteGitHubKeychain.read()?.token }
+
+    /// Checks `target` with `token` (reachable, private), then keeps both – for every Binisoft app.
     static func setUp(target: TestNoteGitHub.Target, token: String) async throws {
         try await TestNoteGitHubClient(target: target, token: token).check()
-        guard TestNoteGitHubKeychain.save(token, as: .token), TestNoteGitHubKeychain.save(target.fullName, as: .repository) else {
+        guard TestNoteGitHubKeychain.save(TestNoteGitHub.Credential(repository: target.fullName, token: token)) else {
             throw TestNoteGitHubFailure(message: "Der Schlüsselbund hat den Token nicht angenommen. Das Gerät neu starten und noch einmal versuchen.")
         }
         AppLog.info("Test notes: GitHub set up", category: "testnotes")
     }
 
-    /// Turns „An Claude senden“ off: repository and token go.
+    /// Turns „An Claude senden“ off – in every Binisoft app.
     static func turnOff() {
-        TestNoteGitHubKeychain.delete(.token)
-        TestNoteGitHubKeychain.delete(.repository)
+        TestNoteGitHubKeychain.delete()
         AppLog.info("Test notes: GitHub turned off", category: "testnotes")
     }
 
-    /// Sends every note; the pull request the comment went to.
+    /// Sends every note with the pictures and the log; the pull request the comment went to.
     static func send(_ store: TestNoteStore, now: Date = Date()) async throws -> TestNoteGitHub.Pull {
-        guard let target, let token = TestNoteGitHubKeychain.read(.token) else {
+        guard let credential = TestNoteGitHubKeychain.read(), let target = credential.target else {
             throw TestNoteGitHubFailure(message: "„An Claude senden“ ist noch nicht eingerichtet.")
         }
         let report: String = TestNoteExporter.report(store, now: now)
@@ -212,10 +250,14 @@ enum TestNoteGitHubSender {
                 files.append(TestNoteExportItem(path: upload.path, data: Data(report.utf8)))
             }
         }
+        let log: String = AppLog.shared.export(header: [("App", "Thalia " + TestNoteReport.versionText(AppVersion.main.marketing, AppVersion.main.build)),
+                                                         ("Gerät", TestNoteDevice.platform)], minimum: .info)
+        files.append(TestNoteExportItem(path: folder + "/" + TestNoteGitHub.logFileName, data: Data(log.utf8)))
         let comment: String = TestNoteGitHub.comment(report: report, target: target, folder: folder, imagePaths: images)
-        let client = TestNoteGitHubClient(target: target, token: token)
-        let pull: TestNoteGitHub.Pull = try await client.send(files: files, comment: comment, message: TestNoteGitHub.commitMessage(now: now))
-        AppLog.info("Test notes: sent \(store.notes.count) to GitHub", category: "testnotes")
+        let client = TestNoteGitHubClient(target: target, token: credential.token)
+        let message: String = TestNoteGitHub.commitMessage(now: now, count: store.notes.count)
+        let pull: TestNoteGitHub.Pull = try await client.send(files: files, comment: comment, message: message)
+        AppLog.info("Test notes: sent \(store.notes.count) notes, \(images.count) pictures", category: "testnotes")
         return pull
     }
 }

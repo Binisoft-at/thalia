@@ -487,7 +487,7 @@ struct TestNotesListView: View {
         .background(.bar)
     }
 
-    static let waysHint = "„An Claude senden“ schickt Text und Bilder über ein privates GitHub-Repository in den Chat – einmal einrichten. Sonst: kopieren, teilen oder als ZIP sichern."
+    static let waysHint = "„An Claude senden“ schickt Text und Bilder über das private Testnotizen-Repository in den Chat – einmal einrichten, für alle Binisoft-Apps. Sonst: kopieren, teilen oder als ZIP sichern."
 
     /// Kv14: „An Claude senden“ – every note to the private repository; afterwards „Liste leeren?“.
     private func sendToClaude() async {
@@ -609,8 +609,8 @@ struct TestNoteZipDocument: FileDocument {
     }
 }
 
-/// Kv14: „An Claude senden“ einrichten – a private GitHub repository and a token for only that repository. The token is
-/// checked (the repository is reachable and private) before it is kept, in the Keychain only.
+/// Kv14: „An Claude senden“ einrichten – the private test-notes repository every Binisoft app shares and a token for only
+/// that repository. Checked (reachable and private) before it is kept, in the keychain item all Binisoft apps read.
 struct TestNoteGitHubSetupSheet: View {
     /// After „Prüfen und senden“ (true) or „Ausschalten“ (false).
     var onDone: (Bool) -> Void
@@ -631,14 +631,14 @@ struct TestNoteGitHubSetupSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Label("Thalia legt Text und Bilder in einem privaten GitHub-Repository ab und schreibt sie als Kommentar an den Pull Request „Testnotizen“. Claude folgt diesem Pull Request – die Testnotizen kommen im Chat an, ohne Kopieren.",
+                    Label("Thalia legt Text, Bilder und das Protokoll im privaten Testnotizen-Repository ab und schreibt sie als Kommentar an den Pull Request „Thalia: Testnotizen“. Claude folgt diesem Pull Request – die Testnotizen kommen im Chat an, ohne Kopieren.",
                           systemImage: "paperplane")
-                    Label("Nur auf Knopfdruck. Thalia nimmt nur ein privates Repository; der Token bleibt im Schlüsselbund dieses Geräts (und im iCloud-Schlüsselbund).",
+                    Label("Gilt für alle Binisoft-Apps: einmal einrichten, in jeder App senden. Nur auf Knopfdruck; Thalia nimmt nur ein privates Repository, der Token bleibt im Schlüsselbund (auch iCloud-Schlüsselbund).",
                           systemImage: "lock")
                 }
                 .font(.rowDetail)
                 Section {
-                    step(1, "„Neues Repository“: Name z. B. „thalia-testnotizen“, **Private** wählen → „Create repository“.")
+                    step(1, "„Neues Repository“: Name „test-notes“, **Private** wählen → „Create repository“ (einmal für alle Apps – schon da? Dann weiter mit 3).")
                     if let url = Self.newRepository {
                         Link(destination: url) { Label("Neues Repository auf GitHub", systemImage: "plus.rectangle.on.folder") }
                     }
@@ -647,12 +647,12 @@ struct TestNoteGitHubSetupSheet: View {
                         Link(destination: url) { Label("Neuer Token auf GitHub", systemImage: "key") }
                     }
                     step(3, "Unten Repository und Token einsetzen → „Prüfen und senden“.")
-                    step(4, "Claude im Chat einmal den Namen des Repositorys sagen – ab dann kommt jede Sendung dort von selbst an.")
+                    step(4, "Claude im Chat sagen, dass das Repository steht – ab dann kommt jede Sendung dort von selbst an.")
                 } header: {
                     SectionHeader("Einmal einrichten")
                 }
                 Section {
-                    TextField("Repository, z. B. sam/thalia-testnotizen", text: $repository)
+                    TextField("Repository, z. B. sam/test-notes", text: $repository)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -673,7 +673,7 @@ struct TestNoteGitHubSetupSheet: View {
                             onDone(false)
                             dismiss()
                         } label: {
-                            Label("Ausschalten", systemImage: "xmark.circle")
+                            Label("Ausschalten – in allen Binisoft-Apps", systemImage: "xmark.circle")
                         }
                     }
                 } header: {
@@ -722,10 +722,10 @@ struct TestNoteGitHubSetupSheet: View {
 
     private func save() async {
         guard let target = TestNoteGitHub.Target(repository) else {
-            problem = "Bitte das Repository als „Name/Repository“ eintragen, z. B. sam/thalia-testnotizen."
+            problem = "Bitte das Repository als „Name/Repository“ eintragen, z. B. sam/test-notes."
             return
         }
-        let chosen: String? = cleanToken.isEmpty ? TestNoteGitHubKeychain.read(.token) : cleanToken
+        let chosen: String? = cleanToken.isEmpty ? TestNoteGitHubSender.savedToken : cleanToken
         guard let chosen, TestNoteGitHub.isToken(chosen) else {
             problem = "Das sieht nicht wie ein GitHub-Token aus – bitte genau den kopierten Text einsetzen (er beginnt mit „github_pat_“)."
             return

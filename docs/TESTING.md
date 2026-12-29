@@ -70,21 +70,22 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 Testnotizen sammeln: der Marienkäfer-Knopf (iPhone/iPad, auch Schütteln) oder Hilfe → „Testnotiz hinzufügen…“ (⌃⌘T,
 Mac). Die Liste: Einstellungen → „Testen“ → „Testnotizen“.
 
-**„An Claude senden“ einmal einrichten** (etwa drei Minuten, geht auch am iPhone):
+**„An Claude senden“ einmal einrichten – gilt für alle Binisoft-Apps** (etwa drei Minuten, geht auch am iPhone):
 
-1. https://github.com/new → Name z. B. `thalia-testnotizen`, **Private** → „Create repository“. Am einfachsten unter dem
-   eigenen Konto (bei einer Organisation muss sie Tokens erst erlauben).
-2. https://github.com/settings/personal-access-tokens/new → Name „Thalia Testnotizen“, Expiration z. B. 1 Jahr →
-   Repository access „Only select repositories“ → das neue Repository → Permissions → Repository permissions:
-   **Contents** und **Pull requests** jeweils „Read and write“ → „Generate token“ → kopieren.
-3. Thalia → Testnotizen → **„An Claude senden…“** → Repository (`name/thalia-testnotizen`) und Token einsetzen →
-   „Prüfen und senden“. Thalia prüft, dass das Repository privat ist; ein öffentliches lehnt es ab.
-4. Claude im Chat einmal den Namen des Repositorys sagen. Claude folgt dann dem Pull Request „Testnotizen“; jede
-   Sendung ist dort ein Kommentar und kommt im Chat an.
+1. https://github.com/new → Name `test-notes`, **Private** → „Create repository“ (ein Repository für alle Apps).
+2. https://github.com/settings/personal-access-tokens/new → Name „Binisoft Testnotizen“, Expiration z. B. 1 Jahr →
+   Repository access „Only select repositories“ → `test-notes` → Permissions → Repository permissions:
+   **Contents** und **Pull requests** jeweils „Read and write“ → „Generate token“ → kopieren. (Liegt das Repository in
+   einer Organisation, oben „Resource owner“ auf sie stellen; sie muss den Token eventuell erst genehmigen.)
+3. In einer beliebigen App → Testnotizen → **„An Claude senden…“** → Repository (`<Konto>/test-notes`) und Token
+   einsetzen → „Prüfen und senden“. Die App prüft, dass das Repository privat ist; ein öffentliches lehnt sie ab.
+4. Claude im Chat sagen, dass das Repository steht. Je App gibt es einen Branch `inbox-<app>` und einen Pull Request
+   „<App>: Testnotizen“; die Chat-Sitzung der App folgt ihm, jede Sendung kommt dort als Kommentar an.
 
-Danach: ein Druck auf „An Claude senden“ lädt Text und Bilder in den Branch `testnotizen` (ein Ordner je Sendung) und
-schreibt den Kommentar. Der Token liegt nur im Schlüsselbund (iCloud-Schlüsselbund: auch der Mac kennt ihn).
-Ausschalten: lange auf den Knopf drücken → „Einrichten…“ → „Ausschalten“.
+Danach: ein Druck auf „An Claude senden“ legt einen Commit mit `thalia/<Datum-Uhrzeit>/notes.md`, den Bildern und
+`log.txt` in `inbox-thalia` und schreibt den Kommentar. Repository und Token sind ein gemeinsamer Schlüsselbund-Eintrag
+aller Binisoft-Apps (iCloud-Schlüsselbund: auch der Mac kennt ihn). Ausschalten: lange auf den Knopf drücken →
+„Einrichten…“ → „Ausschalten – in allen Binisoft-Apps“.
 
 ## Kv12 Welle 3 – Teilen und Rechenschaft (ab Version 1.20.0)
 

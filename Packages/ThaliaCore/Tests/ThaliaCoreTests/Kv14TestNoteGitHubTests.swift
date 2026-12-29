@@ -2,8 +2,9 @@ import Foundation
 import Testing
 @testable import ThaliaCore
 
-/// Kv14: „An Claude senden“ – the test notes go to a private GitHub repository: the target, the token check, the paths,
-/// the bodies of the requests, the comment and the messages. Made-up names only; times in UTC.
+/// Kv14: „An Claude senden“ – the test notes go to the private test-notes repository every Binisoft app shares
+/// („binisoft-test-notes v1“): the target, the credential, the paths, the bodies of the requests, the comment and the
+/// messages. Made-up names only; times in UTC.
 @Suite("Kv14 test notes to GitHub")
 struct Kv14TestNoteGitHubTests {
     private var utc: Calendar {
@@ -43,43 +44,49 @@ struct Kv14TestNoteGitHubTests {
 
     @Test func everySendingHasItsOwnFolder() {
         let folder: String = TestNoteGitHub.folder(now: now, calendar: utc)
-        #expect(folder == "notizen/2026-12-29-140512")
+        #expect(folder == "thalia/2026-12-29-140512")
         let notes: [TestNote] = [
             TestNote(createdAt: now, text: "Zweite", images: ["b.jpg", "c.jpg"]),
             TestNote(createdAt: now.addingTimeInterval(-600), text: "Erste", images: ["a.jpg"]),
         ]
         let uploads: [TestNoteGitHub.Upload] = TestNoteGitHub.uploads(notes: notes, folder: folder)
         #expect(uploads == [
-            TestNoteGitHub.Upload(source: nil, path: "notizen/2026-12-29-140512/notizen.md"),
-            TestNoteGitHub.Upload(source: "a.jpg", path: "notizen/2026-12-29-140512/bilder/bild-1-1.jpg"),
-            TestNoteGitHub.Upload(source: "b.jpg", path: "notizen/2026-12-29-140512/bilder/bild-2-1.jpg"),
-            TestNoteGitHub.Upload(source: "c.jpg", path: "notizen/2026-12-29-140512/bilder/bild-2-2.jpg"),
+            TestNoteGitHub.Upload(source: nil, path: "thalia/2026-12-29-140512/notes.md"),
+            TestNoteGitHub.Upload(source: "a.jpg", path: "thalia/2026-12-29-140512/bild-1-1.jpg"),
+            TestNoteGitHub.Upload(source: "b.jpg", path: "thalia/2026-12-29-140512/bild-2-1.jpg"),
+            TestNoteGitHub.Upload(source: "c.jpg", path: "thalia/2026-12-29-140512/bild-2-2.jpg"),
         ])
-        #expect(TestNoteGitHub.commitMessage(now: now, calendar: utc) == "Testnotizen 29.12.2026 14:05")
+        #expect(TestNoteGitHub.commitMessage(now: now, count: 2, calendar: utc) == "Thalia: Testnotizen 29.12.2026 14:05 (2)")
     }
 
     @Test func thePathsAndLinksPointAtTheBranch() throws {
         let target = try #require(TestNoteGitHub.Target("alex-kim/testnotizen"))
-        #expect(TestNoteGitHub.contentsPath(target, path: "notizen/2026-12-29-140512/bilder/bild-1-1.jpg")
-            == "/repos/alex-kim/testnotizen/contents/notizen/2026-12-29-140512/bilder/bild-1-1.jpg")
-        #expect(TestNoteGitHub.fileLink(target, path: "notizen/x/bilder/bild-1-1.jpg")
-            == "https://github.com/alex-kim/testnotizen/blob/testnotizen/notizen/x/bilder/bild-1-1.jpg?raw=true")
-        #expect(TestNoteGitHub.openPullsPath(target) == "/repos/alex-kim/testnotizen/pulls?state=open&head=alex-kim:testnotizen")
+        #expect(TestNoteGitHub.contentsPath(target, path: "README.md") == "/repos/alex-kim/testnotizen/contents/README.md")
+        #expect(TestNoteGitHub.fileLink(target, path: "thalia/x/bild-1-1.jpg")
+            == "https://github.com/alex-kim/testnotizen/blob/inbox-thalia/thalia/x/bild-1-1.jpg?raw=true")
+        #expect(TestNoteGitHub.openPullsPath(target) == "/repos/alex-kim/testnotizen/pulls?state=open&head=alex-kim:inbox-thalia")
+        // The names every app agreed on.
+        #expect(TestNoteGitHub.branch == "inbox-thalia" && TestNoteGitHub.pullTitle == "Thalia: Testnotizen")
+        #expect(TestNoteGitHub.marker == "<!-- binisoft-test-notes v1 app=thalia -->")
+        #expect(TestNoteGitHub.keychainService == "at.binisoft.test-notes" && TestNoteGitHub.keychainAccount == "github")
     }
 
     @Test func theCommentCarriesTheReportAndThePictures() throws {
         let target = try #require(TestNoteGitHub.Target("alex-kim/testnotizen"))
-        let report = "# Testnotizen Thalia 1.22.0 (74) · 1 Eintrag · 29.12.2026\n\n1. 29.12. 14:00 · Heute – Der Knopf ist zu klein.\n"
-        let comment: String = TestNoteGitHub.comment(report: report, target: target, folder: "notizen/x",
-                                                     imagePaths: ["notizen/x/bilder/bild-1-1.jpg"])
-        #expect(comment.hasPrefix("# Testnotizen Thalia 1.22.0 (74)"))
-        #expect(comment.contains("1. 29.12. 14:00 · Heute – Der Knopf ist zu klein."))
-        #expect(comment.contains("Dateien: `notizen/x/` im Branch `testnotizen`."))
-        #expect(comment.contains("![bild-1-1.jpg](https://github.com/alex-kim/testnotizen/blob/testnotizen/notizen/x/bilder/bild-1-1.jpg?raw=true)"))
+        let report = "# Testnotizen Thalia 1.22.0 (74) · 1 Eintrag · 29.12.2026\n\n1. 29.12. 14:00 · Heute – Der Knopf für @sam ist zu klein.\n"
+        let comment: String = TestNoteGitHub.comment(report: report, target: target, folder: "thalia/x",
+                                                     imagePaths: ["thalia/x/bild-1-1.jpg"])
+        let lines: [String] = comment.components(separatedBy: "\n")
+        #expect(lines.first == "<!-- binisoft-test-notes v1 app=thalia -->")
+        #expect(lines.dropFirst().first == "# Testnotizen Thalia 1.22.0 (74) · 1 Eintrag · 29.12.2026")
+        // "@" mentions nobody.
+        #expect(comment.contains("Der Knopf für @\u{200D}sam ist zu klein.") && !comment.contains("@sam"))
+        #expect(comment.contains("Ordner: `thalia/x/` im Branch `inbox-thalia`."))
+        #expect(comment.contains("![bild-1-1.jpg](https://github.com/alex-kim/testnotizen/blob/inbox-thalia/thalia/x/bild-1-1.jpg?raw=true)"))
         // A long report is cut below GitHub's limit and says where the rest is.
-        let long: String = TestNoteGitHub.comment(report: String(repeating: "a", count: 70_000), target: target, folder: "notizen/x",
+        let long: String = TestNoteGitHub.comment(report: String(repeating: "a", count: 70_000), target: target, folder: "thalia/x",
                                                   imagePaths: [])
-        #expect(long.count < 65_536 && long.contains("gekürzt") && long.contains("`notizen/x/notizen.md`"))
+        #expect(long.count < 65_536 && long.contains("gekürzt") && long.contains("`thalia/x/notes.md`"))
     }
 
     @Test func theRequestsAreWhatGitHubExpects() throws {
@@ -90,9 +97,24 @@ struct Kv14TestNoteGitHubTests {
         let first = TestNoteGitHub.ContentsRequest(message: "Start", data: Data("x".utf8), branch: nil)
         let firstJSON = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(first)) as? [String: String])
         #expect(firstJSON["branch"] == nil && firstJSON.count == 2)
-        #expect(TestNoteGitHub.RefRequest(branch: TestNoteGitHub.branch, sha: "abc").ref == "refs/heads/testnotizen")
+        #expect(TestNoteGitHub.RefRequest(branch: TestNoteGitHub.branch, sha: "abc").ref == "refs/heads/inbox-thalia")
         let pull = TestNoteGitHub.PullRequest(base: "main")
-        #expect(pull.title == "Testnotizen" && pull.head == "testnotizen" && pull.base == "main" && pull.body.contains("Nicht mergen"))
+        #expect(pull.title == "Thalia: Testnotizen" && pull.head == "inbox-thalia" && pull.base == "main" && pull.draft
+            && pull.body.contains("Nicht mergen"))
+        #expect(!TestNoteGitHub.PullRequest(base: "main", draft: false).draft)
+        // One sending is one commit: blobs, a tree on top of the branch's, the commit, the branch moved (never forced).
+        let blob = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(TestNoteGitHub.BlobRequest(data: Data("Hallo".utf8)))) as? [String: String])
+        #expect(blob == ["content": "SGFsbG8=", "encoding": "base64"])
+        let tree = TestNoteGitHub.TreeRequest(baseTree: "t0", tree: [TestNoteGitHub.TreeRequest.Entry(path: "thalia/x/notes.md", sha: "b1")])
+        let treeJSON = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(tree)) as? [String: Any])
+        #expect(treeJSON["base_tree"] as? String == "t0")
+        let entry = try #require((treeJSON["tree"] as? [[String: String]])?.first)
+        #expect(entry == ["path": "thalia/x/notes.md", "mode": "100644", "type": "blob", "sha": "b1"])
+        let commit = TestNoteGitHub.CommitRequest(message: "m", tree: "t1", parent: "c0")
+        #expect(commit.parents == ["c0"] && commit.tree == "t1")
+        #expect(!TestNoteGitHub.RefUpdate(sha: "c1").force)
+        let gitCommit = try JSONDecoder().decode(TestNoteGitHub.GitCommit.self, from: Data(#"{"sha":"c0","tree":{"sha":"t0"}}"#.utf8))
+        #expect(gitCommit.tree.sha == "t0")
         let repo = try JSONDecoder().decode(TestNoteGitHub.Repository.self,
                                             from: Data(#"{"private":true,"default_branch":"main","name":"x"}"#.utf8))
         #expect(repo == TestNoteGitHub.Repository(isPrivate: true, defaultBranch: "main"))
@@ -101,6 +123,20 @@ struct Kv14TestNoteGitHubTests {
         #expect(pulls.first?.number == 3 && pulls.first?.htmlURL == "https://github.com/a/b/pull/3")
         let ref = try JSONDecoder().decode(TestNoteGitHub.Ref.self, from: Data(#"{"ref":"refs/heads/main","object":{"sha":"abc","type":"commit"}}"#.utf8))
         #expect(ref.object.sha == "abc")
+    }
+
+    @Test func theSharedCredentialIsJSONWithRepositoryAndToken() throws {
+        let token = "github_pat_" + String(repeating: "A1b2", count: 20)
+        let credential = TestNoteGitHub.Credential(repository: "alex-kim/test-notes", token: token)
+        let data = try #require(credential.encoded)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: String])
+        #expect(json == ["repository": "alex-kim/test-notes", "token": token])
+        #expect(TestNoteGitHub.Credential.decode(data) == credential && credential.target?.name == "test-notes")
+        // Written by another app in the same shape: read; anything else: nothing.
+        #expect(TestNoteGitHub.Credential.decode(Data(#"{"repository":"alex-kim/test-notes","token":"\#(token)","note":"x"}"#.utf8)) != nil)
+        #expect(TestNoteGitHub.Credential.decode(Data(#"{"repository":"nur-ein-name","token":"\#(token)"}"#.utf8)) == nil)
+        #expect(TestNoteGitHub.Credential.decode(Data(#"{"repository":"alex-kim/test-notes","token":"kurz"}"#.utf8)) == nil)
+        #expect(TestNoteGitHub.Credential.decode(Data("kein json".utf8)) == nil)
     }
 
     @Test func thePersonReadsWhatWentWrong() throws {
