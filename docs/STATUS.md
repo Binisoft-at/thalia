@@ -1,6 +1,24 @@
 # Thalia – Stand (zum Wiedereinstieg nach Kontext-Kompaktierung)
 
-Letzte Aktualisierung: 2026-12-24 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) (davor [TASKS-v19.md](TASKS-v19.md), [TASKS-v18.md](TASKS-v18.md), [TASKS-v17.md](TASKS-v17.md)) · Teilen: [SHARING.md](SHARING.md) · Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+Letzte Aktualisierung: 2026-12-29 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) (davor [TASKS-v19.md](TASKS-v19.md), [TASKS-v18.md](TASKS-v18.md), [TASKS-v17.md](TASKS-v17.md)) · Teilen: [SHARING.md](SHARING.md) · Gestaltung v13: [DESIGN-v13.md](DESIGN-v13.md) (davor [TASKS-v11.md](TASKS-v11.md)) · Verbundene Apps: [CONNECTED_APPS.md](CONNECTED_APPS.md) · Sync: [SYNC.md](SYNC.md) · Durchsicht v7: [REVIEW-v7.md](REVIEW-v7.md) · Bini-Testliste: [TESTING.md](TESTING.md)
+
+## Stand Kv14 (Version 1.22.0, Tour-Version 23)
+
+- Auftrag (2026-12-29): Rückmeldungen sollen automatisch ankommen („ja automatisch am besten“); ein immer erreichbarer
+  Knopf für Testkommentare mit Screenshots, gesammelt in einer Liste, auf Knopfdruck exportiert (Datei oder Text für den
+  Chat – direkt in den Chat schicken kann die App nicht).
+- Automatisch empfangen (`1145292`, `e22fc83`): `FeedbackLink.CloudDelivery` (`c=<Token>&e=p|d` im Fragebogen-Link),
+  `FeedbackLink.cloudWeeks` (laufende + 3 Wochen), `SettingKeys.shareWebToken` (`share.web.token`, Sharing-Präfix: nie in
+  Backups/Prompts); `ShareService.webToken`/`setWebToken`/`cloudDelivery`/`automaticLinkShares`, `fetchFeedback` holt
+  `fb-<Woche>` auch für Link-Freigaben; `FeedbackAutomaticSheet` (Demo `feedback-auto`); `docs/r` lädt CloudKit JS nur mit
+  Token, Apple-Anmeldung, speichert `CD_AppSetting` (Name per SHA-256 wie `ShareRecordNaming`, im Browser gegen Python
+  geprüft, Ablauf mit nachgebautem CloudKit in Chromium geprüft). Offen: der Token des Besitzers (Schritte in SHARING.md);
+  echter Test mit iCloud erst danach.
+- Testnotizen (`9b6135e`, `c1c271c`): Core `TestNotes.swift` (Suite „Kv14 test notes“), App `App/Sources/TestNotes/`
+  (Store in Application Support/Testnotizen, Knopf im eigenen Durchreich-Fenster, Schütteln, Screenshot-Hinweis, Mac-Menü
+  ⌃⌘T, Liste mit Kopieren/Teilen/ZIP), Einstellungen → „Testen“, Tour-Schritt `test-notes` (since 23, 57 Karten).
+  Demos `test-notes`, `test-note`. Schütteln zum Widerrufen ist aus, solange „Schütteln öffnet Testnotiz“ an ist.
+- Lokale Prüfung: 909 Tests in 180 Suiten grün.
 
 ## Stand Kv13 (Version 1.21.0, Tour-Version 22)
 

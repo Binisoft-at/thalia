@@ -26,6 +26,13 @@ Built on the [Binisoft handbook](https://github.com/Binisoft-at/binisoft-handboo
 - **Everywhere** – iPhone, iPad, Mac (menus, shortcuts), Apple Watch (ring, open items, counters,
   power-hours with Bereich and Wofür, measurements, complication), widgets and Control Center buttons,
   Shortcuts, reminders (morning start, evening review, Sunday).
+- **New in 1.22** (Kv14, tour 23) – **„Antworten automatisch empfangen“**: with the container's CloudKit web token set
+  once (Teilen und Rechenschaft → Rückmeldung per Link; clicks in [docs/SHARING.md](docs/SHARING.md)), the questionnaire
+  page saves the encrypted answers itself after a one-time Apple-ID sign-in, and Thalia fetches them – the answer link
+  stays as the way without a sign-in. **Testnotizen**: a floating ladybug button (iPhone/iPad; shake or „Als Testnotiz
+  sichern?“ after a screenshot open it too; Mac: Hilfe → „Testnotiz hinzufügen…“ ⌃⌘T) collects test comments with the
+  captured screen and more pictures; the list exports them for the chat (copy), through the share sheet, or as a ZIP
+  (`notizen.md` + `bilder/`). Stored only on the device, never synced, backed up or sent anywhere by itself.
 - **New in 1.21** (Kv13, tour 22) – **„Rückmeldung per Link“** ([docs/SHARING.md](docs/SHARING.md)): the questions from
   „Rückmeldung“ go out as a web link (`docs/r`, GitHub Pages); the other person needs no Thalia and no account, answers in
   the browser, and the answer comes back as a link (sealed with AES-GCM in the browser, everything after the `#`, the page
