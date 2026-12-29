@@ -10,13 +10,19 @@ import ThaliaCore
 //   • `FeedbackAnswersSheet`: what a person answered for a week – it opens after an answer link (`AppModel
 //     .openFeedbackAnswer`, `-DemoScreen feedback-answers`);
 //   • `FeedbackPersonSheet`: „Person hinzufügen“.
+//   • Kv14 `FeedbackAutomaticSheet`: „Antworten automatisch empfangen“ – the CloudKit web token, so the page saves the
+//     answers itself after an Apple sign-in (`FeedbackLink.CloudDelivery`, `ShareService.setWebToken`,
+//     `-DemoScreen feedback-auto`).
 
 /// The card on „Teilen und Rechenschaft“.
 struct FeedbackLinkCard: View {
     @Environment(AppModel.self) private var app
     @State private var addsPerson = false
     @State private var editsQuestions = false
+    @State private var editsAutomatic = false
     @State private var chosenWeek: WeekKey?
+    /// Kv14: the screenshot opens „Antworten automatisch empfangen“ (`-DemoScreen feedback-auto`).
+    @MainActor static var demoShowsAutomatic = false
 
     private var suggested: WeekKey { FeedbackLink.suggestedWeek(today: app.today) }
 
@@ -26,7 +32,9 @@ struct FeedbackLinkCard: View {
         let week: WeekKey = chosenWeek ?? suggested
         VStack(alignment: .leading, spacing: Space.m) {
             SharingCardHead("Rückmeldung per Link",
-                            detail: "Die Person beantwortet deine Fragen im Browser – ohne App und ohne Konto. Ihre Antwort kommt als Link zurück: antippen, und Thalia übernimmt sie.")
+                            detail: sharing.webToken == nil
+                                ? "Die Person beantwortet deine Fragen im Browser – ohne App und ohne Konto. Ihre Antwort kommt als Link zurück: antippen, und Thalia übernimmt sie."
+                                : "Die Person beantwortet deine Fragen im Browser – ohne App. Nach einer Anmeldung mit ihrer Apple-ID landet die Antwort von selbst in Thalia; ohne Anmeldung kommt sie wie bisher als Link.")
             weekPicker(week)
             ForEach(shares, id: \.id) { (share: OutgoingShare) in
                 FeedbackLinkRow(share: share, week: week)
@@ -41,9 +49,20 @@ struct FeedbackLinkCard: View {
                 .modifier(FeedbackAddButtonStyle(primary: shares.isEmpty))
             }
             scoreLine
+            automaticLine
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .thaliaCard()
+        .onAppear {
+            if Self.demoShowsAutomatic {
+                Self.demoShowsAutomatic = false
+                editsAutomatic = true
+            }
+        }
+        .sheet(isPresented: $editsAutomatic) {
+            FeedbackAutomaticSheet()
+                .thaliaLocalSheet(app)
+        }
         .sheet(isPresented: $addsPerson) {
             FeedbackPersonSheet()
                 .thaliaLocalSheet(app)
@@ -94,6 +113,135 @@ struct FeedbackLinkCard: View {
             .thaliaSecondaryAction()
             .disabled(app.isSandbox)
         }
+    }
+}
+
+extension FeedbackLinkCard {
+    /// Kv14: „Antworten kommen automatisch“ or „… als Link zurück“, with the way to the setting.
+    fileprivate var automaticLine: some View {
+        let on: Bool = app.sharing.webToken != nil
+        return VStack(alignment: .leading, spacing: Space.s) {
+            Label {
+                Text(on ? "Antworten kommen automatisch an – nach einer Anmeldung mit der Apple-ID auf der Seite"
+                        : "Antworten kommen als Link zurück")
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: on ? "icloud.and.arrow.down" : "link")
+                    .foregroundStyle(on ? Color.statusGreen : Brand.accent)
+            }
+            .font(.rowDetail)
+            Button {
+                editsAutomatic = true
+            } label: {
+                Label(on ? "Automatisch empfangen: an" : "Antworten automatisch empfangen…", systemImage: "icloud")
+            }
+            .thaliaSecondaryAction()
+        }
+    }
+}
+
+/// Kv14: „Antworten automatisch empfangen“ – the web token of Thalia's iCloud container, created once in the CloudKit
+/// Console. With it, every new questionnaire link lets the page save the answers itself; Thalia fetches them.
+struct FeedbackAutomaticSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var token = ""
+    @State private var rejected = false
+
+    private static let consoleURL = URL(string: "https://icloud.developer.apple.com/dashboard/")
+    private var clean: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isOn: Bool { app.sharing.webToken != nil }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label("Nach „Senden“ meldet sich die Person auf der Seite einmal mit ihrer Apple-ID an. Die Antwort wird verschlüsselt in iCloud abgelegt, und Thalia holt sie von selbst ab – kein Link zum Antippen.",
+                          systemImage: "icloud.and.arrow.down")
+                    Label("Ohne Anmeldung oder wenn etwas nicht klappt, bietet die Seite den Antwort-Link wie bisher an.", systemImage: "link")
+                    Label("Lesen kann die Antworten nur deine Thalia: Der Schlüssel steht im Link, nicht in iCloud.", systemImage: "lock")
+                }
+                .font(.rowDetail)
+                Section {
+                    step(1, "Am Computer icloud.developer.apple.com öffnen → CloudKit Database → Container „\(FeedbackLink.cloudContainer)“.")
+                    step(2, "Links „Tokens & Keys“ → bei „API Tokens“ auf „+“.")
+                    step(3, "Name „Rückmeldung“, Sign In Callback „Post Message“, Allowed Origins „https://binisoft-at.github.io“ → Save.")
+                    step(4, "Den Token kopieren und unten einsetzen.")
+                    if let url = Self.consoleURL {
+                        Link(destination: url) {
+                            Label("CloudKit Console öffnen", systemImage: "safari")
+                        }
+                    }
+                } header: {
+                    SectionHeader("Einmal einrichten")
+                }
+                Section {
+                    TextField("Token einsetzen", text: $token, axis: .vertical)
+                        .font(.rowDetail.monospaced())
+                        .lineLimit(1...3)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .onChange(of: token) { _, _ in rejected = false }
+                    if rejected {
+                        Label("Das sieht nicht wie ein Token aus – bitte genau den kopierten Text einsetzen.", systemImage: "exclamationmark.triangle")
+                            .font(.rowDetail)
+                            .foregroundStyle(Color.statusOrange)
+                    }
+                    if isOn {
+                        Button(role: .destructive) {
+                            app.sharing.setWebToken("")
+                            app.toasts.show("Antworten kommen wieder als Link", symbol: "link")
+                            dismiss()
+                        } label: {
+                            Label("Ausschalten", systemImage: "xmark.icloud")
+                        }
+                    }
+                } header: {
+                    SectionHeader(isOn ? "Token (gesetzt)" : "Token")
+                } footer: {
+                    Text("Gilt für neue Links – schon verschickte bleiben Antwort-Links. Der Token gehört zu Thalias iCloud-Container und steht in jedem neuen Fragebogen-Link; er öffnet keine Daten.")
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Automatisch empfangen")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: !clean.isEmpty && clean != app.sharing.webToken) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern", action: save)
+                        .disabled(clean.isEmpty || clean == app.sharing.webToken || app.isSandbox)
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .thaliaSheetFrame(width: 560, height: 680)
+        .onAppear {
+            if token.isEmpty, let saved = app.sharing.webToken { token = saved }
+        }
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        Label {
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "\(number).circle.fill")
+                .foregroundStyle(Brand.accent)
+        }
+        .font(.rowDetail)
+    }
+
+    private func save() {
+        guard app.sharing.setWebToken(clean) else {
+            rejected = true
+            return
+        }
+        app.toasts.show("Antworten kommen jetzt automatisch", symbol: "icloud.and.arrow.down")
+        dismiss()
     }
 }
 

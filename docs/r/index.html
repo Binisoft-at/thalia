@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E0D0C" media="(prefers-color-scheme: dark)">
@@ -18,6 +18,12 @@
   (WebCrypto) under k and hands on the answer link https://…/thalia/a/#v=1&t=…&d=… (nonce + ciphertext + tag, base64url).
   Nothing leaves the phone but through the share sheet the person picks. A draft stays in this browser (localStorage) until
   it is sent. See Packages/ThaliaCore/Sources/ThaliaCore/Sharing/FeedbackLink.swift.
+  Kv14 – "Antworten automatisch empfangen": a link with c = the owner's CloudKit web token and e = p|d (production or
+  development) also lets this page save the sealed answers itself. It loads Apple's CloudKit JS, signs the person in with
+  their Apple ID (only signed-in people may write to the public database) and saves the share's record "fb-<week>":
+  record type CD_AppSetting, name "t-" + the first 40 hex characters of SHA-256("thalia-share|<t>|fb-<w>"), CD_key "x",
+  CD_value "a1:" + base64(nonce + ciphertext + tag), CD_modifiedAt now – what Thalia's own form writes. iCloud only ever
+  holds the sealed answers; the key stays in the link. The answer link stays as the way without a sign-in.
 -->
 <style>
   :root {
@@ -94,6 +100,12 @@
     padding: 10px; margin-top: 12px; max-height: 84px; overflow: hidden; }
   [hidden] { display: none !important; }
   footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+  .auto { margin: 14px 0 4px; padding: 14px; border-radius: 14px; background: var(--accent-soft); }
+  .auto p { margin: 0 0 10px; }
+  .auto p:last-child { margin-bottom: 0; }
+  #apple-sign-in-button { display: flex; justify-content: center; min-height: 0; }
+  #apple-sign-in-button:empty { display: none; }
+  .or { margin: 16px 0 0; }
 </style>
 </head>
 <body>
@@ -126,6 +138,11 @@
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
       </div>
       <h2 id="send-title" style="margin:0 0 6px">Fast fertig</h2>
+      <div class="auto" id="auto-box" hidden>
+        <p id="auto-text"></p>
+        <div id="apple-sign-in-button"></div>
+        <div id="apple-sign-out-button" hidden></div>
+      </div>
       <p class="muted" id="send-text"></p>
       <div class="stack">
         <button class="btn wide" id="share-btn" type="button"></button>
@@ -149,7 +166,7 @@
     </div>
   </section>
 
-  <footer>Thalia · verschlüsselt auf deinem Gerät, ohne Konto</footer>
+  <footer id="footer">Thalia · verschlüsselt auf deinem Gerät, ohne Konto</footer>
 </main>
 
 <div class="bar" id="bar" hidden>
@@ -163,6 +180,8 @@
 "use strict";
 (function () {
   var ANSWER_BASE = new URL("../a/", location.href).href;
+  var CLOUDKIT_JS = "https://cdn.apple-cloudkit.com/ck/2/cloudkit.js";
+  var CONTAINER = "iCloud.at.binisoft.thalia";
   var $ = function (id) { return document.getElementById(id); };
 
   // ---- Reading the link -------------------------------------------------------------------------------------------
@@ -210,8 +229,10 @@
     if (!questions.length) return null;
     var name = "";
     try { name = decodeURIComponent(p.n || "").trim().slice(0, 40); } catch (e) { name = ""; }
+    // Kv14: the owner's CloudKit web token – the page then saves the answers itself (FeedbackLink.CloudDelivery).
+    var cloud = /^[A-Za-z0-9]{20,128}$/.test(p.c || "") ? { token: p.c, production: p.e !== "d" } : null;
     return { token: p.t.toLowerCase(), key: p.k, week: p.w, name: name, surveyID: survey.id || "rueckmeldung",
-             title: typeof survey.title === "string" ? survey.title.trim() : "", questions: questions };
+             title: typeof survey.title === "string" ? survey.title.trim() : "", questions: questions, cloud: cloud };
   }
 
   // ---- Weeks ------------------------------------------------------------------------------------------------------
@@ -233,6 +254,8 @@
   var answers = {};
   var draftKey = "";
   var answerLink = "";
+  var cloudValue = "";
+  var autoRun = 0;
 
   function saveDraft() {
     try { localStorage.setItem(draftKey, JSON.stringify(answers)); } catch (e) {}
@@ -368,6 +391,7 @@
              sentAt: new Date().toISOString() };
   }
 
+  /// Nonce + ciphertext + tag – CryptoKit's `combined`.
   async function seal(data) {
     var key = await crypto.subtle.importKey("raw", b64urlToBytes(request.key), { name: "AES-GCM" }, false, ["encrypt"]);
     var iv = crypto.getRandomValues(new Uint8Array(12));
@@ -375,7 +399,7 @@
     var combined = new Uint8Array(iv.length + sealed.length);
     combined.set(iv, 0);
     combined.set(sealed, iv.length);
-    return bytesToB64url(combined);
+    return combined;
   }
 
   function show(view) {
@@ -390,9 +414,13 @@
     try {
       if (!window.crypto || !crypto.subtle) throw new Error("no crypto");
       var data = new TextEncoder().encode(JSON.stringify(payload()));
-      answerLink = ANSWER_BASE + "#v=1&t=" + request.token + "&d=" + (await seal(data));
+      var sealed = await seal(data);
+      answerLink = ANSWER_BASE + "#v=1&t=" + request.token + "&d=" + bytesToB64url(sealed);
+      cloudValue = "a1:" + bytesToB64url(sealed).replace(/-/g, "+").replace(/_/g, "/");
+      while (cloudValue.length % 4) cloudValue += "=";
       show("send-view");
       $("copy-note").hidden = true;
+      if (request.cloud) sendAutomatically();
     } catch (e) {
       alert("Das hat nicht geklappt – bitte öffne den Link in Safari oder Chrome und versuch es noch einmal.");
     } finally {
@@ -429,9 +457,112 @@
     $("copy-note").hidden = false;
   }
 
-  function finished() {
+  function finished(automatic) {
     try { localStorage.removeItem(draftKey); } catch (e) {}
+    $("thanks-text").textContent = automatic
+      ? "Deine Rückmeldung ist angekommen – " + (request.name || "die Person") + " sieht sie in Thalia, ohne etwas antippen zu müssen."
+      : "Sobald " + (request.name || "die Person") + " den Link antippt, landet deine Rückmeldung in Thalia.";
     show("thanks-view");
+  }
+
+  // ---- Kv14: sending automatically (CloudKit JS) ----------------------------------------------------------------
+
+  var ckContainer = null;
+
+  function loadCloudKit() {
+    return new Promise(function (resolve, reject) {
+      if (window.CloudKit && window.CloudKit.configure) { resolve(window.CloudKit); return; }
+      var timer = setTimeout(function () { reject(new Error("timeout")); }, 20000);
+      var done = function () {
+        if (!window.CloudKit || !window.CloudKit.configure) return;
+        clearTimeout(timer);
+        resolve(window.CloudKit);
+      };
+      window.addEventListener("cloudkitloaded", done, { once: true });
+      var script = document.createElement("script");
+      script.src = CLOUDKIT_JS;
+      script.async = true;
+      script.onload = done;
+      script.onerror = function () { clearTimeout(timer); reject(new Error("load")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  async function cloudContainer() {
+    if (ckContainer) return ckContainer;
+    var CK = await loadCloudKit();
+    var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+    CK.configure({
+      locale: "de-de",
+      containers: [{
+        containerIdentifier: CONTAINER,
+        apiTokenAuth: {
+          apiToken: request.cloud.token,
+          persist: true,
+          signInButton: { id: "apple-sign-in-button", theme: dark ? "white" : "black" },
+          signOutButton: { id: "apple-sign-out-button", theme: "black" }
+        },
+        environment: request.cloud.production ? "production" : "development"
+      }]
+    });
+    ckContainer = CK.getDefaultContainer();
+    return ckContainer;
+  }
+
+  /// "t-" + the first 40 hex characters of SHA-256("thalia-share|<token>|fb-<week>") – ShareRecordNaming in Thalia.
+  async function recordName() {
+    var input = new TextEncoder().encode("thalia-share|" + request.token + "|fb-" + request.week);
+    var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+    var hex = "";
+    for (var i = 0; i < digest.length; i++) hex += (digest[i] < 16 ? "0" : "") + digest[i].toString(16);
+    return "t-" + hex.slice(0, 40);
+  }
+
+  async function saveRecord(container) {
+    var db = container.publicCloudDatabase;
+    var name = await recordName();
+    var record = { recordType: "CD_AppSetting", recordName: name,
+                   fields: { CD_key: { value: "x" }, CD_value: { value: cloudValue }, CD_modifiedAt: { value: Date.now() } } };
+    // An answer sent before (from this Apple ID) is replaced: its change tag makes the save an update.
+    var fetched = await db.fetchRecords([name]);
+    if (fetched.hasErrors) {
+      var error = fetched.errors && fetched.errors[0];
+      if (!error || error.ckErrorCode !== "NOT_FOUND") throw error || new Error("fetch");
+    } else if (fetched.records && fetched.records[0] && fetched.records[0].recordChangeTag) {
+      record.recordChangeTag = fetched.records[0].recordChangeTag;
+    }
+    var saved = await db.saveRecords([record]);
+    if (saved.hasErrors) throw (saved.errors && saved.errors[0]) || new Error("save");
+  }
+
+  function autoState(text) {
+    $("auto-box").hidden = false;
+    $("auto-text").textContent = text;
+  }
+
+  async function sendAutomatically() {
+    var run = ++autoRun;
+    var who = request.name || "die Person";
+    autoState("Wird an " + who + " geschickt …");
+    try {
+      var container = await cloudContainer();
+      var user = await container.setUpAuth();
+      if (run !== autoRun) return;
+      if (!user) {
+        autoState("Melde dich einmal mit deiner Apple-ID an – dann kommt die Antwort von selbst bei " + who
+          + " an. Beim nächsten Mal geht es ohne Anmeldung.");
+        await container.whenUserSignsIn();
+        if (run !== autoRun) return;
+        autoState("Wird an " + who + " geschickt …");
+      }
+      await saveRecord(container);
+      if (run !== autoRun) return;
+      $("auto-box").hidden = true;
+      finished(true);
+    } catch (e) {
+      if (run !== autoRun) return;
+      autoState("Automatisch hat es gerade nicht geklappt. Schick die Antwort einfach als Link:");
+    }
   }
 
   // ---- Start ------------------------------------------------------------------------------------------------------
@@ -449,10 +580,18 @@
   $("title").textContent = request.name ? "Rückmeldung für " + request.name : (request.title || "Rückmeldung");
   document.title = $("title").textContent;
   $("subtitle").textContent = request.questions.length + (request.questions.length === 1 ? " kurze Frage" : " kurze Fragen") + " · etwa zwei Minuten";
-  $("intro-text").textContent = "Beantworte, was du magst – jede Frage ist freiwillig. Deine Antworten werden auf deinem Gerät verschlüsselt und gehen nur an "
-    + who + "; diese Seite speichert nichts auf einem Server.";
-  $("send-text").textContent = "Tippe auf „An " + (request.name || "die Person") + " schicken“ und wähle den Chat mit "
+  $("intro-text").textContent = request.cloud
+    ? "Beantworte, was du magst – jede Frage ist freiwillig. Deine Antworten werden auf deinem Gerät verschlüsselt; lesen kann sie nur "
+      + who + "."
+    : "Beantworte, was du magst – jede Frage ist freiwillig. Deine Antworten werden auf deinem Gerät verschlüsselt und gehen nur an "
+      + who + "; diese Seite speichert nichts auf einem Server.";
+  $("send-text").textContent = (request.cloud ? "Ohne Anmeldung geht es auch: " : "")
+    + "Tippe auf „An " + (request.name || "die Person") + " schicken“ und wähle den Chat mit "
     + (request.name || "der Person") + " (zum Beispiel WhatsApp oder Nachrichten). Thalia liest deine Antworten dann von selbst ein.";
+  if (request.cloud) {
+    $("send-text").classList.add("or");
+    $("footer").textContent = "Thalia · verschlüsselt auf deinem Gerät";
+  }
   $("share-btn").textContent = "An " + (request.name || "die Person") + " schicken";
   $("thanks-text").textContent = "Sobald " + (request.name || "die Person") + " den Link antippt, landet deine Rückmeldung in Thalia.";
   buildForm();
@@ -460,7 +599,7 @@
   $("send-btn").addEventListener("click", send);
   $("share-btn").addEventListener("click", shareLink);
   $("copy-btn").addEventListener("click", copyLink);
-  $("edit-btn").addEventListener("click", function () { show("form-view"); });
+  $("edit-btn").addEventListener("click", function () { autoRun++; show("form-view"); });
   $("again-btn").addEventListener("click", function () { show("send-view"); });
 })();
 </script>

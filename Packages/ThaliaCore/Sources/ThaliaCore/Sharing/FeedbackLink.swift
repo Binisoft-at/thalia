@@ -13,6 +13,13 @@ import Foundation
 //      takes them like fetched feedback (`ShareFeedback.validated` + `merge`).
 //
 // The answer link holds no key: only the owner, who has it, can read the answers.
+//
+// Kv14 – „Antworten automatisch empfangen“: with the owner's CloudKit web token set, the questionnaire link also carries
+// `c=<token>&e=<p|d>` (`CloudDelivery`). After „Senden“ the page signs the other person in with their Apple ID (CloudKit
+// JS – Apple lets only signed-in people write to the public database) and saves the sealed answers as the share's
+// `fb-<week>` record, exactly what Thalia's own form writes. The owner's Thalia fetches that slot for link shares too
+// (`cloudWeeks`) – nothing to tap. Without the token, or if the sign-in fails, the answer link works as before. The token
+// is a web token of the container (origin-bound to the pages' host), kept in the owner's private data, never in the repo.
 
 /// The links of "Rückmeldung per Link".
 public enum FeedbackLink {
@@ -26,6 +33,39 @@ public enum FeedbackLink {
     public static let appHost = "antwort"
     /// An answer link's sealed part has at most this many characters (a full questionnaire with long texts has ~40 000).
     public static let answerLimit = 120_000
+    /// Kv14: the iCloud container the page writes the answers to (the app's own).
+    public static let cloudContainer = "iCloud.at.binisoft.thalia"
+
+    // MARK: Automatic delivery (Kv14)
+
+    /// Kv14: what the page needs to save the answers itself – the container's web token and its environment.
+    public struct CloudDelivery: Equatable, Sendable {
+        public var apiToken: String
+        /// Production (TestFlight, App Store) or development (builds from Xcode).
+        public var isProduction: Bool
+
+        /// nil for a token that can't be one (pasted with spaces inside, too short, other characters).
+        public init?(apiToken: String, isProduction: Bool) {
+            let token: String = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard CloudDelivery.isToken(token) else { return nil }
+            self.apiToken = token
+            self.isProduction = isProduction
+        }
+
+        /// A CloudKit web token: 20–128 letters and digits (Apple's are 64 hex characters).
+        public static func isToken(_ text: String) -> Bool {
+            (20...128).contains(text.count) && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        }
+
+        /// "c=…&e=p" – the link's part.
+        var parameters: String { "c=\(apiToken)&e=\(isProduction ? "p" : "d")" }
+    }
+
+    /// Kv14: the weeks whose `fb-<week>` slot Thalia fetches for a link-only share – the running week and three before
+    /// (an answer can come late), newest first.
+    public static func cloudWeeks(currentWeek: WeekKey) -> [WeekKey] {
+        (0..<4).map { currentWeek.adding(weeks: -$0) }
+    }
 
     // MARK: The request
 
@@ -37,22 +77,28 @@ public enum FeedbackLink {
         /// The owner's name as the other person sees it ("Rückmeldung für Alex").
         public var ownerName: String
         public var survey: SharedSurvey
+        /// Kv14: set when the page may save the answers itself.
+        public var cloud: CloudDelivery?
 
-        public init(token: String, key: String, week: WeekKey, ownerName: String, survey: SharedSurvey) {
+        public init(token: String, key: String, week: WeekKey, ownerName: String, survey: SharedSurvey, cloud: CloudDelivery? = nil) {
             self.token = token
             self.key = key
             self.week = week
             self.ownerName = ShareInvite.cleanName(ownerName)
             self.survey = survey
+            self.cloud = cloud
         }
     }
 
     /// The link to the questionnaire page for `share`'s person and `week`, with `survey`'s questions.
-    public static func requestLink(token: String, key: String, week: WeekKey, ownerName: String, survey: SharedSurvey) -> String {
+    /// Kv14: with `cloud`, the page saves the answers itself (after an Apple sign-in) besides offering the answer link.
+    public static func requestLink(token: String, key: String, week: WeekKey, ownerName: String, survey: SharedSurvey,
+                                   cloud: CloudDelivery? = nil) -> String {
         let questions: Data = (try? SharePayloadJSON.encode(survey)) ?? Data("{}".utf8)
         var parts: [String] = ["v=\(version)", "t=\(token)", "k=\(key)", "w=\(week.string)"]
         let name: String = ShareInvite.cleanName(ownerName)
         if !name.isEmpty { parts.append("n=" + ShareInvite.encodeName(name)) }
+        if let cloud { parts.append(cloud.parameters) }
         parts.append("q=" + ShareBase64URL.encode(questions))
         return pageBase + "#" + parts.joined(separator: "&")
     }
@@ -66,7 +112,8 @@ public enum FeedbackLink {
               let questionText = values["q"], let data = ShareBase64URL.decode(questionText),
               let survey = try? JSONDecoder().decode(SharedSurvey.self, from: data), !survey.questions.isEmpty else { return nil }
         let name: String = values["n"].flatMap { $0.removingPercentEncoding } ?? ""
-        return Request(token: token, key: key, week: week, ownerName: name, survey: survey)
+        let cloud: CloudDelivery? = values["c"].flatMap { CloudDelivery(apiToken: $0, isProduction: values["e"] != "d") }
+        return Request(token: token, key: key, week: week, ownerName: name, survey: survey, cloud: cloud)
     }
 
     /// The week a link asks about: from Friday on the running week, before that the last one (the week just closed).

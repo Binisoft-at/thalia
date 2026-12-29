@@ -384,8 +384,12 @@ public enum SettingKeys {
     public static let shareOut = "share.out."
     /// `share.in.<token>` – someone else's share this person follows (`IncomingShare`).
     public static let shareIn = "share.in."
-    /// Both sharing prefixes.
-    public static let sharing: [String] = [shareOut, shareIn]
+    /// Kv14: `share.web.token` – the CloudKit web token for „Antworten automatisch empfangen“ (`FeedbackLink.CloudDelivery`).
+    public static let shareWeb = "share.web."
+    /// Kv14: the key of that token.
+    public static let shareWebToken = shareWeb + "token"
+    /// Every sharing prefix.
+    public static let sharing: [String] = [shareOut, shareIn, shareWeb]
 
     /// A key of the sharing (`share.out.…`, `share.in.…`) – one that never leaves the private data.
     public static func isSharing(_ key: String) -> Bool { sharing.contains { key.hasPrefix($0) } }

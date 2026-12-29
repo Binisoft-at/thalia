@@ -8,7 +8,7 @@ import Testing
 @Suite("Kv12 sharing: the private records")
 struct SharingRecordsTests {
     @Test func prefixesStayOutOfBackupsExportsAndWeeks() {
-        #expect(SettingKeys.shareOut == "share.out." && SettingKeys.shareIn == "share.in." && SettingKeys.sharing == ["share.out.", "share.in."])
+        #expect(SettingKeys.shareOut == "share.out." && SettingKeys.shareIn == "share.in." && SettingKeys.sharing == ["share.out.", "share.in.", "share.web."])
         for prefix in SettingKeys.sharing {
             #expect(!SettingKeys.all.contains(prefix) && !SettingKeys.records.contains(prefix), "\(prefix)")
         }

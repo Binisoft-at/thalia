@@ -491,6 +491,9 @@ final class ShareService {
     private(set) var received: [String: [ShareFeedback]] = [:]
     /// Fetched feedback waiting for "übernehmen?" (the week has other answers).
     private(set) var offers: [ShareFeedbackOffer] = []
+    /// Kv14: the CloudKit web token for „Antworten automatisch empfangen“ (`share.web.token`, synced with the private data,
+    /// never in a backup or a prompt); nil while it is off.
+    private(set) var webToken: String?
     /// By `statusKey`.
     private(set) var statuses: [String: ShareStatus] = [:]
     /// The demo's followed share (Alex) – the launch screens open it.
@@ -582,6 +585,8 @@ final class ShareService {
             return a.createdAt > b.createdAt
         }
         if shown != outgoing { outgoing = shown }
+        let token: String? = store.setting(SettingKeys.shareWebToken).flatMap { FeedbackLink.CloudDelivery.isToken($0) ? $0 : nil }
+        if token != webToken { webToken = token }
         let allIncoming: [IncomingShare] = store.records(IncomingShare.self)
         let following: [IncomingShare] = allIncoming.filter(\.isActive).sorted { $0.addedAt > $1.addedAt }
         if following != incoming { incoming = following }
@@ -869,7 +874,9 @@ final class ShareService {
     /// .shared`); a week with other answers gets an offer instead. Errors show only when `force`.
     func fetchFeedback(force: Bool = false, now: Date = Date()) async {
         guard let cloud, !isFetchingFeedback else { return }
-        let shares: [OutgoingShare] = outgoing.filter(\.publishes)
+        // Kv14: with „Antworten automatisch empfangen“ on, the link shares too – the questionnaire page saves their answers
+        // as `fb-<week>` (four weeks back: an answer can come late).
+        let shares: [OutgoingShare] = outgoing.filter(\.publishes) + automaticLinkShares
         guard !shares.isEmpty else { return }
         guard force || SharePublishPlan.isDue(last: device.lastFeedbackFetch, now: now, interval: SharePublishPlan.feedbackInterval) else {
             return
@@ -884,7 +891,9 @@ final class ShareService {
         var stored = 0
         for share in shares {
             let key: String = ShareService.statusKey(share)
-            let slots: [ShareSlot] = SharePublishPlan.feedbackSlots(currentWeek: today.week)
+            let slots: [ShareSlot] = share.publishes
+                ? SharePublishPlan.feedbackSlots(currentWeek: today.week)
+                : FeedbackLink.cloudWeeks(currentWeek: today.week).map { ShareSlot.feedback($0) }
             let metaName: String = codec.recordName(token: share.token, slot: .meta)
             var names: [ShareSlot: String] = [:]
             for slot in slots { names[slot] = codec.recordName(token: share.token, slot: slot) }
@@ -947,7 +956,7 @@ final class ShareService {
 
     /// `fetchFeedback` in a task of its own (app start, foreground).
     func fetchFeedbackSoon(force: Bool = false) {
-        guard cloud != nil, !liveShares.isEmpty else { return }
+        guard cloud != nil, !liveShares.isEmpty || !automaticLinkShares.isEmpty else { return }
         Task { @MainActor [weak self] in
             await self?.fetchFeedback(force: force)
         }
@@ -991,9 +1000,43 @@ final class ShareService {
     }
 
     /// The link to the questionnaire page for `share`'s person and `week`, with this person's „Rückmeldung“ questions.
+    /// Kv14: with the web token set, the page also saves the answers itself (`cloudDelivery`).
     func feedbackLink(for share: OutgoingShare, week: WeekKey) -> String {
         FeedbackLink.requestLink(token: share.token, key: share.key, week: week, ownerName: share.ownerName,
-                                 survey: SharedSurvey(store.planSurvey(PlanSurvey.feedbackID)))
+                                 survey: SharedSurvey(store.planSurvey(PlanSurvey.feedbackID)), cloud: cloudDelivery)
+    }
+
+    // MARK: Kv14 – Antworten automatisch empfangen
+
+    /// What a questionnaire link carries so the page can save the answers itself: the token and this build's CloudKit
+    /// environment (TestFlight and the App Store use production; builds from Xcode development). nil while off.
+    var cloudDelivery: FeedbackLink.CloudDelivery? {
+        guard let webToken else { return nil }
+        #if DEBUG
+        return FeedbackLink.CloudDelivery(apiToken: webToken, isProduction: false)
+        #else
+        return FeedbackLink.CloudDelivery(apiToken: webToken, isProduction: true)
+        #endif
+    }
+
+    /// The link shares whose answers are fetched from iCloud: every questionnaire share that isn't live (a live one is
+    /// fetched anyway) – only while the token is set.
+    var automaticLinkShares: [OutgoingShare] {
+        guard webToken != nil else { return [] }
+        return feedbackLinkShares.filter { !$0.publishes }
+    }
+
+    /// Saves the pasted token (an empty text turns it off); false for a text that can't be a token.
+    @discardableResult
+    func setWebToken(_ text: String) -> Bool {
+        let clean: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.isEmpty || FeedbackLink.CloudDelivery.isToken(clean) else { return false }
+        let store = self.store
+        store.withoutUndo { store.setSetting(SettingKeys.shareWebToken, clean) }
+        webToken = clean.isEmpty ? nil : clean
+        AppLog.info("Sharing: automatic answers \(clean.isEmpty ? "off" : "on")", category: "sharing")
+        if webToken != nil { fetchFeedbackSoon(force: true) }
+        return true
     }
 
     /// The message with that link („Link schicken“).

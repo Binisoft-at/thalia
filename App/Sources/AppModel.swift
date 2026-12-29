@@ -2520,6 +2520,14 @@ final class AppModel {
             #else
             if launch.isDemo { sheet = .sharing }
             #endif
+        case "feedback-auto":
+            // Kv14: „Teilen und Rechenschaft“ with „Antworten automatisch empfangen“ open (`FeedbackLinkCard`).
+            FeedbackLinkCard.demoShowsAutomatic = true
+            #if os(iOS)
+            if launch.isDemo { sheet = .settingsPage(.sharing) }
+            #else
+            if launch.isDemo { sheet = .sharing }
+            #endif
         case "share-invite":
             // Kv12 wave 3: „Person einladen“ at its invite step (QR code, link) of the demo's share with Sam.
             if launch.isDemo, let share = sharing.demoOutgoing { sheet = .shareInvite(share.id) }
