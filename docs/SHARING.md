@@ -50,6 +50,29 @@ schickt ein Browser nie an den Server, die Seiten speichern nichts.
 Die beiden Seiten liegen in diesem Repository unter `docs/r` (Fragebogen) und `docs/a` (Antwort) und werden über
 **GitHub Pages** ausgeliefert: `https://binisoft-at.github.io/thalia/r/`. Einmal einschalten (siehe „Was es braucht“).
 
+### Antworten automatisch empfangen (ab 1.22.0)
+
+Statt den Antwort-Link zurückzuschicken, kann die Seite die Antwort selbst ablegen: Die Person meldet sich nach „Senden“
+**einmal mit ihrer Apple-ID** an (Apple lässt nur angemeldete Personen in iCloud schreiben), danach geht es ohne
+Anmeldung. Die Antwort liegt verschlüsselt in Thalias iCloud-Container, Thalia holt sie von selbst ab (beim Öffnen und
+alle paar Minuten, für die laufende Woche und die drei davor) – nichts antippen. Ohne Anmeldung, oder wenn etwas nicht
+klappt, bietet die Seite den Antwort-Link wie bisher an.
+
+Einmal einrichten (etwa fünf Minuten, am Computer):
+
+1. https://icloud.developer.apple.com öffnen und mit dem Entwickler-Konto anmelden → **CloudKit Database** → oben den
+   Container **`iCloud.at.binisoft.thalia`** wählen (steht oben auch eine Umgebung zur Wahl: **Production**).
+2. Links **„Tokens & Keys“** → bei **„API Tokens“** auf **„+“**.
+3. Name: `Rückmeldung` · **Sign In Callback**: „Post Message“ · **Allowed Origins**: „Specific domains“ →
+   `https://binisoft-at.github.io` · Save.
+4. Den angezeigten Token kopieren.
+5. In Thalia: Einstellungen → „Teilen und Rechenschaft“ → „Rückmeldung per Link“ → **„Antworten automatisch
+   empfangen…“** → Token einsetzen → **Sichern**.
+
+Das gilt für jeden **neu** verschickten Fragebogen-Link; schon verschickte bleiben Antwort-Links. Der Token steht im
+Link und öffnet keine Daten – lesen kann die Antworten nur deine Thalia, der Schlüssel steht nur im Link. Ausschalten:
+derselbe Knopf → „Ausschalten“. Den Token nie in dieses Repository schreiben.
+
 ## Rückmeldung in der Wochennote (ab 1.21.0)
 
 Die Rückmeldung kann in die Wochennote eines Jahresziels eingehen – zum Beispiel „Familie“ zur Hälfte:
@@ -204,6 +227,10 @@ Für TestFlight ist nichts zu tun. Vor einem App-Store-Release:
   &w=<JJJJ-Www>&n=<Name>&q=<base64url(SharedSurvey-JSON)>`; die Seite verschlüsselt die `ShareFeedback`-Nutzlast (dieselbe
   wie im Slot `fb-<Woche>`) mit WebCrypto AES-GCM (12-Byte-Nonce + Chiffrat + 16-Byte-Tag, also CryptoKits `combined`) und
   gibt `…/thalia/a/#v=1&t=<token>&d=<base64url>` zurück; die Antwortseite öffnet `thalia://antwort?t=…&d=…`
+  (1.22: mit `&c=<CloudKit-Web-Token>&e=p|d` legt die Seite die Antwort nach einer Apple-Anmeldung per CloudKit JS selbst
+  als Datensatz `fb-<Woche>` der Freigabe ab – `CD_AppSetting`, Name „t-“ + 40 Hex-Zeichen von SHA-256, `CD_value`
+  „a1:“ + Base64; `ShareService.fetchFeedback` holt den Slot dann auch für Link-Freigaben, `FeedbackLink.cloudWeeks`;
+  der Token liegt in `share.web.token`, nie in Backups oder Prompts)
   (`AppModel.openFeedbackAnswer`, `ShareService.importAnswer`). Freigabe-Art `feedback` („Rückmeldung per Link“) teilt
   nichts (`ShareScope.none`, `publishes` false); ältere Builds lesen sie als Wochenbericht. Wertung: `PlanSurvey`
   `scoreGoal`/`scoreShare` → `FeedbackScore.goalRatings` → `WeekData.goalRatings` → `Scorer` mischt je Ziel; späte

@@ -163,9 +163,9 @@ struct FeedbackAutomaticSheet: View {
                 }
                 .font(.rowDetail)
                 Section {
-                    step(1, "Am Computer icloud.developer.apple.com öffnen → CloudKit Database → Container „\(FeedbackLink.cloudContainer)“.")
+                    step(1, "Am Computer icloud.developer.apple.com öffnen → CloudKit Database → Container „\(FeedbackLink.cloudContainer)“ (Umgebung: Production).")
                     step(2, "Links „Tokens & Keys“ → bei „API Tokens“ auf „+“.")
-                    step(3, "Name „Rückmeldung“, Sign In Callback „Post Message“, Allowed Origins „https://binisoft-at.github.io“ → Save.")
+                    step(3, "Name „Rückmeldung“, Sign In Callback „Post Message“, Allowed Origins „Specific domains“: https://binisoft-at.github.io → Save.")
                     step(4, "Den Token kopieren und unten einsetzen.")
                     if let url = Self.consoleURL {
                         Link(destination: url) {
