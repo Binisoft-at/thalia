@@ -7,11 +7,12 @@ import Testing
 @Suite("Kv13 tour 22")
 struct Kv13Tour22Tests {
     @Test func newCardsAndPlace() throws {
-        #expect(ThaliaTour.version == 22)
+        // Kv14: tour 23 adds „Testnotizen“ after these cards (Kv14TestNotesTests).
+        #expect(ThaliaTour.version >= 22)
         for catalog in [ThaliaTour.catalog(healthShare: false), ThaliaTour.catalog(healthShare: true)] {
             #expect(catalog.problems().isEmpty)
-            // Someone who took tour 21 gets just these two cards.
-            #expect(catalog.steps(newerThan: 21).map(\.id) == ["whats-new", "feedback-link", "ai-chat", "plan-coming", "finish"])
+            // Someone who took tour 21 gets just these cards (and the tour-23 card, Kv14TestNotesTests).
+            #expect(catalog.steps(newerThan: 21).filter { $0.since <= 22 }.map(\.id) == ["whats-new", "feedback-link", "ai-chat", "plan-coming", "finish"])
         }
         // Right after „Teilen und Rechenschaft“, in this order.
         let ids = ThaliaTour.catalog.allSteps.map(\.id)
