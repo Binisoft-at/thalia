@@ -65,6 +65,27 @@ Einstellungen → Diagnose → App-Protokoll → Protokoll kopieren → in den C
 - [ ] Power-Hours: + unten → Power-Hours → Bereich, 0,25/0,5/0,75/1/2, Beschreibung (Vorschläge aus früheren Einträgen) → in der Liste steht immer die Kategorie dabei.
 
 
+## Kv14 – Testnotizen und „An Claude senden“ (ab Version 1.22.0)
+
+Testnotizen sammeln: der Marienkäfer-Knopf (iPhone/iPad, auch Schütteln) oder Hilfe → „Testnotiz hinzufügen…“ (⌃⌘T,
+Mac). Die Liste: Einstellungen → „Testen“ → „Testnotizen“.
+
+**„An Claude senden“ einmal einrichten** (etwa drei Minuten, geht auch am iPhone):
+
+1. https://github.com/new → Name z. B. `thalia-testnotizen`, **Private** → „Create repository“. Am einfachsten unter dem
+   eigenen Konto (bei einer Organisation muss sie Tokens erst erlauben).
+2. https://github.com/settings/personal-access-tokens/new → Name „Thalia Testnotizen“, Expiration z. B. 1 Jahr →
+   Repository access „Only select repositories“ → das neue Repository → Permissions → Repository permissions:
+   **Contents** und **Pull requests** jeweils „Read and write“ → „Generate token“ → kopieren.
+3. Thalia → Testnotizen → **„An Claude senden…“** → Repository (`name/thalia-testnotizen`) und Token einsetzen →
+   „Prüfen und senden“. Thalia prüft, dass das Repository privat ist; ein öffentliches lehnt es ab.
+4. Claude im Chat einmal den Namen des Repositorys sagen. Claude folgt dann dem Pull Request „Testnotizen“; jede
+   Sendung ist dort ein Kommentar und kommt im Chat an.
+
+Danach: ein Druck auf „An Claude senden“ lädt Text und Bilder in den Branch `testnotizen` (ein Ordner je Sendung) und
+schreibt den Kommentar. Der Token liegt nur im Schlüsselbund (iCloud-Schlüsselbund: auch der Mac kennt ihn).
+Ausschalten: lange auf den Knopf drücken → „Einrichten…“ → „Ausschalten“.
+
 ## Kv12 Welle 3 – Teilen und Rechenschaft (ab Version 1.20.0)
 
 Was wo liegt und was nie geteilt wird: [SHARING.md](SHARING.md). Für das Folgen braucht es zwei Geräte mit **zwei
