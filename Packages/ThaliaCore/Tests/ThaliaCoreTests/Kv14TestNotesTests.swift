@@ -187,7 +187,7 @@ struct Kv14TestNotesTests {
         let step = try #require(ThaliaTour.catalog.allSteps.first { $0.id == "test-notes" })
         #expect(step.since == 23 && step.title == "Testnotizen" && step.symbol == "ladybug")
         for phrase in ["„Testnotiz“", "„Sichern“", "„Für den Chat kopieren“", "„Teilen…“", "„Als Datei sichern…“", "ZIP-Datei",
-                       "kein Abgleich, keine Sicherung, nie an die KI"] {
+                       "kein Abgleich, keine Sicherung, nie in Thalias KI-Aufträgen", "„An Claude senden“", "privates GitHub-Repository"] {
             #expect(step.body.contains(phrase), "\(phrase)")
             #expect(step.macBody.contains(phrase), "\(phrase)")
         }

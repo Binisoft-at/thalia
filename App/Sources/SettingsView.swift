@@ -465,14 +465,15 @@ struct SettingsTestNotesSection: View {
     static var detail: String {
         #if os(macOS)
         return "Hilfe → „Testnotiz hinzufügen…“ (⌃⌘T) nimmt das vordere Fenster auf und öffnet eine Testnotiz; Hilfe → „Testnotizen…“ "
-            + "zeigt alle. „Für den Chat kopieren“ bringt den Text in die Zwischenablage, „Teilen…“ schickt Text und Bilder, "
-            + "„Als Datei sichern…“ legt eine ZIP-Datei an. Die Notizen bleiben auf diesem Mac – kein Abgleich, keine Sicherung, "
-            + "nie an die KI."
+            + "zeigt alle. „An Claude senden“ schickt Text und Bilder über ein privates GitHub-Repository in den Chat, „Für den "
+            + "Chat kopieren“ bringt den Text in die Zwischenablage, „Teilen…“ schickt Text und Bilder, „Als Datei sichern…“ legt "
+            + "eine ZIP-Datei an. Die Notizen bleiben auf diesem Mac, bis sie verschickt werden – kein Abgleich, keine Sicherung."
         #else
         return "Der Knopf mit dem Marienkäfer schwebt über allem – ziehen verschiebt ihn, lange drücken zeigt mehr. Er nimmt den "
             + "Bildschirm auf und öffnet eine Testnotiz; Schütteln auch (solange das an ist, macht Schütteln nichts rückgängig). "
             + "Nach einem Bildschirmfoto fragt Thalia kurz „Als Testnotiz sichern?“, solange der Knopf zu sehen ist. Die Notizen "
-            + "bleiben auf diesem Gerät – kein Abgleich, keine Sicherung, nie an die KI."
+            + "bleiben auf diesem Gerät, bis sie verschickt werden – kein Abgleich, keine Sicherung. „An Claude senden“ in der "
+            + "Liste schickt sie über ein privates GitHub-Repository in den Chat."
         #endif
     }
 }

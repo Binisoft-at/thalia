@@ -60,7 +60,7 @@ struct TestNoteSheet: View {
                     .focused($textFocused)
                     .accessibilityLabel("Testnotiz")
             } footer: {
-                Text("Bleibt auf diesem Gerät – kein Abgleich, keine Sicherung, nie an die KI.")
+                Text("Bleibt auf diesem Gerät, bis es verschickt wird – kein Abgleich, keine Sicherung.")
                     .font(.hint)
             }
             Section {
@@ -277,6 +277,11 @@ struct TestNotesListView: View {
     @State private var zipDocument: TestNoteZipDocument?
     @State private var zipName = ""
     @State private var failure: String?
+    /// Kv14: „An Claude senden“ – running, its result, its setup.
+    @State private var sending = false
+    @State private var sentText: String?
+    @State private var setsUpGitHub = false
+    @State private var gitHubTarget: TestNoteGitHub.Target?
     #if os(macOS)
     @State private var anchor = TestNoteAnchorBox()
     #endif
@@ -294,6 +299,15 @@ struct TestNotesListView: View {
             }
             .sheet(item: $editing) { editor in
                 TestNoteSheet(store: store, editor: editor, showsListLink: false) { editing = nil }
+            }
+            .task {
+                gitHubTarget = TestNoteGitHubSender.isSetUp ? TestNoteGitHubSender.target : nil
+            }
+            .sheet(isPresented: $setsUpGitHub) {
+                TestNoteGitHubSetupSheet { sendsNow in
+                    gitHubTarget = TestNoteGitHubSender.isSetUp ? TestNoteGitHubSender.target : nil
+                    if sendsNow && !store.notes.isEmpty { Task { await sendToClaude() } }
+                }
             }
             .fileExporter(isPresented: $exporting, document: zipDocument, contentType: .zip, defaultFilename: zipName) { result in
                 zipDocument = nil
@@ -336,7 +350,7 @@ struct TestNotesListView: View {
                 } header: {
                     SectionHeader(TestNoteReport.summary(notes: store.notes))
                 } footer: {
-                    Text("Bleibt auf diesem Gerät – kein Abgleich, keine Sicherung, nie an die KI.")
+                    Text("Bleibt auf diesem Gerät, bis es verschickt wird – kein Abgleich, keine Sicherung, nie in Thalias KI-Aufträgen.")
                         .font(.hint)
                 }
             }
@@ -393,13 +407,36 @@ struct TestNotesListView: View {
     private var actions: some View {
         VStack(spacing: Space.s) {
             Button {
+                if gitHubTarget == nil {
+                    setsUpGitHub = true
+                } else {
+                    Task { await sendToClaude() }
+                }
+            } label: {
+                HStack(spacing: Space.s) {
+                    if sending {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Wird gesendet …")
+                    } else {
+                        Label(gitHubTarget == nil ? "An Claude senden…" : "An Claude senden", systemImage: "paperplane.fill")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .thaliaPrimaryAction()
+            .disabled(sending || working)
+            .contextMenu {
+                Button("Einrichten…", systemImage: "gearshape") { setsUpGitHub = true }
+            }
+            Button {
                 copyForChat()
             } label: {
                 Label(copied ? "Kopiert – jetzt im Chat einsetzen" : "Für den Chat kopieren",
                       systemImage: copied ? "checkmark" : "doc.on.clipboard")
                     .frame(maxWidth: .infinity)
             }
-            .thaliaPrimaryAction()
+            .thaliaSecondaryAction()
             HStack(spacing: Space.s) {
                 Button {
                     Task { await share() }
@@ -419,19 +456,58 @@ struct TestNotesListView: View {
                 }
                 .thaliaSecondaryAction()
             }
-            .disabled(working)
-            Text(TestNotesListView.waysHint)
-                .font(.hint)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            .disabled(working || sending)
+            if let sentText {
+                Label(sentText, systemImage: "checkmark.circle.fill")
+                    .font(.hint)
+                    .foregroundStyle(Color.statusGreen)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let gitHubTarget {
+                Button {
+                    setsUpGitHub = true
+                } label: {
+                    Text("Geht an „\(gitHubTarget.fullName)“ (privat) · Ändern…")
+                        .font(.hint)
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(TestNotesListView.waysHint)
+                    .font(.hint)
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)
         .background(.bar)
     }
 
-    static let waysHint = "Der Text geht mit „Für den Chat kopieren“ in die Zwischenablage. Die Bilder kommen mit „Teilen…“ oder in der ZIP-Datei mit."
+    static let waysHint = "„An Claude senden“ schickt Text und Bilder über ein privates GitHub-Repository in den Chat – einmal einrichten. Sonst: kopieren, teilen oder als ZIP sichern."
+
+    /// Kv14: „An Claude senden“ – every note to the private repository; afterwards „Liste leeren?“.
+    private func sendToClaude() async {
+        guard !sending, !store.notes.isEmpty else { return }
+        sending = true
+        sentText = nil
+        defer { sending = false }
+        do {
+            let pull: TestNoteGitHub.Pull = try await TestNoteGitHubSender.send(store)
+            withMotion { sentText = "Gesendet – Claude bekommt es über Pull Request #\(pull.number)." }
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                asksClear = true
+                try? await Task.sleep(for: .seconds(6))
+                withMotion { sentText = nil }
+            }
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
 
     private func copyForChat() {
         Clipboard.copy(TestNoteExporter.report(store))
@@ -530,6 +606,139 @@ struct TestNoteZipDocument: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
+    }
+}
+
+/// Kv14: „An Claude senden“ einrichten – a private GitHub repository and a token for only that repository. The token is
+/// checked (the repository is reachable and private) before it is kept, in the Keychain only.
+struct TestNoteGitHubSetupSheet: View {
+    /// After „Prüfen und senden“ (true) or „Ausschalten“ (false).
+    var onDone: (Bool) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var repository = ""
+    @State private var token = ""
+    @State private var checking = false
+    @State private var problem: String?
+    @State private var savedTarget: TestNoteGitHub.Target?
+
+    private static let newRepository = URL(string: "https://github.com/new")
+    private static let newToken = URL(string: "https://github.com/settings/personal-access-tokens/new")
+
+    private var cleanToken: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label("Thalia legt Text und Bilder in einem privaten GitHub-Repository ab und schreibt sie als Kommentar an den Pull Request „Testnotizen“. Claude folgt diesem Pull Request – die Testnotizen kommen im Chat an, ohne Kopieren.",
+                          systemImage: "paperplane")
+                    Label("Nur auf Knopfdruck. Thalia nimmt nur ein privates Repository; der Token bleibt im Schlüsselbund dieses Geräts (und im iCloud-Schlüsselbund).",
+                          systemImage: "lock")
+                }
+                .font(.rowDetail)
+                Section {
+                    step(1, "„Neues Repository“: Name z. B. „thalia-testnotizen“, **Private** wählen → „Create repository“.")
+                    if let url = Self.newRepository {
+                        Link(destination: url) { Label("Neues Repository auf GitHub", systemImage: "plus.rectangle.on.folder") }
+                    }
+                    step(2, "„Neuer Token“: Name „Thalia Testnotizen“ · Repository access „Only select repositories“ → das neue Repository · Permissions → Repository permissions: „Contents“ und „Pull requests“ auf „Read and write“ → „Generate token“ → kopieren.")
+                    if let url = Self.newToken {
+                        Link(destination: url) { Label("Neuer Token auf GitHub", systemImage: "key") }
+                    }
+                    step(3, "Unten Repository und Token einsetzen → „Prüfen und senden“.")
+                    step(4, "Claude im Chat einmal den Namen des Repositorys sagen – ab dann kommt jede Sendung dort von selbst an.")
+                } header: {
+                    SectionHeader("Einmal einrichten")
+                }
+                Section {
+                    TextField("Repository, z. B. sam/thalia-testnotizen", text: $repository)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        #endif
+                        .onChange(of: repository) { _, _ in problem = nil }
+                    SecureField(savedTarget == nil ? "Token einsetzen" : "Token (gesichert – leer lassen zum Behalten)", text: $token)
+                        .onChange(of: token) { _, _ in problem = nil }
+                    if let problem {
+                        Label(problem, systemImage: "exclamationmark.triangle")
+                            .font(.rowDetail)
+                            .foregroundStyle(Color.statusOrange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if savedTarget != nil {
+                        Button(role: .destructive) {
+                            TestNoteGitHubSender.turnOff()
+                            onDone(false)
+                            dismiss()
+                        } label: {
+                            Label("Ausschalten", systemImage: "xmark.circle")
+                        }
+                    }
+                } header: {
+                    SectionHeader("Verbindung")
+                }
+            }
+            .formStyle(.grouped)
+            .disabled(checking)
+            .navigationTitle("An Claude senden")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton(isDirty: !cleanToken.isEmpty) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if checking {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Button("Prüfen und senden") {
+                            Task { await save() }
+                        }
+                        .disabled(repository.trimmingCharacters(in: .whitespaces).isEmpty || (cleanToken.isEmpty && savedTarget == nil))
+                        .keyboardShortcut(.defaultAction)
+                    }
+                }
+            }
+        }
+        .thaliaSheetFrame(width: 560, height: 720)
+        .task {
+            savedTarget = TestNoteGitHubSender.isSetUp ? TestNoteGitHubSender.target : nil
+            if repository.isEmpty, let savedTarget { repository = savedTarget.fullName }
+        }
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        Label {
+            Text(LocalizedStringKey(text))
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "\(number).circle.fill")
+                .foregroundStyle(Brand.accent)
+        }
+        .font(.rowDetail)
+    }
+
+    private func save() async {
+        guard let target = TestNoteGitHub.Target(repository) else {
+            problem = "Bitte das Repository als „Name/Repository“ eintragen, z. B. sam/thalia-testnotizen."
+            return
+        }
+        let chosen: String? = cleanToken.isEmpty ? TestNoteGitHubKeychain.read(.token) : cleanToken
+        guard let chosen, TestNoteGitHub.isToken(chosen) else {
+            problem = "Das sieht nicht wie ein GitHub-Token aus – bitte genau den kopierten Text einsetzen (er beginnt mit „github_pat_“)."
+            return
+        }
+        checking = true
+        defer { checking = false }
+        do {
+            try await TestNoteGitHubSender.setUp(target: target, token: chosen)
+            onDone(true)
+            dismiss()
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 }
 
