@@ -141,7 +141,7 @@ struct TestNoteSheet: View {
     }
 
     private func removePicture(_ id: UUID) {
-        withMotion { editor.remove(id) }
+        withMotion(Motion.tap) { editor.remove(id) }
     }
 
     @ViewBuilder
@@ -265,7 +265,7 @@ struct TestNoteSheet: View {
         for item in items {
             guard let data = try? await item.loadTransferable(type: Data.self),
                   let jpeg = TestNoteImageIO.normalized(data) else { continue }
-            withMotion { editor.add(jpeg) }
+            withMotion(Motion.tap) { editor.add(jpeg) }
         }
     }
     #else
@@ -427,16 +427,16 @@ struct TestNotesListView: View {
     // The actions that animate are methods, not inline closures: the Release compiler (Swift 6.3, whole-module) crashed
     // on `withMotion` nested in a button's or a task's closure in this file.
     private func deleteNote(_ id: UUID) {
-        withMotion { store.delete([id]) }
+        withMotion(Motion.tap) { store.delete([id]) }
     }
 
     private func deleteRows(_ offsets: IndexSet) {
         let ids: [UUID] = offsets.compactMap { store.notes.indices.contains($0) ? store.notes[$0].id : nil }
-        withMotion { store.delete(ids) }
+        withMotion(Motion.tap) { store.delete(ids) }
     }
 
     private func clearAll() {
-        withMotion { store.deleteAll() }
+        withMotion(Motion.tap) { store.deleteAll() }
     }
 
     // MARK: Ways out
@@ -534,7 +534,7 @@ struct TestNotesListView: View {
         defer { sending = false }
         do {
             let pull: TestNoteGitHub.Pull = try await TestNoteGitHubSender.send(store)
-            withMotion { sentText = "Gesendet – Claude bekommt es über Pull Request #\(pull.number)." }
+            withMotion(Motion.tap) { sentText = "Gesendet – Claude bekommt es über Pull Request #\(pull.number)." }
             Task { await afterSending() }
         } catch {
             failure = error.localizedDescription
@@ -546,12 +546,12 @@ struct TestNotesListView: View {
         try? await Task.sleep(for: .seconds(1.2))
         asksClear = true
         try? await Task.sleep(for: .seconds(6))
-        withMotion { sentText = nil }
+        withMotion(Motion.tap) { sentText = nil }
     }
 
     private func copyForChat() {
         Clipboard.copy(TestNoteExporter.report(store))
-        withMotion { copied = true }
+        withMotion(Motion.tap) { copied = true }
         Task { await afterCopying() }
     }
 
@@ -559,7 +559,7 @@ struct TestNotesListView: View {
         try? await Task.sleep(for: .seconds(1.2))
         asksClear = true
         try? await Task.sleep(for: .seconds(2))
-        withMotion { copied = false }
+        withMotion(Motion.tap) { copied = false }
     }
 
     private func share() async {

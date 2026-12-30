@@ -144,7 +144,8 @@ enum Motion {
 }
 
 /// v18: `withAnimation` that respects "Bewegung reduzieren" – with it on, the change happens at once.
-/// `withMotion { page = target }` (Motion.tap), `withMotion(Motion.page) { expanded.toggle() }`.
+/// Always name the animation: `withMotion(Motion.tap) { page = target }`, `withMotion(Motion.page) { expanded.toggle() }`.
+/// Kv14: calls that left it to the default crashed the Release compiler (Swift 6.3, whole-module, SIL verifier).
 @discardableResult
 func withMotion<Result>(_ animation: Animation? = Motion.tap, _ body: () throws -> Result) rethrows -> Result {
     try withAnimation(Motion.allowed(animation), body)
