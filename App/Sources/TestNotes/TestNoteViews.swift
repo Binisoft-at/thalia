@@ -230,9 +230,7 @@ struct TestNoteSheet: View {
             }
             VStack(spacing: Space.s) {
                 Button("Noch eine Testnotiz") {
-                    closeTask?.cancel()
-                    editor.startOver()
-                    withMotion(Motion.page) { savedSummary = nil }
+                    startAnother()
                 }
                 .thaliaSecondaryAction()
                 Button("Fertig") {
@@ -250,6 +248,14 @@ struct TestNoteSheet: View {
         .padding(Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .thaliaCanvas()
+    }
+
+    /// „Noch eine Testnotiz“. A method, not inline: the Release compiler (Swift 6.3) crashed on `withMotion` nested in
+    /// a button's closure in this file.
+    private func startAnother() {
+        closeTask?.cancel()
+        editor.startOver()
+        withMotion(Motion.page) { savedSummary = nil }
     }
 
     // MARK: Pictures
@@ -331,7 +337,7 @@ struct TestNotesListView: View {
             }
             .confirmationDialog("Liste leeren?", isPresented: $asksClear, titleVisibility: .visible) {
                 Button("Liste leeren", role: .destructive) {
-                    withMotion { store.deleteAll() }
+                    clearAll()
                 }
                 Button("Behalten", role: .cancel) { }
             } message: {
@@ -360,8 +366,7 @@ struct TestNotesListView: View {
                         row(note)
                     }
                     .onDelete { offsets in
-                        let ids: [UUID] = offsets.compactMap { store.notes.indices.contains($0) ? store.notes[$0].id : nil }
-                        withMotion { store.delete(ids) }
+                        deleteRows(offsets)
                     }
                 } header: {
                     SectionHeader(TestNoteReport.summary(notes: store.notes))
@@ -419,8 +424,19 @@ struct TestNotesListView: View {
         }
     }
 
+    // The actions that animate are methods, not inline closures: the Release compiler (Swift 6.3, whole-module) crashed
+    // on `withMotion` nested in a button's or a task's closure in this file.
     private func deleteNote(_ id: UUID) {
         withMotion { store.delete([id]) }
+    }
+
+    private func deleteRows(_ offsets: IndexSet) {
+        let ids: [UUID] = offsets.compactMap { store.notes.indices.contains($0) ? store.notes[$0].id : nil }
+        withMotion { store.delete(ids) }
+    }
+
+    private func clearAll() {
+        withMotion { store.deleteAll() }
     }
 
     // MARK: Ways out
@@ -519,26 +535,31 @@ struct TestNotesListView: View {
         do {
             let pull: TestNoteGitHub.Pull = try await TestNoteGitHubSender.send(store)
             withMotion { sentText = "Gesendet – Claude bekommt es über Pull Request #\(pull.number)." }
-            Task {
-                try? await Task.sleep(for: .seconds(1.2))
-                asksClear = true
-                try? await Task.sleep(for: .seconds(6))
-                withMotion { sentText = nil }
-            }
+            Task { await afterSending() }
         } catch {
             failure = error.localizedDescription
         }
     }
 
+    /// After a sending: „Liste leeren?“, then the sent line goes.
+    private func afterSending() async {
+        try? await Task.sleep(for: .seconds(1.2))
+        asksClear = true
+        try? await Task.sleep(for: .seconds(6))
+        withMotion { sentText = nil }
+    }
+
     private func copyForChat() {
         Clipboard.copy(TestNoteExporter.report(store))
         withMotion { copied = true }
-        Task {
-            try? await Task.sleep(for: .seconds(1.2))
-            asksClear = true
-            try? await Task.sleep(for: .seconds(2))
-            withMotion { copied = false }
-        }
+        Task { await afterCopying() }
+    }
+
+    private func afterCopying() async {
+        try? await Task.sleep(for: .seconds(1.2))
+        asksClear = true
+        try? await Task.sleep(for: .seconds(2))
+        withMotion { copied = false }
     }
 
     private func share() async {
