@@ -26,7 +26,13 @@ Letzte Aktualisierung: 2026-12-29 · Arbeitsliste: [TASKS-v20.md](TASKS-v20.md) 
   „@“ entschärft; Schlüsselbund-Eintrag `at.binisoft.test-notes`/`github` mit JSON, in der gemeinsamen Gruppe) und
   `TestNoteGitHubSetupSheet` (Demo `test-notes-github`). Öffentliche Repositories werden abgelehnt. Offen: Repository
   und Token des Besitzers, danach folgt die Sitzung dem Pull Request „Thalia: Testnotizen“.
-- Lokale Prüfung: 917 Tests in 181 Suiten grün; CI 118 (`9a6a4c3`) grün.
+- Postfach: `Binisoft-at/test-notes#6` (Entwurf von `inbox-thalia`), diese Sitzung folgt ihm.
+- Release-Compiler: Swift 6.3 (Xcode 26.6) stürzte beim Archivieren im SIL-Verifier ab, bei `withMotion { … }` ohne
+  genannte Animation (nur in den Testnotizen so geschrieben). Jetzt überall `withMotion(Motion.tap)`, die Aktionen
+  als eigene Methoden (`4b69903`, `cded650`, `2fa9792`). Debug-CI fängt so etwas nicht – erst der TestFlight-Lauf.
+- TestFlight: Build 74 und 75 scheiterten (Compiler, oft kein freier macOS-Runner bei GitHub); **Build 76**
+  hochgeladen – iOS aus `cded650`, macOS aus `2fa9792`.
+- Lokale Prüfung: 917 Tests in 181 Suiten grün; CI 119 (`c6d9c3a`, mit Screenshots) und `2fa9792` grün.
 
 ## Stand Kv13 (Version 1.21.0, Tour-Version 22)
 
